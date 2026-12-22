@@ -55,17 +55,3 @@ func TestD1WebsPeerHeal_updateOpenVPNExitHealth_DBError(t *testing.T) {
 		t.Error("expected error on DB failure")
 	}
 }
-
-func TestD1WebsPeerHeal_updateIPSecExitHealth_DBError(t *testing.T) {
-	db, _, err := sqlmock.New()
-	if err != nil {
-		t.Fatalf("sqlmock.New: %v", err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	ctx := context.Background()
-
-	err = updateIPSecExitHealth(ctx, db, "exit1", "healthy", 12.5)
-	if err == nil {
-		t.Error("expected error on DB failure")
-	}
-}

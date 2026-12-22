@@ -20,30 +20,6 @@ func p4OverProvApiMkHandler() *OverlayProviderAPIHandler {
 	return &OverlayProviderAPIHandler{}
 }
 
-func TestP4OverProvApiHandleImportProviderInvalidBody(t *testing.T) {
-	h := p4OverProvApiMkHandler()
-	req := httptest.NewRequest("POST", "/api/v1/overlay/providers/import", bytes.NewBufferString("{not-json"))
-	rec := httptest.NewRecorder()
-
-	h.HandleImportProvider(rec, req)
-
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for malformed JSON body, got %d", rec.Code)
-	}
-}
-
-func TestP4OverProvApiHandleActivateProviderInvalidBody(t *testing.T) {
-	h := p4OverProvApiMkHandler()
-	req := httptest.NewRequest("POST", "/api/v1/overlay/providers/activate", bytes.NewBufferString("not json at all"))
-	rec := httptest.NewRecorder()
-
-	h.HandleActivateProvider(rec, req)
-
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for malformed JSON body, got %d", rec.Code)
-	}
-}
-
 func TestP4OverProvApiHandleSelectBestEndpointInvalidBody(t *testing.T) {
 	h := p4OverProvApiMkHandler()
 	req := httptest.NewRequest("POST", "/api/v1/overlay/providers/select-best", bytes.NewBufferString("{"))
@@ -53,17 +29,5 @@ func TestP4OverProvApiHandleSelectBestEndpointInvalidBody(t *testing.T) {
 
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("expected 400 for malformed JSON body, got %d", rec.Code)
-	}
-}
-
-func TestP4OverProvApiHandleImportProviderEmptyBody(t *testing.T) {
-	h := p4OverProvApiMkHandler()
-	req := httptest.NewRequest("POST", "/api/v1/overlay/providers/import", bytes.NewBufferString(""))
-	rec := httptest.NewRecorder()
-
-	h.HandleImportProvider(rec, req)
-
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for empty body (EOF decode error), got %d", rec.Code)
 	}
 }

@@ -11,7 +11,6 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
-	"github.com/lib/pq"
 )
 
 // ============================================================================
@@ -19,11 +18,12 @@ import (
 // ============================================================================
 //
 // REST API for managing IPSec client routing through overlay exit namespaces.
-// Handles routing assignment, removal, bypass networks (split tunneling), and
-// status queries.
+// Handles routing removal, bypass networks (split tunneling), and status
+// queries. Exit assignment runs through the unified client routing (WireGuard
+// and OpenVPN exits); the IPSec-exit-only assign route was removed together
+// with IPSec overlay exits.
 //
 // Routes:
-//   POST   /api/v1/ipsec/connections/{id}/routing           - Assign routing
 //   DELETE /api/v1/ipsec/connections/{id}/routing           - Remove routing
 //   GET    /api/v1/ipsec/connections/{id}/routing           - Get routing assignment
 //   GET    /api/v1/ipsec/connections/{id}/bypass-networks   - List bypass networks
@@ -34,12 +34,6 @@ import (
 // ============================================================================
 // REQUEST/RESPONSE TYPES
 // ============================================================================
-
-// AssignIPSecRoutingRequest is the body for POST /connections/{id}/routing
-type AssignIPSecRoutingRequest struct {
-	ExitID        int    `json:"exit_id"`
-	RoutingPolicy string `json:"routing_policy,omitempty"` // manual, geo, lowest_latency, round_robin
-}
 
 // AddIPSecBypassNetworkRequest is the body for POST /connections/{id}/bypass-networks
 type AddIPSecBypassNetworkRequest struct {
@@ -62,170 +56,6 @@ type IPSecBypassNetworkEntry struct {
 // ============================================================================
 // ROUTING ASSIGNMENT HANDLERS
 // ============================================================================
-
-// HandleAssignIPSecConnectionRouting assigns an IPSec connection to an overlay exit.
-// POST /api/v1/ipsec/connections/{id}/routing
-func (g *Gateway) HandleAssignIPSecConnectionRouting(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	connectionID, err := strconv.Atoi(vars["id"])
-	if err != nil {
-		respondWithError(w, http.StatusBadRequest, "Invalid connection ID", nil)
-		return
-	}
-
-	var req AssignIPSecRoutingRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
-		return
-	}
-
-	if req.ExitID == 0 {
-		respondWithError(w, http.StatusBadRequest, "exit_id is required", nil)
-		return
-	}
-
-	ctx := r.Context()
-
-	// Step 1: Get connection details (virtual_ip, virtual_ip_ipv6, interface, agent).
-	// virtual_ip_ipv6 is required so IPv6 bypass rules match the client's
-	// dual-stack VIP — sending only IPv4 would cause the agent to silently
-	// drop all v6 bypass networks (family mismatch in ip rule).
-	var virtualIP, virtualIPv6 sql.NullString
-	var interfaceName, agentID string
-	var interfaceRole string
-	var ifacePushDNS pq.StringArray
-	err = repository.NewIPSecSQL(g.dbManager.GetDB()).GetConnectionForRoutingApplyRow(ctx, connectionID).Scan(
-		&virtualIP, &virtualIPv6, &interfaceName, &agentID, &interfaceRole, &ifacePushDNS,
-	)
-
-	if err == sql.ErrNoRows {
-		respondWithError(w, http.StatusNotFound, "Connection not found", nil)
-		return
-	}
-	if err != nil {
-		logger.Error("Failed to get IPSec connection %d: %v", connectionID, err)
-		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
-		return
-	}
-
-	// Validate interface role
-	if interfaceRole != "overlay_clients" {
-		respondWithError(w, http.StatusBadRequest, "Connection interface must have role 'overlay_clients'", nil)
-		return
-	}
-
-	if !virtualIP.Valid || virtualIP.String == "" {
-		respondWithError(w, http.StatusBadRequest, "Connection has no virtual IP assigned (client must connect first)", nil)
-		return
-	}
-
-	// Step 2: Get exit details (namespace, veth info)
-	var exitNamespace sql.NullString
-	var exitName string
-	var exitActive bool
-	err = repository.NewIPSecSQL(g.dbManager.GetDB()).GetOverlayExitDetailsRow(ctx, req.ExitID).Scan(
-		&exitName, &exitNamespace, &exitActive,
-	)
-
-	if err == sql.ErrNoRows {
-		respondWithError(w, http.StatusNotFound, "Exit not found", nil)
-		return
-	}
-	if err != nil {
-		logger.Error("Failed to get IPSec exit %d: %v", req.ExitID, err)
-		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
-		return
-	}
-
-	if !exitNamespace.Valid || exitNamespace.String == "" {
-		respondWithError(w, http.StatusBadRequest, "Exit has no namespace (create exit first)", nil)
-		return
-	}
-
-	// Step 3: Remove existing routing rule for this connection (if any)
-	_, _ = repository.NewIPSecSQL(g.dbManager.GetDB()).DeleteIPSecRoutingRulesByConnection(ctx, connectionID)
-
-	// Step 4: Insert routing rule
-	routingPolicy := req.RoutingPolicy
-	if routingPolicy == "" {
-		routingPolicy = "manual"
-	}
-
-	ipsecRepo := repository.NewIPSecSQL(g.dbManager.GetDB())
-	var ruleID int
-	err = ipsecRepo.InsertIPSecRoutingRuleViaInterfaceRow(ctx, connectionID, req.ExitID, routingPolicy).Scan(&ruleID)
-
-	if err != nil {
-		// Fallback: insert with a default server_interface_id
-		err = ipsecRepo.InsertIPSecRoutingRuleFallbackRow(ctx, connectionID, req.ExitID, routingPolicy).Scan(&ruleID)
-
-		if err != nil {
-			logger.Error("Failed to insert routing rule: %v", err)
-			respondWithError(w, http.StatusInternalServerError, "Failed to create routing rule", nil)
-			return
-		}
-	}
-
-	// Step 5: Send routing command to agent
-	// Extract namespace name (remove ns-ipsec- prefix for command)
-	nsName := exitNamespace.String
-	exitNameForCmd := exitName
-
-	clientIP := virtualIP.String
-	if idx := len(clientIP) - 1; idx >= 0 {
-		// Strip /32 or any CIDR suffix
-		if slashIdx := findSlash(clientIP); slashIdx != -1 {
-			clientIP = clientIP[:slashIdx]
-		}
-	}
-
-	// Strip CIDR from v6 VIP too. Empty string is fine — agent will
-	// simply skip v6 bypass networks when no v6 VIP is present.
-	clientIPv6 := ""
-	if virtualIPv6.Valid {
-		clientIPv6 = virtualIPv6.String
-		if slashIdx := findSlash(clientIPv6); slashIdx != -1 {
-			clientIPv6 = clientIPv6[:slashIdx]
-		}
-	}
-
-	// Always include v6 VIP when the connection has one. Without this the
-	// agent can't install the v6 source rule for the client, and (pre-fix)
-	// would also skip the v6 default-route update — leaving stale state
-	// from a previous re-route. See ipsec_overlay_client_routing.go fix
-	// dated 2026-05-06 for the full failure mode.
-	cmdArgs := map[string]interface{}{
-		"connection_id":     connectionID,
-		"client_virtual_ip": clientIP,
-		"exit_namespace":    exitNameForCmd,
-		"exit_id":           req.ExitID,
-		"client_interface":  interfaceName,
-		"pushed_dns":        []string(ifacePushDNS), // v0.8.2.1 DNS /32 pin
-	}
-	if clientIPv6 != "" {
-		cmdArgs["client_virtual_ip_ipv6"] = clientIPv6
-	}
-	cmd := map[string]interface{}{
-		"command": "setup_ipsec_overlay_client_routing",
-		"args":    cmdArgs,
-	}
-
-	g.sendOverlayRoutingCommand(agentID, cmd)
-	logger.Info("IPSec routing assigned: connection %d -> exit %s (namespace: %s)", connectionID, exitName, nsName)
-
-	// Step 6: Send bypass networks if any exist
-	g.sendIPSecBypassNetworksToAgent(ctx, connectionID, clientIP, clientIPv6, agentID)
-
-	g.respondJSON(w, map[string]interface{}{
-		"success":        true,
-		"rule_id":        ruleID,
-		"connection_id":  connectionID,
-		"exit_id":        req.ExitID,
-		"exit_name":      exitName,
-		"namespace":      nsName,
-		"routing_policy": routingPolicy,
-	})
-}
 
 // HandleRemoveIPSecConnectionRouting removes routing for an IPSec connection.
 // DELETE /api/v1/ipsec/connections/{id}/routing

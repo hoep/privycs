@@ -247,36 +247,6 @@ func (r *IPSecSQL) DeleteConnectionByOwner(ctx context.Context, connID int, user
 	)
 }
 
-// DeleteOverlayExitsByProvider migrated from cmd/gateway/ipsec_overlay_api.go.
-// SQL preserved verbatim.
-func (r *IPSecSQL) DeleteOverlayExitsByProvider(ctx context.Context, providerID int) error {
-	_, err := r.db.ExecContext(ctx,
-		"DELETE FROM ipsec_overlay_exits WHERE provider_id = $1",
-		providerID,
-	)
-	return err
-}
-
-// DeleteOverlayProvider migrated from cmd/gateway/ipsec_overlay_api.go.
-// SQL preserved verbatim.
-func (r *IPSecSQL) DeleteOverlayProvider(ctx context.Context, providerID int) error {
-	_, err := r.db.ExecContext(ctx,
-		"DELETE FROM ipsec_overlay_providers WHERE id = $1",
-		providerID,
-	)
-	return err
-}
-
-// DeleteOverlayExit migrated from cmd/gateway/ipsec_overlay_api.go.
-// SQL preserved verbatim.
-func (r *IPSecSQL) DeleteOverlayExit(ctx context.Context, exitID int) error {
-	_, err := r.db.ExecContext(ctx,
-		"DELETE FROM ipsec_overlay_exits WHERE id = $1",
-		exitID,
-	)
-	return err
-}
-
 // SetEAPUserEncryptedPassword migrated from
 // cmd/gateway/peer_clone_move_ipsec.go's EAP re-encryption loop. SQL
 // preserved verbatim. Does NOT encrypt -- caller supplies an enveloped
@@ -693,22 +663,11 @@ func (r *IPSecSQL) MarkConnectionDisconnected(ctx context.Context, connectionID 
 // client_protocol = 'ipsec' AND enabled = true filter.
 func (r *IPSecSQL) GetRoutingRuleForConnectionRow(ctx context.Context, connID int) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
-		SELECT id, routing_policy, routing_provider_peer_id, openvpn_exit_id, ipsec_overlay_exit_id, enabled
+		SELECT id, routing_policy, routing_provider_peer_id, openvpn_exit_id, enabled
 		FROM peer_routing_rules
 		WHERE ipsec_connection_id = $1 AND client_protocol = 'ipsec' AND enabled = true
 		LIMIT 1
 	`, connID)
-}
-
-// GetIPSecExitDetailsRow migrated from
-// cmd/gateway/websocket_ipsec_client_connected_handler.go's
-// setupIPSecRoutingViaIPSecExit. SQL preserved verbatim.
-func (r *IPSecSQL) GetIPSecExitDetailsRow(ctx context.Context, exitID int) *sql.Row {
-	return r.db.QueryRowContext(ctx, `
-		SELECT exit_name, network_namespace
-		FROM ipsec_overlay_exits
-		WHERE id = $1
-	`, exitID)
 }
 
 // GetConnectionInterfaceAndProviderRow migrated from
@@ -835,49 +794,6 @@ func (r *IPSecSQL) InsertAutoRoutingRuleRow(ctx context.Context, serverInterface
 		DO NOTHING
 		RETURNING id
 	`, serverInterfaceID, connID, exitPeerID, policy)
-}
-
-// HealthyOverlayExitsRows migrated from
-// cmd/gateway/unified_routing_engine.go's getHealthyIPSecExits. SQL
-// preserved verbatim including:
-//   - The is_active = true + health_status IN healthy/degraded filter
-//     pair
-//   - The ORDER BY COALESCE(latency_ms, 999999) -- a NULL latency
-//     sorts to the end (as if it were the worst measurement) rather
-//     than NULLS LAST, which is a deliberate choice for IPSec where
-//     latency is reported by the SA monitor (a NULL means "never
-//     measured", treated as max latency).
-func (r *IPSecSQL) HealthyOverlayExitsRows(ctx context.Context, agentID string) (*sql.Rows, error) {
-	return r.db.QueryContext(ctx, `
-		SELECT e.id, e.exit_name, e.provider_id, e.country_code, e.city,
-		       e.latency_ms, e.network_namespace, e.veth_host_ip, e.veth_ns_ip,
-		       e.is_active, e.health_status
-		FROM ipsec_overlay_exits e
-		JOIN ipsec_overlay_providers p ON e.provider_id = p.id
-		WHERE p.agent_id = $1
-		  AND e.is_active = true
-		  AND e.health_status IN ('healthy', 'degraded')
-		ORDER BY COALESCE(e.latency_ms, 999999)
-	`, agentID)
-}
-
-// AllOverlayExitsForUIRows migrated from
-// cmd/gateway/unified_routing_engine.go's getAllIPSecExitsForUI. SQL
-// preserved verbatim. No health/active filter -- the UI dropdown
-// shows every exit. IPSec overlays have no dns_only concept (the
-// engine note clarifies this) so the COALESCE on is_active is the
-// only nullable handler. Strict contract: do NOT call from auto-
-// selection paths.
-func (r *IPSecSQL) AllOverlayExitsForUIRows(ctx context.Context, agentID string) (*sql.Rows, error) {
-	return r.db.QueryContext(ctx, `
-		SELECT e.id, e.exit_name, e.provider_id, e.country_code, e.city,
-		       e.latency_ms, e.network_namespace, e.veth_host_ip, e.veth_ns_ip,
-		       COALESCE(e.is_active, false), e.health_status
-		FROM ipsec_overlay_exits e
-		JOIN ipsec_overlay_providers p ON e.provider_id = p.id
-		WHERE p.agent_id = $1
-		ORDER BY e.exit_name ASC
-	`, agentID)
 }
 
 // SetInterfaceCAAndCert migrated from
@@ -1546,7 +1462,7 @@ func (r *IPSecSQL) SyncBypassNetworksToClone(ctx context.Context, srcConnID, clo
 // NOT copied, because they are per-agent selection RESULTS that name rows which
 // do not exist on the clone's agent:
 //
-//	routing_provider_peer_id / openvpn_exit_id / ipsec_overlay_exit_id — the live
+//	routing_provider_peer_id / openvpn_exit_id — the live
 //	  exit binding, re-selected on the clone by applyDynamicIPSecRouting. Copying
 //	  the source's ids verbatim would leave the clone's rule pointing at exits
 //	  that its own agent does not host.
@@ -2243,32 +2159,6 @@ func (r *IPSecSQL) GetConnectConnectionByPeerRow(ctx context.Context, peerID int
 	`, peerID, agentID)
 }
 
-// GetConnectionForRoutingApplyRow migrated from
-// cmd/gateway/ipsec_overlay_client_routing_api.go's
-// HandleApplyIPSecOverlayClientRouting initial load. SQL preserved
-// verbatim including the COALESCE on push_dns that hands an empty
-// array rather than NULL.
-func (r *IPSecSQL) GetConnectionForRoutingApplyRow(ctx context.Context, connectionID int) *sql.Row {
-	return r.db.QueryRowContext(ctx, `
-		SELECT ic.virtual_ip, ic.virtual_ip_ipv6, ii.interface_name, ii.agent_id, ii.interface_role,
-		       COALESCE(ii.push_dns, '{}')
-		FROM ipsec_connections ic
-		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-		WHERE ic.id = $1
-	`, connectionID)
-}
-
-// GetOverlayExitDetailsRow migrated from
-// cmd/gateway/ipsec_overlay_client_routing_api.go's exit-validation
-// lookup. SQL preserved verbatim.
-func (r *IPSecSQL) GetOverlayExitDetailsRow(ctx context.Context, exitID int) *sql.Row {
-	return r.db.QueryRowContext(ctx, `
-		SELECT exit_name, network_namespace, is_active
-		FROM ipsec_overlay_exits
-		WHERE id = $1
-	`, exitID)
-}
-
 // DeleteIPSecRoutingRulesByConnection migrated from two sites in
 // cmd/gateway/ipsec_overlay_client_routing_api.go: the apply
 // handler's "clear existing rule" step and the remove handler's
@@ -2286,43 +2176,6 @@ func (r *IPSecSQL) DeleteIPSecRoutingRulesByConnection(ctx context.Context, conn
 	}
 	n, _ := res.RowsAffected()
 	return n, nil
-}
-
-// InsertIPSecRoutingRuleViaInterfaceRow migrated from
-// cmd/gateway/ipsec_overlay_client_routing_api.go's primary
-// routing-rule INSERT. SQL preserved verbatim including the
-// SELECT subquery that pulls the server_interface_id from the
-// connection's parent interface's overlay_provider_interface_id.
-func (r *IPSecSQL) InsertIPSecRoutingRuleViaInterfaceRow(ctx context.Context, connectionID, exitID int, routingPolicy string) *sql.Row {
-	return r.db.QueryRowContext(ctx, `
-		INSERT INTO peer_routing_rules (
-			server_interface_id, ipsec_connection_id, ipsec_overlay_exit_id,
-			client_protocol, routing_policy, enabled, created_at, updated_at
-		)
-		SELECT ii.overlay_provider_interface_id, $1, $2,
-			'ipsec', $3, true, NOW(), NOW()
-		FROM ipsec_connections ic
-		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
-		WHERE ic.id = $1
-		RETURNING id
-	`, connectionID, exitID, routingPolicy)
-}
-
-// InsertIPSecRoutingRuleFallbackRow migrated from
-// cmd/gateway/ipsec_overlay_client_routing_api.go's fallback
-// routing-rule INSERT. SQL preserved verbatim including the
-// SELECT wi.id FROM wireguard_interfaces LIMIT 1 subquery.
-func (r *IPSecSQL) InsertIPSecRoutingRuleFallbackRow(ctx context.Context, connectionID, exitID int, routingPolicy string) *sql.Row {
-	return r.db.QueryRowContext(ctx, `
-		INSERT INTO peer_routing_rules (
-			server_interface_id, ipsec_connection_id, ipsec_overlay_exit_id,
-			client_protocol, routing_policy, enabled, created_at, updated_at
-		)
-		SELECT wi.id, $1, $2, 'ipsec', $3, true, NOW(), NOW()
-		FROM wireguard_interfaces wi
-		LIMIT 1
-		RETURNING id
-	`, connectionID, exitID, routingPolicy)
 }
 
 // GetConnectionVIPsAndAgentRow migrated from
@@ -2412,257 +2265,6 @@ func (r *IPSecSQL) GetInterfaceForCloneTargetRow(ctx context.Context, interfaceI
 	return r.db.QueryRowContext(ctx, `
 		SELECT id, interface_name, agent_id, '', COALESCE(interface_role, 'server')
 		FROM ipsec_interfaces WHERE id = $1`, interfaceID)
-}
-
-// applyOverlayProviderFilter helper migrated from the inline-SQL
-// dynamic-WHERE builder. Appends provider-list filters to the base
-// query and args slice. Shared between Count and List methods so
-// the predicates stay in lockstep.
-func applyOverlayProviderFilter(query string, args []interface{}, filter IPSecOverlayProviderListFilter) (string, []interface{}, int) {
-	argIdx := len(args) + 1
-	if filter.AgentID != "" {
-		query += fmt.Sprintf(" AND p.agent_id = $%d", argIdx)
-		args = append(args, filter.AgentID)
-		argIdx++
-	}
-	if filter.ProviderType != "" {
-		query += fmt.Sprintf(" AND p.provider_type = $%d", argIdx)
-		args = append(args, filter.ProviderType)
-		argIdx++
-	}
-	return query, args, argIdx
-}
-
-// CountOverlayProvidersFiltered migrated from
-// cmd/gateway/ipsec_overlay_api.go's getIPSecOverlayProviders
-// count-query builder. SQL preserved verbatim including the 1=1
-// anchor.
-func (r *IPSecSQL) CountOverlayProvidersFiltered(ctx context.Context, filter IPSecOverlayProviderListFilter) (int, error) {
-	query := "SELECT COUNT(*) FROM ipsec_overlay_providers p WHERE 1=1"
-	args := []interface{}{}
-	query, args, _ = applyOverlayProviderFilter(query, args, filter)
-	var total int
-	err := r.db.QueryRowContext(ctx, query, args...).Scan(&total)
-	return total, err
-}
-
-// ListOverlayProvidersRows migrated from
-// cmd/gateway/ipsec_overlay_api.go's getIPSecOverlayProviders
-// list-query builder. SQL preserved verbatim including the
-// COALESCE-wrapped exit_count + active_exit_count subqueries.
-func (r *IPSecSQL) ListOverlayProvidersRows(ctx context.Context, filter IPSecOverlayProviderListFilter) (*sql.Rows, error) {
-	query := `
-		SELECT p.id, p.agent_id, p.name, p.provider_type, p.description, p.auth_method,
-		       p.username_encrypted, p.password_encrypted, p.psk_encrypted,
-		       p.certificate_encrypted, p.private_key_encrypted, p.ca_certificate,
-		       p.ike_proposals, p.esp_proposals, p.enabled, p.created_at, p.updated_at,
-		       COALESCE((SELECT COUNT(*) FROM ipsec_overlay_exits e WHERE e.provider_id = p.id), 0) as exit_count,
-		       COALESCE((SELECT COUNT(*) FROM ipsec_overlay_exits e WHERE e.provider_id = p.id AND e.is_active = true), 0) as active_exit_count
-		FROM ipsec_overlay_providers p
-		WHERE 1=1
-	`
-	args := []interface{}{}
-	var argIdx int
-	query, args, argIdx = applyOverlayProviderFilter(query, args, filter)
-	// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
-	query += fmt.Sprintf(" ORDER BY p.created_at DESC LIMIT $%d OFFSET $%d", argIdx, argIdx+1)
-	args = append(args, filter.Limit, filter.Offset)
-	return r.db.QueryContext(ctx, query, args...)
-}
-
-// GetOverlayProviderByIDRow migrated from
-// cmd/gateway/ipsec_overlay_api.go's getIPSecOverlayProviderByID.
-// SQL preserved verbatim including the two COALESCE-wrapped exit-
-// count subqueries.
-func (r *IPSecSQL) GetOverlayProviderByIDRow(ctx context.Context, providerID int) *sql.Row {
-	return r.db.QueryRowContext(ctx, `
-		SELECT p.id, p.agent_id, p.name, p.provider_type, p.description, p.auth_method,
-		       p.username_encrypted, p.password_encrypted, p.psk_encrypted,
-		       p.certificate_encrypted, p.private_key_encrypted, p.ca_certificate,
-		       p.ike_proposals, p.esp_proposals, p.enabled, p.created_at, p.updated_at,
-		       COALESCE((SELECT COUNT(*) FROM ipsec_overlay_exits e WHERE e.provider_id = p.id), 0) as exit_count,
-		       COALESCE((SELECT COUNT(*) FROM ipsec_overlay_exits e WHERE e.provider_id = p.id AND e.is_active = true), 0) as active_exit_count
-		FROM ipsec_overlay_providers p
-		WHERE p.id = $1
-	`, providerID)
-}
-
-// InsertOverlayProviderRow migrated from
-// cmd/gateway/ipsec_overlay_api.go's createIPSecOverlayProvider.
-// SQL preserved verbatim.
-func (r *IPSecSQL) InsertOverlayProviderRow(ctx context.Context, agentID, name, providerType string, description *string, authMethod string, usernameEnc, passwordEnc, pskEnc, certificateEnc, privateKeyEnc *string, caCertificate *string, ikeProposals, espProposals interface{}, enabled bool) *sql.Row {
-	return r.db.QueryRowContext(ctx, `
-		INSERT INTO ipsec_overlay_providers (
-			agent_id, name, provider_type, description, auth_method,
-			username_encrypted, password_encrypted, psk_encrypted,
-			certificate_encrypted, private_key_encrypted, ca_certificate,
-			ike_proposals, esp_proposals, enabled
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-		RETURNING id, created_at, updated_at
-	`, agentID, name, providerType, description, authMethod,
-		usernameEnc, passwordEnc, pskEnc, certificateEnc, privateKeyEnc, caCertificate,
-		ikeProposals, espProposals, enabled)
-}
-
-// UpdateOverlayProvider migrated from
-// cmd/gateway/ipsec_overlay_api.go's updateIPSecOverlayProvider.
-// SQL preserved verbatim including the COALESCE($N, col) pattern
-// that protects existing values when the caller passes NULL.
-func (r *IPSecSQL) UpdateOverlayProvider(ctx context.Context, providerID int, name, providerType, description, authMethod, ikeProposals, espProposals, enabled interface{}) error {
-	_, err := r.db.ExecContext(ctx, `
-		UPDATE ipsec_overlay_providers SET
-			name = COALESCE($2, name),
-			provider_type = COALESCE($3, provider_type),
-			description = COALESCE($4, description),
-			auth_method = COALESCE($5, auth_method),
-			ike_proposals = COALESCE($6, ike_proposals),
-			esp_proposals = COALESCE($7, esp_proposals),
-			enabled = COALESCE($8, enabled),
-			updated_at = NOW()
-		WHERE id = $1
-	`, providerID, name, providerType, description, authMethod, ikeProposals, espProposals, enabled)
-	return err
-}
-
-// applyOverlayExitFilter helper -- mirror of
-// applyOverlayProviderFilter for the exits dynamic-WHERE.
-func applyOverlayExitFilter(query string, args []interface{}, filter IPSecOverlayExitListFilter) (string, []interface{}, int) {
-	argIdx := len(args) + 1
-	if filter.ProviderID != nil {
-		query += fmt.Sprintf(" AND e.provider_id = $%d", argIdx)
-		args = append(args, *filter.ProviderID)
-		argIdx++
-	}
-	if filter.CountryCode != nil {
-		query += fmt.Sprintf(" AND e.country_code = $%d", argIdx)
-		args = append(args, *filter.CountryCode)
-		argIdx++
-	}
-	if filter.IsActive != nil {
-		query += fmt.Sprintf(" AND e.is_active = $%d", argIdx)
-		args = append(args, *filter.IsActive)
-		argIdx++
-	}
-	if filter.HealthStatus != nil {
-		query += fmt.Sprintf(" AND e.health_status = $%d", argIdx)
-		args = append(args, *filter.HealthStatus)
-		argIdx++
-	}
-	return query, args, argIdx
-}
-
-// CountOverlayExitsFiltered migrated from
-// cmd/gateway/ipsec_overlay_api.go's getIPSecOverlayExits
-// count-query builder.
-func (r *IPSecSQL) CountOverlayExitsFiltered(ctx context.Context, filter IPSecOverlayExitListFilter) (int, error) {
-	query := "SELECT COUNT(*) FROM ipsec_overlay_exits e WHERE 1=1"
-	args := []interface{}{}
-	query, args, _ = applyOverlayExitFilter(query, args, filter)
-	var total int
-	err := r.db.QueryRowContext(ctx, query, args...).Scan(&total)
-	return total, err
-}
-
-// ListOverlayExitsRows migrated from
-// cmd/gateway/ipsec_overlay_api.go's getIPSecOverlayExits
-// list-query builder. SQL preserved verbatim including the JOIN
-// to ipsec_overlay_providers and the ORDER BY weight DESC,
-// created_at DESC.
-func (r *IPSecSQL) ListOverlayExitsRows(ctx context.Context, filter IPSecOverlayExitListFilter) (*sql.Rows, error) {
-	query := `
-		SELECT e.id, e.provider_id, e.exit_name, e.server_hostname, e.server_port,
-		       e.country_code, e.city, e.remote_id, e.local_ts, e.remote_ts,
-		       e.weight, e.is_active, e.health_status, e.latency_ms,
-		       e.last_health_check, e.last_connected_at,
-		       e.network_namespace, e.veth_host_ip, e.veth_ns_ip,
-		       e.created_at, e.updated_at,
-		       p.name as provider_name, p.agent_id
-		FROM ipsec_overlay_exits e
-		JOIN ipsec_overlay_providers p ON e.provider_id = p.id
-		WHERE 1=1
-	`
-	args := []interface{}{}
-	var argIdx int
-	query, args, argIdx = applyOverlayExitFilter(query, args, filter)
-	// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
-	query += fmt.Sprintf(" ORDER BY e.weight DESC, e.created_at DESC LIMIT $%d OFFSET $%d", argIdx, argIdx+1)
-	args = append(args, filter.Limit, filter.Offset)
-	return r.db.QueryContext(ctx, query, args...)
-}
-
-// GetOverlayExitByIDRow migrated from
-// cmd/gateway/ipsec_overlay_api.go's getIPSecOverlayExitByID. SQL
-// preserved verbatim.
-func (r *IPSecSQL) GetOverlayExitByIDRow(ctx context.Context, exitID int) *sql.Row {
-	return r.db.QueryRowContext(ctx, `
-		SELECT e.id, e.provider_id, e.exit_name, e.server_hostname, e.server_port,
-		       e.country_code, e.city, e.remote_id, e.local_ts, e.remote_ts,
-		       e.weight, e.is_active, e.health_status, e.latency_ms,
-		       e.last_health_check, e.last_connected_at,
-		       e.network_namespace, e.veth_host_ip, e.veth_ns_ip,
-		       e.created_at, e.updated_at,
-		       p.name as provider_name, p.agent_id
-		FROM ipsec_overlay_exits e
-		JOIN ipsec_overlay_providers p ON e.provider_id = p.id
-		WHERE e.id = $1
-	`, exitID)
-}
-
-// FindOverlayInterfaceForProviderRow migrated from
-// cmd/gateway/ipsec_overlay_api.go's createIPSecOverlayExit
-// auto-resolve. SQL preserved verbatim.
-func (r *IPSecSQL) FindOverlayInterfaceForProviderRow(ctx context.Context, providerID int) *sql.Row {
-	return r.db.QueryRowContext(ctx, `
-		SELECT ii.id FROM ipsec_interfaces ii
-		JOIN ipsec_overlay_providers p ON p.agent_id = ii.agent_id
-		WHERE p.id = $1 AND ii.interface_role = 'overlay_providers'
-		LIMIT 1
-	`, providerID)
-}
-
-// InsertOverlayExitRow migrated from
-// cmd/gateway/ipsec_overlay_api.go's createIPSecOverlayExit. SQL
-// preserved verbatim.
-func (r *IPSecSQL) InsertOverlayExitRow(ctx context.Context, providerID int, interfaceID *int, exitName string, serverHostname string, serverPort int, countryCode, city, remoteID *string, localTS, remoteTS interface{}, weight int, networkNamespace, vethHostIP, vethNsIP *string) *sql.Row {
-	return r.db.QueryRowContext(ctx, `
-		INSERT INTO ipsec_overlay_exits (
-			provider_id, interface_id, exit_name, server_hostname, server_port,
-			country_code, city, remote_id, local_ts, remote_ts, weight,
-			network_namespace, veth_host_ip, veth_ns_ip
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-		RETURNING id, created_at, updated_at
-	`, providerID, interfaceID, exitName, serverHostname, serverPort,
-		countryCode, city, remoteID, localTS, remoteTS, weight,
-		networkNamespace, vethHostIP, vethNsIP)
-}
-
-// UpdateOverlayExitStatus migrated from
-// cmd/gateway/ipsec_overlay_api.go's updateIPSecOverlayExitStatus.
-// Internally branches on isActive: when true the UPDATE also
-// writes last_connected_at = NOW(); when false it omits that
-// column. SQL preserved verbatim across both branches.
-func (r *IPSecSQL) UpdateOverlayExitStatus(ctx context.Context, exitID int, isActive bool, healthStatus string) error {
-	query := `
-		UPDATE ipsec_overlay_exits SET
-			is_active = $2,
-			health_status = $3,
-			last_health_check = NOW(),
-			updated_at = NOW()
-		WHERE id = $1
-	`
-	if isActive {
-		query = `
-			UPDATE ipsec_overlay_exits SET
-				is_active = $2,
-				health_status = $3,
-				last_connected_at = NOW(),
-				last_health_check = NOW(),
-				updated_at = NOW()
-			WHERE id = $1
-		`
-	}
-	_, err := r.db.ExecContext(ctx, query, exitID, isActive, healthStatus)
-	return err
 }
 
 // FindCAByAgentAndNameExceptIDRow migrated from

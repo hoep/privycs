@@ -1747,23 +1747,6 @@ func (w *WebSocketAgent) resolveDomainRoutingExitGateway(group DomainRoutingSync
 		vethDev := fmt.Sprintf("v0-%d", exitID)
 		return gatewayIP, vethDev, nil
 
-	case "ipsec":
-		exitName := group.GroupName
-		gatewayIP, err := w.getVethGatewayIPForIPSecExit(exitName, exitID)
-		if err != nil {
-			return "", "", fmt.Errorf("ipsec exit %d: %v", exitID, err)
-		}
-		vethDev := fmt.Sprintf("v0-%d", exitID)
-		checkCmd := execCommand("ip", "link", "show", vethDev)
-		if checkCmd.Run() != nil {
-			ipsecVeth := fmt.Sprintf("ipsec-v0-%d", exitID)
-			checkCmd2 := execCommand("ip", "link", "show", ipsecVeth)
-			if checkCmd2.Run() == nil {
-				vethDev = ipsecVeth
-			}
-		}
-		return gatewayIP, vethDev, nil
-
 	case "default":
 		gatewayIP, dev, err := w.getSystemDefaultGateway()
 		if err != nil {

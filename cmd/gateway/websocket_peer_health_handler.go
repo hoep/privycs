@@ -25,7 +25,7 @@ func (g *Gateway) handlePeerHealthReport(agent *AgentConnection, msg GatewayMess
 	db := g.dbManager.GetDB()
 
 	updateCount := 0
-	var wgCount, ovpnCount, ipsecCount int
+	var wgCount, ovpnCount int
 
 	for _, peerRaw := range peersRaw {
 		peer, ok := peerRaw.(map[string]interface{})
@@ -67,11 +67,6 @@ func (g *Gateway) handlePeerHealthReport(agent *AgentConnection, msg GatewayMess
 			if updateErr == nil {
 				ovpnCount++
 			}
-		case "ipsec":
-			updateErr = updateIPSecExitHealth(ctx, db, peerName, healthStatus, latencyMs)
-			if updateErr == nil {
-				ipsecCount++
-			}
 		}
 
 		if updateErr != nil {
@@ -101,8 +96,8 @@ func (g *Gateway) handlePeerHealthReport(agent *AgentConnection, msg GatewayMess
 	}
 
 	if updateCount > 0 {
-		logger.Info("[PeerHealthReport] Agent %s: updated %d peers (WG:%d OVPN:%d IPSec:%d)",
-			agent.ID, updateCount, wgCount, ovpnCount, ipsecCount)
+		logger.Info("[PeerHealthReport] Agent %s: updated %d peers (WG:%d OVPN:%d)",
+			agent.ID, updateCount, wgCount, ovpnCount)
 	}
 }
 
@@ -120,8 +115,6 @@ func queryCurrentHealthStatus(ctx context.Context, db *sql.DB, exitType, peerNam
 		}
 	case "openvpn":
 		status, _ = repo.GetOpenVPNExitHealthByName(ctx, peerName)
-	case "ipsec":
-		status, _ = repo.GetIPSecExitHealthByName(ctx, peerName)
 	}
 
 	if status == "" {
@@ -150,11 +143,6 @@ func updateWireGuardPeerHealth(ctx context.Context, db *sql.DB, agentID, peerNam
 // updateOpenVPNExitHealth updates health status for an OpenVPN overlay exit
 func updateOpenVPNExitHealth(ctx context.Context, db *sql.DB, exitName, healthStatus string, latencyMs float64) error {
 	return repository.NewPeerHealthSQL(db).UpdateOpenVPNExitHealth(ctx, exitName, healthStatus)
-}
-
-// updateIPSecExitHealth updates health status for an IPSec overlay exit
-func updateIPSecExitHealth(ctx context.Context, db *sql.DB, exitName, healthStatus string, latencyMs float64) error {
-	return repository.NewPeerHealthSQL(db).UpdateIPSecExitHealth(ctx, exitName, healthStatus)
 }
 
 // exitIdentityBlocked reports whether the provider catalog found that the

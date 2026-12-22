@@ -84,13 +84,6 @@ func TestD1WebsIpseClie_SetupIPSecRoutingViaWireGuardExit_DBError(t *testing.T) 
 	g.setupIPSecRoutingViaWireGuardExit(ctx, "agent-1", 1, "10.100.126.5", "", 2, "ipsShield1")
 }
 
-func TestD1WebsIpseClie_SetupIPSecRoutingViaIPSecExit_DBError(t *testing.T) {
-	t.Parallel()
-	g := D1WebsIpseClie_newGateway(t)
-	ctx := context.Background()
-	g.setupIPSecRoutingViaIPSecExit(ctx, "agent-1", 1, "10.100.126.5", "", 3, "ipsShield1")
-}
-
 func TestD1WebsIpseClie_SetupIPSecRoutingViaOpenVPNExit_DBError(t *testing.T) {
 	t.Parallel()
 	g := D1WebsIpseClie_newGateway(t)

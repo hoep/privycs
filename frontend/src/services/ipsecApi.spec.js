@@ -22,7 +22,7 @@ import {
   revokeIPSecCertificate,
   downloadIPSecCertificate,
   getIPSecDaemonStats,
-  assignIPSecConnectionRouting,
+
   listIPSecBypassNetworks,
   addIPSecBypassNetwork,
   downloadIPSecIOSProfile,
@@ -293,16 +293,6 @@ describe('ipsecApi', () => {
       expect(apiRequest).toHaveBeenCalledWith(`${API_BASE}/agents/a1/stats`, { method: 'GET' })
     })
 
-    it('assignIPSecConnectionRouting requires exit_id', async () => {
-      await expect(assignIPSecConnectionRouting('conn-1', {})).rejects.toThrow('Exit ID is required')
-    })
-
-    it('assignIPSecConnectionRouting POSTs routing data', async () => {
-      apiRequest.mockResolvedValue({})
-      const data = { exit_id: 'e1' }
-      await assignIPSecConnectionRouting('conn-1', data)
-      expect(apiRequest).toHaveBeenCalledWith(`${API_BASE}/connections/conn-1/routing`, { method: 'POST', data })
-    })
 
     it('listIPSecBypassNetworks builds query with default network_type', async () => {
       apiRequest.mockResolvedValue({})

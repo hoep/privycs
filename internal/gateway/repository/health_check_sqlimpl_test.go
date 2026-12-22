@@ -49,30 +49,6 @@ func TestHealthCheckSQL_UpdateOpenVPNExitHealth(t *testing.T) {
 	}
 }
 
-// TestHealthCheckSQL_GetIPSecHealthStatsRow verifies the stats roll-up
-// returns the (healthy, offline) counts.
-func TestHealthCheckSQL_GetIPSecHealthStatsRow(t *testing.T) {
-	db, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatalf("sqlmock.New: %v", err)
-	}
-	defer func() { _ = db.Close() }()
-
-	mock.ExpectQuery(`FROM ipsec_overlay_exits\s+WHERE network_namespace IS NOT NULL`).
-		WillReturnRows(sqlmock.NewRows([]string{"healthy", "offline"}).AddRow(4, 1))
-
-	var healthy, offline int
-	if err := NewHealthCheckSQL(db).GetIPSecHealthStatsRow(context.Background()).Scan(&healthy, &offline); err != nil {
-		t.Fatalf("scan: %v", err)
-	}
-	if healthy != 4 || offline != 1 {
-		t.Errorf("got (%d,%d), want (4,1)", healthy, offline)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
-	}
-}
-
 // TestHealthCheckSQL_ListWireGuardExitsRows verifies the overlay-provider
 // exit list issues the bound query and hands rows back.
 func TestHealthCheckSQL_ListWireGuardExitsRows(t *testing.T) {

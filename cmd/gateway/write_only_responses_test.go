@@ -37,7 +37,6 @@ func TestTemplatePasswordNeverSerialized(t *testing.T) {
 func TestOverlayResponsesHidePresharedKey(t *testing.T) {
 	psk := respFixture
 	for name, v := range map[string]interface{}{
-		"provider list":   OverlayProvider{HasPresharedKey: true},
 		"activate":        use_cases.ActivateResponse{PresharedKey: &psk},
 		"select endpoint": use_cases.SelectEndpointResponse{PresharedKey: &psk},
 	} {

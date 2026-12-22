@@ -134,7 +134,7 @@ func TestAgentMetricsAgentSpecificSQL_GetIPSecCurrentClientCountRow(t *testing.T
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectQuery(`(?s)FROM ipsec_connections ic.+FROM ipsec_overlay_exits ioe`).
+	mock.ExpectQuery(`(?s)FROM ipsec_connections ic.+ii\.agent_id = \$1`).
 		WithArgs("agentA").
 		WillReturnRows(sqlmock.NewRows([]string{"c"}).AddRow(2))
 

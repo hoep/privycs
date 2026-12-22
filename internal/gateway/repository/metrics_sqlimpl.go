@@ -497,13 +497,6 @@ func (r *MetricsSQL) GetAgentStatusBreakdownRows(ctx context.Context) (*sql.Rows
 				WHERE ic.is_connected = true
 				  AND ii.agent_id IN (SELECT agent_id FROM active_agents)
 				GROUP BY ii.agent_id
-				UNION ALL
-				SELECT iop.agent_id, COUNT(*) as cnt
-				FROM ipsec_overlay_exits ioe
-				JOIN ipsec_overlay_providers iop ON ioe.provider_id = iop.id
-				WHERE ioe.health_status = 'healthy'
-				  AND iop.agent_id IN (SELECT agent_id FROM active_agents)
-				GROUP BY iop.agent_id
 			) sub
 			GROUP BY agent_id
 		)

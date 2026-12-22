@@ -27,27 +27,7 @@ func p1OverProvApiNewHandler(t *testing.T) *OverlayProviderAPIHandler {
 
 // --- HandleImportProvider ---
 
-func TestP1OverProvApiHandleImportProvider_BadJSON(t *testing.T) {
-	h := p1OverProvApiNewHandler(t)
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/overlay/providers/import", bytes.NewBufferString("{not json"))
-	rec := httptest.NewRecorder()
-	h.HandleImportProvider(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", rec.Code)
-	}
-}
-
 // --- HandleActivateProvider ---
-
-func TestP1OverProvApiHandleActivateProvider_BadJSON(t *testing.T) {
-	h := p1OverProvApiNewHandler(t)
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/overlay/providers/activate", bytes.NewBufferString("{not json"))
-	rec := httptest.NewRecorder()
-	h.HandleActivateProvider(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", rec.Code)
-	}
-}
 
 // --- HandleSelectBestEndpoint ---
 
@@ -62,25 +42,6 @@ func TestP1OverProvApiHandleSelectBestEndpoint_BadJSON(t *testing.T) {
 }
 
 // --- getUserIDFromContext ---
-
-func TestP1OverProvApiGetUserIDFromContext_NoClaims(t *testing.T) {
-	h := p1OverProvApiNewHandler(t)
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	if got := h.getUserIDFromContext(req); got != nil {
-		t.Errorf("expected nil user ID without claims, got %v", *got)
-	}
-}
-
-func TestP1OverProvApiGetUserIDFromContext_WithClaims(t *testing.T) {
-	h := p1OverProvApiNewHandler(t)
-	claims := &JWTClaims{UserID: "user-123"}
-	ctx := context.WithValue(context.Background(), ctxKeyUserClaims, claims)
-	req := httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx)
-	got := h.getUserIDFromContext(req)
-	if got == nil || *got != "user-123" {
-		t.Errorf("expected user ID 'user-123', got %v", got)
-	}
-}
 
 // --- sendOverlaySwitchCommand ---
 

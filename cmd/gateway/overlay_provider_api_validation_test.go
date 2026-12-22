@@ -8,8 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-
-	"github.com/gorilla/mux"
 )
 
 func newOverlayProviderHandler() *OverlayProviderAPIHandler {
@@ -20,65 +18,17 @@ func newOverlayProviderHandler() *OverlayProviderAPIHandler {
 // HandleImportProvider
 // ---------------------------------------------------------------------------
 
-func TestHandleImportProvider_BadJSON_400(t *testing.T) {
-	t.Parallel()
-	h := newOverlayProviderHandler()
-	req := httptest.NewRequest(http.MethodPost, "/x",
-		bytes.NewBufferString("not-json"))
-	w := httptest.NewRecorder()
-	h.HandleImportProvider(w, req)
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("want 400, got %d", w.Code)
-	}
-}
-
 // ---------------------------------------------------------------------------
 // HandleActivateProvider
 // ---------------------------------------------------------------------------
-
-func TestHandleActivateProvider_BadJSON_400(t *testing.T) {
-	t.Parallel()
-	h := newOverlayProviderHandler()
-	req := httptest.NewRequest(http.MethodPost, "/x",
-		bytes.NewBufferString("not-json"))
-	w := httptest.NewRecorder()
-	h.HandleActivateProvider(w, req)
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("want 400, got %d", w.Code)
-	}
-}
 
 // ---------------------------------------------------------------------------
 // HandleHealthCheckProvider
 // ---------------------------------------------------------------------------
 
-func TestHandleHealthCheckProvider_BadUUID_400(t *testing.T) {
-	t.Parallel()
-	h := newOverlayProviderHandler()
-	req := httptest.NewRequest(http.MethodPost, "/x", nil)
-	req = mux.SetURLVars(req, map[string]string{"provider_id": "not-a-uuid"})
-	w := httptest.NewRecorder()
-	h.HandleHealthCheckProvider(w, req)
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("want 400, got %d", w.Code)
-	}
-}
-
 // ---------------------------------------------------------------------------
 // HandleDeleteProvider
 // ---------------------------------------------------------------------------
-
-func TestHandleDeleteProvider_BadUUID_400(t *testing.T) {
-	t.Parallel()
-	h := newOverlayProviderHandler()
-	req := httptest.NewRequest(http.MethodDelete, "/x", nil)
-	req = mux.SetURLVars(req, map[string]string{"provider_id": "not-a-uuid"})
-	w := httptest.NewRecorder()
-	h.HandleDeleteProvider(w, req)
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("want 400, got %d", w.Code)
-	}
-}
 
 // ---------------------------------------------------------------------------
 // HandleSetRoutingPolicy

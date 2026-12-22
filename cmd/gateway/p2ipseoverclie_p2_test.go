@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"net/http"
 	"net/http/httptest"
@@ -33,50 +32,6 @@ func TestP2IpseOverClieGetExcludedNetworkStringsDBError(t *testing.T) {
 	_, err := g.getIPSecExcludedNetworkStrings(context.Background(), 1)
 	if err == nil {
 		t.Fatal("expected error when underlying query fails")
-	}
-}
-
-func TestP2IpseOverClieAssignRoutingBadID(t *testing.T) {
-	g := &Gateway{}
-	req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewBufferString("{}"))
-	req = mux.SetURLVars(req, map[string]string{"id": "abc"})
-	rec := httptest.NewRecorder()
-	g.HandleAssignIPSecConnectionRouting(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("want 400 for bad ID, got %d", rec.Code)
-	}
-}
-
-func TestP2IpseOverClieAssignRoutingBadJSON(t *testing.T) {
-	g := &Gateway{}
-	req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewBufferString("{bad"))
-	req = mux.SetURLVars(req, map[string]string{"id": "1"})
-	rec := httptest.NewRecorder()
-	g.HandleAssignIPSecConnectionRouting(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("want 400 for invalid JSON, got %d", rec.Code)
-	}
-}
-
-func TestP2IpseOverClieAssignRoutingMissingExitID(t *testing.T) {
-	g := &Gateway{}
-	req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewBufferString(`{"exit_id":0}`))
-	req = mux.SetURLVars(req, map[string]string{"id": "1"})
-	rec := httptest.NewRecorder()
-	g.HandleAssignIPSecConnectionRouting(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("want 400 for missing exit_id, got %d", rec.Code)
-	}
-}
-
-func TestP2IpseOverClieAssignRoutingDBError(t *testing.T) {
-	g := p2IpseOverClieGateway(t)
-	req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewBufferString(`{"exit_id":5}`))
-	req = mux.SetURLVars(req, map[string]string{"id": "1"})
-	rec := httptest.NewRecorder()
-	g.HandleAssignIPSecConnectionRouting(rec, req)
-	if rec.Code != http.StatusInternalServerError && rec.Code != http.StatusNotFound {
-		t.Errorf("want 500/404 on connection lookup failure, got %d", rec.Code)
 	}
 }
 

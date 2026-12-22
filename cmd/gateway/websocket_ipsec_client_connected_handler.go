@@ -439,11 +439,10 @@ func (g *Gateway) processIPSecAutoRouting(ctx context.Context, agentID string, c
 	var routingPolicy string
 	var routingProviderPeerID sql.NullInt64 // WireGuard exit
 	var openvpnExitID sql.NullInt64         // OpenVPN exit
-	var ipsecOverlayExitID sql.NullInt64    // IPSec exit
 	var enabled bool
 
 	err := repository.NewIPSecSQL(db).GetRoutingRuleForConnectionRow(ctx, connectionID).Scan(
-		&ruleID, &routingPolicy, &routingProviderPeerID, &openvpnExitID, &ipsecOverlayExitID, &enabled,
+		&ruleID, &routingPolicy, &routingProviderPeerID, &openvpnExitID, &enabled,
 	)
 
 	if err != nil {
@@ -473,9 +472,6 @@ func (g *Gateway) processIPSecAutoRouting(ctx context.Context, agentID string, c
 	case routingProviderPeerID.Valid && routingProviderPeerID.Int64 > 0:
 		// WireGuard exit - cross-protocol routing
 		g.setupIPSecRoutingViaWireGuardExit(ctx, agentID, connectionID, clientVirtualIP, clientVirtualIPv6, int(routingProviderPeerID.Int64), connectionName)
-	case ipsecOverlayExitID.Valid && ipsecOverlayExitID.Int64 > 0:
-		// IPSec exit - same-protocol routing
-		g.setupIPSecRoutingViaIPSecExit(ctx, agentID, connectionID, clientVirtualIP, clientVirtualIPv6, int(ipsecOverlayExitID.Int64), connectionName)
 	case openvpnExitID.Valid && openvpnExitID.Int64 > 0:
 		// OpenVPN exit - cross-protocol routing (similar to WireGuard)
 		g.setupIPSecRoutingViaOpenVPNExit(ctx, agentID, connectionID, clientVirtualIP, clientVirtualIPv6, int(openvpnExitID.Int64), connectionName)
@@ -564,65 +560,6 @@ func (g *Gateway) setupIPSecRoutingViaWireGuardExit(ctx context.Context, agentID
 
 	// Log routing event
 	g.logIPSecAutoRoutingEvent(ctx, agentID, connectionID, exitPeerID, "wireguard", "manual")
-}
-
-// setupIPSecRoutingViaIPSecExit sets up same-protocol routing: IPSec client -> IPSec exit
-func (g *Gateway) setupIPSecRoutingViaIPSecExit(ctx context.Context, agentID string, connectionID int, clientVirtualIP, clientVirtualIPv6 string, exitID int, connectionName string) {
-	db := g.dbManager.GetDB()
-
-	var exitName string
-	var networkNamespace sql.NullString
-
-	err := repository.NewIPSecSQL(db).GetIPSecExitDetailsRow(ctx, exitID).Scan(
-		&exitName, &networkNamespace,
-	)
-
-	if err != nil {
-		logger.Error("Failed to query IPSec exit %d: %v", exitID, err)
-		return
-	}
-
-	if !networkNamespace.Valid || networkNamespace.String == "" {
-		logger.Error("IPSec exit %d (%s) has no namespace", exitID, exitName)
-		return
-	}
-
-	// Skip dispatch when nothing changed since the last setup.
-	cacheKeyIPSec := fmt.Sprintf("ipsec:%d", connectionID)
-	if globalOverlayAppliedState.matchesAndApply(cacheKeyIPSec, appliedRoutingDecision{
-		AgentID:      agentID,
-		ExitProtocol: "ipsec",
-		ExitID:       exitID,
-		VIPv4:        clientVirtualIP,
-		VIPv6:        clientVirtualIPv6,
-	}) {
-		logger.Debug("IPSec auto-routing skip (unchanged): connection %d -> IPSec exit %d (%s)", connectionID, exitID, exitName)
-		return
-	}
-
-	logger.Info("IPSec auto-routing: connection %d (vip=%s) -> IPSec exit %d (%s) via %s",
-		connectionID, clientVirtualIP, exitID, exitName, networkNamespace.String)
-
-	// For IPSec-to-IPSec, let the agent look up the veth gateway IP itself
-	ipsecCmdArgs := map[string]interface{}{
-		"connection_id":     connectionID,
-		"client_virtual_ip": clientVirtualIP,
-		"exit_namespace":    exitName, // Exit name (agent prepends ns-ipsec- prefix)
-		"exit_id":           exitID,
-		"client_interface":  connectionName,
-		"pushed_dns":        g.loadIPSecConnectionPushDNS(ctx, connectionID),
-	}
-	if clientVirtualIPv6 != "" {
-		ipsecCmdArgs["client_virtual_ip_ipv6"] = clientVirtualIPv6
-	}
-	cmd := map[string]interface{}{
-		"command": "setup_ipsec_overlay_client_routing",
-		"args":    ipsecCmdArgs,
-	}
-
-	g.sendOverlayRoutingCommand(agentID, cmd)
-	g.sendIPSecBypassNetworksToAgent(ctx, connectionID, clientVirtualIP, clientVirtualIPv6, agentID)
-	g.logIPSecAutoRoutingEvent(ctx, agentID, connectionID, exitID, "ipsec", "manual")
 }
 
 // setupIPSecRoutingViaOpenVPNExit sets up cross-protocol routing: IPSec client -> OpenVPN exit

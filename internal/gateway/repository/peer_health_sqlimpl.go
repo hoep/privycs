@@ -71,17 +71,6 @@ func (r *PeerHealthSQL) GetOpenVPNExitHealthByName(ctx context.Context, exitName
 	return status, err
 }
 
-// GetIPSecExitHealthByName migrated from
-// cmd/gateway/websocket_peer_health_handler.go's
-// queryCurrentHealthStatus ipsec branch. SQL preserved verbatim.
-func (r *PeerHealthSQL) GetIPSecExitHealthByName(ctx context.Context, exitName string) (string, error) {
-	var status string
-	err := r.db.QueryRowContext(ctx,
-		`SELECT COALESCE(health_status, 'unknown') FROM ipsec_overlay_exits WHERE exit_name = $1`,
-		exitName).Scan(&status)
-	return status, err
-}
-
 // UpdateWGPeerHealthByName migrated from
 // cmd/gateway/websocket_peer_health_handler.go's
 // updateWireGuardPeerHealth primary. The health-check timestamp is recorded in
@@ -135,20 +124,6 @@ func (r *PeerHealthSQL) UpdateWGPeerHealthByID(ctx context.Context, peerID int, 
 func (r *PeerHealthSQL) UpdateOpenVPNExitHealth(ctx context.Context, exitName, healthStatus string) error {
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE openvpn_overlay_exits
-		SET health_status = $1,
-		    last_health_check = NOW(),
-		    updated_at = NOW()
-		WHERE exit_name = $2
-	`, healthStatus, exitName)
-	return err
-}
-
-// UpdateIPSecExitHealth migrated from
-// cmd/gateway/websocket_peer_health_handler.go's updateIPSecExitHealth.
-// SQL preserved verbatim.
-func (r *PeerHealthSQL) UpdateIPSecExitHealth(ctx context.Context, exitName, healthStatus string) error {
-	_, err := r.db.ExecContext(ctx, `
-		UPDATE ipsec_overlay_exits
 		SET health_status = $1,
 		    last_health_check = NOW(),
 		    updated_at = NOW()

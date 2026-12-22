@@ -156,15 +156,16 @@ func chartCountingLegs() []countingLeg {
 			protocol: "ipsec",
 			clients: regexp.MustCompile(`(?s)COUNT\(\*\) FROM ipsec_connections ic.+` +
 				`WHERE ic\.is_connected = true AND ii\.agent_id = \$1`),
-			exits: regexp.MustCompile(`(?s)COUNT\(\*\) FROM ipsec_overlay_exits ioe.+` +
-				`WHERE ioe\.network_namespace IS NOT NULL AND ioe\.network_namespace != ''.+` +
-				`AND iop\.agent_id = \$1`),
+			// IPSec has no overlay exits (IPSec as an exit tunnel was removed),
+			// so its count is the clients leg only.
+			exits: nil,
 		},
 	}
 }
 
-// GUARANTEE: the breakdown counts clients + overlay exits for ALL THREE
-// protocols, with the exit leg keyed on namespace presence in every one of them.
+// GUARANTEE: the breakdown counts clients + overlay exits for every protocol
+// that has overlay exits (WireGuard, OpenVPN), with the exit leg keyed on
+// namespace presence in each of them. IPSec counts clients only.
 // Delete the WireGuard exit leg (the old asymmetry) and this test fails; count
 // WireGuard exits via the flapping is_connected flag instead of the namespace and
 // it fails too.
@@ -196,8 +197,8 @@ func TestGetClientBreakdownRow_AllThreeProtocolsCountClientsPlusExits(t *testing
 		if !leg.clients.MatchString(captured) {
 			t.Errorf("GetClientBreakdownRow: the %s CLIENTS leg is missing or no longer agent-scoped", leg.protocol)
 		}
-		if !leg.exits.MatchString(captured) {
-			t.Errorf("GetClientBreakdownRow: the %s EXITS leg is missing. All three protocols must count clients + overlay exits, "+
+		if leg.exits != nil && !leg.exits.MatchString(captured) {
+			t.Errorf("GetClientBreakdownRow: the %s EXITS leg is missing. Every protocol with overlay exits must count clients + overlay exits, "+
 				"and an exit must count on namespace presence -- otherwise the three bars in one chart mean three different things.", leg.protocol)
 		}
 	}
@@ -219,8 +220,9 @@ func TestGetWGCurrentClientCountRow_MatchesTheBreakdownDefinition(t *testing.T) 
 	}
 }
 
-// GUARANTEE: the OpenVPN and IPSec snapshot counts keep both legs too, so the
-// snapshot the history endpoint appends is comparable across protocols.
+// GUARANTEE: the OpenVPN snapshot count keeps both legs too (IPSec has only the
+// clients leg), so the snapshot the history endpoint appends is comparable
+// across protocols.
 func TestCurrentClientCountRows_OpenVPNAndIPSecKeepBothLegs(t *testing.T) {
 	legs := chartCountingLegs()
 	for _, tc := range []struct {
@@ -234,7 +236,7 @@ func TestCurrentClientCountRows_OpenVPNAndIPSecKeepBothLegs(t *testing.T) {
 		if !tc.leg.clients.MatchString(source) {
 			t.Errorf("%s: missing the CLIENTS leg", tc.fn)
 		}
-		if !tc.leg.exits.MatchString(source) {
+		if tc.leg.exits != nil && !tc.leg.exits.MatchString(source) {
 			t.Errorf("%s: missing the overlay EXITS leg", tc.fn)
 		}
 	}

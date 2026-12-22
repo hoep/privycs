@@ -47,16 +47,3 @@ func TestD2DireHealChec_GetOpenVPNExits_DBError(t *testing.T) {
 		t.Fatalf("expected nil exits, got %v", exits)
 	}
 }
-
-func TestD2DireHealChec_GetIPSecExits_DBError(t *testing.T) {
-	dhc := D2DireHealChec_newChecker(t)
-	ctx := context.Background()
-
-	exits, err := dhc.getIPSecExits(ctx)
-	if err == nil {
-		t.Fatal("expected error when the IPSec exits query fails against the unmocked DB")
-	}
-	if exits != nil {
-		t.Fatalf("expected nil exits, got %v", exits)
-	}
-}

@@ -31,7 +31,7 @@ type PeerHealthEntry struct {
 	PeerID        int     `json:"peer_id"`
 	InterfaceID   int     `json:"interface_id"`
 	Namespace     string  `json:"namespace"`
-	ExitType      string  `json:"exit_type"` // wireguard, openvpn, ipsec
+	ExitType      string  `json:"exit_type"` // wireguard, openvpn
 	HealthStatus  string  `json:"health_status"`
 	IsConnected   bool    `json:"is_connected"`
 	LatencyMs     float64 `json:"latency_ms"`

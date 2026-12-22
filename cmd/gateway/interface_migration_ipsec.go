@@ -420,9 +420,8 @@ func (ms *MigrationService) copyIPSecConnectionBypassNetworks(ctx context.Contex
 //  2. The cross-agent check read wireguard_interfaces with an ipsec_interfaces id
 //     (WireGuardSQL.GetInterfaceAgentID), so both lookups returned "" and
 //     isCrossAgent was always false — meaning that, had the insert worked, it
-//     would have copied the source's routing_provider_peer_id / openvpn_exit_id /
-//     ipsec_overlay_exit_id verbatim onto another agent, installing dangling exit
-//     bindings. The agent ids now come from ipsec_interfaces.
+//     would have copied the source's routing_provider_peer_id / openvpn_exit_id
+//     verbatim onto another agent, installing dangling exit bindings. The agent ids now come from ipsec_interfaces.
 //
 // The exit BINDINGS stay NULL cross-agent: an exit id names a row hosted by the
 // source's agent, and the routing engine re-selects the clone's own exit on
@@ -481,7 +480,7 @@ func (ms *MigrationService) remapIPSecConnectionRoutingRules(ctx context.Context
 		INSERT INTO peer_routing_rules
 			(server_interface_id, ipsec_connection_id, routing_provider_peer_id, routing_policy,
 			 round_robin_region, round_robin_interval_seconds, client_protocol, exit_protocol,
-			 openvpn_exit_id, ipsec_overlay_exit_id, protocol_preference, priority,
+			 openvpn_exit_id, protocol_preference, priority,
 			 enabled, created_at, updated_at)
 		SELECT $1, new_conn.id,
 			CASE WHEN $4 THEN NULL ELSE prr.routing_provider_peer_id END,
@@ -489,7 +488,6 @@ func (ms *MigrationService) remapIPSecConnectionRoutingRules(ctx context.Context
 			prr.round_robin_region, prr.round_robin_interval_seconds,
 			COALESCE(prr.client_protocol, 'ipsec'), COALESCE(prr.exit_protocol, 'wireguard'),
 			CASE WHEN $4 THEN NULL ELSE prr.openvpn_exit_id END,
-			CASE WHEN $4 THEN NULL ELSE prr.ipsec_overlay_exit_id END,
 			COALESCE(prr.protocol_preference, 'any'), COALESCE(prr.priority, 0),
 			prr.enabled, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM peer_routing_rules prr

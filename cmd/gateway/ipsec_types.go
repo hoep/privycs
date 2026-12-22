@@ -254,68 +254,6 @@ type IPSecCertificate struct {
 }
 
 // ============================================================================
-// OVERLAY PROVIDER
-// ============================================================================
-
-// IPSecOverlayProvider represents an IPSec VPN provider (e.g., Mullvad, NordVPN)
-type IPSecOverlayProvider struct {
-	ID                   int       `json:"id" db:"id"`
-	AgentID              string    `json:"agent_id" db:"agent_id"`
-	Name                 string    `json:"name" db:"name"`
-	ProviderType         string    `json:"provider_type" db:"provider_type"`
-	Description          *string   `json:"description,omitempty" db:"description"`
-	AuthMethod           string    `json:"auth_method" db:"auth_method"`
-	UsernameEncrypted    *string   `json:"username_encrypted,omitempty" db:"username_encrypted"`
-	PasswordEncrypted    *string   `json:"password_encrypted,omitempty" db:"password_encrypted"`
-	PSKEncrypted         *string   `json:"psk_encrypted,omitempty" db:"psk_encrypted"`
-	CertificateEncrypted *string   `json:"certificate_encrypted,omitempty" db:"certificate_encrypted"`
-	PrivateKeyEncrypted  *string   `json:"private_key_encrypted,omitempty" db:"private_key_encrypted"`
-	CACertificate        *string   `json:"ca_certificate,omitempty" db:"ca_certificate"`
-	IKEProposals         []string  `json:"ike_proposals,omitempty" db:"ike_proposals"`
-	ESPProposals         []string  `json:"esp_proposals,omitempty" db:"esp_proposals"`
-	Enabled              bool      `json:"enabled" db:"enabled"`
-	CreatedAt            time.Time `json:"created_at" db:"created_at"`
-	UpdatedAt            time.Time `json:"updated_at" db:"updated_at"`
-
-	// Computed fields
-	ExitCount       int `json:"exit_count" db:"exit_count"`
-	ActiveExitCount int `json:"active_exit_count" db:"active_exit_count"`
-}
-
-// ============================================================================
-// OVERLAY EXIT
-// ============================================================================
-
-// IPSecOverlayExit represents an IPSec overlay exit point
-type IPSecOverlayExit struct {
-	ID               int        `json:"id" db:"id"`
-	ProviderID       int        `json:"provider_id" db:"provider_id"`
-	ExitName         string     `json:"exit_name" db:"exit_name"`
-	ServerHostname   string     `json:"server_hostname" db:"server_hostname"`
-	ServerPort       int        `json:"server_port" db:"server_port"`
-	CountryCode      *string    `json:"country_code,omitempty" db:"country_code"`
-	City             *string    `json:"city,omitempty" db:"city"`
-	RemoteID         *string    `json:"remote_id,omitempty" db:"remote_id"`
-	LocalTS          []string   `json:"local_ts,omitempty" db:"local_ts"`
-	RemoteTS         []string   `json:"remote_ts,omitempty" db:"remote_ts"`
-	Weight           int        `json:"weight" db:"weight"`
-	IsActive         bool       `json:"is_active" db:"is_active"`
-	HealthStatus     string     `json:"health_status" db:"health_status"`
-	LatencyMs        *int       `json:"latency_ms,omitempty" db:"latency_ms"`
-	LastHealthCheck  *time.Time `json:"last_health_check,omitempty" db:"last_health_check"`
-	LastConnectedAt  *time.Time `json:"last_connected_at,omitempty" db:"last_connected_at"`
-	NetworkNamespace *string    `json:"network_namespace,omitempty" db:"network_namespace"`
-	VethHostIP       *string    `json:"veth_host_ip,omitempty" db:"veth_host_ip"`
-	VethNsIP         *string    `json:"veth_ns_ip,omitempty" db:"veth_ns_ip"`
-	CreatedAt        time.Time  `json:"created_at" db:"created_at"`
-	UpdatedAt        time.Time  `json:"updated_at" db:"updated_at"`
-
-	// Computed fields
-	ProviderName string `json:"provider_name,omitempty" db:"provider_name"`
-	AgentID      string `json:"agent_id,omitempty" db:"agent_id"`
-}
-
-// ============================================================================
 // API REQUEST DTOs
 // ============================================================================
 
@@ -456,38 +394,6 @@ type UpdateIPSecConnectionRequest struct {
 	ServerNetworks *[]string `json:"server_networks,omitempty"`
 }
 
-// CreateIPSecOverlayProviderRequest is the API request for creating an overlay provider
-type CreateIPSecOverlayProviderRequest struct {
-	AgentID       string   `json:"agent_id" validate:"required"`
-	Name          string   `json:"name" validate:"required,min=1,max=100"`
-	ProviderType  string   `json:"provider_type" validate:"required,oneof=mullvad nordvpn custom"`
-	Description   *string  `json:"description,omitempty"`
-	AuthMethod    string   `json:"auth_method" validate:"required,oneof=psk certificate eap"`
-	Username      *string  `json:"username,omitempty"`
-	Password      *string  `json:"password,omitempty"`
-	PSK           *string  `json:"psk,omitempty"`
-	Certificate   *string  `json:"certificate,omitempty"`
-	PrivateKey    *string  `json:"private_key,omitempty"`
-	CACertificate *string  `json:"ca_certificate,omitempty"`
-	IKEProposals  []string `json:"ike_proposals,omitempty"`
-	ESPProposals  []string `json:"esp_proposals,omitempty"`
-	Enabled       bool     `json:"enabled"`
-}
-
-// CreateIPSecOverlayExitRequest is the API request for creating an overlay exit
-type CreateIPSecOverlayExitRequest struct {
-	ProviderID     int      `json:"provider_id" validate:"required"`
-	ExitName       string   `json:"exit_name" validate:"required,min=1,max=100"`
-	ServerHostname string   `json:"server_hostname" validate:"required"`
-	ServerPort     int      `json:"server_port" validate:"omitempty,min=1,max=65535"`
-	CountryCode    *string  `json:"country_code,omitempty"`
-	City           *string  `json:"city,omitempty"`
-	RemoteID       *string  `json:"remote_id,omitempty"`
-	LocalTS        []string `json:"local_ts,omitempty"`
-	RemoteTS       []string `json:"remote_ts,omitempty"`
-	Weight         int      `json:"weight"`
-}
-
 // ============================================================================
 // API RESPONSE DTOs
 // ============================================================================
@@ -584,46 +490,6 @@ type IPSecConnectionResponse struct {
 	UpdatedAt       time.Time   `json:"updated_at"`
 }
 
-// IPSecOverlayProviderResponse is the API response for an overlay provider
-type IPSecOverlayProviderResponse struct {
-	ID              int       `json:"id"`
-	AgentID         string    `json:"agent_id"`
-	Name            string    `json:"name"`
-	ProviderType    string    `json:"provider_type"`
-	Description     *string   `json:"description,omitempty"`
-	AuthMethod      string    `json:"auth_method"`
-	HasCredentials  bool      `json:"has_credentials"`
-	HasCertificate  bool      `json:"has_certificate"`
-	IKEProposals    []string  `json:"ike_proposals,omitempty"`
-	ESPProposals    []string  `json:"esp_proposals,omitempty"`
-	Enabled         bool      `json:"enabled"`
-	ExitCount       int       `json:"exit_count"`
-	ActiveExitCount int       `json:"active_exit_count"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
-}
-
-// IPSecOverlayExitResponse is the API response for an overlay exit
-type IPSecOverlayExitResponse struct {
-	ID               int        `json:"id"`
-	ProviderID       int        `json:"provider_id"`
-	ProviderName     string     `json:"provider_name,omitempty"`
-	ExitName         string     `json:"exit_name"`
-	ServerHostname   string     `json:"server_hostname"`
-	ServerPort       int        `json:"server_port"`
-	CountryCode      *string    `json:"country_code,omitempty"`
-	City             *string    `json:"city,omitempty"`
-	Weight           int        `json:"weight"`
-	IsActive         bool       `json:"is_active"`
-	HealthStatus     string     `json:"health_status"`
-	LatencyMs        *int       `json:"latency_ms,omitempty"`
-	LastHealthCheck  *time.Time `json:"last_health_check,omitempty"`
-	LastConnectedAt  *time.Time `json:"last_connected_at,omitempty"`
-	NetworkNamespace *string    `json:"network_namespace,omitempty"`
-	CreatedAt        time.Time  `json:"created_at"`
-	UpdatedAt        time.Time  `json:"updated_at"`
-}
-
 // IPSecStatusResponse is the API response for IPSec daemon status
 type IPSecStatusResponse struct {
 	DaemonRunning   bool   `json:"daemon_running"`
@@ -658,17 +524,6 @@ type IPSecConnectionFilter struct {
 	Search      *string `json:"search,omitempty"`
 	Limit       int     `json:"limit"`
 	Offset      int     `json:"offset"`
-}
-
-// IPSecOverlayExitFilter contains filter parameters for listing overlay exits
-type IPSecOverlayExitFilter struct {
-	ProviderID   *int    `json:"provider_id,omitempty"`
-	CountryCode  *string `json:"country_code,omitempty"`
-	IsActive     *bool   `json:"is_active,omitempty"`
-	HealthStatus *string `json:"health_status,omitempty"`
-	Search       *string `json:"search,omitempty"`
-	Limit        int     `json:"limit"`
-	Offset       int     `json:"offset"`
 }
 
 // ============================================================================

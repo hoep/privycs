@@ -38,7 +38,6 @@ func TestRefreshExitGeoCountries(t *testing.T) {
 	mock.ExpectQuery(`FROM openvpn_overlay_exits`).WillReturnRows(sqlmock.NewRows([]string{"id", "address", "geo"}).
 		AddRow(4, "91.132.139.2", ""))
 	mock.ExpectExec(`UPDATE openvpn_overlay_exits SET geo_country_code`).WithArgs("RO", 4).WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectQuery(`FROM ipsec_overlay_exits`).WillReturnRows(sqlmock.NewRows([]string{"id", "address", "geo"}))
 
 	lookup := func(ip string) (string, error) {
 		switch ip {

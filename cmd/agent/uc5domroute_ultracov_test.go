@@ -240,12 +240,11 @@ func TestUc5DomRouteResolveExitGateway(t *testing.T) {
 		t.Fatalf("unsupported protocol should error")
 	}
 
-	// ipsec protocol -> falls through to computed gateway; veth link checks run
-	gw, dev, err = w.resolveDomainRoutingExitGateway(DomainRoutingSyncGroupAgent{
+	// ipsec is no exit protocol (IPSec exits were removed) -> error
+	if _, _, err := w.resolveDomainRoutingExitGateway(DomainRoutingSyncGroupAgent{
 		ExitProtocol: "ipsec", ExitID: 3, GroupName: "streaming",
-	})
-	if err != nil || gw == "" || dev == "" {
-		t.Fatalf("ipsec proto: gw=%q dev=%q err=%v", gw, dev, err)
+	}); err == nil {
+		t.Fatalf("ipsec exit protocol should error")
 	}
 }
 

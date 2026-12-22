@@ -101,34 +101,6 @@ func TestPeerHealthSQL_GetOpenVPNExitHealthByName_DBError(t *testing.T) {
 
 // ===== GetIPSecExitHealthByName =====
 
-func TestPeerHealthSQL_GetIPSecExitHealthByName_Happy(t *testing.T) {
-	t.Parallel()
-	db, mock := testutil.NewSQLMock(t)
-	mock.ExpectQuery(`FROM ipsec_overlay_exits WHERE exit_name = \$1`).
-		WithArgs("ike-1").
-		WillReturnRows(sqlmock.NewRows([]string{"health_status"}).AddRow("unreachable"))
-
-	got, err := NewPeerHealthSQL(db).GetIPSecExitHealthByName(context.Background(), "ike-1")
-	if err != nil {
-		t.Fatalf("GetIPSecExitHealthByName: %v", err)
-	}
-	if got != "unreachable" {
-		t.Errorf("status = %q, want unreachable", got)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
-	}
-}
-
-func TestPeerHealthSQL_GetIPSecExitHealthByName_DBError(t *testing.T) {
-	t.Parallel()
-	db, mock := testutil.NewSQLMock(t)
-	mock.ExpectQuery(`FROM ipsec_overlay_exits`).WillReturnError(errors.New("boom"))
-	if _, err := NewPeerHealthSQL(db).GetIPSecExitHealthByName(context.Background(), "x"); err == nil {
-		t.Fatal("expected error")
-	}
-}
-
 // ===== UpdateWGPeerHealthByName =====
 
 func TestPeerHealthSQL_UpdateWGPeerHealthByName_Happy(t *testing.T) {
@@ -212,30 +184,6 @@ func TestPeerHealthSQL_UpdateOpenVPNExitHealth_DBError(t *testing.T) {
 }
 
 // ===== UpdateIPSecExitHealth =====
-
-func TestPeerHealthSQL_UpdateIPSecExitHealth_Happy(t *testing.T) {
-	t.Parallel()
-	db, mock := testutil.NewSQLMock(t)
-	mock.ExpectExec(`UPDATE ipsec_overlay_exits\s+SET health_status = \$1`).
-		WithArgs("healthy", "ike-1").
-		WillReturnResult(sqlmock.NewResult(0, 1))
-
-	if err := NewPeerHealthSQL(db).UpdateIPSecExitHealth(context.Background(), "ike-1", "healthy"); err != nil {
-		t.Fatalf("UpdateIPSecExitHealth: %v", err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
-	}
-}
-
-func TestPeerHealthSQL_UpdateIPSecExitHealth_DBError(t *testing.T) {
-	t.Parallel()
-	db, mock := testutil.NewSQLMock(t)
-	mock.ExpectExec(`UPDATE ipsec_overlay_exits`).WillReturnError(errors.New("boom"))
-	if err := NewPeerHealthSQL(db).UpdateIPSecExitHealth(context.Background(), "x", "y"); err == nil {
-		t.Fatal("expected error")
-	}
-}
 
 // ===== GetWGProviderPeerKey =====
 

@@ -50,22 +50,6 @@ func (r *HealthCheckSQL) ListOpenVPNExitsRows(ctx context.Context) (*sql.Rows, e
 	`)
 }
 
-// ListIPSecExitsRows -- getIPSecExits. SQL preserved verbatim.
-func (r *HealthCheckSQL) ListIPSecExitsRows(ctx context.Context) (*sql.Rows, error) {
-	return r.db.QueryContext(ctx, `
-		SELECT
-			id,
-			COALESCE(exit_name, '') as peer_name,
-			COALESCE(network_namespace, '') as namespace,
-			COALESCE(health_status, 'unknown') as health_status,
-			is_active
-		FROM ipsec_overlay_exits
-		WHERE network_namespace IS NOT NULL
-		  AND network_namespace != ''
-		ORDER BY exit_name
-	`)
-}
-
 // UpdateWireGuardExitHealth -- updateExitHealth wireguard branch.
 func (r *HealthCheckSQL) UpdateWireGuardExitHealth(ctx context.Context, status string, isConnected bool, id int) error {
 	_, err := r.db.ExecContext(ctx, `
@@ -76,18 +60,6 @@ func (r *HealthCheckSQL) UpdateWireGuardExitHealth(ctx context.Context, status s
 		    updated_at = NOW()
 		WHERE id = $3
 	`, status, isConnected, id)
-	return err
-}
-
-// UpdateIPSecExitHealth -- updateExitHealth ipsec branch.
-func (r *HealthCheckSQL) UpdateIPSecExitHealth(ctx context.Context, status string, id int) error {
-	_, err := r.db.ExecContext(ctx, `
-		UPDATE ipsec_overlay_exits
-		SET health_status = $1,
-		    last_health_check = NOW(),
-		    updated_at = NOW()
-		WHERE id = $2
-	`, status, id)
 	return err
 }
 
@@ -123,17 +95,6 @@ func (r *HealthCheckSQL) GetOpenVPNHealthStatsRow(ctx context.Context) *sql.Row 
 			COUNT(*) FILTER (WHERE health_status = 'healthy') as healthy,
 			COUNT(*) FILTER (WHERE health_status = 'offline' OR health_status = 'unhealthy') as offline
 		FROM openvpn_overlay_exits
-		WHERE network_namespace IS NOT NULL
-	`)
-}
-
-// GetIPSecHealthStatsRow -- GetHealthStats ipsecQuery.
-func (r *HealthCheckSQL) GetIPSecHealthStatsRow(ctx context.Context) *sql.Row {
-	return r.db.QueryRowContext(ctx, `
-		SELECT
-			COUNT(*) FILTER (WHERE health_status = 'healthy') as healthy,
-			COUNT(*) FILTER (WHERE health_status = 'offline' OR health_status = 'unhealthy') as offline
-		FROM ipsec_overlay_exits
 		WHERE network_namespace IS NOT NULL
 	`)
 }

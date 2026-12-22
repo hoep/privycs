@@ -304,27 +304,6 @@ func (r *WireGuardSQL) GetInterfaceAgentID(ctx context.Context, ifaceID int) (st
 	return agentID, err
 }
 
-// ListOverlayProvidersRows -- HandleListOverlayProviders. SQL preserved
-// verbatim (preshared_key_encrypted opaque; countryCode bound to $1 and $2).
-func (r *WireGuardSQL) ListOverlayProvidersRows(ctx context.Context, countryCode string, healthyOnly bool) (*sql.Rows, error) {
-	return r.db.QueryContext(ctx, `
-		SELECT
-			p.id, COALESCE(p.peer_name, ''), COALESCE(p.provider_country_code, ''),
-			p.provider_city, p.endpoint, p.public_key,
-			p.preshared_key_encrypted, p.allowed_ips, i.dns, COALESCE(i.mtu, 1420),
-			COALESCE(p.persistent_keepalive, 25),
-			COALESCE(p.health_status, 'unknown'), p.latency_ms, p.last_health_check,
-			p.created_at, p.updated_at
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.interface_role = 'overlay_providers'
-		  AND p.pending_deletion = false
-		  AND ($1 = '' OR p.provider_country_code = $2)
-		  AND ($3 = false OR p.health_status = 'healthy')
-		ORDER BY p.created_at DESC
-	`, countryCode, countryCode, healthyOnly)
-}
-
 // GetInterfaceRole migrated from
 // cmd/gateway/interface_migration_service.go. Returns the
 // COALESCE(interface_role, ”) value -- callers default the empty
@@ -3187,14 +3166,14 @@ func (r *WireGuardSQL) SetInterfaceAutostartState(ctx context.Context, ifaceID i
 // enabled rule the clone's rule is LEFT ALONE (a routing-state reconciler must
 // never delete by "absent from desired" — that broke production in v0.9.0.12).
 //
-// The exit bindings (routing_provider_peer_id, openvpn_exit_id,
-// ipsec_overlay_exit_id) are interface-scoped IDs: the source's raw values name
+// The exit bindings (routing_provider_peer_id, openvpn_exit_id) are
+// interface-scoped IDs: the source's raw values name
 // rows on the SOURCE agent and mean nothing on the clone's. They are therefore
 // never copied — they are RE-MAPPED onto the clone's agent by NATURAL KEY
 // (remapExitBindingsToCloneAgent) and only then written.
 //
 // An exit binding is SEEDED, never OVERWRITTEN. It is written only into a clone
-// rule that currently has NO binding at all (all three columns NULL) — on INSERT
+// rule that currently has NO binding at all (both columns NULL) — on INSERT
 // (a brand-new rule), and on UPDATE (a rule that exists but is still unbound) —
 // and only when the source's routing_policy is 'manual'. Once the clone carries
 // a binding, this reconciler never touches it again.
@@ -3314,14 +3293,9 @@ func (r *WireGuardSQL) SetInterfaceAutostartState(ctx context.Context, ifaceID i
 // exit_protocol NULL, which is precisely how the engine represents "no exit
 // selected" and what the reads COALESCE over.
 //
-// The seed condition requires the clone's three binding columns to be all-NULL, so
+// The seed condition requires the clone's two binding columns to be all-NULL, so
 // there is never a sibling binding to clear: at most one of them is written, and
 // "which binding is set" stays an unambiguous question that exit_protocol restates.
-//
-// (exit_protocol's CHECK constraint admits only 'wireguard' and 'openvpn' -- there
-// is no 'ipsec' value to pair with ipsec_overlay_exit_id, so a seeded IPSec-exit
-// binding writes the binding and leaves exit_protocol NULL, which the derivation
-// yields on its own.)
 //
 // peer_country_code is NOT copied at all. peer_routing_rules_selector_check
 // enforces EXACTLY ONE selector per rule:
@@ -3359,14 +3333,12 @@ func (r *WireGuardSQL) SetInterfaceAutostartState(ctx context.Context, ifaceID i
 const cloneRuleExitSeedable = `
 			EXCLUDED.routing_policy = 'manual'
 			AND (EXCLUDED.routing_provider_peer_id IS NOT NULL
-			  OR EXCLUDED.openvpn_exit_id IS NOT NULL
-			  OR EXCLUDED.ipsec_overlay_exit_id IS NOT NULL)
+			  OR EXCLUDED.openvpn_exit_id IS NOT NULL)
 			AND peer_routing_rules.routing_provider_peer_id IS NULL
-			AND peer_routing_rules.openvpn_exit_id IS NULL
-			AND peer_routing_rules.ipsec_overlay_exit_id IS NULL`
+			AND peer_routing_rules.openvpn_exit_id IS NULL`
 
 func (r *WireGuardSQL) SyncPeerRoutingRuleToClone(ctx context.Context, srcPeerID, clonePeerID, cloneInterfaceID int) (bool, error) {
-	providerPeerID, openvpnExitID, ipsecExitID, err := r.remapExitBindingsToCloneAgent(ctx, srcPeerID, cloneInterfaceID)
+	providerPeerID, openvpnExitID, err := r.remapExitBindingsToCloneAgent(ctx, srcPeerID, cloneInterfaceID)
 	if err != nil {
 		return false, err
 	}
@@ -3390,7 +3362,7 @@ func (r *WireGuardSQL) SyncPeerRoutingRuleToClone(ctx context.Context, srcPeerID
 			(server_interface_id, peer_id, routing_policy, round_robin_region,
 			 round_robin_interval_seconds, client_protocol, exit_protocol,
 			 protocol_preference, priority,
-			 routing_provider_peer_id, openvpn_exit_id, ipsec_overlay_exit_id,
+			 routing_provider_peer_id, openvpn_exit_id,
 			 enabled, created_at, updated_at)
 		SELECT COALESCE(t.server_interface_id, $1), $2, s.routing_policy, s.round_robin_region,
 			s.round_robin_interval_seconds, s.client_protocol,
@@ -3400,7 +3372,7 @@ func (r *WireGuardSQL) SyncPeerRoutingRuleToClone(ctx context.Context, srcPeerID
 				ELSE NULL
 			END,
 			s.protocol_preference, s.priority,
-			$4, $5, $6,
+			$4, $5,
 			true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM src s LEFT JOIN target t ON true
 		WHERE NOT EXISTS (
@@ -3422,9 +3394,6 @@ func (r *WireGuardSQL) SyncPeerRoutingRuleToClone(ctx context.Context, srcPeerID
 			openvpn_exit_id = CASE WHEN (`+cloneRuleExitSeedable+`)
 				THEN EXCLUDED.openvpn_exit_id
 				ELSE peer_routing_rules.openvpn_exit_id END,
-			ipsec_overlay_exit_id = CASE WHEN (`+cloneRuleExitSeedable+`)
-				THEN EXCLUDED.ipsec_overlay_exit_id
-				ELSE peer_routing_rules.ipsec_overlay_exit_id END,
 			exit_protocol = CASE WHEN (`+cloneRuleExitSeedable+`)
 				THEN EXCLUDED.exit_protocol
 				ELSE peer_routing_rules.exit_protocol END,
@@ -3438,7 +3407,7 @@ func (r *WireGuardSQL) SyncPeerRoutingRuleToClone(ctx context.Context, srcPeerID
 			peer_routing_rules.priority                     IS DISTINCT FROM EXCLUDED.priority                     OR
 			(`+cloneRuleExitSeedable+`)`,
 		cloneInterfaceID, clonePeerID, srcPeerID,
-		providerPeerID, openvpnExitID, ipsecExitID)
+		providerPeerID, openvpnExitID)
 	if err != nil {
 		return false, err
 	}
@@ -3456,7 +3425,7 @@ func (r *WireGuardSQL) SyncPeerRoutingRuleToClone(ctx context.Context, srcPeerID
 //     overlay_providers interface. Its natural key is public_key — a provider
 //     exit's public key identifies the PROVIDER's server, so the same key is
 //     present on every agent that has that exit (verified against live data).
-//   - openvpn_exit_id / ipsec_overlay_exit_id name rows whose agent is reached
+//   - openvpn_exit_id names rows whose agent is reached
 //     through their interface_id. Their natural key is (exit_name, provider_id),
 //     which is unique per agent.
 //
@@ -3464,14 +3433,14 @@ func (r *WireGuardSQL) SyncPeerRoutingRuleToClone(ctx context.Context, srcPeerID
 // provisioned. It returns NULL and warns, because the alternative — writing the
 // source's ID — points the clone at another agent's exit, and openvpn_exit_id
 // has no foreign key to catch it.
-func (r *WireGuardSQL) remapExitBindingsToCloneAgent(ctx context.Context, srcPeerID, cloneInterfaceID int) (providerPeerID, openvpnExitID, ipsecExitID sql.NullInt64, err error) {
-	var srcHasProvider, srcHasOpenVPNExit, srcHasIPSecExit bool
+func (r *WireGuardSQL) remapExitBindingsToCloneAgent(ctx context.Context, srcPeerID, cloneInterfaceID int) (providerPeerID, openvpnExitID sql.NullInt64, err error) {
+	var srcHasProvider, srcHasOpenVPNExit bool
 
 	err = r.db.QueryRowContext(ctx, `
 		WITH clone_agent AS (
 			SELECT agent_id FROM wireguard_interfaces WHERE id = $2
 		), src AS (
-			SELECT routing_provider_peer_id, openvpn_exit_id, ipsec_overlay_exit_id
+			SELECT routing_provider_peer_id, openvpn_exit_id
 			FROM peer_routing_rules
 			WHERE peer_id = $1 AND enabled = true
 			ORDER BY id
@@ -3497,29 +3466,18 @@ func (r *WireGuardSQL) remapExitBindingsToCloneAgent(ctx context.Context, srcPee
 			  WHERE se.id = s.openvpn_exit_id
 			    AND coi.agent_id = (SELECT agent_id FROM clone_agent)
 			  ORDER BY ce.id
-			  LIMIT 1),
-			s.ipsec_overlay_exit_id IS NOT NULL,
-			(SELECT ce.id
-			   FROM ipsec_overlay_exits se
-			   JOIN ipsec_overlay_exits ce
-			     ON ce.exit_name = se.exit_name AND ce.provider_id = se.provider_id
-			   JOIN ipsec_interfaces cii ON cii.id = ce.interface_id
-			  WHERE se.id = s.ipsec_overlay_exit_id
-			    AND cii.agent_id = (SELECT agent_id FROM clone_agent)
-			  ORDER BY ce.id
 			  LIMIT 1)
 		FROM src s`, srcPeerID, cloneInterfaceID).Scan(
 		&srcHasProvider, &providerPeerID,
-		&srcHasOpenVPNExit, &openvpnExitID,
-		&srcHasIPSecExit, &ipsecExitID)
+		&srcHasOpenVPNExit, &openvpnExitID)
 
 	// No enabled source rule at all: nothing to bind. The upsert below is a
 	// no-op in that case too (its src CTE is empty).
 	if err == sql.ErrNoRows {
-		return sql.NullInt64{}, sql.NullInt64{}, sql.NullInt64{}, nil
+		return sql.NullInt64{}, sql.NullInt64{}, nil
 	}
 	if err != nil {
-		return sql.NullInt64{}, sql.NullInt64{}, sql.NullInt64{}, err
+		return sql.NullInt64{}, sql.NullInt64{}, err
 	}
 
 	key := fmt.Sprintf("%d|%d|", srcPeerID, cloneInterfaceID)
@@ -3527,10 +3485,8 @@ func (r *WireGuardSQL) remapExitBindingsToCloneAgent(ctx context.Context, srcPee
 		"twin sync: source peer %d is bound to an overlay provider peer that has no counterpart (same public_key) on the clone interface %d's agent - leaving routing_provider_peer_id NULL", srcPeerID, cloneInterfaceID)
 	logTwinSyncMiss(key+"openvpn", srcHasOpenVPNExit && !openvpnExitID.Valid,
 		"twin sync: source peer %d is bound to an OpenVPN overlay exit that has no counterpart (same exit_name/provider_id) on the clone interface %d's agent - leaving openvpn_exit_id NULL", srcPeerID, cloneInterfaceID)
-	logTwinSyncMiss(key+"ipsec", srcHasIPSecExit && !ipsecExitID.Valid,
-		"twin sync: source peer %d is bound to an IPSec overlay exit that has no counterpart (same exit_name/provider_id) on the clone interface %d's agent - leaving ipsec_overlay_exit_id NULL", srcPeerID, cloneInterfaceID)
 
-	return providerPeerID, openvpnExitID, ipsecExitID, nil
+	return providerPeerID, openvpnExitID, nil
 }
 
 // SyncInterfacePoolAssignmentsToClone mirrors the source interface's exit-pool
@@ -3619,30 +3575,18 @@ func (r *WireGuardSQL) SetPeerGeoCountry(ctx context.Context, peerID int, countr
 	return err
 }
 
-// OverlayExitServerAddressesRows lists OpenVPN and IPsec exits with their
-// server address and stored geo country, for the exit geo refresher. kind is
-// "openvpn" or "ipsec".
-func (r *WireGuardSQL) OverlayExitServerAddressesRows(ctx context.Context, kind string) (*sql.Rows, error) {
-	table := "openvpn_overlay_exits"
-	if kind == "ipsec" {
-		table = "ipsec_overlay_exits"
-	}
-	// #nosec G202 -- table is one of two constants above, values are bound
+// OverlayExitServerAddressesRows lists OpenVPN exits with their server
+// address and stored geo country, for the exit geo refresher.
+func (r *WireGuardSQL) OverlayExitServerAddressesRows(ctx context.Context) (*sql.Rows, error) {
 	return r.db.QueryContext(ctx, `
 		SELECT id, COALESCE(NULLIF(TRIM(server_ip::text), ''), server_hostname, ''), COALESCE(TRIM(geo_country_code), '')
-		FROM `+table+`
+		FROM openvpn_overlay_exits
 		WHERE COALESCE(NULLIF(TRIM(server_ip::text), ''), server_hostname, '') <> ''`)
 }
 
-// SetOverlayExitGeoCountry stores the geolocated country of an OpenVPN or
-// IPsec exit.
-func (r *WireGuardSQL) SetOverlayExitGeoCountry(ctx context.Context, kind string, exitID int, countryCode string) error {
-	table := "openvpn_overlay_exits"
-	if kind == "ipsec" {
-		table = "ipsec_overlay_exits"
-	}
-	// #nosec G202 -- table is one of two constants above, values are bound
-	_, err := r.db.ExecContext(ctx, `UPDATE `+table+` SET geo_country_code = $1, geo_updated_at = NOW() WHERE id = $2`, countryCode, exitID)
+// SetOverlayExitGeoCountry stores the geolocated country of an OpenVPN exit.
+func (r *WireGuardSQL) SetOverlayExitGeoCountry(ctx context.Context, exitID int, countryCode string) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE openvpn_overlay_exits SET geo_country_code = $1, geo_updated_at = NOW() WHERE id = $2`, countryCode, exitID)
 	return err
 }
 

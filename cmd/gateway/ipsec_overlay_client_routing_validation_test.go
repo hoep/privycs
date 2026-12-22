@@ -11,7 +11,6 @@ import (
 	"bytes"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"github.com/gorilla/mux"
@@ -20,48 +19,6 @@ import (
 // ---------------------------------------------------------------------------
 // HandleAssignIPSecConnectionRouting
 // ---------------------------------------------------------------------------
-
-func TestHandleAssignIPSecConnectionRouting_BadConnID_400(t *testing.T) {
-	t.Parallel()
-	g := &Gateway{}
-	req := httptest.NewRequest(http.MethodPost, "/x",
-		bytes.NewBufferString(`{}`))
-	req = mux.SetURLVars(req, map[string]string{"id": "abc"})
-	w := httptest.NewRecorder()
-	g.HandleAssignIPSecConnectionRouting(w, req)
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("want 400, got %d", w.Code)
-	}
-}
-
-func TestHandleAssignIPSecConnectionRouting_BadJSON_400(t *testing.T) {
-	t.Parallel()
-	g := &Gateway{}
-	req := httptest.NewRequest(http.MethodPost, "/x",
-		bytes.NewBufferString("not-json"))
-	req = mux.SetURLVars(req, map[string]string{"id": "1"})
-	w := httptest.NewRecorder()
-	g.HandleAssignIPSecConnectionRouting(w, req)
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("want 400, got %d", w.Code)
-	}
-}
-
-func TestHandleAssignIPSecConnectionRouting_MissingExitID_400(t *testing.T) {
-	t.Parallel()
-	g := &Gateway{}
-	req := httptest.NewRequest(http.MethodPost, "/x",
-		bytes.NewBufferString(`{}`))
-	req = mux.SetURLVars(req, map[string]string{"id": "1"})
-	w := httptest.NewRecorder()
-	g.HandleAssignIPSecConnectionRouting(w, req)
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("want 400, got %d", w.Code)
-	}
-	if !strings.Contains(w.Body.String(), "exit_id") {
-		t.Errorf("wording: %s", w.Body.String())
-	}
-}
 
 // ---------------------------------------------------------------------------
 // HandleRemoveIPSecConnectionRouting

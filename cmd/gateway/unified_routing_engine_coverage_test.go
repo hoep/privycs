@@ -60,7 +60,6 @@ func ureCovPool() []*UnifiedPoolExit {
 	return []*UnifiedPoolExit{
 		{ExitID: "10", ExitName: "wg-de", ExitVPNType: ExitProtocolWireGuard, CountryCode: "DE", LatencyMs: 12, Priority: 1},
 		{ExitID: "20", ExitName: "ovpn-us", ExitVPNType: ExitProtocolOpenVPN, CountryCode: "US", LatencyMs: 40, Priority: 2},
-		{ExitID: "30", ExitName: "ipsec-fr", ExitVPNType: ExitProtocolIPSec, CountryCode: "FR", LatencyMs: 25, Priority: 3},
 	}
 }
 
@@ -99,7 +98,6 @@ func TestUreCovSelectFromPool_ProtocolPreferenceFilters(t *testing.T) {
 	}{
 		{PreferWireGuard, ExitProtocolWireGuard, 10},
 		{PreferOpenVPN, ExitProtocolOpenVPN, 20},
-		{PreferIPSec, ExitProtocolIPSec, 30},
 	}
 	for _, c := range cases {
 		sel, err := eng.selectExitFromUnifiedPool(context.Background(), 1, UnifiedPolicyManual, c.pref, ureCovPool())
@@ -135,8 +133,8 @@ func TestUreCovSelectFromPool_RoundRobinSelectsInRange(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	// index is time-derived modulo len; must be one of the three pool exits.
-	if sel.ExitID != 10 && sel.ExitID != 20 && sel.ExitID != 30 {
+	// index is time-derived modulo len; must be one of the two pool exits.
+	if sel.ExitID != 10 && sel.ExitID != 20 {
 		t.Errorf("round robin selected an exit outside the pool: id=%d", sel.ExitID)
 	}
 }
@@ -371,30 +369,6 @@ func TestUreCovFindWGExitByCountry_NoRows(t *testing.T) {
 // GetExitsByProtocol -- dispatch to IPSec path (sqlmock)
 // ----------------------------------------------------------------------------
 
-func TestUreCovGetExitsByProtocol_IPSec(t *testing.T) {
-	eng, mock, done := ureCovEngine(t)
-	defer done()
-
-	mock.ExpectQuery("FROM ipsec_overlay_exits e").
-		WithArgs("agent-ip").
-		WillReturnRows(sqlmock.NewRows([]string{
-			"id", "exit_name", "provider_id", "country_code", "city",
-			"latency_ms", "network_namespace", "veth_host_ip", "veth_ns_ip",
-			"is_active", "health_status",
-		}).AddRow(7, "ipsec-fr", 3, "FR", "Paris", 18, "ns-ip", "10.0.0.1", "10.0.0.2", true, "healthy"))
-
-	exits, err := eng.GetExitsByProtocol(context.Background(), "agent-ip", ExitProtocolIPSec)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(exits) != 1 || exits[0].Protocol != ExitProtocolIPSec {
-		t.Fatalf("expected 1 IPSec exit, got %+v", exits)
-	}
-	if !exits[0].IsConnected {
-		t.Error("healthy IPSec exit must be marked connected")
-	}
-}
-
 // ----------------------------------------------------------------------------
 // GetExitSummary -- aggregates counts across protocols (sqlmock)
 // ----------------------------------------------------------------------------
@@ -419,14 +393,6 @@ func TestUreCovGetExitSummary_CountsByProtocol(t *testing.T) {
 			"id", "exit_name", "country", "city", "latency_ms", "health_status",
 			"provider_id", "namespace", "veth_host", "veth_ns", "veth_subnet", "tunnel_ip",
 		}).AddRow(3, "ovpn-us", "US", "NYC", 40, "healthy", 5, "ns-o", "10.1.0.1", "10.1.0.2", "10.1.0.0/30", "10.2.0.1"))
-	// IPSec exits: 0
-	mock.ExpectQuery("FROM ipsec_overlay_exits e").
-		WithArgs("agent-s").
-		WillReturnRows(sqlmock.NewRows([]string{
-			"id", "exit_name", "provider_id", "country_code", "city",
-			"latency_ms", "network_namespace", "veth_host_ip", "veth_ns_ip",
-			"is_active", "health_status",
-		}))
 
 	summary, err := eng.GetExitSummary(context.Background(), "agent-s")
 	if err != nil {

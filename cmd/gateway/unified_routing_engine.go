@@ -33,7 +33,6 @@ type ExitProtocol string
 const (
 	ExitProtocolWireGuard ExitProtocol = "wireguard"
 	ExitProtocolOpenVPN   ExitProtocol = "openvpn"
-	ExitProtocolIPSec     ExitProtocol = "ipsec"
 )
 
 // UnifiedExitSelection represents a selected VPN exit (protocol-agnostic)
@@ -73,8 +72,7 @@ type UnifiedExitSelection struct {
 	// Live connection state, used by UI dropdowns to render a
 	// connected/disconnected dot next to each exit. Writes from the
 	// respective protocol-specific query: wireguard_peers.is_connected
-	// for WireGuard, openvpn_overlay_exits.is_active /
-	// ipsec_overlay_exits equivalents where available. This is
+	// for WireGuard, openvpn_overlay_exits.is_active for OpenVPN. This is
 	// separate from IsActive (an admin toggle / DB flag) and from
 	// HealthStatus (periodic health probe). True means the peer
 	// currently has an active handshake / tunnel.
@@ -102,7 +100,6 @@ type ProtocolPreference string
 const (
 	PreferWireGuard ProtocolPreference = "wireguard"
 	PreferOpenVPN   ProtocolPreference = "openvpn"
-	PreferIPSec     ProtocolPreference = "ipsec"
 	PreferAny       ProtocolPreference = "any" // Use whatever has lowest latency
 )
 
@@ -278,14 +275,6 @@ func (e *UnifiedRoutingEngine) selectLowestLatencyExit(
 		ovpnExits, err := e.getHealthyOpenVPNExits(ctx, agentID)
 		if err == nil {
 			candidates = append(candidates, ovpnExits...)
-		}
-	}
-
-	// Get IPSec exits if allowed
-	if protocolPref == PreferAny || protocolPref == PreferIPSec {
-		ipsecExits, err := e.getHealthyIPSecExits(ctx, agentID)
-		if err == nil {
-			candidates = append(candidates, ipsecExits...)
 		}
 	}
 

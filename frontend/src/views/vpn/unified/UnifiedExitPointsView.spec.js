@@ -141,11 +141,10 @@ describe('UnifiedExitPointsView', () => {
     const { wrapper } = await mountView([
       makeExit({ id: '1', protocol: 'wireguard', country_code: 'us', health_status: 'healthy' }),
       makeExit({ id: '2', protocol: 'openvpn', country_code: 'de', health_status: 'unhealthy' }),
-      makeExit({ id: '3', protocol: 'ipsec', country_code: 'us', health_status: 'healthy' }),
+      makeExit({ id: '3', protocol: 'openvpn', country_code: 'us', health_status: 'healthy' }),
     ])
     expect(wrapper.vm.wireguardCount).toBe(1)
-    expect(wrapper.vm.openvpnCount).toBe(1)
-    expect(wrapper.vm.ipsecCount).toBe(1)
+    expect(wrapper.vm.openvpnCount).toBe(2)
     expect(wrapper.vm.healthyCount).toBe(2)
     expect(wrapper.vm.countriesCount).toBe(2)
     expect(wrapper.vm.healthPercent).toBeCloseTo(66.6, 0)
@@ -153,10 +152,10 @@ describe('UnifiedExitPointsView', () => {
 
   it('protocol KPI cards drive filters.protocol and refetch server-side', async () => {
     const { wrapper } = await mountView([makeExit({ id: '1' })])
-    // Total / WireGuard / OpenVPN / IPSec. The health ring (a percentage) and
+    // Total / WireGuard / OpenVPN. The health ring (a percentage) and
     // Countries (a cardinality) are inert.
     const cards = wrapper.findAll('.if-kpi.is-clickable')
-    expect(cards).toHaveLength(4)
+    expect(cards).toHaveLength(3)
 
     listExitPoints.mockClear()
     await cards[2].trigger('click')
@@ -185,9 +184,9 @@ describe('UnifiedExitPointsView', () => {
     expect(wrapper.vm.filters.protocol).toBe('wireguard')
 
     // Switching replaces the filter rather than clearing it.
-    await cards[3].trigger('click')
+    await cards[2].trigger('click')
     await flushPromises()
-    expect(wrapper.vm.filters.protocol).toBe('ipsec')
+    expect(wrapper.vm.filters.protocol).toBe('openvpn')
     expect(cards[1].classes()).not.toContain('is-active')
 
     wrapper.vm.currentPage = 2

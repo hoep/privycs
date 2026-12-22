@@ -1114,7 +1114,6 @@ type openvpnCloneRoutingRule struct {
 	priority           int64
 	providerPeerID     sql.NullInt64
 	openvpnExitID      sql.NullInt64
-	ipsecOverlayExitID sql.NullInt64
 }
 
 // loadSourceRoutingRule reads the source client's ENABLED routing rule. The
@@ -1131,15 +1130,14 @@ func (r *OpenVPNSQL) loadSourceRoutingRule(ctx context.Context, srcClientID int)
 		       COALESCE(protocol_preference, 'any'),
 		       COALESCE(priority, 0),
 		       routing_provider_peer_id,
-		       openvpn_exit_id,
-		       ipsec_overlay_exit_id
+		       openvpn_exit_id
 		FROM peer_routing_rules
 		 WHERE openvpn_client_id = $1 AND enabled = true
 		 ORDER BY id ASC
 		 LIMIT 1`, srcClientID).Scan(
 		&s.routingPolicy, &s.roundRobinRegion, &s.roundRobinInterval,
 		&s.clientProtocol, &s.exitProtocol, &s.protocolPreference, &s.priority,
-		&s.providerPeerID, &s.openvpnExitID, &s.ipsecOverlayExitID,
+		&s.providerPeerID, &s.openvpnExitID,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return s, false, nil
@@ -1243,7 +1241,7 @@ func (r *OpenVPNSQL) remapExitToCloneAgent(ctx context.Context, query, kind stri
 	return mapped, nil
 }
 
-// The three exit-remap lookups. Each takes ($1 = source exit ID, $2 = clone agent)
+// The two exit-remap lookups. Each takes ($1 = source exit ID, $2 = clone agent)
 // and returns the same exit as owned by the clone's agent. A same-agent clone
 // self-matches, so the remap is an identity there and the sync stays a no-op.
 const (
@@ -1269,18 +1267,6 @@ const (
 		  JOIN openvpn_interfaces o2 ON o2.id = e2.interface_id
 		 WHERE e1.id = $1
 		   AND o2.agent_id = $2
-		 ORDER BY e2.id ASC
-		 LIMIT 1`
-
-	// ipsec_overlay_exits.interface_id -> ipsec_interfaces(id) -> agent_id.
-	remapIPSecExitToAgentSQL = `
-		SELECT e2.id
-		  FROM ipsec_overlay_exits e1
-		  JOIN ipsec_overlay_exits e2
-		    ON e2.exit_name = e1.exit_name AND e2.provider_id = e1.provider_id
-		  JOIN ipsec_interfaces i2 ON i2.id = e2.interface_id
-		 WHERE e1.id = $1
-		   AND i2.agent_id = $2
 		 ORDER BY e2.id ASC
 		 LIMIT 1`
 )
@@ -1358,11 +1344,6 @@ func (r *OpenVPNSQL) SyncRoutingRuleToClone(ctx context.Context, srcClientID, cl
 	if err != nil {
 		return false, err
 	}
-	ipsecExitID, err := r.remapExitToCloneAgent(ctx, remapIPSecExitToAgentSQL,
-		"ipsec overlay exit", src.ipsecOverlayExitID, cloneAgentID, cloneClientID)
-	if err != nil {
-		return false, err
-	}
 
 	// Only 'manual' pins an exit by user intent; every other policy hands the
 	// binding to the clone's own exit optimizer. And a manual pin whose exit does
@@ -1371,16 +1352,14 @@ func (r *OpenVPNSQL) SyncRoutingRuleToClone(ctx context.Context, srcClientID, cl
 	// desired" (v0.9.0.12). So the exit columns are only dictated by the source
 	// when the policy is manual AND at least one binding actually resolved.
 	pinned := src.routingPolicy.Valid && src.routingPolicy.String == "manual" &&
-		(providerPeerID.Valid || openvpnExitID.Valid || ipsecExitID.Valid)
+		(providerPeerID.Valid || openvpnExitID.Valid)
 
 	// exit_protocol is DERIVED from the binding that is actually written on the
 	// CLONE, never copied from the source -- see the doc comment. The precedence is
 	// the routing engine's own (GetPeerRoutingAssignmentRow reads
 	// routing_provider_peer_id first, then openvpn_exit_id), so the stored value can
-	// never contradict the binding the engine routes by. An IPSec-exit binding has
-	// no exit_protocol value to pair with (the CHECK admits only 'wireguard' and
-	// 'openvpn'), and an unresolvable binding leaves it NULL -- which is exactly how
-	// the engine spells "no exit selected".
+	// never contradict the binding the engine routes by. An unresolvable binding
+	// leaves it NULL -- which is exactly how the engine spells "no exit selected".
 	exitProtocol := sql.NullString{}
 	switch {
 	case providerPeerID.Valid:
@@ -1399,11 +1378,11 @@ func (r *OpenVPNSQL) SyncRoutingRuleToClone(ctx context.Context, srcClientID, cl
 	res, err := r.db.ExecContext(ctx, `
 		INSERT INTO peer_routing_rules (
 			server_interface_id, openvpn_client_id, routing_provider_peer_id, openvpn_exit_id,
-			ipsec_overlay_exit_id, routing_policy, round_robin_region, round_robin_interval_seconds,
+			routing_policy, round_robin_region, round_robin_interval_seconds,
 			client_protocol, exit_protocol, protocol_preference, priority,
 			enabled, created_at, updated_at
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, true, now(), now())
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, true, now(), now())
 		ON CONFLICT (openvpn_client_id) WHERE openvpn_client_id IS NOT NULL AND enabled = true
 		DO UPDATE SET
 			server_interface_id          = EXCLUDED.server_interface_id,
@@ -1413,14 +1392,12 @@ func (r *OpenVPNSQL) SyncRoutingRuleToClone(ctx context.Context, srcClientID, cl
 			client_protocol              = EXCLUDED.client_protocol,
 			protocol_preference          = EXCLUDED.protocol_preference,
 			priority                     = EXCLUDED.priority,
-			exit_protocol                = CASE WHEN $13 THEN EXCLUDED.exit_protocol
+			exit_protocol                = CASE WHEN $12 THEN EXCLUDED.exit_protocol
 			                                    ELSE peer_routing_rules.exit_protocol END,
-			routing_provider_peer_id     = CASE WHEN $13 THEN EXCLUDED.routing_provider_peer_id
+			routing_provider_peer_id     = CASE WHEN $12 THEN EXCLUDED.routing_provider_peer_id
 			                                    ELSE peer_routing_rules.routing_provider_peer_id END,
-			openvpn_exit_id              = CASE WHEN $13 THEN EXCLUDED.openvpn_exit_id
+			openvpn_exit_id              = CASE WHEN $12 THEN EXCLUDED.openvpn_exit_id
 			                                    ELSE peer_routing_rules.openvpn_exit_id END,
-			ipsec_overlay_exit_id        = CASE WHEN $13 THEN EXCLUDED.ipsec_overlay_exit_id
-			                                    ELSE peer_routing_rules.ipsec_overlay_exit_id END,
 			updated_at                   = now()
 		WHERE (
 			peer_routing_rules.server_interface_id          IS DISTINCT FROM EXCLUDED.server_interface_id          OR
@@ -1430,15 +1407,14 @@ func (r *OpenVPNSQL) SyncRoutingRuleToClone(ctx context.Context, srcClientID, cl
 			peer_routing_rules.client_protocol              IS DISTINCT FROM EXCLUDED.client_protocol              OR
 			peer_routing_rules.protocol_preference          IS DISTINCT FROM EXCLUDED.protocol_preference          OR
 			peer_routing_rules.priority                     IS DISTINCT FROM EXCLUDED.priority                     OR
-			($13 AND (
+			($12 AND (
 				peer_routing_rules.exit_protocol            IS DISTINCT FROM EXCLUDED.exit_protocol            OR
 				peer_routing_rules.routing_provider_peer_id IS DISTINCT FROM EXCLUDED.routing_provider_peer_id OR
-				peer_routing_rules.openvpn_exit_id          IS DISTINCT FROM EXCLUDED.openvpn_exit_id          OR
-				peer_routing_rules.ipsec_overlay_exit_id    IS DISTINCT FROM EXCLUDED.ipsec_overlay_exit_id
+				peer_routing_rules.openvpn_exit_id          IS DISTINCT FROM EXCLUDED.openvpn_exit_id
 			))
 		)`,
 		providerInterfaceID, cloneClientID, providerPeerID, openvpnExitID,
-		ipsecExitID, src.routingPolicy, src.roundRobinRegion, src.roundRobinInterval,
+		src.routingPolicy, src.roundRobinRegion, src.roundRobinInterval,
 		src.clientProtocol, exitProtocol, src.protocolPreference, src.priority,
 		pinned)
 	if err != nil {

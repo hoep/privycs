@@ -72,7 +72,6 @@ func TestGw1IpsecOvlApiNullInt64Value(t *testing.T) {
 
 func gw1IpsecOvlApiRouter(gw *Gateway) *mux.Router {
 	r := mux.NewRouter()
-	r.HandleFunc("/api/v1/ipsec/connections/{id}/routing", gw.HandleAssignIPSecConnectionRouting).Methods(http.MethodPost)
 	r.HandleFunc("/api/v1/ipsec/connections/{id}/routing", gw.HandleRemoveIPSecConnectionRouting).Methods(http.MethodDelete)
 	r.HandleFunc("/api/v1/ipsec/connections/{id}/routing", gw.HandleGetIPSecConnectionRouting).Methods(http.MethodGet)
 	r.HandleFunc("/api/v1/ipsec/connections/{id}/bypass-networks", gw.HandleListIPSecBypassNetworks).Methods(http.MethodGet)
@@ -83,65 +82,6 @@ func gw1IpsecOvlApiRouter(gw *Gateway) *mux.Router {
 
 func gw1IpsecOvlApiGateway(t *testing.T) *Gateway {
 	return &Gateway{dbManager: newSQLMockDBManager(t)}
-}
-
-// =========================================================================
-// HandleAssignIPSecConnectionRouting
-// =========================================================================
-
-func TestGw1IpsecOvlApiAssign_InvalidIDReturns400(t *testing.T) {
-	t.Parallel()
-	// Direct call with empty mux vars -> Atoi("") fails.
-	gw := gw1IpsecOvlApiGateway(t)
-	req := httptest.NewRequest(http.MethodPost, "/", bytes.NewBufferString(`{}`))
-	w := httptest.NewRecorder()
-	gw.HandleAssignIPSecConnectionRouting(w, req)
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d (%s)", w.Code, w.Body.String())
-	}
-	if !strings.Contains(w.Body.String(), "Invalid connection ID") {
-		t.Errorf("unexpected body: %s", w.Body.String())
-	}
-}
-
-func TestGw1IpsecOvlApiAssign_BadJSONReturns400(t *testing.T) {
-	t.Parallel()
-	router := gw1IpsecOvlApiRouter(gw1IpsecOvlApiGateway(t))
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/ipsec/connections/5/routing", bytes.NewBufferString("{not-json"))
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d (%s)", w.Code, w.Body.String())
-	}
-	if !strings.Contains(w.Body.String(), "Invalid request body") {
-		t.Errorf("unexpected body: %s", w.Body.String())
-	}
-}
-
-func TestGw1IpsecOvlApiAssign_MissingExitIDReturns400(t *testing.T) {
-	t.Parallel()
-	router := gw1IpsecOvlApiRouter(gw1IpsecOvlApiGateway(t))
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/ipsec/connections/5/routing", bytes.NewBufferString(`{"exit_id":0}`))
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d (%s)", w.Code, w.Body.String())
-	}
-	if !strings.Contains(w.Body.String(), "exit_id is required") {
-		t.Errorf("unexpected body: %s", w.Body.String())
-	}
-}
-
-func TestGw1IpsecOvlApiAssign_DBErrorReturns500(t *testing.T) {
-	t.Parallel()
-	router := gw1IpsecOvlApiRouter(gw1IpsecOvlApiGateway(t))
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/ipsec/connections/5/routing", bytes.NewBufferString(`{"exit_id":3}`))
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-	// First connection lookup query errors (no sqlmock expectation) -> 500.
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("expected 500, got %d (%s)", w.Code, w.Body.String())
-	}
 }
 
 // =========================================================================

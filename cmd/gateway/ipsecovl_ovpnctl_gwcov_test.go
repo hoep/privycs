@@ -19,7 +19,6 @@ package main
 
 import (
 	"bytes"
-	"database/sql"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -61,105 +60,6 @@ func gwCovNewGateway(t *testing.T) (*Gateway, sqlmock.Sqlmock) {
 // ===========================================================================
 // IPSec overlay client routing API -- success round trips
 // ===========================================================================
-
-func TestGwCovIpsecAssignRouting_Success200(t *testing.T) {
-	g, mock := gwCovNewGateway(t)
-
-	mock.ExpectQuery(`SELECT ic.virtual_ip, ic.virtual_ip_ipv6, ii.interface_name`).
-		WithArgs(10).
-		WillReturnRows(sqlmock.NewRows([]string{
-			"virtual_ip", "virtual_ip_ipv6", "interface_name", "agent_id", "interface_role", "push_dns",
-		}).AddRow("10.50.0.2/32", "fd00::5/128", "ipsec0", "agent-1", "overlay_clients", "{}"))
-
-	mock.ExpectQuery(`FROM ipsec_overlay_exits`).
-		WithArgs(7).
-		WillReturnRows(sqlmock.NewRows([]string{"exit_name", "network_namespace", "is_active"}).
-			AddRow("exit1", "ns-ipsec-1", true))
-
-	mock.ExpectExec(`DELETE FROM peer_routing_rules`).
-		WithArgs(10).
-		WillReturnResult(sqlmock.NewResult(0, 0))
-
-	mock.ExpectQuery(`INSERT INTO peer_routing_rules`).
-		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(42))
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/ipsec/connections/10/routing",
-		bytes.NewBufferString(`{"exit_id":7}`))
-	req = mux.SetURLVars(req, map[string]string{"id": "10"})
-	w := httptest.NewRecorder()
-	g.HandleAssignIPSecConnectionRouting(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("want 200, got %d body=%s", w.Code, w.Body.String())
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("unmet expectations: %v", err)
-	}
-}
-
-func TestGwCovIpsecAssignRouting_NonOverlayRole400(t *testing.T) {
-	g, mock := gwCovNewGateway(t)
-
-	mock.ExpectQuery(`SELECT ic.virtual_ip, ic.virtual_ip_ipv6, ii.interface_name`).
-		WithArgs(11).
-		WillReturnRows(sqlmock.NewRows([]string{
-			"virtual_ip", "virtual_ip_ipv6", "interface_name", "agent_id", "interface_role", "push_dns",
-		}).AddRow("10.50.0.3/32", nil, "ipsec0", "agent-1", "server", "{}"))
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/ipsec/connections/11/routing",
-		bytes.NewBufferString(`{"exit_id":7}`))
-	req = mux.SetURLVars(req, map[string]string{"id": "11"})
-	w := httptest.NewRecorder()
-	g.HandleAssignIPSecConnectionRouting(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("want 400, got %d body=%s", w.Code, w.Body.String())
-	}
-}
-
-func TestGwCovIpsecAssignRouting_NoVirtualIP400(t *testing.T) {
-	g, mock := gwCovNewGateway(t)
-
-	mock.ExpectQuery(`SELECT ic.virtual_ip, ic.virtual_ip_ipv6, ii.interface_name`).
-		WithArgs(12).
-		WillReturnRows(sqlmock.NewRows([]string{
-			"virtual_ip", "virtual_ip_ipv6", "interface_name", "agent_id", "interface_role", "push_dns",
-		}).AddRow(nil, nil, "ipsec0", "agent-1", "overlay_clients", "{}"))
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/ipsec/connections/12/routing",
-		bytes.NewBufferString(`{"exit_id":7}`))
-	req = mux.SetURLVars(req, map[string]string{"id": "12"})
-	w := httptest.NewRecorder()
-	g.HandleAssignIPSecConnectionRouting(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("want 400, got %d body=%s", w.Code, w.Body.String())
-	}
-}
-
-func TestGwCovIpsecAssignRouting_ExitNotFound404(t *testing.T) {
-	g, mock := gwCovNewGateway(t)
-
-	mock.ExpectQuery(`SELECT ic.virtual_ip, ic.virtual_ip_ipv6, ii.interface_name`).
-		WithArgs(13).
-		WillReturnRows(sqlmock.NewRows([]string{
-			"virtual_ip", "virtual_ip_ipv6", "interface_name", "agent_id", "interface_role", "push_dns",
-		}).AddRow("10.50.0.4/32", nil, "ipsec0", "agent-1", "overlay_clients", "{}"))
-
-	mock.ExpectQuery(`FROM ipsec_overlay_exits`).
-		WithArgs(9).
-		WillReturnError(sql.ErrNoRows)
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/ipsec/connections/13/routing",
-		bytes.NewBufferString(`{"exit_id":9}`))
-	req = mux.SetURLVars(req, map[string]string{"id": "13"})
-	w := httptest.NewRecorder()
-	g.HandleAssignIPSecConnectionRouting(w, req)
-
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("want 404, got %d body=%s", w.Code, w.Body.String())
-	}
-}
 
 func TestGwCovIpsecRemoveRouting_Success200(t *testing.T) {
 	g, mock := gwCovNewGateway(t)

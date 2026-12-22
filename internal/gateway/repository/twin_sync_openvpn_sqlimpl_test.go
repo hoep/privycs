@@ -284,8 +284,8 @@ func srcRoutingRuleRows(policy string, providerPeerID any) *sqlmock.Rows {
 	return sqlmock.NewRows([]string{
 		"routing_policy", "round_robin_region", "round_robin_interval_seconds",
 		"client_protocol", "exit_protocol", "protocol_preference", "priority",
-		"routing_provider_peer_id", "openvpn_exit_id", "ipsec_overlay_exit_id",
-	}).AddRow(policy, nil, nil, "openvpn", "wireguard", "wireguard", 0, providerPeerID, nil, nil)
+		"routing_provider_peer_id", "openvpn_exit_id",
+	}).AddRow(policy, nil, nil, "openvpn", "wireguard", "wireguard", 0, providerPeerID, nil)
 }
 
 // expectCloneProviderInterface stubs resolveCloneProviderInterface: the clone's
@@ -321,7 +321,7 @@ func TestOpenVPNSQL_SyncRoutingRuleToClone_NoOp(t *testing.T) {
 		WillReturnRows(srcRoutingRuleRows("geo_nearest", nil))
 	expectCloneProviderInterface(mock, 2548, "agent-clone", 91)
 	mock.ExpectExec(`INSERT INTO peer_routing_rules`).
-		WithArgs(91, 22, sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
+		WithArgs(91, 22, sqlmock.AnyArg(), sqlmock.AnyArg(),
 			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
 			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
 		WillReturnResult(sqlmock.NewResult(0, 0))
@@ -370,7 +370,7 @@ func TestOpenVPNSQL_SyncRoutingRuleToClone_WritesProviderInterfaceNotOpenVPNInte
 	expectCloneProviderInterface(mock, 2548, "agent-clone", 91)
 	// Ordinal 0 is server_interface_id: 91 (wireguard_interfaces), NOT 2548.
 	mock.ExpectExec(`INSERT INTO peer_routing_rules`).
-		WithArgs(91, 22, sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
+		WithArgs(91, 22, sqlmock.AnyArg(), sqlmock.AnyArg(),
 			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
 			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
 		WillReturnResult(sqlmock.NewResult(0, 1))
@@ -405,7 +405,7 @@ func TestOpenVPNSQL_SyncRoutingRuleToClone_InsertsWhenCloneHasNone(t *testing.T)
 		WithArgs(int64(501), "agent-clone").
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(777))
 	mock.ExpectExec(`INSERT INTO peer_routing_rules`).
-		WithArgs(91, 22, int64(777), sqlmock.AnyArg(), sqlmock.AnyArg(),
+		WithArgs(91, 22, int64(777), sqlmock.AnyArg(),
 			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
 			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), true).
 		WillReturnResult(sqlmock.NewResult(0, 1))

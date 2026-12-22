@@ -98,8 +98,8 @@ func tsapAllExpectPeerSyncReads(mock sqlmock.Sqlmock, baseRP, targetRP string) {
 
 // tsapAllExpectRemapExitBindings mocks the pre-flight query that
 // SyncPeerRoutingRuleToClone runs before its upsert. It translates the SOURCE
-// rule's exit bindings (routing_provider_peer_id / openvpn_exit_id /
-// ipsec_overlay_exit_id) into the equivalent rows on the CLONE's agent by
+// rule's exit bindings (routing_provider_peer_id / openvpn_exit_id) into the
+// equivalent rows on the CLONE's agent by
 // natural key. Those ids are interface-scoped, so copying them verbatim would
 // point the clone at the SOURCE agent's exit -- and openvpn_exit_id has no
 // foreign key, so nothing in the DB would catch it.
@@ -112,8 +112,7 @@ func tsapAllExpectRemapExitBindings(mock sqlmock.Sqlmock, srcPeerID, cloneInterf
 		WillReturnRows(sqlmock.NewRows([]string{
 			"src_has_provider", "provider_peer_id",
 			"src_has_openvpn_exit", "openvpn_exit_id",
-			"src_has_ipsec_exit", "ipsec_exit_id",
-		}).AddRow(false, nil, false, nil, false, nil))
+		}).AddRow(false, nil, false, nil))
 }
 
 func TestTsapAllWireGuard_RoutingPolicyOnlyDriftIsSynced(t *testing.T) {
@@ -142,7 +141,7 @@ func TestTsapAllWireGuard_RoutingPolicyOnlyDriftIsSynced(t *testing.T) {
 
 	// peer_routing_rules reconcile: no rule row diverged (0 rows affected).
 	tsapAllExpectRemapExitBindings(mock, 1, 20)
-	mock.ExpectExec(`INSERT INTO peer_routing_rules`).WithArgs(20, 2, 1, nil, nil, nil).
+	mock.ExpectExec(`INSERT INTO peer_routing_rules`).WithArgs(20, 2, 1, nil, nil).
 		WillReturnResult(sqlmock.NewResult(0, 0))
 
 	resp := g.executePeerSync(context.Background(), PeerSyncRequest{BasePeerID: 1, TargetPeerID: 2})
@@ -185,7 +184,7 @@ func TestTsapAllWireGuard_ConvergedTwinWritesNothing(t *testing.T) {
 	// Both sides carry the same policy; only the (excluded) live endpoint differs.
 	tsapAllExpectPeerSyncReads(mock, "geo_nearest", "geo_nearest")
 	tsapAllExpectRemapExitBindings(mock, 1, 20)
-	mock.ExpectExec(`INSERT INTO peer_routing_rules`).WithArgs(20, 2, 1, nil, nil, nil).
+	mock.ExpectExec(`INSERT INTO peer_routing_rules`).WithArgs(20, 2, 1, nil, nil).
 		WillReturnResult(sqlmock.NewResult(0, 0))
 	// Deliberately NO ExpectBegin/ExpectExec/ExpectCommit: a converged twin must
 	// not open a transaction at all. sqlmock fails any unexpected call.
@@ -249,8 +248,8 @@ func tsapAllExpectOpenVPNClientSync(mock sqlmock.Sqlmock, bypassDiffers bool) {
 		WillReturnRows(sqlmock.NewRows([]string{
 			"routing_policy", "round_robin_region", "round_robin_interval_seconds",
 			"client_protocol", "exit_protocol", "protocol_preference", "priority",
-			"routing_provider_peer_id", "openvpn_exit_id", "ipsec_overlay_exit_id",
-		}).AddRow("geo_nearest", nil, nil, "openvpn", "wireguard", "wireguard", 0, nil, nil, nil))
+			"routing_provider_peer_id", "openvpn_exit_id",
+		}).AddRow("geo_nearest", nil, nil, "openvpn", "wireguard", "wireguard", 0, nil, nil))
 	// One round-trip: the clone interface's agent_id plus the COALESCE of its
 	// explicitly configured overlay_provider_interface_id (validated to be an
 	// overlay_providers interface on that same agent) and the by-agent fallback.
@@ -260,7 +259,7 @@ func tsapAllExpectOpenVPNClientSync(mock sqlmock.Sqlmock, bypassDiffers bool) {
 	mock.ExpectQuery(`SELECT o\.agent_id,\s+COALESCE\(`).WithArgs(20).
 		WillReturnRows(sqlmock.NewRows([]string{"agent_id", "id"}).AddRow("agent-clone", 91))
 	mock.ExpectExec(`INSERT INTO peer_routing_rules`).
-		WithArgs(91, 200, sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
+		WithArgs(91, 200, sqlmock.AnyArg(), sqlmock.AnyArg(),
 			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
 			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
 		WillReturnResult(sqlmock.NewResult(0, 0))

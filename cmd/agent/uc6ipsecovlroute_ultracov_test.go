@@ -48,58 +48,7 @@ func uc6IpsecOvlRouteSetExec(t *testing.T, fn func(string, ...string) *exec.Cmd)
 
 // --- getVethGatewayIPForIPSecExit: system-veth (step 2) path ------------------
 
-func TestUc6IpsecOvlRouteVethGatewayFromSystemVeth(t *testing.T) {
-	w := &WebSocketAgent{}
-
-	uc6IpsecOvlRouteSetExec(t, func(name string, args ...string) *exec.Cmd {
-		j := name + " " + strings.Join(args, " ")
-		switch {
-		case strings.Contains(j, "netns list"):
-			// Namespace does NOT exist -> manager step 1 fails, fall to step 2.
-			return uc6IpsecOvlRoutePrintf("ns-ipsec-OTHER (id: 9)\n")
-		case strings.Contains(j, "addr show"):
-			return uc6IpsecOvlRoutePrintf("2: vi0-6: <BROADCAST,UP> mtu 1500\n    inet 10.202.0.6/24 scope global vi0-6\n")
-		default:
-			return uc6IpsecOvlRoutePrintf("")
-		}
-	})
-
-	got, err := w.getVethGatewayIPForIPSecExit("DE-FRA-MV", 6)
-	if err != nil {
-		t.Fatalf("unexpected err: %v", err)
-	}
-	// host IP .6 -> namespace IP .7 (hostToNamespaceIP adds 1 to last octet).
-	if got != "10.202.0.7" {
-		t.Fatalf("veth gateway IP = %q, want 10.202.0.7", got)
-	}
-}
-
 // --- getVethGatewayIPForIPSecExit: calculated (step 3) fallback ---------------
-
-func TestUc6IpsecOvlRouteVethGatewayCalculatedFallback(t *testing.T) {
-	w := &WebSocketAgent{}
-
-	uc6IpsecOvlRouteSetExec(t, func(name string, args ...string) *exec.Cmd {
-		j := name + " " + strings.Join(args, " ")
-		switch {
-		case strings.Contains(j, "netns list"):
-			return uc6IpsecOvlRoutePrintf("") // namespace absent
-		case strings.Contains(j, "addr show"):
-			return uc6IpsecOvlRouteFalse() // no veth interface -> step 2 fails
-		default:
-			return uc6IpsecOvlRoutePrintf("")
-		}
-	})
-
-	// exitID 3: thirdOctet=0, fourthBase=(3%256)*4=12 -> 10.202.0.14
-	got, err := w.getVethGatewayIPForIPSecExit("DE-FRA-MV", 3)
-	if err != nil {
-		t.Fatalf("unexpected err: %v", err)
-	}
-	if got != "10.202.0.14" {
-		t.Fatalf("calculated veth gateway IP = %q, want 10.202.0.14", got)
-	}
-}
 
 // --- getIPSecOverlayClientRoutingStatusCommand: success path ------------------
 

@@ -148,7 +148,7 @@ func (r *AgentMetricsAgentSpecificSQL) GetClientBreakdownRow(ctx context.Context
 				  AND wi.interface_role IS DISTINCT FROM 'overlay_providers'
 			), 0) + COALESCE((
 				-- WireGuard overlay exits, counted on the SAME criterion as the
-				-- OpenVPN/IPSec exit legs below (namespace present => deployed),
+				-- OpenVPN exit leg below (namespace present => deployed),
 				-- not on the flapping wp.is_connected flag.
 				SELECT COUNT(*) FROM wireguard_peers wp
 				JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
@@ -170,11 +170,6 @@ func (r *AgentMetricsAgentSpecificSQL) GetClientBreakdownRow(ctx context.Context
 				SELECT COUNT(*) FROM ipsec_connections ic
 				JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
 				WHERE ic.is_connected = true AND ii.agent_id = $1
-			), 0) + COALESCE((
-				SELECT COUNT(*) FROM ipsec_overlay_exits ioe
-				JOIN ipsec_overlay_providers iop ON ioe.provider_id = iop.id
-				WHERE ioe.network_namespace IS NOT NULL AND ioe.network_namespace != ''
-				  AND iop.agent_id = $1
 			), 0) as ipsec_clients
 	`, agentID)
 }
@@ -286,20 +281,16 @@ func (r *AgentMetricsAgentSpecificSQL) GetOpenVPNCurrentClientCountRow(ctx conte
 }
 
 // GetIPSecCurrentClientCountRow -- handleAgentClientHistory IPSec snapshot.
-// Clients + overlay exits, per the SHARED COUNTING DEFINITION above.
+// IPSec has no overlay exits (IPSec as an exit tunnel was removed), so this
+// counts connected IPSec clients only.
 //
-// Audited for cross-agent contamination: joins are on interface_id / provider_id
-// and scoped by ii.agent_id / iop.agent_id. No name-based join. Clean.
+// Audited for cross-agent contamination: the join is on interface_id and
+// scoped by ii.agent_id. No name-based join. Clean.
 func (r *AgentMetricsAgentSpecificSQL) GetIPSecCurrentClientCountRow(ctx context.Context, agentID string) *sql.Row {
 	return r.db.QueryRowContext(ctx, `SELECT (
 		SELECT COUNT(*) FROM ipsec_connections ic
 		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
 		WHERE ic.is_connected = true AND ii.agent_id = $1
-	) + (
-		SELECT COUNT(*) FROM ipsec_overlay_exits ioe
-		JOIN ipsec_overlay_providers iop ON ioe.provider_id = iop.id
-		WHERE ioe.network_namespace IS NOT NULL AND ioe.network_namespace != ''
-		  AND iop.agent_id = $1
 	)`, agentID)
 }
 

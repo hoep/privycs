@@ -97,7 +97,6 @@ func TestGetInternalBindTargets(t *testing.T) {
 		"4: wgShield1    inet6 fd00:100:113::254/64 scope global",
 		"5: v0-33811@if4    inet 10.200.1.1/28 scope global v0-33811",
 		"5: v0-33811@if4    inet6 fe80::1/64 scope link",
-		"6: vi0-7@if3    inet 10.201.7.1/30 scope global vi0-7",
 		"7: v0-99@if2    inet 10.200.9.1/28 scope global v0-99",
 		"7: v0-99@if2    inet 203.0.113.9/32 scope global v0-99",
 	}, "\n")
@@ -106,7 +105,7 @@ func TestGetInternalBindTargets(t *testing.T) {
 	execCommand = func(string, ...string) *exec.Cmd { return exec.Command("printf", "%s", listing) }
 
 	got := strings.Fields(newTestCoreDNSManager().getInternalBindTargets())
-	want := []string{"127.0.0.1", "::1", "10.100.10.150", "fd00:100:113::254", "v0-33811", "vi0-7", "10.200.9.1"}
+	want := []string{"127.0.0.1", "::1", "10.100.10.150", "fd00:100:113::254", "v0-33811", "10.200.9.1"}
 	if strings.Join(got, " ") != strings.Join(want, " ") {
 		t.Fatalf("got  %v\nwant %v", got, want)
 	}

@@ -307,8 +307,7 @@ func expectRemapExitBindings(mock sqlmock.Sqlmock, srcPeerID, cloneInterfaceID i
 		WillReturnRows(sqlmock.NewRows([]string{
 			"src_has_provider", "provider_peer_id",
 			"src_has_openvpn_exit", "openvpn_exit_id",
-			"src_has_ipsec_exit", "ipsec_exit_id",
-		}).AddRow(false, nil, false, nil, false, nil))
+		}).AddRow(false, nil, false, nil))
 }
 
 // TestWireGuardSQL_SyncPeerRoutingRuleToClone_GuardsAgainstProviderBoundRule
@@ -340,9 +339,9 @@ func TestWireGuardSQL_SyncPeerRoutingRuleToClone_GuardsAgainstProviderBoundRule(
 	db, mock, seen := newCapturingSQLMock(t)
 
 	expectRemapExitBindings(mock, 77, 9)
-	// (cloneInterfaceID, clonePeerID, srcPeerID, provider, ovpnExit, ipsecExit)
+	// (cloneInterfaceID, clonePeerID, srcPeerID, provider, ovpnExit)
 	mock.ExpectExec(`INSERT INTO peer_routing_rules`).
-		WithArgs(9, 88, 77, nil, nil, nil).
+		WithArgs(9, 88, 77, nil, nil).
 		WillReturnResult(sqlmock.NewResult(0, 0))
 
 	if _, err := NewWireGuardSQL(db).SyncPeerRoutingRuleToClone(context.Background(), 77, 88, 9); err != nil {
@@ -385,9 +384,9 @@ func sqlPick(t *testing.T, seen *[]string, pattern string) string {
 // "absent from desired" broke production in v0.9.0.12), and the interface-scoped
 // exit bindings are never copied VERBATIM from the source.
 //
-// The three exit bindings (routing_provider_peer_id, openvpn_exit_id,
-// ipsec_overlay_exit_id) were previously asserted as never-written at all. They
-// are now written, but only as REMAPPED bind parameters ($4/$5/$6) resolved
+// The two exit bindings (routing_provider_peer_id, openvpn_exit_id) were
+// previously asserted as never-written at all. They
+// are now written, but only as REMAPPED bind parameters ($4/$5) resolved
 // against the clone's own agent by natural key. The invariant that actually
 // matters is unchanged and is what this test now pins: the source's raw id must
 // never reach the clone's row. openvpn_exit_id has no foreign key, so a
@@ -401,7 +400,7 @@ func sqlPick(t *testing.T, seen *[]string, pattern string) string {
 // source would fight the optimizer and redeploy the twin forever.
 //
 // The guard is a SEED test, not a difference test: on top of 'manual' it also
-// requires the clone rule to be currently UNBOUND (all three binding columns
+// requires the clone rule to be currently UNBOUND (both binding columns
 // NULL), and every CASE falls back to peer_routing_rules.<col>. That is the
 // conjunct that makes the reconciler storm-safe: the write that satisfies the
 // predicate also falsifies it, so it fires at most once per rule and is a no-op
@@ -412,9 +411,9 @@ func TestWireGuardSQL_SyncPeerRoutingRuleToClone_NoOp(t *testing.T) {
 	db, mock, seen := newCapturingSQLMock(t)
 
 	expectRemapExitBindings(mock, 77, 9)
-	// (cloneInterfaceID, clonePeerID, srcPeerID, provider, ovpnExit, ipsecExit)
+	// (cloneInterfaceID, clonePeerID, srcPeerID, provider, ovpnExit)
 	mock.ExpectExec(`INSERT INTO peer_routing_rules`).
-		WithArgs(9, 88, 77, nil, nil, nil).
+		WithArgs(9, 88, 77, nil, nil).
 		WillReturnResult(sqlmock.NewResult(0, 0))
 
 	changed, err := NewWireGuardSQL(db).SyncPeerRoutingRuleToClone(context.Background(), 77, 88, 9)
@@ -436,7 +435,7 @@ func TestWireGuardSQL_SyncPeerRoutingRuleToClone_NoOp(t *testing.T) {
 
 	upsert := sqlPick(t, seen, `INSERT INTO peer_routing_rules`)
 	for _, col := range []string{
-		"routing_provider_peer_id", "openvpn_exit_id", "ipsec_overlay_exit_id",
+		"routing_provider_peer_id", "openvpn_exit_id",
 	} {
 		// The binding must arrive as a remapped bind parameter, never as a
 		// verbatim SELECT of the source rule's interface-scoped id. The \b anchors

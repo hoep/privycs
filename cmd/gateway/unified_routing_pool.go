@@ -126,12 +126,6 @@ func (e *UnifiedRoutingEngine) selectExitFromUnifiedPool(
 				filtered = append(filtered, exit)
 			}
 		}
-	case PreferIPSec:
-		for _, exit := range poolExits {
-			if exit.ExitVPNType == ExitProtocolIPSec {
-				filtered = append(filtered, exit)
-			}
-		}
 	}
 
 	// Fall back to all exits if no match for protocol preference

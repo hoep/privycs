@@ -53,13 +53,13 @@ import (
 // is in this file.
 //
 // NOT DEAD CODE, AND STILL ROUTED. These methods are reachable today from
-// /api/v1/overlay/providers/import, /activate, /{id}/health-check, DELETE /{id} and
 // /api/v1/overlay/select-endpoint, plus the ProviderRotationWorker and OverlayHealthWorker
-// started in cmd/gateway/main.go. They now return a precise, actionable error instead of a
+// started in cmd/gateway/main.go. (The legacy /api/v1/overlay/providers import, activate,
+// health-check and delete routes that also reached them were removed; those paths are
+// now served by SimplifiedOverlayProviderAPI.) They now return a precise, actionable error instead of a
 // PostgreSQL parse failure. Note the working overlay feature is NOT this stack: the
 // peer-centric implementation in internal/gateway/repository + cmd/gateway/
-// round_robin_rotation_worker.go is what actually lists, health-checks and rotates exits,
-// and HandleListProviders already bypasses this repository entirely.
+// round_robin_rotation_worker.go is what actually lists, health-checks and rotates exits.
 //
 // The link/policy methods at the bottom of this file (LinkToInterface, UnlinkFromInterface,
 // UpdateLinkPriority, GetLinkedInterfaces, CountByInterface, SetActive,
@@ -211,9 +211,8 @@ func (r *PostgresOverlayProviderRepository) Delete(
 // Cannot run: overlay_providers was dropped. Called by ListOverlayProvidersUseCase and by
 // OverlayRoutingAPIHandler.HandleListRoutingInterfaces. Note the provider LIST that the UI
 // actually shows comes from a different, working path:
-// OverlayProviderAPIHandler.HandleListProviders calls
-// repository.NewWireGuardSQL(...).ListOverlayProvidersRows(), which reads wireguard_peers
-// and returns HTTP 200 today.
+// SimplifiedOverlayProviderAPI.HandleListProviderPeers (GET /api/v1/overlay/providers),
+// which reads the overlay_provider_peers view.
 func (r *PostgresOverlayProviderRepository) ListAll(
 	_ context.Context,
 ) ([]*entities.OverlayProvider, error) {

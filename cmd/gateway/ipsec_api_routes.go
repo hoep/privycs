@@ -76,7 +76,6 @@ func (g *Gateway) registerIPSecRoutes(router *mux.Router, authMiddleware *AuthMi
 	// ========================================================================
 	// Client Routing Routes (Overlay Client -> Exit)
 	// ========================================================================
-	router.Handle("/api/v1/ipsec/connections/{id}/routing", wrap(g.HandleAssignIPSecConnectionRouting)).Methods("POST", "OPTIONS")
 	router.Handle("/api/v1/ipsec/connections/{id}/routing", wrap(g.HandleRemoveIPSecConnectionRouting)).Methods("DELETE", "OPTIONS")
 	router.Handle("/api/v1/ipsec/connections/{id}/routing", wrap(g.HandleGetIPSecConnectionRouting)).Methods("GET", "OPTIONS")
 	router.Handle("/api/v1/ipsec/connections/{id}/bypass-networks", wrap(g.HandleListIPSecBypassNetworks)).Methods("GET", "OPTIONS")

@@ -358,9 +358,8 @@ func TestOverlayProviderRepo_CountByInterface(t *testing.T) {
 // TestOverlayProviderRepo_ListAll pins that ListAll reports unsupported.
 //
 // Note the provider list the UI actually renders does NOT come through here:
-// OverlayProviderAPIHandler.HandleListProviders calls
-// repository.NewWireGuardSQL(...).ListOverlayProvidersRows(), which reads wireguard_peers and
-// returns HTTP 200 today. This method backs ListOverlayProvidersUseCase and
+// SimplifiedOverlayProviderAPI.HandleListProviderPeers (GET /api/v1/overlay/providers)
+// reads the overlay_provider_peers view. This method backs ListOverlayProvidersUseCase and
 // HandleListRoutingInterfaces.
 func TestOverlayProviderRepo_ListAll(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)

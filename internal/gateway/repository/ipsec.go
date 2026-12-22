@@ -159,16 +159,6 @@ type IPSecRepository interface {
 	// equivalent.
 	DeleteConnectionByOwner(ctx context.Context, connID int, userID string) (sql.Result, error)
 
-	// DeleteOverlayExitsByProvider removes every ipsec_overlay_exits row
-	// attached to the given provider.
-	DeleteOverlayExitsByProvider(ctx context.Context, providerID int) error
-
-	// DeleteOverlayProvider removes the ipsec_overlay_providers row.
-	DeleteOverlayProvider(ctx context.Context, providerID int) error
-
-	// DeleteOverlayExit removes a single ipsec_overlay_exits row by id.
-	DeleteOverlayExit(ctx context.Context, exitID int) error
-
 	// SetEAPUserEncryptedPassword writes a pre-encrypted password blob to
 	// the ipsec_eap_users row. Does NOT encrypt; caller envelopes via
 	// key_material.go.
@@ -361,15 +351,10 @@ type IPSecRepository interface {
 
 	// GetRoutingRuleForConnectionRow returns *sql.Row for the IPSec-
 	// connection routing rule (id, routing_policy,
-	// routing_provider_peer_id, openvpn_exit_id, ipsec_overlay_exit_id,
+	// routing_provider_peer_id, openvpn_exit_id,
 	// enabled). Pattern-D row-handoff scoped to client_protocol =
 	// 'ipsec' AND enabled = true.
 	GetRoutingRuleForConnectionRow(ctx context.Context, connID int) *sql.Row
-
-	// GetIPSecExitDetailsRow returns *sql.Row for an IPSec overlay
-	// exit (exit_name, network_namespace). Used by
-	// setupIPSecRoutingViaIPSecExit.
-	GetIPSecExitDetailsRow(ctx context.Context, exitID int) *sql.Row
 
 	// GetConnectionInterfaceAndProviderRow returns *sql.Row for the
 	// (interface_id, overlay_provider_interface_id) pair used by
@@ -432,17 +417,6 @@ type IPSecRepository interface {
 	// from the RETURNING means "lost the INSERT race -- another
 	// goroutine created the row"; the caller logs and falls through.
 	InsertAutoRoutingRuleRow(ctx context.Context, serverInterfaceID, connID, exitPeerID int, policy string) *sql.Row
-
-	// HealthyOverlayExitsRows returns *sql.Rows for the multi-row
-	// "healthy IPSec overlay exits for an agent" query. Filter:
-	// active + healthy/degraded. Pattern-D row-handoff.
-	HealthyOverlayExitsRows(ctx context.Context, agentID string) (*sql.Rows, error)
-
-	// AllOverlayExitsForUIRows returns *sql.Rows for every IPSec
-	// overlay exit on an agent (no health filter). Strict contract:
-	// do NOT call from auto-selection paths -- the UI-only counterpart
-	// to HealthyOverlayExitsRows.
-	AllOverlayExitsForUIRows(ctx context.Context, agentID string) (*sql.Rows, error)
 
 	// SetInterfaceCAAndCert wires both ca_id and local_cert_id onto
 	// the ipsec_interfaces row, stamping updated_at = NOW(). Used by
@@ -745,24 +719,6 @@ type IPSecRepository interface {
 	// row-handoff.
 	GetConnectConnectionByPeerRow(ctx context.Context, peerID int, agentID string) *sql.Row
 
-	// GetConnectionForRoutingApplyRow returns *sql.Row with the
-	// 6-col projection (virtual_ip, virtual_ip_ipv6, interface_name,
-	// agent_id, interface_role, COALESCE(push_dns, '{}')) for the
-	// IPSec routing-apply hot path. Both virtual_ip and
-	// virtual_ip_ipv6 are exposed so the agent can install
-	// symmetric v4 + v6 source rules / VIP MASQ entries. The
-	// COALESCE on push_dns hands an empty array (not NULL) so the
-	// caller can pq.StringArray-scan unconditionally.
-	GetConnectionForRoutingApplyRow(ctx context.Context, connectionID int) *sql.Row
-
-	// GetOverlayExitDetailsRow returns *sql.Row with the 3-col
-	// projection (exit_name, network_namespace, is_active) for a
-	// single ipsec_overlay_exits row. Used by the IPSec routing-
-	// apply hot path to validate the chosen exit before issuing
-	// the agent command. Pattern-D row-handoff so the caller
-	// distinguishes sql.ErrNoRows from other failures.
-	GetOverlayExitDetailsRow(ctx context.Context, exitID int) *sql.Row
-
 	// DeleteIPSecRoutingRulesByConnection clears the
 	// peer_routing_rules row for an IPSec connection filtered to
 	// client_protocol = 'ipsec'. Returns rowsAffected so the
@@ -771,24 +727,6 @@ type IPSecRepository interface {
 	// DeleteConnectionRoutingRules because the latter doesn't
 	// carry the client_protocol filter.
 	DeleteIPSecRoutingRulesByConnection(ctx context.Context, connectionID int) (int64, error)
-
-	// InsertIPSecRoutingRuleViaInterfaceRow returns *sql.Row from
-	// INSERT INTO peer_routing_rules SELECT ... RETURNING id with
-	// the server_interface_id pulled from the connection's parent
-	// interface's overlay_provider_interface_id via JOIN. The
-	// SELECT subquery is preserved verbatim; if the JOIN finds no
-	// row the INSERT yields zero rows and Scan returns
-	// sql.ErrNoRows, which the caller treats as "fall through to
-	// the fallback insert".
-	InsertIPSecRoutingRuleViaInterfaceRow(ctx context.Context, connectionID, exitID int, routingPolicy string) *sql.Row
-
-	// InsertIPSecRoutingRuleFallbackRow returns *sql.Row from
-	// INSERT INTO peer_routing_rules SELECT ... RETURNING id with
-	// the server_interface_id pulled from any wireguard_interfaces
-	// row (LIMIT 1). Used by the IPSec routing-apply hot path's
-	// fallback branch when the proper interface lookup yields no
-	// rows.
-	InsertIPSecRoutingRuleFallbackRow(ctx context.Context, connectionID, exitID int, routingPolicy string) *sql.Row
 
 	// GetConnectionVIPsAndAgentRow returns *sql.Row with the
 	// 3-col projection (virtual_ip, virtual_ip_ipv6, agent_id)
@@ -847,81 +785,6 @@ type IPSecRepository interface {
 	// the third column preserves the row shape shared across
 	// WG/OpenVPN/IPSec protocols.
 	GetInterfaceForCloneTargetRow(ctx context.Context, interfaceID int) *sql.Row
-
-	// CountOverlayProvidersFiltered returns COUNT(*) of
-	// ipsec_overlay_providers rows matching the optional agent_id
-	// + provider_type filters. Twin of ListOverlayProvidersRows --
-	// both share the same dynamic-WHERE pattern, but COUNT is
-	// emitted separately for the pagination total surfaced in the
-	// list-handler JSON response.
-	CountOverlayProvidersFiltered(ctx context.Context, filter IPSecOverlayProviderListFilter) (int, error)
-
-	// ListOverlayProvidersRows returns *sql.Rows for the paginated
-	// 19-col projection used by getIPSecOverlayProviders. SQL is
-	// built dynamically: 1=1-anchored WHERE extended with optional
-	// AND clauses, ORDER BY p.created_at DESC, LIMIT $N OFFSET $M.
-	// The COALESCE-wrapped exit_count + active_exit_count subqueries
-	// are preserved verbatim.
-	ListOverlayProvidersRows(ctx context.Context, filter IPSecOverlayProviderListFilter) (*sql.Rows, error)
-
-	// GetOverlayProviderByIDRow returns *sql.Row with the 19-col
-	// projection used by getIPSecOverlayProviderByID. Pattern-D
-	// row-handoff so the caller scans into a struct with mixed
-	// pointer / array / time receivers.
-	GetOverlayProviderByIDRow(ctx context.Context, providerID int) *sql.Row
-
-	// InsertOverlayProviderRow returns *sql.Row from
-	// INSERT INTO ipsec_overlay_providers (...) RETURNING
-	// (id, created_at, updated_at). 14 column binding.
-	InsertOverlayProviderRow(ctx context.Context, agentID, name, providerType string, description *string, authMethod string, usernameEnc, passwordEnc, pskEnc, certificateEnc, privateKeyEnc *string, caCertificate *string, ikeProposals, espProposals interface{}, enabled bool) *sql.Row
-
-	// UpdateOverlayProvider migrates the COALESCE-guarded UPDATE
-	// used by updateIPSecOverlayProvider. Every COALESCE($N, col)
-	// preserves the existing value when the caller passes NULL.
-	// Field types are interface{} to mirror the source's actual
-	// types verbatim: Name/ProviderType/AuthMethod are strings
-	// (so the COALESCE is a no-op for those), Description is
-	// *string (where COALESCE genuinely fires), arrays are
-	// pq.Array-wrapped, Enabled is bool.
-	UpdateOverlayProvider(ctx context.Context, providerID int, name, providerType, description, authMethod, ikeProposals, espProposals, enabled interface{}) error
-
-	// CountOverlayExitsFiltered returns COUNT(*) of
-	// ipsec_overlay_exits matching the optional provider_id +
-	// country_code + is_active + health_status filters. Twin of
-	// ListOverlayExitsRows.
-	CountOverlayExitsFiltered(ctx context.Context, filter IPSecOverlayExitListFilter) (int, error)
-
-	// ListOverlayExitsRows returns *sql.Rows for the paginated
-	// 23-col projection used by getIPSecOverlayExits. SQL is built
-	// dynamically: 1=1-anchored WHERE extended with optional AND
-	// clauses, ORDER BY e.weight DESC, e.created_at DESC, LIMIT $N
-	// OFFSET $M.
-	ListOverlayExitsRows(ctx context.Context, filter IPSecOverlayExitListFilter) (*sql.Rows, error)
-
-	// GetOverlayExitByIDRow returns *sql.Row with the 23-col
-	// projection used by getIPSecOverlayExitByID. Pattern-D
-	// row-handoff.
-	GetOverlayExitByIDRow(ctx context.Context, exitID int) *sql.Row
-
-	// FindOverlayInterfaceForProviderRow returns *sql.Row with the
-	// 1-col interface_id from ipsec_interfaces filtered to
-	// interface_role = 'overlay_providers' for the agent that owns
-	// the given provider. Used by createIPSecOverlayExit to auto-
-	// resolve interface_id. Pattern-D so the caller distinguishes
-	// "no matching overlay-providers interface" from other failures.
-	FindOverlayInterfaceForProviderRow(ctx context.Context, providerID int) *sql.Row
-
-	// InsertOverlayExitRow returns *sql.Row from
-	// INSERT INTO ipsec_overlay_exits (...) RETURNING
-	// (id, created_at, updated_at). 14 column binding.
-	InsertOverlayExitRow(ctx context.Context, providerID int, interfaceID *int, exitName string, serverHostname string, serverPort int, countryCode, city, remoteID *string, localTS, remoteTS interface{}, weight int, networkNamespace, vethHostIP, vethNsIP *string) *sql.Row
-
-	// UpdateOverlayExitStatus migrates the dual SQL branches of
-	// updateIPSecOverlayExitStatus. When isActive=true an extra
-	// last_connected_at = NOW() column is written; when false it
-	// is omitted. The method takes isActive and branches internally
-	// so the caller doesn't need to know about the two SQL strings.
-	UpdateOverlayExitStatus(ctx context.Context, exitID int, isActive bool, healthStatus string) error
 
 	// FindCAByAgentAndNameExceptIDRow returns *sql.Row with the
 	// single-column id of an ipsec_certificate_authorities row
@@ -1106,29 +969,6 @@ type IPSecCertificateListFilter struct {
 	CertificateType string // "" = omit
 	Limit           int
 	Offset          int
-}
-
-// IPSecOverlayProviderListFilter carries the optional filters for
-// ListOverlayProvidersRows + CountOverlayProvidersFiltered. Empty
-// fields are omitted from the WHERE clause.
-type IPSecOverlayProviderListFilter struct {
-	AgentID      string // "" = omit
-	ProviderType string // "" = omit
-	Limit        int
-	Offset       int
-}
-
-// IPSecOverlayExitListFilter carries the optional filters for
-// ListOverlayExitsRows + CountOverlayExitsFiltered. Nil pointers
-// are omitted from the WHERE clause (matches the source filter
-// struct's pointer semantics: a present zero-value still filters).
-type IPSecOverlayExitListFilter struct {
-	ProviderID   *int
-	CountryCode  *string
-	IsActive     *bool
-	HealthStatus *string
-	Limit        int
-	Offset       int
 }
 
 // InterfaceDNSServers groups the four sql.NullString return fields from

@@ -876,9 +876,9 @@ func zoneRecordSafe(hostname, recordType, ip string) bool {
 }
 
 // overlayVethPrefixes are the host-side veth names the agent creates for
-// overlay namespaces (WireGuard/OpenVPN "v0-", IPsec IPSecVethHostPrefix).
+// overlay namespaces (WireGuard/OpenVPN "v0-").
 // On an LXC host eth0/eth1 are veths too, so the type alone is not enough.
-var overlayVethPrefixes = []string{"v0-", IPSecVethHostPrefix}
+var overlayVethPrefixes = []string{"v0-"}
 
 func isOverlayVeth(iface string) bool {
 	for _, p := range overlayVethPrefixes {

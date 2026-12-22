@@ -326,11 +326,11 @@ func (g *Gateway) resolveIPSecCloneProviderInterface(ctx context.Context, db *sq
 // warnOnDroppedIPSecExitBinding reports the source rule's exit binding that the
 // clone's rule does NOT inherit.
 //
-// Exit IDs are interface-scoped: routing_provider_peer_id and ipsec_overlay_exit_id
-// name rows the SOURCE agent hosts, and openvpn_exit_id has NO foreign key at all —
-// copying such an ID onto a clone on a different agent is silent corruption, which is
-// why InsertConnectionRoutingRule carries none of them and the clone's rule is born
-// with all three NULL. That is also exactly what the twin RECONCILE path decided
+// Exit IDs are interface-scoped: routing_provider_peer_id names a row the SOURCE
+// agent hosts, and openvpn_exit_id has NO foreign key at all — copying such an ID
+// onto a clone on a different agent is silent corruption, which is why
+// InsertConnectionRoutingRule carries neither of them and the clone's rule is born
+// with both NULL. That is also exactly what the twin RECONCILE path decided
 // (SyncConnectionRoutingRuleToClone copies the POLICY but never the binding): the
 // clone's own optimizer, applyDynamicIPSecRouting, re-selects an exit its agent
 // actually hosts, and a copied binding would fight it on every tick.
@@ -341,19 +341,19 @@ func (g *Gateway) resolveIPSecCloneProviderInterface(ctx context.Context, db *sq
 // and this warning does not fire in practice; it fires only if a source rule ever pins
 // an exit by hand, where the operator does need to know the pin was not carried over.
 func warnOnDroppedIPSecExitBinding(ctx context.Context, db *sql.DB, srcConnID, newConnID int, routingPolicy string) {
-	var wgExit, ovExit, ipsExit sql.NullInt64
+	var wgExit, ovExit sql.NullInt64
 	err := db.QueryRowContext(ctx, `
-		SELECT routing_provider_peer_id, openvpn_exit_id, ipsec_overlay_exit_id
+		SELECT routing_provider_peer_id, openvpn_exit_id
 		  FROM peer_routing_rules
 		 WHERE ipsec_connection_id = $1 AND enabled = true
-		 LIMIT 1`, srcConnID).Scan(&wgExit, &ovExit, &ipsExit)
-	if err != nil || (!wgExit.Valid && !ovExit.Valid && !ipsExit.Valid) {
+		 LIMIT 1`, srcConnID).Scan(&wgExit, &ovExit)
+	if err != nil || (!wgExit.Valid && !ovExit.Valid) {
 		return
 	}
 	logger.Warning("[PeerCloneMove] IPSec connection %d → %d: source rule pins an exit "+
-		"(routing_provider_peer_id=%v, openvpn_exit_id=%v, ipsec_overlay_exit_id=%v) that is scoped to the SOURCE agent — "+
+		"(routing_provider_peer_id=%v, openvpn_exit_id=%v) that is scoped to the SOURCE agent — "+
 		"the clone's rule is written with NO exit binding (policy=%s) and its own optimizer selects an exit its agent hosts",
-		srcConnID, newConnID, wgExit, ovExit, ipsExit, routingPolicy)
+		srcConnID, newConnID, wgExit, ovExit, routingPolicy)
 }
 
 // copyIPSecRoutingRule copies the source connection's enabled routing rule onto the

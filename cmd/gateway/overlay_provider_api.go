@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/internal/overlay-service/application/services"
 	"github.com/hoep/privycs/internal/overlay-service/application/use_cases"
@@ -24,11 +23,6 @@ import (
 type OverlayProviderAPIHandler struct {
 	getDB                 func() *sql.DB
 	gateway               *Gateway
-	importUseCase         *use_cases.ImportOverlayProviderUseCase
-	listUseCase           *use_cases.ListOverlayProvidersUseCase
-	activateUseCase       *use_cases.ActivateOverlayProviderUseCase
-	healthCheckUseCase    *use_cases.HealthCheckProviderUseCase
-	deleteUseCase         *use_cases.DeleteOverlayProviderUseCase
 	setPolicyUseCase      *use_cases.SetRoutingPolicyUseCase
 	getPolicyUseCase      *use_cases.GetRoutingPolicyUseCase
 	selectEndpointUseCase *use_cases.SelectBestEndpointUseCase
@@ -40,33 +34,11 @@ func NewOverlayProviderAPIHandler(getDB func() *sql.DB, gateway *Gateway) *Overl
 
 	// Initialize repositories
 	providerRepo := persistence.NewPostgresOverlayProviderRepository(db)
-	importRepo := persistence.NewPostgresConfigImportRepository(db)
 	historyRepo := persistence.NewPostgresEndpointHistoryRepository(db)
 	policyRepo := persistence.NewPostgresRoutingPolicyRepository(db)
 
 	// Initialize services
-	configImportService := services.NewConfigImportService(importRepo)
 	overlaySelector := services.NewOverlaySelector(providerRepo, policyRepo)
-
-	// Initialize provider use cases
-	importUseCase := use_cases.NewImportOverlayProviderUseCase(
-		configImportService,
-		providerRepo,
-		importRepo,
-	)
-	listUseCase := use_cases.NewListOverlayProvidersUseCase(providerRepo)
-	activateUseCase := use_cases.NewActivateOverlayProviderUseCase(
-		providerRepo,
-		historyRepo,
-	)
-	healthCheckUseCase := use_cases.NewHealthCheckProviderUseCase(
-		providerRepo,
-		historyRepo,
-	)
-	deleteUseCase := use_cases.NewDeleteOverlayProviderUseCase(
-		providerRepo,
-		historyRepo,
-	)
 
 	// Initialize routing policy use cases
 	setPolicyUseCase := use_cases.NewSetRoutingPolicyUseCase(policyRepo)
@@ -81,252 +53,10 @@ func NewOverlayProviderAPIHandler(getDB func() *sql.DB, gateway *Gateway) *Overl
 	return &OverlayProviderAPIHandler{
 		getDB:                 getDB,
 		gateway:               gateway,
-		importUseCase:         importUseCase,
-		listUseCase:           listUseCase,
-		activateUseCase:       activateUseCase,
-		healthCheckUseCase:    healthCheckUseCase,
-		deleteUseCase:         deleteUseCase,
 		setPolicyUseCase:      setPolicyUseCase,
 		getPolicyUseCase:      getPolicyUseCase,
 		selectEndpointUseCase: selectEndpointUseCase,
 	}
-}
-
-// ImportProviderRequest represents import request body (global provider pool)
-type ImportProviderRequest struct {
-	ProviderName string  `json:"provider_name"`
-	CountryCode  *string `json:"country_code,omitempty"`
-	City         *string `json:"city,omitempty"`
-	ConfigFile   string  `json:"config_file"` // base64 encoded
-}
-
-// ImportProviderResponse represents import response
-type ImportProviderResponse struct {
-	ProviderID   string   `json:"provider_id"`
-	ImportID     string   `json:"import_id"`
-	ImportStatus string   `json:"import_status"`
-	Warnings     []string `json:"warnings,omitempty"`
-}
-
-// OverlayProvider represents overlay provider for API response
-type OverlayProvider struct {
-	ID           int    `json:"id"`
-	ProviderName string `json:"provider_name"`
-	CountryCode  string `json:"country_code"`
-	City         string `json:"city,omitempty"`
-	Endpoint     string `json:"endpoint"`
-	PublicKey    string `json:"public_key"`
-	// The preshared key never leaves the gateway; the UI only needs to know
-	// whether one is set.
-	HasPresharedKey     bool      `json:"has_preshared_key"`
-	AllowedIPs          string    `json:"allowed_ips"`
-	DNS                 string    `json:"dns,omitempty"`
-	MTU                 int       `json:"mtu"`
-	PersistentKeepalive int       `json:"persistent_keepalive"`
-	Status              string    `json:"status"`
-	HealthStatus        string    `json:"health_status"`
-	LatencyMs           int       `json:"latency_ms,omitempty"`
-	LastHealthCheck     time.Time `json:"last_health_check,omitempty"`
-	CreatedAt           time.Time `json:"created_at"`
-	UpdatedAt           time.Time `json:"updated_at"`
-}
-
-// HandleImportProvider imports overlay provider from .conf file
-func (h *OverlayProviderAPIHandler) HandleImportProvider(w http.ResponseWriter, r *http.Request) {
-	var req ImportProviderRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		logger.Error("Invalid request body: %v", err)
-		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
-		return
-	}
-
-	// Get user ID from context for audit trail
-	userID := h.getUserIDFromContext(r)
-
-	// Execute import use case (global provider pool)
-	importReq := &use_cases.ImportRequest{
-		ProviderName: req.ProviderName,
-		CountryCode:  req.CountryCode,
-		City:         req.City,
-		ConfigFile:   req.ConfigFile,
-		ImportedBy:   userID,
-	}
-
-	result, err := h.importUseCase.Execute(r.Context(), importReq)
-	if err != nil {
-		logger.Error("Import provider failed: %v", err)
-		respondWithError(w, http.StatusBadRequest, err.Error(), err)
-		return
-	}
-
-	response := ImportProviderResponse{
-		ProviderID:   result.ProviderID.String(),
-		ImportID:     result.ImportID.String(),
-		ImportStatus: string(result.ImportStatus),
-		Warnings:     result.Warnings,
-	}
-
-	h.respondJSON(w, response, http.StatusCreated)
-}
-
-// HandleListProviders lists overlay providers from global pool
-func (h *OverlayProviderAPIHandler) HandleListProviders(w http.ResponseWriter, r *http.Request) {
-	// Query providers from global pool (no interface_id required)
-	countryCode := r.URL.Query().Get("country_code")
-	healthyOnly := r.URL.Query().Get("healthy_only") == "true"
-
-	// List all providers from global pool (wireguard_peers on overlay_providers interfaces)
-	providers, err := repository.NewWireGuardSQL(h.getDB()).
-		ListOverlayProvidersRows(r.Context(), countryCode, healthyOnly)
-
-	if err != nil {
-		logger.Error("List providers failed: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to list providers", nil)
-		return
-	}
-	defer providers.Close()
-
-	var providerList []OverlayProvider
-	for providers.Next() {
-		var p OverlayProvider
-		var city sql.NullString
-		var presharedKey sql.NullString
-		var allowedIPsStr sql.NullString
-		var dnsStr sql.NullString
-		var latencyMs sql.NullFloat64
-		var lastHealthCheck sql.NullTime
-
-		err := providers.Scan(
-			&p.ID, &p.ProviderName, &p.CountryCode, &city, &p.Endpoint,
-			&p.PublicKey, &presharedKey, &allowedIPsStr, &dnsStr, &p.MTU,
-			&p.PersistentKeepalive, &p.HealthStatus,
-			&latencyMs, &lastHealthCheck, &p.CreatedAt, &p.UpdatedAt,
-		)
-		if err != nil {
-			logger.Error("Scan provider failed: %v", err)
-			continue
-		}
-
-		if city.Valid {
-			p.City = city.String
-		}
-		p.HasPresharedKey = presharedKey.Valid && presharedKey.String != ""
-		if allowedIPsStr.Valid && allowedIPsStr.String != "" {
-			p.AllowedIPs = allowedIPsStr.String
-		}
-		if dnsStr.Valid && dnsStr.String != "" {
-			p.DNS = dnsStr.String
-		}
-		if latencyMs.Valid {
-			p.LatencyMs = int(latencyMs.Float64)
-		}
-		if lastHealthCheck.Valid {
-			p.LastHealthCheck = lastHealthCheck.Time
-		}
-
-		p.Status = string(p.HealthStatus) // Use health_status as status
-
-		providerList = append(providerList, p)
-	}
-
-	response := map[string]interface{}{
-		"providers": providerList,
-		"total":     len(providerList),
-	}
-
-	h.respondJSON(w, response, http.StatusOK)
-}
-
-// ActivateProviderRequest represents activate request body
-type ActivateProviderRequest struct {
-	ProviderID uuid.UUID              `json:"provider_id"`
-	Metadata   map[string]interface{} `json:"metadata,omitempty"`
-}
-
-// HandleActivateProvider activates an overlay provider
-func (h *OverlayProviderAPIHandler) HandleActivateProvider(w http.ResponseWriter, r *http.Request) {
-	var req ActivateProviderRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		logger.Error("Invalid request body: %v", err)
-		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
-		return
-	}
-
-	// Execute activate use case
-	activateReq := &use_cases.ActivateRequest{
-		ProviderID:  req.ProviderID,
-		TriggerType: entities.TriggerAPI,
-		Metadata:    req.Metadata,
-	}
-
-	result, err := h.activateUseCase.Execute(r.Context(), activateReq)
-	if err != nil {
-		logger.Error("Activate provider failed: %v", err)
-		respondWithError(w, http.StatusBadRequest, err.Error(), err)
-		return
-	}
-
-	// Send WebSocket command to agent to switch overlay endpoint
-	if err := h.sendOverlaySwitchCommand(r.Context(), result); err != nil {
-		logger.Warning("Failed to send overlay switch command to agent: %v", err)
-		// Don't fail the request - provider is activated in DB
-	}
-
-	h.respondJSON(w, result, http.StatusOK)
-}
-
-// HandleHealthCheckProvider performs health check on provider
-func (h *OverlayProviderAPIHandler) HandleHealthCheckProvider(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	providerIDStr := vars["provider_id"]
-
-	providerID, err := uuid.Parse(providerIDStr)
-	if err != nil {
-		respondWithError(w, http.StatusBadRequest, "invalid provider_id", nil)
-		return
-	}
-
-	// Execute health check use case
-	healthReq := &use_cases.HealthCheckRequest{
-		ProviderID:     providerID,
-		TimeoutSeconds: 5,
-		RecordFailure:  true,
-	}
-
-	result, err := h.healthCheckUseCase.Execute(r.Context(), healthReq)
-	if err != nil {
-		logger.Error("Health check failed: %v", err)
-		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
-		return
-	}
-
-	h.respondJSON(w, result, http.StatusOK)
-}
-
-// HandleDeleteProvider deletes an overlay provider
-func (h *OverlayProviderAPIHandler) HandleDeleteProvider(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	providerIDStr := vars["provider_id"]
-
-	providerID, err := uuid.Parse(providerIDStr)
-	if err != nil {
-		respondWithError(w, http.StatusBadRequest, "invalid provider_id", nil)
-		return
-	}
-
-	// Execute delete use case
-	deleteReq := &use_cases.DeleteRequest{
-		ProviderID: providerID,
-	}
-
-	result, err := h.deleteUseCase.Execute(r.Context(), deleteReq)
-	if err != nil {
-		logger.Error("Delete provider failed: %v", err)
-		respondWithError(w, http.StatusBadRequest, err.Error(), err)
-		return
-	}
-
-	h.respondJSON(w, result, http.StatusOK)
 }
 
 // sendOverlaySwitchCommand sends WebSocket command to agent
@@ -379,15 +109,6 @@ func (h *OverlayProviderAPIHandler) getAgentForInterface(ctx context.Context, in
 	h.gateway.agentsMutex.RUnlock()
 
 	return agent
-}
-
-// getUserIDFromContext extracts user ID from request context
-func (h *OverlayProviderAPIHandler) getUserIDFromContext(r *http.Request) *string {
-	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
-	if !ok || claims == nil {
-		return nil
-	}
-	return &claims.UserID
 }
 
 // respondJSON sends JSON response

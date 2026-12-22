@@ -7,7 +7,7 @@
           <div>
             <span class="k">[ VPN EXIT POINTS ]</span>
             <h1>VPN Exit Points</h1>
-            <p class="sub">Overlay exit servers across WireGuard, OpenVPN, and IPSec providers</p>
+            <p class="sub">Overlay exit servers across WireGuard and OpenVPN providers</p>
           </div>
           <div class="flex items-center space-x-3">
             <span class="dx-live"><span class="pdot"></span> Live</span>
@@ -80,7 +80,7 @@
 
     <div class="pb-8">
       <!-- KPI STRIP -->
-      <div class="if-kpis" style="grid-template-columns:repeat(6,1fr)">
+      <div class="if-kpis" style="grid-template-columns:repeat(5,1fr)">
         <!-- Total Exits -->
         <button type="button" class="if-kpi is-clickable" v-bind="statCard(null)">
           <div class="top">
@@ -158,19 +158,6 @@
           <div class="v">{{ openvpnCount }}</div>
           <div class="d">OpenVPN exits</div>
           <div class="accent" style="background:linear-gradient(90deg,#EA7E20,transparent)"></div>
-        </button>
-
-        <!-- IPSec Exits -->
-        <button type="button" class="if-kpi is-clickable" v-bind="statCard('ipsec')">
-          <div class="top">
-            <span class="l">IPSec</span>
-            <div class="mk" style="background:rgba(37,99,235,.14)">
-              <ProtocolLogo protocol="ipsec" size="md" />
-            </div>
-          </div>
-          <div class="v">{{ ipsecCount }}</div>
-          <div class="d">IPSec/IKEv2 exits</div>
-          <div class="accent" style="background:linear-gradient(90deg,#2563EB,transparent)"></div>
         </button>
       </div>
 
@@ -277,12 +264,6 @@
                         <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
                       </svg>
                       OpenVPN
-                    </button>
-                  </MenuItem>
-                  <MenuItem v-slot="{ active }">
-                    <button @click="filters.protocol = 'ipsec'" :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <StrongSwanIcon :class="[active ? 'text-[var(--teal)]' : 'text-proto-ipsec', 'mr-3 size-5']" />
-                      IPSec
                     </button>
                   </MenuItem>
                 </div>
@@ -1298,8 +1279,7 @@ const stats = ref({
   healthy_exits: 0,
   countries_count: 0,
   wireguard_count: 0,
-  openvpn_count: 0,
-  ipsec_count: 0
+  openvpn_count: 0
 })
 
 // History state
@@ -1376,7 +1356,7 @@ const countriesCount = computed(() =>
 )
 const wireguardCount = computed(() => sortedExits.value.filter(e => e.protocol === 'wireguard').length)
 const openvpnCount = computed(() => sortedExits.value.filter(e => e.protocol === 'openvpn').length)
-const ipsecCount = computed(() => sortedExits.value.filter(e => e.protocol === 'ipsec').length)
+
 // Donut + "Healthy" card reflect the filtered set.
 const totalExits = computed(() => sortedExits.value.length)
 const healthPercent = computed(() => {
@@ -1399,7 +1379,6 @@ const protocolLabel = computed(() => {
   if (!filters.protocol) return 'All Protocols'
   if (filters.protocol === 'wireguard') return 'WireGuard'
   if (filters.protocol === 'openvpn') return 'OpenVPN'
-  if (filters.protocol === 'ipsec') return 'IPSec'
   return 'All Protocols'
 })
 
@@ -1932,8 +1911,7 @@ const fetchExitPoints = async () => {
         healthy_exits: response.stats.healthy_exits || 0,
         countries_count: response.stats.countries_count || 0,
         wireguard_count: response.stats.wireguard_count || 0,
-        openvpn_count: response.stats.openvpn_count || 0,
-        ipsec_count: response.stats.ipsec_count || 0
+        openvpn_count: response.stats.openvpn_count || 0
       }
 
       // First load - apply immediately

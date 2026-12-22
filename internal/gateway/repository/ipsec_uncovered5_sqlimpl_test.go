@@ -118,45 +118,6 @@ func TestIPSecSQL_DeleteConnectionRoutingRules(t *testing.T) {
 	}
 }
 
-func TestIPSecSQL_DeleteOverlayExitsByProvider(t *testing.T) {
-	db, mock := newIPSecMock(t)
-	defer func() { _ = db.Close() }()
-	mock.ExpectExec(`DELETE FROM ipsec_overlay_exits WHERE provider_id`).
-		WithArgs(2).WillReturnResult(sqlmock.NewResult(0, 4))
-	if err := NewIPSecSQL(db).DeleteOverlayExitsByProvider(context.Background(), 2); err != nil {
-		t.Fatalf("DeleteOverlayExitsByProvider: %v", err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
-	}
-}
-
-func TestIPSecSQL_DeleteOverlayProvider(t *testing.T) {
-	db, mock := newIPSecMock(t)
-	defer func() { _ = db.Close() }()
-	mock.ExpectExec(`DELETE FROM ipsec_overlay_providers WHERE id`).
-		WithArgs(2).WillReturnResult(sqlmock.NewResult(0, 1))
-	if err := NewIPSecSQL(db).DeleteOverlayProvider(context.Background(), 2); err != nil {
-		t.Fatalf("DeleteOverlayProvider: %v", err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
-	}
-}
-
-func TestIPSecSQL_DeleteOverlayExit(t *testing.T) {
-	db, mock := newIPSecMock(t)
-	defer func() { _ = db.Close() }()
-	mock.ExpectExec(`DELETE FROM ipsec_overlay_exits WHERE id`).
-		WithArgs(6).WillReturnResult(sqlmock.NewResult(0, 1))
-	if err := NewIPSecSQL(db).DeleteOverlayExit(context.Background(), 6); err != nil {
-		t.Fatalf("DeleteOverlayExit: %v", err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
-	}
-}
-
 func TestIPSecSQL_InsertConnectionBypassNetwork(t *testing.T) {
 	db, mock := newIPSecMock(t)
 	defer func() { _ = db.Close() }()
@@ -686,20 +647,6 @@ func TestIPSecSQL_GetRoutingRuleForConnectionRow(t *testing.T) {
 	}
 }
 
-func TestIPSecSQL_GetIPSecExitDetailsRow(t *testing.T) {
-	db, mock := newIPSecMock(t)
-	defer func() { _ = db.Close() }()
-	mock.ExpectQuery(`FROM ipsec_overlay_exits`).
-		WithArgs(6).WillReturnRows(sqlmock.NewRows([]string{"exit_name", "ns"}).AddRow("exit", "ns0"))
-	var name, ns string
-	if err := NewIPSecSQL(db).GetIPSecExitDetailsRow(context.Background(), 6).Scan(&name, &ns); err != nil {
-		t.Fatalf("scan: %v", err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
-	}
-}
-
 func TestIPSecSQL_GetConnectionInterfaceAndProviderRow(t *testing.T) {
 	db, mock := newIPSecMock(t)
 	defer func() { _ = db.Close() }()
@@ -793,42 +740,6 @@ func TestIPSecSQL_InsertAutoRoutingRuleRow(t *testing.T) {
 }
 
 // --- overlay exit list rows + interface PKI setters ------------------------
-
-func TestIPSecSQL_HealthyOverlayExitsRows(t *testing.T) {
-	db, mock := newIPSecMock(t)
-	defer func() { _ = db.Close() }()
-	mock.ExpectQuery(`FROM ipsec_overlay_exits e`).
-		WithArgs("agent-1").WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(1))
-	rows, err := NewIPSecSQL(db).HealthyOverlayExitsRows(context.Background(), "agent-1")
-	if err != nil {
-		t.Fatalf("HealthyOverlayExitsRows: %v", err)
-	}
-	defer func() { _ = rows.Close() }()
-	if !rows.Next() {
-		t.Fatal("expected one row")
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
-	}
-}
-
-func TestIPSecSQL_AllOverlayExitsForUIRows(t *testing.T) {
-	db, mock := newIPSecMock(t)
-	defer func() { _ = db.Close() }()
-	mock.ExpectQuery(`FROM ipsec_overlay_exits e`).
-		WithArgs("agent-1").WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(1))
-	rows, err := NewIPSecSQL(db).AllOverlayExitsForUIRows(context.Background(), "agent-1")
-	if err != nil {
-		t.Fatalf("AllOverlayExitsForUIRows: %v", err)
-	}
-	defer func() { _ = rows.Close() }()
-	if !rows.Next() {
-		t.Fatal("expected one row")
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
-	}
-}
 
 func TestIPSecSQL_SetInterfaceCAAndCert(t *testing.T) {
 	db, mock := newIPSecMock(t)
@@ -1091,26 +1002,6 @@ func TestIPSecSQL_ListEAPUserSecretsRows(t *testing.T) {
 	defer func() { _ = rows.Close() }()
 	if !rows.Next() {
 		t.Fatal("expected one row")
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
-	}
-}
-
-func TestIPSecSQL_InsertOverlayProviderRow(t *testing.T) {
-	db, mock := newIPSecMock(t)
-	defer func() { _ = db.Close() }()
-	mock.ExpectQuery(`INSERT INTO ipsec_overlay_providers`).
-		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at", "updated_at"}).AddRow(7, time.Now(), time.Now()))
-	var id int
-	var createdAt, updatedAt time.Time
-	err := NewIPSecSQL(db).InsertOverlayProviderRow(context.Background(), "agent-1", "prov", "ipsec",
-		nil, "psk", nil, nil, nil, nil, nil, nil, nil, nil, true).Scan(&id, &createdAt, &updatedAt)
-	if err != nil {
-		t.Fatalf("scan: %v", err)
-	}
-	if id != 7 {
-		t.Errorf("got id=%d", id)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("expectations: %v", err)

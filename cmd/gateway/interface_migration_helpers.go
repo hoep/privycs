@@ -243,7 +243,7 @@ func (ms *MigrationService) remapClientRoutingRules(ctx context.Context, db *sql
 		INSERT INTO peer_routing_rules
 			(server_interface_id, peer_id, routing_provider_peer_id, routing_policy,
 			 round_robin_region, round_robin_interval_seconds, client_protocol, exit_protocol,
-			 openvpn_exit_id, ipsec_overlay_exit_id, protocol_preference, priority,
+			 openvpn_exit_id, protocol_preference, priority,
 			 enabled, created_at, updated_at)
 		SELECT $1, new_client.id,
 			CASE WHEN $3 THEN NULL ELSE prr.routing_provider_peer_id END,
@@ -251,7 +251,6 @@ func (ms *MigrationService) remapClientRoutingRules(ctx context.Context, db *sql
 			prr.round_robin_region, prr.round_robin_interval_seconds,
 			COALESCE(prr.client_protocol, 'wireguard'), COALESCE(prr.exit_protocol, 'wireguard'),
 			CASE WHEN $3 THEN NULL ELSE prr.openvpn_exit_id END,
-			CASE WHEN $3 THEN NULL ELSE prr.ipsec_overlay_exit_id END,
 			COALESCE(prr.protocol_preference, 'any'), COALESCE(prr.priority, 0),
 			prr.enabled, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM peer_routing_rules prr
@@ -319,9 +318,9 @@ func (ms *MigrationService) resolveCloneOverlayProviderInterface(ctx context.Con
 //     id (WireGuardSQL.GetInterfaceAgentID), so both lookups returned "" and
 //     isCrossAgent was always false. The agent ids now come from openvpn_interfaces.
 //
-// The exit bindings (routing_provider_peer_id, openvpn_exit_id,
-// ipsec_overlay_exit_id) are RE-RESOLVED onto the clone's agent by their natural
-// keys — the same three lookups the reconcile path uses — instead of being copied
+// The exit bindings (routing_provider_peer_id, openvpn_exit_id) are RE-RESOLVED
+// onto the clone's agent by their natural keys — the same two lookups the
+// reconcile path uses — instead of being copied
 // verbatim (a foreign row) or blanked (openvpn_exit_id has no FK, so a copied id
 // is silent corruption). A same-agent clone self-matches, so the remap is an
 // identity there. No counterpart on the clone's agent leaves the column NULL and
@@ -362,7 +361,7 @@ func (ms *MigrationService) remapOpenVPNClientRoutingRules(ctx context.Context, 
 		INSERT INTO peer_routing_rules
 			(server_interface_id, openvpn_client_id, routing_provider_peer_id, routing_policy,
 			 round_robin_region, round_robin_interval_seconds, client_protocol, exit_protocol,
-			 openvpn_exit_id, ipsec_overlay_exit_id, protocol_preference, priority,
+			 openvpn_exit_id, protocol_preference, priority,
 			 enabled, created_at, updated_at)
 		SELECT $1, new_client.id,
 			(SELECT p2.id
@@ -384,15 +383,6 @@ func (ms *MigrationService) remapOpenVPNClientRoutingRules(ctx context.Context, 
 			   JOIN openvpn_interfaces o2 ON o2.id = e2.interface_id
 			  WHERE e1.id = prr.openvpn_exit_id
 			    AND o2.agent_id = $4
-			  ORDER BY e2.id ASC
-			  LIMIT 1),
-			(SELECT e2.id
-			   FROM ipsec_overlay_exits e1
-			   JOIN ipsec_overlay_exits e2
-			     ON e2.exit_name = e1.exit_name AND e2.provider_id = e1.provider_id
-			   JOIN ipsec_interfaces i2 ON i2.id = e2.interface_id
-			  WHERE e1.id = prr.ipsec_overlay_exit_id
-			    AND i2.agent_id = $4
 			  ORDER BY e2.id ASC
 			  LIMIT 1),
 			COALESCE(prr.protocol_preference, 'any'), COALESCE(prr.priority, 0),

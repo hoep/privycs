@@ -30,14 +30,6 @@ const (
 	// Base routing table number for IPSec overlay clients
 	// Each IPSec connection gets table: ipsecOverlayClientTableBase + connectionID
 	ipsecOverlayClientTableBase = 300
-
-	// Naming of IPSec exit namespaces and their veth pairs (vi0-{exit_id} on
-	// the host). Still read by the exit_type "ipsec" routing branch and by the
-	// CoreDNS listener filter; the IPSec exit lifecycle itself was removed.
-	IPSecNamespacePrefix = "ns-ipsec-"
-	IPSecVethHostPrefix  = "vi0-"
-	// IP pool base for IPSec exit veth pairs (10.202.0.0/16, /30 per exit)
-	IPSecVethPoolBase = "10.202"
 )
 
 // ============================================================================
@@ -50,13 +42,15 @@ const (
 // Required args:
 //   - connection_id (float64): IPSec connection ID
 //   - client_virtual_ip (string): Virtual IP assigned to the client by strongSwan
-//   - exit_namespace (string): Target exit namespace name (without ns-ipsec- prefix)
-//   - exit_id (float64): IPSec overlay exit ID
+//   - exit_namespace (string): Full name of the WireGuard or OpenVPN exit namespace
+//   - exit_id (float64): Exit ID (wireguard_peers.id or openvpn_overlay_exits.id)
+//   - veth_gateway_ip (string): Pre-calculated veth gateway IP of the exit namespace
 //
 // Optional args:
 //   - client_interface (string): Interface name for host route setup
-//   - veth_gateway_ip (string): Pre-calculated veth gateway IP for cross-protocol routing
-//     (e.g., when IPSec client routes through a WireGuard or OpenVPN exit namespace)
+//
+// IPSec clients are only routed through WireGuard or OpenVPN exits; IPSec as an
+// exit tunnel was removed, so the gateway always sends veth_gateway_ip.
 func (w *WebSocketAgent) setupIPSecOverlayClientRoutingCommand(args map[string]interface{}) *CommandResult {
 	startTime := time.Now()
 
@@ -67,8 +61,8 @@ func (w *WebSocketAgent) setupIPSecOverlayClientRoutingCommand(args map[string]i
 	exitID, _ := args["exit_id"].(float64)
 	// client_interface is the strongSwan connection name (for logging/diagnostics only)
 	// IPSec uses xfrm policies, not a network device, so we don't use it for routing
-	vethGatewayIPArg, _ := args["veth_gateway_ip"].(string) // Cross-protocol: gateway provides this
-	pinnedDNS := parsePinnedDNS(args["pushed_dns"])         // v0.8.2.1 DNS /32 pin (see setupClientRoutingTable docstring)
+	vethGatewayIP, _ := args["veth_gateway_ip"].(string) // the gateway pre-calculates it
+	pinnedDNS := parsePinnedDNS(args["pushed_dns"])      // v0.8.2.1 DNS /32 pin (see setupClientRoutingTable docstring)
 
 	if connectionID == 0 {
 		return &CommandResult{Success: false, Error: "connection_id required"}
@@ -82,35 +76,19 @@ func (w *WebSocketAgent) setupIPSecOverlayClientRoutingCommand(args map[string]i
 	if exitID == 0 {
 		return &CommandResult{Success: false, Error: "exit_id required"}
 	}
+	if vethGatewayIP == "" {
+		return &CommandResult{Success: false, Error: "veth_gateway_ip required"}
+	}
 
 	connectionIDInt := int(connectionID)
 	exitIDInt := int(exitID)
 
-	// For cross-protocol routing (e.g., IPSec client -> WireGuard exit), the gateway
-	// sends the full namespace name directly (e.g., "ns-DE-FRA-MV-403").
-	// For same-protocol (IPSec -> IPSec), we build it with the IPSec prefix.
+	// The gateway sends the full namespace name of the WireGuard or OpenVPN
+	// exit (e.g., "ns-DE-FRA-MV-403").
 	fullNamespace := exitNamespace
-	if vethGatewayIPArg == "" {
-		// Same-protocol: build ns-ipsec-<exitName>
-		fullNamespace = IPSecNamespacePrefix + exitNamespace
-	}
 
-	logger.Info("Setting up IPSec overlay client routing: connection=%d (vip=%s) -> %s (exit=%d)",
-		connectionIDInt, clientVirtualIP, fullNamespace, exitIDInt)
-
-	// Step 1: Get veth gateway IP
-	// If veth_gateway_ip was provided (cross-protocol case), use it directly.
-	// Otherwise, look up from IPSec namespace manager.
-	vethGatewayIP := vethGatewayIPArg
-	if vethGatewayIP == "" {
-		var err error
-		vethGatewayIP, err = w.getVethGatewayIPForIPSecExit(exitNamespace, exitIDInt)
-		if err != nil {
-			return &CommandResult{Success: false, Error: fmt.Sprintf("failed to get veth gateway IP for IPSec exit: %v", err)}
-		}
-	} else {
-		logger.Info("Using pre-calculated veth gateway IP %s (cross-protocol routing)", vethGatewayIP)
-	}
+	logger.Info("Setting up IPSec overlay client routing: connection=%d (vip=%s) -> %s (exit=%d), veth gateway %s",
+		connectionIDInt, clientVirtualIP, fullNamespace, exitIDInt, vethGatewayIP)
 
 	// Step 2: Create routing table for this IPSec client
 	tableNum := ipsecOverlayClientTableBase + connectionIDInt
@@ -566,40 +544,3 @@ func (w *WebSocketAgent) getIPSecOverlayClientRoutingStatusCommand(args map[stri
 // ============================================================================
 // IPSEC-SPECIFIC HELPERS
 // ============================================================================
-
-// getVethGatewayIPForIPSecExit returns the namespace-side veth IP for an IPSec
-// exit namespace. This is the gateway IP that client traffic should be routed to.
-//
-// Unlike getVethGatewayIP (which uses overlayState for WireGuard exits), this
-// function reads the actual veth interface IP on the system and falls back to
-// the pool formula.
-func (w *WebSocketAgent) getVethGatewayIPForIPSecExit(exitName string, exitID int) (string, error) {
-	// Step 1: Read from the actual veth interface
-	vethHost := fmt.Sprintf("%s%d", IPSecVethHostPrefix, exitID)
-	cmd := execCommand("ip", "addr", "show", vethHost) // #nosec G204
-	output, err := cmd.Output()
-	if err == nil {
-		for _, line := range strings.Split(string(output), "\n") {
-			line = strings.TrimSpace(line)
-			if strings.HasPrefix(line, "inet ") {
-				parts := strings.Fields(line)
-				if len(parts) >= 2 {
-					ip := parts[1]
-					if idx := strings.Index(ip, "/"); idx != -1 {
-						ip = ip[:idx]
-					}
-					// Convert host-side to namespace-side (add 1 to last octet)
-					logger.Debug("getVethGatewayIPForIPSecExit: Using system veth IP for exit %s", exitName)
-					return w.hostToNamespaceIP(ip), nil
-				}
-			}
-		}
-	}
-
-	// Step 2: Calculate from IP pool formula (last resort)
-	logger.Warning("getVethGatewayIPForIPSecExit: Falling back to calculation for exit %s (ID %d)", exitName, exitID)
-	thirdOctet := exitID / 256
-	fourthBase := (exitID % 256) * 4
-	nsIP := fmt.Sprintf("%s.%d.%d", IPSecVethPoolBase, thirdOctet, fourthBase+2)
-	return nsIP, nil
-}

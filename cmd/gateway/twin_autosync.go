@@ -850,8 +850,8 @@ func (g *Gateway) syncWireGuardInterfaceAutostart(ctx context.Context, db *sql.D
 // executePeerSync (peer_sync_service.go), which calls
 // WireGuardSQL.SyncPeerRoutingRuleToClone as part of its plan — the twin engine
 // must not call it a second time per tick. Only the user-authored policy columns
-// cross over there; the exit bindings (routing_provider_peer_id, openvpn_exit_id,
-// ipsec_overlay_exit_id) are neither re-mapped nor copied, because an exit id is
+// cross over there; the exit bindings (routing_provider_peer_id, openvpn_exit_id)
+// are neither re-mapped nor copied, because an exit id is
 // interface-scoped and the routing engine re-selects the clone's own exit.
 
 // syncIPSecConnectionFields copies the source connection's syncable
@@ -1296,7 +1296,7 @@ func (g *Gateway) syncOpenVPNClientFields(ctx context.Context, db *sql.DB, srcCl
 		logger.Warning("[TwinAutosync] OpenVPN bypass/excluded sync %d->%d failed: %v", srcClientID, cloneClientID, err)
 		return fieldsChanged || rehomedChanged, err
 	}
-	// Upsert-only: the clone's exit BINDING (openvpn_exit_id, ipsec_overlay_exit_id,
+	// Upsert-only: the clone's exit BINDING (openvpn_exit_id,
 	// routing_provider_peer_id) is a per-agent selection result and is neither
 	// copied nor re-mapped — an exit id from the source names a row that does not
 	// exist on the clone's agent.

@@ -103,20 +103,18 @@ func refreshExitGeoCountries(ctx context.Context, db *sql.DB, lookup func(ip str
 		changed++
 	}
 
-	// OpenVPN and IPsec exits: same rule, their server address.
-	for _, kind := range []string{"openvpn", "ipsec"} {
-		n, err := refreshOverlayExitGeo(ctx, repo, kind, lookup)
-		changed += n
-		if err != nil {
-			return changed, err
-		}
+	// OpenVPN exits: same rule, their server address.
+	n, err := refreshOverlayExitGeo(ctx, repo, lookup)
+	changed += n
+	if err != nil {
+		return changed, err
 	}
 	return changed, nil
 }
 
-// refreshOverlayExitGeo updates the geo country of OpenVPN or IPsec exits.
-func refreshOverlayExitGeo(ctx context.Context, repo *repository.WireGuardSQL, kind string, lookup func(ip string) (string, error)) (int, error) {
-	rows, err := repo.OverlayExitServerAddressesRows(ctx, kind)
+// refreshOverlayExitGeo updates the geo country of OpenVPN exits.
+func refreshOverlayExitGeo(ctx context.Context, repo *repository.WireGuardSQL, lookup func(ip string) (string, error)) (int, error) {
+	rows, err := repo.OverlayExitServerAddressesRows(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -145,7 +143,7 @@ func refreshOverlayExitGeo(ctx context.Context, repo *repository.WireGuardSQL, k
 		if !ok {
 			continue
 		}
-		if err := repo.SetOverlayExitGeoCountry(ctx, kind, e.id, country); err != nil {
+		if err := repo.SetOverlayExitGeoCountry(ctx, e.id, country); err != nil {
 			return changed, err
 		}
 		changed++

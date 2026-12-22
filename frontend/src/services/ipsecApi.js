@@ -852,14 +852,9 @@ export function getSAStateInfo(state) {
 // Client Routing (Overlay Client -> Exit)
 // ============================================================================
 
-export async function assignIPSecConnectionRouting(connectionId, data) {
-  if (!connectionId) throw new Error('Connection ID is required')
-  if (!data.exit_id) throw new Error('Exit ID is required')
-  return await apiRequest(`${API_BASE}/connections/${connectionId}/routing`, {
-    method: 'POST',
-    data
-  })
-}
+// Exit assignment runs through the unified client routing (WireGuard and
+// OpenVPN exits); the IPSec-exit-only POST .../routing route was removed with
+// IPSec overlay exits.
 
 export async function removeIPSecConnectionRouting(connectionId) {
   if (!connectionId) throw new Error('Connection ID is required')
@@ -1018,7 +1013,7 @@ export default {
   getIPSecConnectionStats,
 
   // Client Routing
-  assignIPSecConnectionRouting,
+
   removeIPSecConnectionRouting,
   getIPSecConnectionRouting,
 

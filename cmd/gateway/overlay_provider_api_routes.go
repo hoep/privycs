@@ -18,35 +18,10 @@ func RegisterOverlayProviderRoutes(
 	historyHandler := NewOverlayHistoryAPIHandler(getDB())
 	interfaceImportHandler := NewOverlayInterfaceImportHandler(getDB, gateway)
 
-	registerProviderManagementRoutes(router, handler, authMiddleware)
 	registerRoutingPolicyRoutes(router, handler, authMiddleware)
 	registerHistoryRoutes(router, historyHandler, authMiddleware)
 	registerInterfaceImportRoutes(router, interfaceImportHandler, authMiddleware)
 	registerExitAssignmentRoutes(router, gateway, authMiddleware)
-}
-
-// registerProviderManagementRoutes registers provider management endpoints
-func registerProviderManagementRoutes(
-	router *mux.Router,
-	handler *OverlayProviderAPIHandler,
-	authMiddleware *AuthMiddleware,
-) {
-	authChain := createAuthChain(authMiddleware)
-
-	router.HandleFunc("/api/v1/overlay/providers/import",
-		authChain(handler.HandleImportProvider)).Methods("POST", "OPTIONS")
-
-	router.HandleFunc("/api/v1/overlay/providers",
-		authChain(handler.HandleListProviders)).Methods("GET", "OPTIONS")
-
-	router.HandleFunc("/api/v1/overlay/providers/activate",
-		authChain(handler.HandleActivateProvider)).Methods("POST", "OPTIONS")
-
-	router.HandleFunc("/api/v1/overlay/providers/{provider_id}/health-check",
-		authChain(handler.HandleHealthCheckProvider)).Methods("POST", "OPTIONS")
-
-	router.HandleFunc("/api/v1/overlay/providers/{provider_id:[0-9]+}",
-		authChain(handler.HandleDeleteProvider)).Methods("DELETE", "OPTIONS")
 }
 
 // registerRoutingPolicyRoutes registers routing policy endpoints
