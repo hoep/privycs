@@ -30,15 +30,10 @@ func ucDnsWsGateway(t *testing.T) *Gateway {
 
 func TestUcDnsWsGetCustomDNSRecordsForSync_RepoError(t *testing.T) {
 	g := ucDnsWsGateway(t)
-	// No sqlmock expectations => ListMergedRecordsForAgent errors. The helper
-	// must swallow the error and return a non-nil empty slice (so the JSON
-	// field serializes as [] rather than null).
-	out := g.getCustomDNSRecordsForSync(context.Background(), "agent-1")
-	if out == nil {
-		t.Fatal("expected non-nil slice, got nil")
-	}
-	if len(out) != 0 {
-		t.Fatalf("expected empty slice on repo error, got %d records", len(out))
+	// The site replaces its records with this set: a failed read must not look
+	// like "no records".
+	if out, err := g.getCustomDNSRecordsForSync(context.Background(), "agent-1"); err == nil {
+		t.Fatalf("want an error, got %v", out)
 	}
 }
 

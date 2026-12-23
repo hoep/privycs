@@ -64,11 +64,11 @@ func (r *IPSecSQL) ListRevokedSerials(ctx context.Context, caID int) ([]string, 
 	for rows.Next() {
 		var serial string
 		if err := rows.Scan(&serial); err != nil {
-			continue
+			return nil, err
 		}
 		serials = append(serials, serial)
 	}
-	return serials, nil
+	return serials, rows.Err()
 }
 
 // SetCertificateEncryptedPrivateKey migrated from

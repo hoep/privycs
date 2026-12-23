@@ -228,7 +228,11 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 	bypassCtx, bypassCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer bypassCancel()
 
-	bypassNetworks := g.getOpenVPNClientBypassNetworks(bypassCtx, clientID, interfaceID)
+	bypassNetworks, err := g.getOpenVPNClientBypassNetworks(bypassCtx, clientID)
+	if err != nil {
+		logger.Error("Bypass networks of OpenVPN client %d not readable, the site keeps its current ones: %v", clientID, err)
+		return
+	}
 	if len(bypassNetworks) > 0 {
 		// Strip CIDR suffix from assigned_ip_ipv6 if present; addBypassNetworkRule
 		// will re-append /128 itself.
@@ -258,61 +262,47 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 	}
 }
 
-// getOpenVPNClientBypassNetworks retrieves all bypass networks for an OpenVPN client
-// This includes:
-// 1. Client-level push_routes from openvpn_clients table
-// 2. Interface-level bypass networks from overlay_bypass_networks table
-// 3. Client-level bypass networks from peer_bypass_networks table (VPN Exit Routing modal)
-func (g *Gateway) getOpenVPNClientBypassNetworks(ctx context.Context, clientID, interfaceID int) []string {
-	db := g.dbManager.GetDB()
+// getOpenVPNClientBypassNetworks returns the bypass networks of an OpenVPN
+// client: its push_routes and its rows in peer_bypass_networks (VPN Exit
+// Routing dialog). The site replaces its rules with this list, so an
+// incomplete read is an error.
+//
+// overlay_bypass_networks is not read here: it belongs to WireGuard interfaces
+// only (foreign key), and the OpenVPN interface id would match the networks of
+// a WireGuard interface that happens to have the same number.
+func (g *Gateway) getOpenVPNClientBypassNetworks(ctx context.Context, clientID int) ([]string, error) {
 	networkSet := make(map[string]bool)
+	ovRepo := repository.NewOpenVPNSQL(g.dbManager.GetDB())
 
-	ovRepo := repository.NewOpenVPNSQL(db)
-
-	// 1. Get client-level push_routes (bypass networks from openvpn_clients)
 	var pushRoutes []string
-	err := ovRepo.GetClientPushRoutesRow(ctx, clientID).Scan(pq.Array(&pushRoutes))
-	if err == nil {
-		for _, route := range pushRoutes {
-			route = strings.TrimSpace(route)
-			if route != "" {
-				networkSet[route] = true
-			}
+	if err := ovRepo.GetClientPushRoutesRow(ctx, clientID).Scan(pq.Array(&pushRoutes)); err != nil {
+		return nil, fmt.Errorf("push routes of client %d: %w", clientID, err)
+	}
+	for _, route := range pushRoutes {
+		if route = strings.TrimSpace(route); route != "" {
+			networkSet[route] = true
 		}
 	}
 
-	// 2. Get interface-level bypass networks from overlay_bypass_networks table
-	rows, err := ovRepo.ListInterfaceOverlayBypassNetworksRows(ctx, interfaceID)
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var network string
-			if err := rows.Scan(&network); err == nil && network != "" {
-				networkSet[network] = true
-			}
+	rows, err := ovRepo.ListClientPeerBypassNetworksRows(ctx, clientID)
+	if err = readRows(rows, err, func() error {
+		var network string
+		if err := rows.Scan(&network); err != nil {
+			return err
 		}
+		if network != "" {
+			networkSet[network] = true
+		}
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("bypass networks of client %d: %w", clientID, err)
 	}
 
-	// 3. Get client-level bypass networks from peer_bypass_networks table
-	// These are configured via the VPN Exit Routing modal in the UI
-	peerRows, err := ovRepo.ListClientPeerBypassNetworksRows(ctx, clientID)
-	if err == nil {
-		defer peerRows.Close()
-		for peerRows.Next() {
-			var network string
-			if err := peerRows.Scan(&network); err == nil && network != "" {
-				networkSet[network] = true
-			}
-		}
-	}
-
-	// Convert to slice
 	networks := make([]string, 0, len(networkSet))
 	for network := range networkSet {
 		networks = append(networks, network)
 	}
-
-	return networks
+	return networks, nil
 }
 
 // storeOpenVPNClientEvent stores a client connection event

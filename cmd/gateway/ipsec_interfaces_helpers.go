@@ -396,43 +396,44 @@ func resolveIPv6Pool(explicitIPv6 *string, ipv4Pool *string) string {
 // Windows IKEv2 with MachineCertificate auth sends the certificate's Subject DN as
 // the IKE identity, while Linux strongSwan sends the explicitly configured local.id
 // (email format). Both must match a bypass connection block for TS narrowing to work.
-func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interfaceID int) []map[string]interface{} {
+//
+// The site writes its connection file from the result, so what could not be
+// read is an error: without its override a client tunnels excluded networks.
+func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interfaceID int) ([]map[string]interface{}, error) {
 	db := g.dbManager.GetDB()
 
 	// Query all connections for this interface that have bypass networks enabled.
 	// For each, compute per-identity local_ts overrides (CIDR complement).
-	rows, err := repository.NewIPSecSQL(db).QueryConnectionsWithBypassNetworksByInterfaceID(ctx, interfaceID)
-	if err != nil {
-		logger.Warning("Failed to query connections with bypass networks for interface %d: %v", interfaceID, err)
-		return nil
-	}
-	defer rows.Close()
-
 	type connOverride struct {
 		ConnectionID int
 		RemoteID     string
 		CertID       sql.NullInt64
 	}
 	var connections []connOverride
-	for rows.Next() {
+	rows, err := repository.NewIPSecSQL(db).QueryConnectionsWithBypassNetworksByInterfaceID(ctx, interfaceID)
+	if err = readRows(rows, err, func() error {
 		var co connOverride
 		if err := rows.Scan(&co.ConnectionID, &co.RemoteID, &co.CertID); err != nil {
-			continue
+			return err
 		}
 		connections = append(connections, co)
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("connections with bypass networks of interface %d: %w", interfaceID, err)
 	}
 
 	if len(connections) == 0 {
-		return nil
+		return nil, nil
 	}
 
 	// Resolve the pool DNS servers for this interface so we can ensure they're always
 	// reachable through the tunnel, even if their subnets are configured as bypass networks.
 	var poolDNSServers []string
 	ifacePushDNS, ifaceAgentID, ifaceV6Pool, err := repository.NewIPSecSQL(db).GetInterfacePoolDNSAndAgent(ctx, interfaceID)
-	if err == nil {
-		poolDNSServers = g.resolveIPSecPoolDNS(ctx, ifacePushDNS, ifaceAgentID)
+	if err != nil {
+		return nil, fmt.Errorf("DNS and address pool of interface %d: %w", interfaceID, err)
 	}
+	poolDNSServers = g.resolveIPSecPoolDNS(ctx, ifacePushDNS, ifaceAgentID)
 	// Interface has v6 reachability iff a v6 virtual-IP pool is configured.
 	// Used below to decide whether to advertise blanket ::/0 as a v6 SA
 	// when the connection has no v6 excludes: pointless (and harmful) on
@@ -450,7 +451,10 @@ func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interface
 		// local_ts; including them here would make the client refuse to
 		// tunnel LAN-targeted packets, breaking LAN-via-VPN access
 		// (observed 2026-05-06).
-		excludedNetworks, _ := g.getIPSecExcludedNetworkStrings(ctx, conn.ConnectionID)
+		excludedNetworks, err := g.getIPSecExcludedNetworkStrings(ctx, conn.ConnectionID)
+		if err != nil {
+			return nil, fmt.Errorf("excluded networks of connection %d: %w", conn.ConnectionID, err)
+		}
 		if len(excludedNetworks) == 0 {
 			continue
 		}
@@ -543,7 +547,7 @@ func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interface
 		}
 	}
 
-	return overrides
+	return overrides, nil
 }
 
 // extractCertSubjectDN loads a certificate by ID and returns its Subject DN in the
@@ -583,6 +587,11 @@ func (g *Gateway) extractCertSubjectDN(ctx context.Context, certID int) string {
 // regenerateIPSecInterfaceConfig triggers a swanctl config regeneration on the agent
 // with updated TS overrides. Called when bypass networks change while the interface is running.
 func (g *Gateway) regenerateIPSecInterfaceConfig(ctx context.Context, interfaceID int) {
+	// Started as a goroutine from request handlers: the work must not end
+	// with the request.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+	defer cancel()
+
 	existing, err := g.getIPSecInterfaceByID(ctx, interfaceID)
 	if err != nil {
 		logger.Warning("regenerateIPSecInterfaceConfig: failed to load interface %d: %v", interfaceID, err)
@@ -665,7 +674,11 @@ func (g *Gateway) regenerateIPSecInterfaceConfig(ctx context.Context, interfaceI
 	}
 	if existing.EAPEnabled {
 		startData["eap_enabled"] = true
-		eapUsers := g.getIPSecEAPUsers(ctx, interfaceID)
+		eapUsers, err := g.getIPSecEAPUsers(ctx, interfaceID)
+		if err != nil {
+			logger.Error("IPSec interface %s keeps its current configuration: %v", existing.InterfaceName, err)
+			return
+		}
 		if len(eapUsers) > 0 {
 			var users []map[string]string
 			for _, u := range eapUsers {
@@ -679,7 +692,11 @@ func (g *Gateway) regenerateIPSecInterfaceConfig(ctx context.Context, interfaceI
 	}
 
 	// Add TS overrides
-	connectionOverrides := g.buildIPSecConnectionTSOverrides(ctx, interfaceID)
+	connectionOverrides, err := g.buildIPSecConnectionTSOverrides(ctx, interfaceID)
+	if err != nil {
+		logger.Error("IPSec interface %s keeps its current configuration: %v", existing.InterfaceName, err)
+		return
+	}
 	if len(connectionOverrides) > 0 {
 		startData["connection_overrides"] = connectionOverrides
 	}

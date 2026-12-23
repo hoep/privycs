@@ -38,7 +38,7 @@ func TestD1IpseInteHelp_linkCertToInterface_bothBranchesNoPanic(t *testing.T) {
 func TestD1IpseInteHelp_buildIPSecConnectionTSOverrides_dbErrorReturnsNil(t *testing.T) {
 	gw := &Gateway{dbManager: newSQLMockDBManager(t)}
 
-	overrides := gw.buildIPSecConnectionTSOverrides(context.Background(), 1)
+	overrides, _ := gw.buildIPSecConnectionTSOverrides(context.Background(), 1)
 	if overrides != nil {
 		t.Fatalf("expected nil overrides on DB error, got %+v", overrides)
 	}

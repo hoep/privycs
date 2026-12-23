@@ -28,7 +28,12 @@ func (g *Gateway) activateShieldProviderLinkAsync(linkID int) {
 
 	// Get bypass networks (push_routes from OpenVPN clients on this interface)
 	// These are "networks behind server" that should be routed locally, not via VPN exit
-	bypassNetworks := manager.getBypassNetworks(ctx, link.ShieldInterfaceID, link.ShieldInterfaceType)
+	bypassNetworks, err := manager.getBypassNetworks(ctx, link.ShieldInterfaceID, link.ShieldInterfaceType)
+	if err != nil {
+		logger.Error("Shield-provider link %d not activated: %v", linkID, err)
+		_ = manager.updateLinkStatus(ctx, linkID, "error", err.Error())
+		return
+	}
 	if len(bypassNetworks) > 0 {
 		logger.Info("Found %d bypass networks for shield interface %s", len(bypassNetworks), link.ShieldInterfaceName)
 	}
@@ -164,13 +169,6 @@ func (g *Gateway) TriggerShieldBypassNetworkUpdate(ctx context.Context, interfac
 	db := g.dbManager.GetDB()
 
 	// Find all active shield-provider links for this interface
-	rows, err := repository.NewShieldProviderLinkSQL(db).ListActiveLinksByInterfaceRows(ctx, interfaceID, interfaceType)
-	if err != nil {
-		logger.Error("Failed to query active shield links for bypass update: %v", err)
-		return
-	}
-	defer rows.Close()
-
 	type activeLink struct {
 		ID           int
 		AgentID      string
@@ -178,13 +176,17 @@ func (g *Gateway) TriggerShieldBypassNetworkUpdate(ctx context.Context, interfac
 	}
 	var links []activeLink
 
-	for rows.Next() {
+	rows, err := repository.NewShieldProviderLinkSQL(db).ListActiveLinksByInterfaceRows(ctx, interfaceID, interfaceType)
+	if err = readRows(rows, err, func() error {
 		var link activeLink
 		if err := rows.Scan(&link.ID, &link.AgentID, &link.ClientSubnet); err != nil {
-			logger.Warning("Failed to scan active link: %v", err)
-			continue
+			return err
 		}
 		links = append(links, link)
+		return nil
+	}); err != nil {
+		logger.Error("Failed to read active shield links for bypass update: %v", err)
+		return
 	}
 
 	if len(links) == 0 {
@@ -194,7 +196,11 @@ func (g *Gateway) TriggerShieldBypassNetworkUpdate(ctx context.Context, interfac
 
 	// Get updated bypass networks for this interface
 	manager := NewShieldProviderLinkManager(g.dbManager.GetDB, g)
-	bypassNetworks := manager.getBypassNetworks(ctx, interfaceID, interfaceType)
+	bypassNetworks, err := manager.getBypassNetworks(ctx, interfaceID, interfaceType)
+	if err != nil {
+		logger.Error("Bypass update skipped, the sites keep their current networks: %v", err)
+		return
+	}
 
 	logger.Info("Triggering bypass network update for %d active shield link(s) on %s interface %d: %d networks",
 		len(links), interfaceType, interfaceID, len(bypassNetworks))

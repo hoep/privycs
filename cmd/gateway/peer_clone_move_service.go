@@ -340,14 +340,11 @@ func (g *Gateway) collectUsedIPs(ctx context.Context, db *sql.DB, interfaceID in
 	usedIPv6s := make(map[string]bool)
 
 	rows, err := repository.NewWireGuardSQL(db).ListPeerAllowedIPsByInterfaceRows(ctx, interfaceID)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer rows.Close()
-
-	for rows.Next() {
+	if err = readRows(rows, err, func() error {
 		var allowedIPs string
-		_ = rows.Scan(&allowedIPs)
+		if err := rows.Scan(&allowedIPs); err != nil {
+			return err
+		}
 		for _, ip := range strings.Split(allowedIPs, ",") {
 			ip = strings.TrimSpace(ip)
 			if ip == "" {
@@ -360,6 +357,9 @@ func (g *Gateway) collectUsedIPs(ctx context.Context, db *sql.DB, interfaceID in
 				usedIPs[ipOnly] = true
 			}
 		}
+		return nil
+	}); err != nil {
+		return nil, nil, err
 	}
 	return usedIPs, usedIPv6s, nil
 }

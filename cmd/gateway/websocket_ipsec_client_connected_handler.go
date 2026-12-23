@@ -556,7 +556,7 @@ func (g *Gateway) setupIPSecRoutingViaWireGuardExit(ctx context.Context, agentID
 	g.sendOverlayRoutingCommand(agentID, cmd)
 
 	// Also send bypass networks if any exist
-	g.sendIPSecBypassNetworksToAgent(ctx, connectionID, clientVirtualIP, clientVirtualIPv6, agentID)
+	g.sendIPSecBypassNetworksToAgent(ctx, connectionID, clientVirtualIP, clientVirtualIPv6, agentID, false)
 
 	// Log routing event
 	g.logIPSecAutoRoutingEvent(ctx, agentID, connectionID, exitPeerID, "wireguard", "manual")
@@ -628,7 +628,7 @@ func (g *Gateway) setupIPSecRoutingViaOpenVPNExit(ctx context.Context, agentID s
 	}
 
 	g.sendOverlayRoutingCommand(agentID, cmd)
-	g.sendIPSecBypassNetworksToAgent(ctx, connectionID, clientVirtualIP, clientVirtualIPv6, agentID)
+	g.sendIPSecBypassNetworksToAgent(ctx, connectionID, clientVirtualIP, clientVirtualIPv6, agentID, false)
 	g.logIPSecAutoRoutingEvent(ctx, agentID, connectionID, exitID, "openvpn", "manual")
 }
 

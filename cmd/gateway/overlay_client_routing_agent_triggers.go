@@ -521,7 +521,7 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientType
 					clientV6 = clientV6[:idx]
 				}
 			}
-			g.sendIPSecBypassNetworksToAgent(ctx, clientID, clientAllowedIPs, clientV6, agentID)
+			g.sendIPSecBypassNetworksToAgent(ctx, clientID, clientAllowedIPs, clientV6, agentID, true)
 		}
 		return nil
 	case ClientTypeOpenVPN:
@@ -606,7 +606,7 @@ func (g *Gateway) buildOpenVPNClientCCDArgs(ctx context.Context, clientID int) (
 	// Get push_routes and iroutes from client
 	pushRoutesRaw, iroutesRaw, pushRoutesErr := ovRepo.GetClientPushRoutesAndIroute(ctx, clientID)
 	if pushRoutesErr != nil {
-		logger.Error("Failed to get push_routes for client %d: %v", clientID, pushRoutesErr)
+		return nil, "", fmt.Errorf("client %d push_routes: %w", clientID, pushRoutesErr)
 	}
 
 	// Interface push_routes: the fallback source for an overlay_clients client

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"regexp"
 	"strconv"
 	"strings"
@@ -97,9 +98,14 @@ func (h *PostureReportHandler) HandlePostureReport(agent *AgentConnection, msg G
 	var prevConsecutiveNonCompliant int
 	var prevLastEnforcementAt sql.NullTime
 	prevEnforcementAction := "none"
-	_ = postureRepo.GetPostureReportStateRow(ctx, agent.ID).Scan(
+	if err := postureRepo.GetPostureReportStateRow(ctx, agent.ID).Scan(
 		&prevStatus, &prevConsecutiveNonCompliant, &prevLastEnforcementAt, &prevEnforcementAction,
-	)
+	); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		// Without the previous state a block in place would go unnoticed and
+		// never be lifted. The next report is a few minutes away.
+		logger.Error("[PostureReport] Previous state of agent %s not readable, report not evaluated: %v", agent.ID, err)
+		return
+	}
 	// A block on the site is lifted whenever the site is compliant again.
 	// This used to depend on the previous STATUS: a compliant report inside
 	// the reconnect grace period was stored but skipped, so the next report
@@ -127,7 +133,13 @@ func (h *PostureReportHandler) HandlePostureReport(agent *AgentConnection, msg G
 
 	// Healthy-report branch: evaluate rules and compute effective status
 	// through hysteresis.
-	rules := h.getActiveRules()
+	rules, err := h.getActiveRules()
+	if err != nil {
+		// No rules read is not "no rules": the site would count as compliant
+		// and a block in place would be lifted.
+		logger.Error("[PostureReport] Policies not readable, report of agent %s not evaluated: %v", agent.ID, err)
+		return
+	}
 	violations := h.evaluateRules(reportData, rules)
 
 	evaluatedStatus := "compliant"
@@ -168,7 +180,7 @@ func (h *PostureReportHandler) HandlePostureReport(agent *AgentConnection, msg G
 		lastCompliantArg = nil
 	}
 
-	err := postureRepo.UpsertPostureReport(ctx, agent.ID, reportJSON, effectiveStatus, violationsJSON, newConsecutiveNonCompliant, lastCompliantArg)
+	err = postureRepo.UpsertPostureReport(ctx, agent.ID, reportJSON, effectiveStatus, violationsJSON, newConsecutiveNonCompliant, lastCompliantArg)
 	if err != nil {
 		logger.Info("[PostureReport] Failed to upsert posture report for agent %s: %v", agent.ID, err)
 		return
@@ -215,12 +227,14 @@ func (h *PostureReportHandler) HandlePostureReport(agent *AgentConnection, msg G
 	}
 }
 
-func (h *PostureReportHandler) getActiveRules() []postureRuleEntry {
+// getActiveRules returns the rules of all enabled policies. If they cannot be
+// read completely, the last complete set is used; without one it is an error.
+func (h *PostureReportHandler) getActiveRules() ([]postureRuleEntry, error) {
 	h.cacheMutex.RLock()
 	if time.Now().Before(h.cacheExpiry) && h.cachedRules != nil {
 		rules := h.cachedRules
 		h.cacheMutex.RUnlock()
-		return rules
+		return rules, nil
 	}
 	h.cacheMutex.RUnlock()
 
@@ -229,32 +243,33 @@ func (h *PostureReportHandler) getActiveRules() []postureRuleEntry {
 
 	// Double-check after acquiring write lock
 	if time.Now().Before(h.cacheExpiry) && h.cachedRules != nil {
-		return h.cachedRules
+		return h.cachedRules, nil
 	}
 
 	ctx := context.Background()
 	db := h.gateway.connectionPool.GetDB()
 
+	rules := []postureRuleEntry{}
 	rows, err := repository.NewPostureSQL(db).ListActivePostureRulesRows(ctx)
-	if err != nil {
-		logger.Info("[PostureReport] Failed to load posture rules: %v", err)
-		return h.cachedRules
-	}
-	defer rows.Close()
-
-	var rules []postureRuleEntry
-	for rows.Next() {
+	if err = readRows(rows, err, func() error {
 		var rule postureRuleEntry
 		if err := rows.Scan(&rule.PolicyID, &rule.PolicyName, &rule.PolicyAction,
 			&rule.CheckType, &rule.Operator, &rule.ExpectedValue); err != nil {
-			continue
+			return err
 		}
 		rules = append(rules, rule)
+		return nil
+	}); err != nil {
+		if h.cachedRules != nil {
+			logger.Warning("[PostureReport] Posture rules not readable, using the last known ones: %v", err)
+			return h.cachedRules, nil
+		}
+		return nil, err
 	}
 
 	h.cachedRules = rules
 	h.cacheExpiry = time.Now().Add(h.cacheRefresh)
-	return rules
+	return rules, nil
 }
 
 // evaluateRules matches each policy rule against the report. Rules whose

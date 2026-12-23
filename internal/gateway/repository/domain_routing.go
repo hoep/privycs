@@ -1347,6 +1347,9 @@ func (r *DomainRoutingRepository) GetEnabledGroupsForAgent(ctx context.Context, 
 		}
 		groups = append(groups, g)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to list enabled groups: %w", err)
+	}
 
 	// Load only enabled rules
 	for i := range groups {
@@ -1370,6 +1373,9 @@ func (r *DomainRoutingRepository) GetEnabledGroupsForAgent(ctx context.Context, 
 			rules = append(rules, rule)
 		}
 		_ = ruleRows.Close()
+		if err := ruleRows.Err(); err != nil {
+			return nil, fmt.Errorf("failed to load enabled rules: %w", err)
+		}
 		groups[i].Rules = rules
 	}
 

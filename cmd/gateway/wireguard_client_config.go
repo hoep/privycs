@@ -118,31 +118,29 @@ func reHomePeerIPsToInterface(peerIPs []string, interfaceAddress, peerName strin
 // (handleGetPeerClientConfig), the unified connections API, and connect
 // enrollment -- produces the same narrowed AllowedIPs instead of silently
 // shipping full-tunnel (which would route a client's excluded/local networks
-// through the VPN). Router peers are returned unchanged.
-func (g *Gateway) computeWGAllowedIPsWithExclusions(ctx context.Context, peerIDStr, peerType, baseAllowedIPs string) string {
+// through the VPN). Router peers are returned unchanged. If the networks cannot
+// be read there is no configuration rather than one without the exclusions.
+func (g *Gateway) computeWGAllowedIPsWithExclusions(ctx context.Context, peerIDStr, peerType, baseAllowedIPs string) (string, error) {
 	if peerType == "router" {
-		return baseAllowedIPs
+		return baseAllowedIPs, nil
 	}
-	rows, err := repository.NewWGClientConfigSQL(g.dbManager.GetDB()).ListPeerExcludedNetworksRows(ctx, peerIDStr)
-	if err != nil {
-		logger.Error("Failed to query excluded networks for peer %s: %v", peerIDStr, err)
-		return baseAllowedIPs
-	}
-	defer rows.Close()
 	var excludedCIDRs []string
-	for rows.Next() {
+	rows, err := repository.NewWGClientConfigSQL(g.dbManager.GetDB()).ListPeerExcludedNetworksRows(ctx, peerIDStr)
+	if err = readRows(rows, err, func() error {
 		var network string
 		if err := rows.Scan(&network); err != nil {
-			logger.Error("Failed to scan excluded network: %v", err)
-			continue
+			return err
 		}
 		excludedCIDRs = append(excludedCIDRs, network)
+		return nil
+	}); err != nil {
+		return "", fmt.Errorf("excluded networks of peer %s: %w", peerIDStr, err)
 	}
 	if len(excludedCIDRs) == 0 {
-		return baseAllowedIPs
+		return baseAllowedIPs, nil
 	}
 	logger.Info("[ClientConfig] Excluding %d network(s) from AllowedIPs for peer %s", len(excludedCIDRs), peerIDStr)
-	return services.ApplyExcludedNetworksToAllowedIPs(baseAllowedIPs, excludedCIDRs)
+	return services.ApplyExcludedNetworksToAllowedIPs(baseAllowedIPs, excludedCIDRs), nil
 }
 
 // peerClientConfigError is why a client configuration could not be built,
@@ -353,7 +351,11 @@ func (g *Gateway) buildPeerClientConfig(ctx context.Context, peerIDStr, requestH
 	// to whatever AllowedIPs has been computed above. Centralized in
 	// computeWGAllowedIPsWithExclusions so the unified connections API and
 	// connect-enrollment paths produce the same narrowed result.
-	config.AllowedIPs = g.computeWGAllowedIPsWithExclusions(ctx, peerIDStr, config.PeerType, config.AllowedIPs)
+	config.AllowedIPs, err = g.computeWGAllowedIPsWithExclusions(ctx, peerIDStr, config.PeerType, config.AllowedIPs)
+	if err != nil {
+		logger.Error("[ClientConfig] %v", err)
+		return nil, "", &peerClientConfigError{status: http.StatusInternalServerError, message: "Cannot read the excluded networks"}
+	}
 
 	// Determine server endpoint based on agent configuration
 	serverEndpoint := determineEndpoint(publicFQDN, publicIPv4, publicIPv6, endpointPreference)

@@ -95,7 +95,11 @@ func (g *Gateway) downloadWireGuardPeerConfig(w http.ResponseWriter, r *http.Req
 	if conn.ServerNetworks != nil && *conn.ServerNetworks != "" {
 		baseAllowedIPs = *conn.ServerNetworks
 	}
-	allowedIPs := g.computeWGAllowedIPsWithExclusions(ctx, fmt.Sprintf("%d", conn.ID), conn.PeerType, baseAllowedIPs)
+	allowedIPs, err := g.computeWGAllowedIPsWithExclusions(ctx, fmt.Sprintf("%d", conn.ID), conn.PeerType, baseAllowedIPs)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Cannot read the excluded networks", err)
+		return
+	}
 	config += fmt.Sprintf("AllowedIPs = %s\n", allowedIPs)
 
 	// Server endpoint (needs to be constructed)

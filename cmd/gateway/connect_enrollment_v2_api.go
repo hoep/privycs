@@ -222,7 +222,12 @@ func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) 
 	// Router mode overrides this: route only the VPN subnet(s) into the tunnel.
 	clientAllowedIPs, routerCfg := routerModeClientConfig(token, address, clientAllowedIPs)
 	// Subtract excluded networks so enrolled clients match the download paths.
-	clientAllowedIPs = g.computeWGAllowedIPsWithExclusions(ctx, strconv.Itoa(peerID), "", clientAllowedIPs)
+	clientAllowedIPs, err = g.computeWGAllowedIPsWithExclusions(ctx, strconv.Itoa(peerID), "", clientAllowedIPs)
+	if err != nil {
+		logger.Error("Connect enrollment: %v (enrollment aborted)", err)
+		respondWithError(w, http.StatusInternalServerError, "Cannot read the excluded networks", nil)
+		return
+	}
 
 	natInfo := g.buildNATTraversalInfo(ctx, agentID, strconv.Itoa(peerID), serverEndpoint)
 
@@ -961,7 +966,10 @@ func (g *Gateway) getConnectWireGuardConfig(ctx context.Context, peerID int, age
 		clientAllowedIPs = serverNetworks
 	}
 	// Subtract excluded networks so enrolled clients match the download paths.
-	clientAllowedIPs = g.computeWGAllowedIPsWithExclusions(ctx, strconv.Itoa(peerID), "", clientAllowedIPs)
+	clientAllowedIPs, err = g.computeWGAllowedIPsWithExclusions(ctx, strconv.Itoa(peerID), "", clientAllowedIPs)
+	if err != nil {
+		return nil, err
+	}
 
 	// AmneziaWG: merge interface defaults + per-peer override and pre-render
 	// the [Interface] lines so the client appends them verbatim. Empty when

@@ -20,6 +20,14 @@ func ipsecStartTestGateway(t *testing.T) (*Gateway, sqlmock.Sqlmock) {
 	return gw, mock
 }
 
+// expectNoIPSecTSOverrides answers the lookup for clients with their own
+// traffic selectors with "none".
+func expectNoIPSecTSOverrides(mock sqlmock.Sqlmock) {
+	mock.MatchExpectationsInOrder(false)
+	mock.ExpectQuery(`SELECT DISTINCT c.id, c.remote_id, c.remote_cert_id`).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "remote_id", "remote_cert_id"}))
+}
+
 func ipsecStartTestInterface(agentID string) *IPSecInterface {
 	iface := &IPSecInterface{}
 	iface.ID = 6
@@ -42,7 +50,8 @@ func TestIPSecCreateStartWarning_NoAutostartDoesNothing(t *testing.T) {
 // With autostart the interface is started on the site with the same command
 // the Start button sends, and no warning is returned.
 func TestIPSecCreateStartWarning_AutostartStartsOnSite(t *testing.T) {
-	gw, _ := ipsecStartTestGateway(t)
+	gw, mock := ipsecStartTestGateway(t)
+	expectNoIPSecTSOverrides(mock)
 	_, received := autostartCreateAgent(t, gw, "agent-a", map[string]interface{}{"success": true})
 
 	if w := gw.ipsecCreateStartWarning(context.Background(), ipsecStartTestInterface("agent-a"), true); w != "" {
@@ -70,7 +79,8 @@ func TestIPSecCreateStartWarning_SiteOfflineWarns(t *testing.T) {
 
 // A site that cannot load the connection: its reason reaches the warning.
 func TestIPSecCreateStartWarning_SiteRefusalWarns(t *testing.T) {
-	gw, _ := ipsecStartTestGateway(t)
+	gw, mock := ipsecStartTestGateway(t)
+	expectNoIPSecTSOverrides(mock)
 	autostartCreateAgent(t, gw, "agent-b", map[string]interface{}{"success": false, "error": "charon not running"})
 
 	w := gw.ipsecCreateStartWarning(context.Background(), ipsecStartTestInterface("agent-b"), true)

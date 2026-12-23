@@ -336,17 +336,22 @@ func (g *Gateway) HandleDeleteIPSecBypassNetwork(w http.ResponseWriter, r *http.
 // ============================================================================
 
 // sendIPSecBypassNetworksToAgent sends current bypass and excluded networks for a connection to the agent.
-func (g *Gateway) sendIPSecBypassNetworksToAgent(ctx context.Context, connectionID int, clientIP string, clientIPv6 string, agentID string) {
+// The agent replaces its rules with this list, so nothing is sent when it
+// could not be read. changed is set after an edit: then an empty list is sent
+// too, because removing the last network has to reach the site.
+func (g *Gateway) sendIPSecBypassNetworksToAgent(ctx context.Context, connectionID int, clientIP string, clientIPv6 string, agentID string, changed bool) {
 	bypassNetworks, err := g.getIPSecNetworksByType(ctx, connectionID, "bypass")
 	if err != nil {
-		bypassNetworks = []string{}
+		logger.Error("Bypass networks of IPSec connection %d not readable, the site keeps its current ones: %v", connectionID, err)
+		return
 	}
 	excludedNetworks, err := g.getIPSecNetworksByType(ctx, connectionID, "excluded")
 	if err != nil {
-		excludedNetworks = []string{}
+		logger.Error("Excluded networks of IPSec connection %d not readable, the site keeps its current ones: %v", connectionID, err)
+		return
 	}
 
-	if len(bypassNetworks) == 0 && len(excludedNetworks) == 0 {
+	if !changed && len(bypassNetworks) == 0 && len(excludedNetworks) == 0 {
 		return
 	}
 
@@ -371,18 +376,17 @@ func (g *Gateway) sendIPSecBypassNetworksToAgent(ctx context.Context, connection
 
 // getIPSecNetworksByType returns enabled networks of a specific type for a connection.
 func (g *Gateway) getIPSecNetworksByType(ctx context.Context, connectionID int, networkType string) ([]string, error) {
+	networks := []string{}
 	rows, err := repository.NewIPSecSQL(g.dbManager.GetDB()).ListEnabledBypassNetworksByTypeRows(ctx, connectionID, networkType)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var networks []string
-	for rows.Next() {
+	if err = readRows(rows, err, func() error {
 		var network string
-		if err := rows.Scan(&network); err == nil {
-			networks = append(networks, network)
+		if err := rows.Scan(&network); err != nil {
+			return err
 		}
+		networks = append(networks, network)
+		return nil
+	}); err != nil {
+		return nil, err
 	}
 	return networks, nil
 }
@@ -416,7 +420,7 @@ func (g *Gateway) syncIPSecBypassNetworksToAgent(ctx context.Context, connection
 				clientIPv6 = clientIPv6[:slashIdx]
 			}
 		}
-		g.sendIPSecBypassNetworksToAgent(ctx, connectionID, clientIP, clientIPv6, agentID)
+		g.sendIPSecBypassNetworksToAgent(ctx, connectionID, clientIP, clientIPv6, agentID, true)
 	}
 
 	// Trigger swanctl config regeneration with updated TS overrides.

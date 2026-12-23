@@ -451,27 +451,26 @@ func (g *Gateway) removeIPSecConnectionFromSource(ctx context.Context, db *sql.D
 // ipsec_eap_users.password_encrypted is deliberately NOT re-sealed here — it
 // is MASTER-KEY material. See the note at the end of this function; do not
 // add it back.
-func (g *Gateway) reEncryptIPSecConnectionSecretsForAgent(ctx context.Context, db *sql.DB, interfaceID int, srcAgentID, tgtAgentID string) {
+func (g *Gateway) reEncryptIPSecConnectionSecretsForAgent(ctx context.Context, db *sql.DB, interfaceID int, srcAgentID, tgtAgentID string) error {
 	if srcAgentID == tgtAgentID || srcAgentID == "" || tgtAgentID == "" || g.agentKeyManager == nil {
-		return
+		return nil
 	}
 	rows, err := repository.NewIPSecSQL(db).ListConnectionSecretsRows(ctx, interfaceID)
-	if err != nil {
-		logger.Warning("[MigrationService] IPSec secret re-encrypt: list connections failed: %v", err)
-		return
-	}
 	type connSecret struct {
 		id       int
 		psk, eap string
 	}
 	var list []connSecret
-	for rows.Next() {
+	if err := readRows(rows, err, func() error {
 		var c connSecret
-		if rows.Scan(&c.id, &c.psk, &c.eap) == nil {
-			list = append(list, c)
+		if err := rows.Scan(&c.id, &c.psk, &c.eap); err != nil {
+			return err
 		}
+		list = append(list, c)
+		return nil
+	}); err != nil {
+		return fmt.Errorf("re-encrypt secrets: read connections: %w", err)
 	}
-	_ = rows.Close()
 
 	for _, c := range list {
 		// reEncryptKeyMaterial returns the value unchanged for a
@@ -481,12 +480,16 @@ func (g *Gateway) reEncryptIPSecConnectionSecretsForAgent(ctx context.Context, d
 		ipsecRepo := repository.NewIPSecSQL(db)
 		if c.psk != "" {
 			if re := g.reEncryptKeyMaterial(srcAgentID, tgtAgentID, c.psk); re != c.psk {
-				_ = ipsecRepo.SetConnectionEncryptedPSK(ctx, c.id, re)
+				if err := ipsecRepo.SetConnectionEncryptedPSK(ctx, c.id, re); err != nil {
+					return fmt.Errorf("re-encrypt secrets: store PSK of connection %d: %w", c.id, err)
+				}
 			}
 		}
 		if c.eap != "" {
 			if re := g.reEncryptKeyMaterial(srcAgentID, tgtAgentID, c.eap); re != c.eap {
-				_ = ipsecRepo.SetConnectionEncryptedEAPPassword(ctx, c.id, re)
+				if err := ipsecRepo.SetConnectionEncryptedEAPPassword(ctx, c.id, re); err != nil {
+					return fmt.Errorf("re-encrypt secrets: store EAP password of connection %d: %w", c.id, err)
+				}
 			}
 		}
 	}
@@ -521,4 +524,5 @@ func (g *Gateway) reEncryptIPSecConnectionSecretsForAgent(ctx context.Context, d
 	// clone needs NO re-seal at all: the verbatim copy that
 	// MigrationService.copyIPSecEAPUsers makes is already readable everywhere.
 	// Do not "restore" a re-seal pass here.
+	return nil
 }

@@ -223,67 +223,41 @@ func (m *ShieldProviderLinkManager) updateLinkStatus(ctx context.Context, linkID
 	return repository.NewShieldProviderLinkSQL(m.getDB()).UpdateLinkStatusAndError(ctx, status, lastError, linkID)
 }
 
-// getBypassNetworks retrieves all push_routes from clients on the shield interface
-// These are "networks behind server" that should be routed locally, not via VPN exit
-// For OpenVPN interfaces, it queries openvpn_clients.push_routes
-// For WireGuard interfaces, it queries wireguard_peers.server_networks
-func (m *ShieldProviderLinkManager) getBypassNetworks(ctx context.Context, interfaceID int, interfaceType string) []string {
-	db := m.getDB()
-	networkSet := make(map[string]bool)
-
-	shieldRepo := repository.NewShieldProviderLinkSQL(db)
-	if interfaceType == "openvpn" {
-		// Query OpenVPN clients for push_routes
-		rows, err := shieldRepo.ListOpenVPNClientPushRoutesRows(ctx, interfaceID)
-		if err != nil {
-			logger.Warning("Failed to query OpenVPN client push_routes: %v", err)
-			return nil
-		}
-		defer rows.Close()
-
-		for rows.Next() {
-			var pushRoutes []string
-			if err := rows.Scan((*pqStringArray)(&pushRoutes)); err != nil {
-				continue
-			}
-			for _, route := range pushRoutes {
-				route = strings.TrimSpace(route)
-				// Skip empty and IPv6 routes (table 50 may not have IPv6)
-				if route != "" && !strings.Contains(route, ":") {
-					networkSet[route] = true
-				}
-			}
-		}
-	} else if interfaceType == "wireguard" {
-		// Query WireGuard peers for server_networks
-		rows, err := shieldRepo.ListWireGuardPeerServerNetworksRows(ctx, interfaceID)
-		if err != nil {
-			logger.Warning("Failed to query WireGuard peer server_networks: %v", err)
-			return nil
-		}
-		defer rows.Close()
-
-		for rows.Next() {
-			var serverNetworks []string
-			if err := rows.Scan((*pqStringArray)(&serverNetworks)); err != nil {
-				continue
-			}
-			for _, network := range serverNetworks {
-				network = strings.TrimSpace(network)
-				if network != "" && !strings.Contains(network, ":") {
-					networkSet[network] = true
-				}
-			}
-		}
+// getBypassNetworks returns the push_routes of all clients of an OpenVPN shield
+// interface: networks behind the server that are routed locally, not via the
+// VPN exit. The site replaces its rules with this list, so an incomplete read
+// is an error.
+//
+// A WireGuard interface has none here: the server_networks of its clients are
+// what the client sends into the tunnel (usually 0.0.0.0/0), so treating them
+// as bypass networks would lead all traffic past the exit. The bypass networks
+// of WireGuard clients are applied per client (triggerPeerBypassNetworkUpdate).
+func (m *ShieldProviderLinkManager) getBypassNetworks(ctx context.Context, interfaceID int, interfaceType string) ([]string, error) {
+	networks := []string{}
+	if interfaceType != "openvpn" {
+		return networks, nil
 	}
 
-	// Convert set to slice
-	networks := make([]string, 0, len(networkSet))
-	for network := range networkSet {
-		networks = append(networks, network)
+	seen := make(map[string]bool)
+	rows, err := repository.NewShieldProviderLinkSQL(m.getDB()).ListOpenVPNClientPushRoutesRows(ctx, interfaceID)
+	if err = readRows(rows, err, func() error {
+		var pushRoutes []string
+		if err := rows.Scan((*pqStringArray)(&pushRoutes)); err != nil {
+			return err
+		}
+		for _, route := range pushRoutes {
+			route = strings.TrimSpace(route)
+			// Skip empty and IPv6 routes (table 50 may not have IPv6)
+			if route != "" && !strings.Contains(route, ":") && !seen[route] {
+				seen[route] = true
+				networks = append(networks, route)
+			}
+		}
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("push routes of %s interface %d: %w", interfaceType, interfaceID, err)
 	}
-
-	return networks
+	return networks, nil
 }
 
 // pqStringArray is a helper type for scanning PostgreSQL TEXT[] arrays

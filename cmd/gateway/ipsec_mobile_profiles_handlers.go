@@ -61,7 +61,11 @@ func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.R
 	// locally, breaking LAN-via-VPN access. See ipsec_overlay_client_
 	// routing_api.go:getIPSecBypassNetworkStrings for the full failure mode
 	// observed 2026-05-06.
-	bypassNetworks, _ := g.getIPSecExcludedNetworkStrings(r.Context(), connectionID)
+	bypassNetworks, err := g.getIPSecExcludedNetworkStrings(r.Context(), connectionID)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Cannot read the excluded networks", err)
+		return
+	}
 
 	// Build profile parameters
 	params := buildMobileProfileParams(
@@ -144,7 +148,11 @@ func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *ht
 	// locally, breaking LAN-via-VPN access. See ipsec_overlay_client_
 	// routing_api.go:getIPSecBypassNetworkStrings for the full failure mode
 	// observed 2026-05-06.
-	bypassNetworks, _ := g.getIPSecExcludedNetworkStrings(r.Context(), connectionID)
+	bypassNetworks, err := g.getIPSecExcludedNetworkStrings(r.Context(), connectionID)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Cannot read the excluded networks", err)
+		return
+	}
 
 	// Build profile parameters
 	params := buildMobileProfileParams(
@@ -281,7 +289,11 @@ func (g *Gateway) HandleDownloadIPSecLinuxProfile(w http.ResponseWriter, r *http
 	// locally, breaking LAN-via-VPN access. See ipsec_overlay_client_
 	// routing_api.go:getIPSecBypassNetworkStrings for the full failure mode
 	// observed 2026-05-06.
-	bypassNetworks, _ := g.getIPSecExcludedNetworkStrings(r.Context(), connectionID)
+	bypassNetworks, err := g.getIPSecExcludedNetworkStrings(r.Context(), connectionID)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Cannot read the excluded networks", err)
+		return
+	}
 
 	// Build profile parameters
 	params := buildMobileProfileParams(
@@ -398,7 +410,11 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 	// semantics — and (b) was unnecessary, since the agent applies bypass
 	// routing for every client platform regardless of the profile. Windows now
 	// behaves like the mobile/Linux generators: only excluded in the profile.
-	winExcludeList, _ := g.getIPSecExcludedNetworkStrings(r.Context(), connectionID)
+	winExcludeList, err := g.getIPSecExcludedNetworkStrings(r.Context(), connectionID)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Cannot read the excluded networks", err)
+		return
+	}
 
 	// Build profile parameters - use FQDN (data.RemoteAddress) not resolved IP
 	params := buildMobileProfileParams(

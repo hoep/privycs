@@ -406,7 +406,8 @@ func (w *OverlayCleanupWorker) loadExpectedState(ctx context.Context, agentID st
 	for wgRows.Next() {
 		var peerID int
 		if err := wgRows.Scan(&peerID); err != nil {
-			continue
+			_ = wgRows.Close()
+			return nil, fmt.Errorf("read wireguard_peers: %w", err)
 		}
 		// Agent-side naming: overlay_client_<peer_id + 100>.
 		tableName := fmt.Sprintf("overlay_client_%d", peerID+100)
@@ -414,7 +415,7 @@ func (w *OverlayCleanupWorker) loadExpectedState(ctx context.Context, agentID st
 	}
 	_ = wgRows.Close()
 	if err := wgRows.Err(); err != nil {
-		logger.Warning("[OverlayCleanupWorker] wireguard_peers row iteration error: %v", err)
+		return nil, fmt.Errorf("read wireguard_peers: %w", err)
 	}
 
 	// OpenVPN clients whose interface is on this agent. Liveness signal
@@ -431,7 +432,8 @@ func (w *OverlayCleanupWorker) loadExpectedState(ctx context.Context, agentID st
 	for ovpnRows.Next() {
 		var clientID int
 		if err := ovpnRows.Scan(&clientID); err != nil {
-			continue
+			_ = ovpnRows.Close()
+			return nil, fmt.Errorf("read openvpn_clients: %w", err)
 		}
 		// Agent-side naming: xproto_client_<client_id + 5000>.
 		tableName := fmt.Sprintf("xproto_client_%d", clientID+5000)
@@ -439,7 +441,7 @@ func (w *OverlayCleanupWorker) loadExpectedState(ctx context.Context, agentID st
 	}
 	_ = ovpnRows.Close()
 	if err := ovpnRows.Err(); err != nil {
-		logger.Warning("[OverlayCleanupWorker] openvpn_clients row iteration error: %v", err)
+		return nil, fmt.Errorf("read openvpn_clients: %w", err)
 	}
 
 	// IPSec: we enumerate the table names derived from
@@ -454,14 +456,15 @@ func (w *OverlayCleanupWorker) loadExpectedState(ctx context.Context, agentID st
 	for ipsecRows.Next() {
 		var connID int
 		if err := ipsecRows.Scan(&connID); err != nil {
-			continue
+			_ = ipsecRows.Close()
+			return nil, fmt.Errorf("read ipsec_connections: %w", err)
 		}
 		tableName := fmt.Sprintf("xproto_client_%d", connID+300)
 		state.ipsecTableNames[tableName] = struct{}{}
 	}
 	_ = ipsecRows.Close()
 	if err := ipsecRows.Err(); err != nil {
-		logger.Warning("[OverlayCleanupWorker] ipsec_connections row iteration error: %v", err)
+		return nil, fmt.Errorf("read ipsec_connections: %w", err)
 	}
 
 	return state, nil

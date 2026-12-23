@@ -50,29 +50,29 @@ type PeerSyncResponse struct {
 // strings, bucketed by network_type. network is a cidr column; lib/pq
 // scans it into its text form (e.g. "10.10.10.0/24") directly — no
 // COALESCE-on-inet pitfall (cf. the v0.8.4.48 fix).
-func (g *Gateway) loadPeerBypassExcluded(ctx context.Context, db *sql.DB, peerID int) (bypass, excluded []string) {
+// An incomplete read is an error: the sync replaces the target's networks.
+func (g *Gateway) loadPeerBypassExcluded(ctx context.Context, db *sql.DB, peerID int) (bypass, excluded []string, err error) {
 	rows, err := db.QueryContext(ctx,
 		`SELECT network, COALESCE(network_type, 'bypass') FROM peer_bypass_networks WHERE peer_id = $1`, peerID)
-	if err != nil {
-		return nil, nil
-	}
-	defer rows.Close()
-	for rows.Next() {
+	if err = readRows(rows, err, func() error {
 		var net, nt string
 		if err := rows.Scan(&net, &nt); err != nil {
-			continue
+			return err
 		}
 		net = strings.TrimSpace(net)
 		if net == "" {
-			continue
+			return nil
 		}
 		if strings.EqualFold(nt, "excluded") {
 			excluded = append(excluded, net)
 		} else {
 			bypass = append(bypass, net)
 		}
+		return nil
+	}); err != nil {
+		return nil, nil, fmt.Errorf("networks of peer %d: %w", peerID, err)
 	}
-	return bypass, excluded
+	return bypass, excluded, nil
 }
 
 // splitIfaceAddr splits a comma-separated interface address into its
@@ -248,8 +248,14 @@ func (g *Gateway) executePeerSync(ctx context.Context, req PeerSyncRequest) *Pee
 			Error: fmt.Sprintf("peer sync supports WireGuard/AmneziaWG only (target is %s)", tIface.Protocol)}
 	}
 
-	baseBypass, baseExcluded := g.loadPeerBypassExcluded(ctx, db, req.BasePeerID)
-	tgtBypass, tgtExcluded := g.loadPeerBypassExcluded(ctx, db, req.TargetPeerID)
+	baseBypass, baseExcluded, err := g.loadPeerBypassExcluded(ctx, db, req.BasePeerID)
+	if err != nil {
+		return &PeerSyncResponse{Status: "error", Error: err.Error()}
+	}
+	tgtBypass, tgtExcluded, err := g.loadPeerBypassExcluded(ctx, db, req.TargetPeerID)
+	if err != nil {
+		return &PeerSyncResponse{Status: "error", Error: err.Error()}
+	}
 
 	ifaceV4, ifaceV6 := splitIfaceAddr(tIface.Address)
 	plan := services.BuildPeerSyncPlan(

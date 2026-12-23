@@ -57,7 +57,8 @@ func gw1IpsecIfApiGateway(t *testing.T) *Gateway {
 // Minimal interface: no VIP pool, no EAP, no PSK. Exercises the
 // default-local_ts branch (full-tunnel v4 only, no v6 pool -> no ::/0).
 func TestGw1IpsecIfApiBuildStartPayload_Minimal(t *testing.T) {
-	g := gw1IpsecIfApiGateway(t)
+	g, mock := gwWithMockDB(t)
+	expectNoIPSecTSOverrides(mock)
 
 	iface := &IPSecInterface{
 		IPSecInterfaceIdentity: IPSecInterfaceIdentity{
@@ -70,7 +71,10 @@ func TestGw1IpsecIfApiBuildStartPayload_Minimal(t *testing.T) {
 		IPSecInterfaceAuth: IPSecInterfaceAuth{AuthMethod: "psk"},
 	}
 
-	data := g.buildIPSecStartPayload(context.Background(), iface, 1)
+	data, err := g.buildIPSecStartPayload(context.Background(), iface, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	if data["interface_name"] != "ipsec0" {
 		t.Errorf("interface_name = %v, want ipsec0", data["interface_name"])
@@ -97,7 +101,8 @@ func TestGw1IpsecIfApiBuildStartPayload_Minimal(t *testing.T) {
 // Encap, explicit push_dns). Exercises the pool + proposal + lifetime +
 // flag wiring and the v6-pool -> ::/0 local_ts branch.
 func TestGw1IpsecIfApiBuildStartPayload_FullConfig(t *testing.T) {
-	g := gw1IpsecIfApiGateway(t)
+	g, mock := gwWithMockDB(t)
+	expectNoIPSecTSOverrides(mock)
 
 	iface := &IPSecInterface{
 		IPSecInterfaceIdentity: IPSecInterfaceIdentity{
@@ -133,7 +138,10 @@ func TestGw1IpsecIfApiBuildStartPayload_FullConfig(t *testing.T) {
 		IPSecInterfaceAuth: IPSecInterfaceAuth{AuthMethod: "pubkey"},
 	}
 
-	data := g.buildIPSecStartPayload(context.Background(), iface, 2)
+	data, err := g.buildIPSecStartPayload(context.Background(), iface, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	if data["pool_name"] != "ipsec1-pool" {
 		t.Errorf("pool_name = %v, want ipsec1-pool", data["pool_name"])

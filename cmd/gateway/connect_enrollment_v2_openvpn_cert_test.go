@@ -452,6 +452,8 @@ func TestConnectV2OVPNCert_EnrollmentFailsWhenCertGenerationFails(t *testing.T) 
 		WillReturnRows(sqlmock.NewRows([]string{"obfuscation_enabled"}).AddRow(false))
 	mock.ExpectExec(`INSERT INTO connect_client_credentials`).
 		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery(`network_type = 'excluded'`).
+		WillReturnRows(sqlmock.NewRows([]string{"network"}))
 
 	// --- OpenVPN provisioning: everything is in place, only the certificate
 	//     cannot be issued.

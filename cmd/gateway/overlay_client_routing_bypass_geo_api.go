@@ -267,12 +267,13 @@ func (g *Gateway) HandleListPeerBypassNetworks(w http.ResponseWriter, r *http.Re
 	routingManager := NewOverlayClientRoutingManager(g)
 	clientType, err := routingManager.requestClientType(r, peerID)
 	var networks []PeerBypassNetworkEntry
-	if errors.Is(err, errClientNotFound) {
+	switch {
+	case errors.Is(err, errClientNotFound):
 		err = sql.ErrNoRows // answered as an empty list below
-	} else if err != nil {
+	case err != nil:
 		respondClientTypeError(w, peerID, err)
 		return
-	} else {
+	default:
 		networks, err = routingManager.GetPeerBypassNetworks(r.Context(), clientType, peerID, networkType)
 	}
 

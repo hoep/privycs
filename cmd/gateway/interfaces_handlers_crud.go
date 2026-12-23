@@ -637,23 +637,17 @@ func (g *Gateway) loadInterfaceObfuscation(ctx context.Context, interfaceID int)
 // without its PSK cannot complete a handshake.
 // This is called during interface updates to preserve existing peer configurations.
 func (g *Gateway) buildPeerConfigsForInterface(ctx context.Context, interfaceID, agentID string) (string, error) {
-	rows, err := repository.NewWireGuardSQL(g.dbManager.GetDB()).ListPeerConfigsForInterfaceRows(ctx, interfaceID)
-	if err != nil {
-		return "", fmt.Errorf("query peers: %w", err)
-	}
-	defer rows.Close()
-
 	var result strings.Builder
 	count := 0
-	for rows.Next() {
+	rows, err := repository.NewWireGuardSQL(g.dbManager.GetDB()).ListPeerConfigsForInterfaceRows(ctx, interfaceID)
+	if err = readRows(rows, err, func() error {
 		var pubkey, allowedIPs, endpoint, pskEncrypted string
 		var keepalive int
 		if err := rows.Scan(&pubkey, &allowedIPs, &endpoint, &pskEncrypted, &keepalive); err != nil {
-			logger.Warning("Failed to scan peer row: %v", err)
-			continue
+			return err
 		}
 		if pubkey == "" {
-			continue
+			return nil
 		}
 
 		result.WriteString("\n[Peer]\n")
@@ -663,7 +657,7 @@ func (g *Gateway) buildPeerConfigsForInterface(ctx context.Context, interfaceID,
 		if pskEncrypted != "" && g.agentKeyManager != nil {
 			psk, err := g.agentKeyManager.decryptSecretStrict(agentID, pskEncrypted)
 			if err != nil {
-				return "", fmt.Errorf("decrypt preshared key of peer %s: %w", pubkey, err)
+				return fmt.Errorf("decrypt preshared key of peer %s: %w", pubkey, err)
 			}
 			result.WriteString(fmt.Sprintf("PresharedKey = %s\n", psk))
 		}
@@ -678,6 +672,9 @@ func (g *Gateway) buildPeerConfigsForInterface(ctx context.Context, interfaceID,
 			result.WriteString(fmt.Sprintf("PersistentKeepalive = %d\n", keepalive))
 		}
 		count++
+		return nil
+	}); err != nil {
+		return "", fmt.Errorf("read peers: %w", err)
 	}
 
 	logger.Info("Built %d peer configs for interface %s", count, interfaceID)

@@ -129,7 +129,7 @@ func TestPsyncCovLoadPeerBypassExcluded_Bucketing(t *testing.T) {
 		AddRow("10.30.30.0/24", "EXCLUDED") // case-insensitive
 	mock.ExpectQuery("FROM peer_bypass_networks").WithArgs(42).WillReturnRows(rows)
 
-	bypass, excluded := g.loadPeerBypassExcluded(context.Background(), db, 42)
+	bypass, excluded, _ := g.loadPeerBypassExcluded(context.Background(), db, 42)
 
 	if len(bypass) != 1 || bypass[0] != "10.10.10.0/24" {
 		t.Fatalf("bypass = %v, want [10.10.10.0/24]", bypass)
@@ -149,7 +149,7 @@ func TestPsyncCovLoadPeerBypassExcluded_QueryError(t *testing.T) {
 
 	mock.ExpectQuery("FROM peer_bypass_networks").WithArgs(7).WillReturnError(sql.ErrConnDone)
 
-	bypass, excluded := g.loadPeerBypassExcluded(context.Background(), db, 7)
+	bypass, excluded, _ := g.loadPeerBypassExcluded(context.Background(), db, 7)
 	if bypass != nil || excluded != nil {
 		t.Fatalf("on query error want nil,nil; got %v,%v", bypass, excluded)
 	}
@@ -165,7 +165,7 @@ func TestPsyncCovLoadPeerBypassExcluded_DefaultTypeIsBypass(t *testing.T) {
 		AddRow("10.40.40.0/24", "something-else")
 	mock.ExpectQuery("FROM peer_bypass_networks").WithArgs(9).WillReturnRows(rows)
 
-	bypass, excluded := g.loadPeerBypassExcluded(context.Background(), db, 9)
+	bypass, excluded, _ := g.loadPeerBypassExcluded(context.Background(), db, 9)
 	if len(bypass) != 1 || bypass[0] != "10.40.40.0/24" {
 		t.Fatalf("non-excluded type should bucket as bypass; got bypass=%v", bypass)
 	}

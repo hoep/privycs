@@ -1025,34 +1025,10 @@ func (g *Gateway) HandleGetNextFreeIP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Get all used IPs for this interface from allowed_ips column (populated by agent sync)
-	rows, err := wgRepo.ListPeerAllowedIPsByInterfaceRows(r.Context(), interfaceID)
+	usedIPs, usedIPv6s, err := g.collectUsedIPs(r.Context(), g.dbManager.GetDB(), interfaceID)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
-	}
-	defer rows.Close()
-
-	usedIPs := make(map[string]bool)
-	usedIPv6s := make(map[string]bool)
-
-	for rows.Next() {
-		var allowedIPs string
-		_ = rows.Scan(&allowedIPs)
-		// allowed_ips contains comma-separated IPs: "10.100.110.2/32, fd42:42:42::2/128"
-		ips := strings.Split(allowedIPs, ",")
-		for _, singleIP := range ips {
-			singleIP = strings.TrimSpace(singleIP)
-			if singleIP == "" {
-				continue
-			}
-			ipWithoutCIDR := strings.Split(singleIP, "/")[0]
-			if strings.Contains(ipWithoutCIDR, ":") {
-				usedIPv6s[ipWithoutCIDR] = true
-			} else {
-				usedIPs[ipWithoutCIDR] = true
-			}
-		}
 	}
 
 	nextIPv4 := findNextFreeIPv4(interfaceIP, usedIPs)

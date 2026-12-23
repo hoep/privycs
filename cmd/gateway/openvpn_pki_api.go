@@ -180,12 +180,15 @@ func (g *Gateway) HandleDeleteOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 	// Check if any interfaces are using this CA
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	interfaces, _, err := interfaceRepo.GetAll(r.Context(), &OpenVPNInterfaceListFilters{Limit: 1000})
-	if err == nil {
-		for _, iface := range interfaces {
-			if iface.CAID != nil && *iface.CAID == id {
-				respondWithError(w, http.StatusConflict, fmt.Sprintf("CA is in use by interface '%s'. Please unlink or delete the interface first.", iface.InterfaceName), nil)
-				return
-			}
+	if err != nil {
+		logger.Error("CA %d not deleted, cannot check whether it is in use: %v", id, err)
+		respondWithError(w, http.StatusInternalServerError, "Cannot check whether the CA is in use; it was not deleted", nil)
+		return
+	}
+	for _, iface := range interfaces {
+		if iface.CAID != nil && *iface.CAID == id {
+			respondWithError(w, http.StatusConflict, fmt.Sprintf("CA is in use by interface '%s'. Please unlink or delete the interface first.", iface.InterfaceName), nil)
+			return
 		}
 	}
 

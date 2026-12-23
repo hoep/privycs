@@ -722,7 +722,7 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 // from a loaded interface row. Extracted from HandleStartIPSecInterface
 // so the digital-twin deploy path renders a byte-identical, working
 // swanctl config instead of the near-empty payload it sent before.
-func (g *Gateway) buildIPSecStartPayload(ctx context.Context, existing *IPSecInterface, id int) map[string]interface{} {
+func (g *Gateway) buildIPSecStartPayload(ctx context.Context, existing *IPSecInterface, id int) (map[string]interface{}, error) {
 	// Resolve certificate file paths from DB for pubkey auth
 	localCerts, caCerts := g.resolveIPSecCertPaths(ctx, existing)
 
@@ -831,7 +831,10 @@ func (g *Gateway) buildIPSecStartPayload(ctx context.Context, existing *IPSecInt
 	// EAP-MSCHAPv2 support for Windows IKEv2 clients
 	if existing.EAPEnabled {
 		startData["eap_enabled"] = true
-		eapUsers := g.getIPSecEAPUsers(ctx, id)
+		eapUsers, err := g.getIPSecEAPUsers(ctx, id)
+		if err != nil {
+			return nil, err
+		}
 		if len(eapUsers) > 0 {
 			var users []map[string]string
 			for _, u := range eapUsers {
@@ -845,12 +848,15 @@ func (g *Gateway) buildIPSecStartPayload(ctx context.Context, existing *IPSecInt
 	}
 
 	// Query connections with bypass networks for per-identity TS narrowing.
-	connectionOverrides := g.buildIPSecConnectionTSOverrides(ctx, id)
+	connectionOverrides, err := g.buildIPSecConnectionTSOverrides(ctx, id)
+	if err != nil {
+		return nil, err
+	}
 	if len(connectionOverrides) > 0 {
 		startData["connection_overrides"] = connectionOverrides
 		logger.Info("IPSec interface %s: including %d connection TS overrides for bypass networks", existing.InterfaceName, len(connectionOverrides))
 	}
-	return startData
+	return startData, nil
 }
 
 // deployIPSecInterfaceToAgent (re)deploys a full IPSec interface config
@@ -870,12 +876,16 @@ func (g *Gateway) deployIPSecInterfaceToAgent(ctx context.Context, interfaceID i
 	if agent == nil {
 		return fmt.Errorf("agent %s not connected", existing.AgentID)
 	}
+	startData, err := g.buildIPSecStartPayload(ctx, existing, interfaceID)
+	if err != nil {
+		return fmt.Errorf("build configuration of %s: %w", existing.InterfaceName, err)
+	}
 	msg := GatewayMessage{
 		Type:      "ipsec_start_interface",
 		AgentID:   existing.AgentID,
 		Timestamp: time.Now(),
 		RequestID: uuid.New().String(),
-		Data:      g.buildIPSecStartPayload(ctx, existing, interfaceID),
+		Data:      startData,
 	}
 	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 	if err != nil {
@@ -901,7 +911,10 @@ func (g *Gateway) deployIPSecUpdateToAgent(ctx context.Context, agent *AgentConn
 	if err != nil {
 		return fmt.Errorf("reload interface %d: %w", id, err)
 	}
-	data := g.buildIPSecStartPayload(ctx, fresh, id)
+	data, err := g.buildIPSecStartPayload(ctx, fresh, id)
+	if err != nil {
+		return fmt.Errorf("build configuration of interface %d: %w", id, err)
+	}
 	data["restart_required"] = restartRequired || identityChanged
 	data["identity_changed"] = identityChanged
 	msg := GatewayMessage{
@@ -1120,7 +1133,11 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 	// EAP-MSCHAPv2 support for Windows IKEv2 clients
 	if existing.EAPEnabled {
 		restartData["eap_enabled"] = true
-		eapUsers := g.getIPSecEAPUsers(r.Context(), id)
+		eapUsers, err := g.getIPSecEAPUsers(r.Context(), id)
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Cannot read the EAP users; the interface was not restarted", err)
+			return
+		}
 		if len(eapUsers) > 0 {
 			var users []map[string]string
 			for _, u := range eapUsers {
@@ -1134,7 +1151,11 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 	}
 
 	// Per-identity TS overrides for bypass network support
-	connectionOverrides := g.buildIPSecConnectionTSOverrides(r.Context(), id)
+	connectionOverrides, err := g.buildIPSecConnectionTSOverrides(r.Context(), id)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Cannot read the clients' networks; the interface was not restarted", err)
+		return
+	}
 	if len(connectionOverrides) > 0 {
 		restartData["connection_overrides"] = connectionOverrides
 		logger.Info("IPSec restart for %s: including %d connection TS overrides for bypass networks", existing.InterfaceName, len(connectionOverrides))

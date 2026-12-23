@@ -353,7 +353,12 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 	// the tunnel (return path), never a default route.
 	clientAllowedIPs, routerCfg := routerModeClientConfig(token, address, clientAllowedIPs)
 	// Subtract excluded networks so enrolled clients match the download paths.
-	clientAllowedIPs = g.computeWGAllowedIPsWithExclusions(ctx, strconv.Itoa(peerID), "", clientAllowedIPs)
+	clientAllowedIPs, err = g.computeWGAllowedIPsWithExclusions(ctx, strconv.Itoa(peerID), "", clientAllowedIPs)
+	if err != nil {
+		logger.Error("Connect enrollment: %v (enrollment aborted)", err)
+		respondWithError(w, http.StatusInternalServerError, "Cannot read the excluded networks", nil)
+		return
+	}
 
 	// 13. Build NAT traversal info
 	natInfo := g.buildNATTraversalInfo(ctx, agentID, strconv.Itoa(peerID), serverEndpoint)

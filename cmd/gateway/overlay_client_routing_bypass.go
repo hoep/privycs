@@ -26,22 +26,23 @@ func (m *OverlayClientRoutingManager) GetBypassNetworks(
 ) ([]BypassNetwork, error) {
 	db := m.getDB()
 
-	rows, err := repository.NewOverlayRoutingSQL(db).BypassNetworksByInterfaceRows(ctx, interfaceID)
-
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
 	var networks []BypassNetwork
-	for rows.Next() {
+	rows, err := repository.NewOverlayRoutingSQL(db).BypassNetworksByInterfaceRows(ctx, interfaceID)
+	if err = readRows(rows, err, func() error {
 		var n BypassNetwork
 		var desc sql.NullString
-		if err := rows.Scan(&n.ID, &n.Network, &desc, &n.Enabled, &n.Priority); err != nil {
-			continue
+		var enabled sql.NullBool
+		var priority sql.NullInt64
+		if err := rows.Scan(&n.ID, &n.Network, &desc, &enabled, &priority); err != nil {
+			return err
 		}
 		n.Description = desc.String
+		n.Enabled = enabled.Bool
+		n.Priority = int(priority.Int64)
 		networks = append(networks, n)
+		return nil
+	}); err != nil {
+		return nil, err
 	}
 
 	return networks, nil
@@ -116,6 +117,19 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 	}
 
 	var networks []PeerBypassNetworkEntry
+	readEntry := func(rows *sql.Rows) func() error {
+		return func() error {
+			var entry PeerBypassNetworkEntry
+			var enabled sql.NullBool
+			if err := rows.Scan(&entry.Network, &enabled, &entry.NetworkType); err != nil {
+				return err
+			}
+			entry.Enabled = enabled.Bool
+			entry.NetworkName = networkNames[entry.Network]
+			networks = append(networks, entry)
+			return nil
+		}
+	}
 
 	// IPSec connections use ipsec_bypass_networks table (separate from peer_bypass_networks)
 	if clientType == ClientTypeIPSec {
@@ -127,25 +141,8 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 		// to ipsec_bypass_networks but invisible in the routing-policy edit
 		// modal.
 		ipsecRows, err := repository.NewIPSecSQL(db).BypassNetworksByConnectionAndTypeRows(ctx, clientID, ntFilter)
-		if err == nil {
-			defer ipsecRows.Close()
-			for ipsecRows.Next() {
-				var network string
-				var enabled bool
-				var ntype string
-				if err := ipsecRows.Scan(&network, &enabled, &ntype); err != nil {
-					continue
-				}
-				entry := PeerBypassNetworkEntry{
-					Network:     network,
-					Enabled:     enabled,
-					NetworkType: ntype,
-				}
-				if name, ok := networkNames[network]; ok {
-					entry.NetworkName = name
-				}
-				networks = append(networks, entry)
-			}
+		if err := readRows(ipsecRows, err, readEntry(ipsecRows)); err != nil {
+			return nil, fmt.Errorf("%s networks of ipsec connection %d: %w", ntFilter, clientID, err)
 		}
 		return networks, nil
 	}
@@ -158,28 +155,8 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 		networkRows, err = repository.NewWireGuardSQL(db).PeerBypassNetworksByTypeRows(ctx, clientID, ntFilter)
 	}
 
-	if err == nil {
-		defer networkRows.Close()
-		for networkRows.Next() {
-			var network string
-			var enabled bool
-			var nt string
-
-			if err := networkRows.Scan(&network, &enabled, &nt); err != nil {
-				continue
-			}
-
-			entry := PeerBypassNetworkEntry{
-				Network:     network,
-				Enabled:     enabled,
-				NetworkType: nt,
-			}
-			// Look up network name
-			if name, ok := networkNames[network]; ok {
-				entry.NetworkName = name
-			}
-			networks = append(networks, entry)
-		}
+	if err := readRows(networkRows, err, readEntry(networkRows)); err != nil {
+		return nil, fmt.Errorf("%s networks of %s client %d: %w", ntFilter, clientType, clientID, err)
 	}
 
 	// If no networks found in peer_bypass_networks table, fall back to server_networks field
@@ -359,21 +336,23 @@ func (m *OverlayClientRoutingManager) GetAllBypassNetworksForPeer(
 
 	// Get interface-level bypass networks
 	interfaceNetworks, err := m.GetBypassNetworks(ctx, interfaceID)
-	if err == nil {
-		for _, n := range interfaceNetworks {
-			if n.Enabled {
-				networks = append(networks, n.Network)
-			}
+	if err != nil {
+		return nil, fmt.Errorf("bypass networks of interface %d: %w", interfaceID, err)
+	}
+	for _, n := range interfaceNetworks {
+		if n.Enabled {
+			networks = append(networks, n.Network)
 		}
 	}
 
 	// Get peer-level bypass networks from peer_bypass_networks table (new implementation)
 	peerNetworks, err := m.GetPeerBypassNetworks(ctx, ClientTypeWireGuard, peerID)
-	if err == nil {
-		for _, n := range peerNetworks {
-			if n.Enabled {
-				networks = append(networks, n.Network)
-			}
+	if err != nil {
+		return nil, err
+	}
+	for _, n := range peerNetworks {
+		if n.Enabled {
+			networks = append(networks, n.Network)
 		}
 	}
 

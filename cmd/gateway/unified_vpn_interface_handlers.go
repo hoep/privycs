@@ -870,5 +870,10 @@ func (g *Gateway) ipsecRestartArguments(ctx context.Context, name string, id int
 		logger.Warning("IPSec restart %s: cannot load interface %d (%v); restarting with the config on disk", name, id, err)
 		return map[string]interface{}{"interface_name": name, "interface_id": id}
 	}
-	return g.buildIPSecStartPayload(ctx, iface, id)
+	args, err := g.buildIPSecStartPayload(ctx, iface, id)
+	if err != nil {
+		logger.Warning("IPSec restart %s: %v; restarting with the config on disk", name, err)
+		return map[string]interface{}{"interface_name": name, "interface_id": id}
+	}
+	return args
 }

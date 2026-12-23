@@ -26,27 +26,23 @@ import (
 
 // getIPSecEAPUsers returns all enabled EAP users for a given interface.
 // Used internally by Start/Restart handlers to include credentials in agent commands.
-func (g *Gateway) getIPSecEAPUsers(ctx context.Context, interfaceID int) []IPSecEAPUser {
-	rows, err := repository.NewIPSecSQL(g.dbManager.GetDB()).QueryEAPUsersByInterfaceID(ctx, interfaceID)
-	if err != nil {
-		logger.Warning("Failed to query EAP users for interface %d: %v", interfaceID, err)
-		return nil
-	}
-	defer rows.Close()
-
+func (g *Gateway) getIPSecEAPUsers(ctx context.Context, interfaceID int) ([]IPSecEAPUser, error) {
 	var users []IPSecEAPUser
-	for rows.Next() {
+	rows, err := repository.NewIPSecSQL(g.dbManager.GetDB()).QueryEAPUsersByInterfaceID(ctx, interfaceID)
+	if err = readRows(rows, err, func() error {
 		var u IPSecEAPUser
 		var pw EncryptedString
 		if err := rows.Scan(&u.ID, &u.InterfaceID, &u.Username, &pw, &u.Enabled, &u.CreatedAt, &u.UpdatedAt); err != nil {
-			logger.Warning("Failed to scan EAP user row: %v", err)
-			continue
+			return err
 		}
 		// password_encrypted decrypted transparently (tolerant of legacy plaintext)
 		u.PasswordEncrypted = pw.String()
 		users = append(users, u)
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("EAP users of interface %d: %w", interfaceID, err)
 	}
-	return users
+	return users, nil
 }
 
 // HandleListIPSecEAPUsers returns all EAP users for a given interface.

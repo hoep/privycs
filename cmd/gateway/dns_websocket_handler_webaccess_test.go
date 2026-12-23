@@ -25,7 +25,10 @@ func TestGetWebAccessDNSRecordsForSync(t *testing.T) {
 	)
 
 	g := &Gateway{dbManager: &DatabaseManager{connectionPool: &ConnectionPoolManager{currentDB: db}}}
-	recs := g.getWebAccessDNSRecordsForSync(context.Background())
+	recs, err := g.getWebAccessDNSRecordsForSync(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	if len(recs) != 2 {
 		t.Fatalf("want 2 web-access records, got %d: %+v", len(recs), recs)

@@ -24,7 +24,7 @@ func TestP2IpseOverClieSendBypassNetworksNoneConfigured(t *testing.T) {
 	// getIPSecNetworksByType fails on the mock DB for both bypass and
 	// excluded types, so both slices end up empty and the function returns
 	// early without attempting to reach an agent.
-	g.sendIPSecBypassNetworksToAgent(context.Background(), 1, "10.50.0.2", "", "agent-1")
+	g.sendIPSecBypassNetworksToAgent(context.Background(), 1, "10.50.0.2", "", "agent-1", false)
 }
 
 func TestP2IpseOverClieGetExcludedNetworkStringsDBError(t *testing.T) {

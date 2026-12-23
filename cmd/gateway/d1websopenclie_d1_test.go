@@ -35,7 +35,7 @@ func TestD1WebsOpenClieGetOpenVPNClientBypassNetworks(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	networks := g.getOpenVPNClientBypassNetworks(ctx, 1, 2)
+	networks, _ := g.getOpenVPNClientBypassNetworks(ctx, 1)
 	if len(networks) != 0 {
 		t.Errorf("expected empty bypass networks on DB error, got %v", networks)
 	}

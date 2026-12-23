@@ -223,6 +223,9 @@ func (g *Gateway) GetTCPTunnels(ctx context.Context, agentID string) ([]TCPTunne
 		}
 		tunnels = append(tunnels, t)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to read TCP tunnels: %w", err)
+	}
 	return tunnels, nil
 }
 

@@ -400,7 +400,7 @@ func TestGw3EAP_GetIPSecEAPUsers_Success(t *testing.T) {
 	}).AddRow(1, 9, "carol", "s3cr3t!", true, ipifCovFixedTime, ipifCovFixedTime)
 	mock.ExpectQuery(`FROM ipsec_eap_users`).WithArgs(9).WillReturnRows(rows)
 
-	users := g.getIPSecEAPUsers(context.Background(), 9)
+	users, _ := g.getIPSecEAPUsers(context.Background(), 9)
 	if len(users) != 1 {
 		t.Fatalf("want 1 user, got %d", len(users))
 	}
@@ -413,7 +413,7 @@ func TestGw3EAP_GetIPSecEAPUsers_QueryError_ReturnsNil(t *testing.T) {
 	g, mock := newReadHandlerGateway(t)
 	mock.ExpectQuery(`FROM ipsec_eap_users`).WithArgs(9).WillReturnError(sqlmock.ErrCancelled)
 
-	users := g.getIPSecEAPUsers(context.Background(), 9)
+	users, _ := g.getIPSecEAPUsers(context.Background(), 9)
 	if users != nil {
 		t.Errorf("want nil on query error, got %+v", users)
 	}

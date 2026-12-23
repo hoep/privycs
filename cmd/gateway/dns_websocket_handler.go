@@ -77,7 +77,12 @@ func (g *Gateway) PushDNSConfigToAgent(agentID string) error {
 	var globalDomainSuffix string
 	var globalDomainSuffixes []string
 	var globalInternalRecords []InternalDNSRecord
-	if globalErr == nil && globalDNS != nil {
+	if globalErr != nil {
+		// Built-in defaults would replace the configured domain suffixes and
+		// internal records on the site.
+		return globalErr
+	}
+	if globalDNS != nil {
 		globalDomainSuffix = globalDNS.DomainSuffix
 		globalDomainSuffixes = globalDNS.DomainSuffixes
 		globalInternalRecords = globalDNS.InternalDNSRecords
@@ -94,7 +99,10 @@ func (g *Gateway) PushDNSConfigToAgent(agentID string) error {
 	// AdGuard Home / Pi-hole sync sources (see dns_sync_worker.go). The agent
 	// writes these into its dnsmasq config. Domain-routing-covered domains are
 	// already excluded by the repository (domain-routing wins).
-	customDNSRecords := g.getCustomDNSRecordsForSync(ctx, agentID)
+	customDNSRecords, err := g.getCustomDNSRecordsForSync(ctx, agentID)
+	if err != nil {
+		return err
+	}
 
 	// Build the sync message as GatewayMessage
 	syncMsg := GatewayMessage{
@@ -378,16 +386,15 @@ func (g *Gateway) broadcastDNSMetricsUpdate(agentID string, metrics *DNSMetrics)
 // getCustomDNSRecordsForSync returns the merged, precedence-resolved custom DNS
 // record set for an agent, in the shared dns_config_sync contract shape
 // ([{domain,type,value,is_wildcard}]). Always returns a non-nil slice so the
-// JSON field serializes as [] rather than null. A repository error is logged
-// and treated as "no custom records" so it never blocks the DNS config push.
-func (g *Gateway) getCustomDNSRecordsForSync(ctx context.Context, agentID string) []map[string]interface{} {
+// JSON field serializes as [] rather than null. The site replaces its records
+// with this set, so an incomplete read is an error and nothing is pushed.
+func (g *Gateway) getCustomDNSRecordsForSync(ctx context.Context, agentID string) ([]map[string]interface{}, error) {
 	out := make([]map[string]interface{}, 0)
 
 	repo := repository.NewDNSSyncRepository(g.dbManager.GetDB())
 	records, err := repo.ListMergedRecordsForAgent(ctx, agentID)
 	if err != nil {
-		logger.Warning("Failed to load custom DNS records for agent %s: %v", agentID, err)
-		return out
+		return nil, fmt.Errorf("custom DNS records of agent %s: %w", agentID, err)
 	}
 
 	for _, rec := range records {
@@ -404,9 +411,11 @@ func (g *Gateway) getCustomDNSRecordsForSync(ctx context.Context, agentID string
 	// traffic reaches the reverse proxy over the tunnel instead of hair-pinning out
 	// via the public Cloudflare records. Appended to every agent's config so any
 	// VPN client, on any agent, resolves them the same way.
-	out = append(out, g.getWebAccessDNSRecordsForSync(ctx)...)
-
-	return out
+	webAccess, err := g.getWebAccessDNSRecordsForSync(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return append(out, webAccess...), nil
 }
 
 // getWebAccessDNSRecordsForSync returns A records that map each active Web Access
@@ -414,9 +423,8 @@ func (g *Gateway) getCustomDNSRecordsForSync(ctx context.Context, agentID string
 // hosting its reverse proxy. The hosting agent is the one whose public_fqdn equals
 // the resource's base_domain; its dns_ipv4_primary is the internal address VPN
 // clients use to reach the proxy over the tunnel. Rows without a resolvable internal
-// IP are skipped. Never errors -- a failure is logged and treated as "no records"
-// so it can never block the DNS config push.
-func (g *Gateway) getWebAccessDNSRecordsForSync(ctx context.Context) []map[string]interface{} {
+// IP are skipped.
+func (g *Gateway) getWebAccessDNSRecordsForSync(ctx context.Context) ([]map[string]interface{}, error) {
 	out := make([]map[string]interface{}, 0)
 
 	rows, err := g.dbManager.GetDB().QueryContext(ctx, `
@@ -427,17 +435,10 @@ func (g *Gateway) getWebAccessDNSRecordsForSync(ctx context.Context) []map[strin
 		WHERE r.is_active = true
 		  AND d.is_active = true
 		  AND COALESCE(a.dns_ipv4_primary, '') <> ''`)
-	if err != nil {
-		logger.Warning("Failed to load web-access DNS records for sync: %v", err)
-		return out
-	}
-	defer func() { _ = rows.Close() }()
-
-	for rows.Next() {
+	if err = readRows(rows, err, func() error {
 		var subdomain, baseDomain, internalIP string
 		if err := rows.Scan(&subdomain, &baseDomain, &internalIP); err != nil {
-			logger.Warning("Failed to scan web-access DNS row: %v", err)
-			continue
+			return err
 		}
 		out = append(out, map[string]interface{}{
 			"domain":      subdomain + "." + baseDomain,
@@ -445,8 +446,11 @@ func (g *Gateway) getWebAccessDNSRecordsForSync(ctx context.Context) []map[strin
 			"value":       internalIP,
 			"is_wildcard": false,
 		})
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("web access DNS records: %w", err)
 	}
-	return out
+	return out, nil
 }
 
 // getConfigIDForAgent retrieves the config ID for an agent (for audit logging)
