@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -320,10 +321,12 @@ func (w *ScheduledMaintenanceWorker) doMaintenance() {
 	}
 
 	// Every run, also without REINDEX: an interrupted one is noticed here.
-	if n, err := dropReindexLeftovers(context.Background(), w.db); err != nil {
+	n, err := dropReindexLeftovers(context.Background(), w.db, psqlAsAdmin)
+	if err != nil {
 		messages = append(messages, fmt.Sprintf("removing leftovers of an interrupted REINDEX failed: %v", err))
 		hadError = true
-	} else if n > 0 {
+	}
+	if n > 0 {
 		messages = append(messages, fmt.Sprintf("%d leftover index(es) of an interrupted REINDEX removed", n))
 	}
 
@@ -376,8 +379,24 @@ const reindexLeftoversSQL = `
 	   AND NOT EXISTS (SELECT 1 FROM pg_stat_activity WHERE state = 'active' AND query ILIKE 'reindex%')
 	 ORDER BY 1`
 
-// dropReindexLeftovers removes them and returns how many.
-func dropReindexLeftovers(ctx context.Context, db *sql.DB) (int, error) {
+// psqlAsAdmin runs one statement as the database administrator, like the
+// REINDEX itself: the gateway's own database user may not touch pg_toast.
+func psqlAsAdmin(ctx context.Context, db *sql.DB, statement string) error {
+	var dbName string
+	if err := db.QueryRowContext(ctx, `SELECT current_database()`).Scan(&dbName); err != nil {
+		return err
+	}
+	// #nosec G204 -- constant command; the statement is built by the database with quoted identifiers
+	output, err := execCommand("sudo", "-u", "postgres", "psql", "-d", dbName, "-v", "ON_ERROR_STOP=1", "-c", statement).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("%w - %s", err, strings.TrimSpace(string(output)))
+	}
+	return nil
+}
+
+// dropReindexLeftovers removes them with run and returns how many. One that
+// cannot be removed does not keep the others.
+func dropReindexLeftovers(ctx context.Context, db *sql.DB, run func(context.Context, *sql.DB, string) error) (int, error) {
 	var drops []string
 	rows, err := db.QueryContext(ctx, reindexLeftoversSQL)
 	if err := readRows(rows, err, func() error {
@@ -390,12 +409,16 @@ func dropReindexLeftovers(ctx context.Context, db *sql.DB) (int, error) {
 	}); err != nil {
 		return 0, fmt.Errorf("list them: %w", err)
 	}
-	for i, drop := range drops {
-		if _, err := db.ExecContext(ctx, drop); err != nil {
-			return i, err
+	removed := 0
+	var errs []error
+	for _, drop := range drops {
+		if err := run(ctx, db, drop); err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", drop, err))
+			continue
 		}
+		removed++
 	}
-	return len(drops), nil
+	return removed, errors.Join(errs...)
 }
 
 // GetConfig returns the current config

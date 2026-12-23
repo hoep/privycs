@@ -4,6 +4,9 @@ package main
 
 import (
 	"context"
+	"database/sql"
+	"errors"
+	"strings"
 	"testing"
 )
 
@@ -65,8 +68,23 @@ func TestDropReindexLeftovers_Integration(t *testing.T) {
 	if table < 2 || toast != 1 {
 		t.Fatalf("leftovers to start from: %d and %d TOAST", table, toast)
 	}
-	if n, err := dropReindexLeftovers(ctx, db); err != nil || n != table-1+toast {
-		t.Errorf("removed %d of %d, %v", n, table-1+toast, err)
+	// The first one listed is that of the TOAST table. When it cannot be
+	// removed, the others still are, and the failure is reported.
+	run := func(ctx context.Context, db *sql.DB, statement string) error {
+		_, err := db.ExecContext(ctx, statement)
+		return err
+	}
+	noToast := func(ctx context.Context, db *sql.DB, statement string) error {
+		if strings.Contains(statement, "pg_toast.") {
+			return errors.New("permission denied for schema pg_toast")
+		}
+		return run(ctx, db, statement)
+	}
+	if n, err := dropReindexLeftovers(ctx, db, noToast); err == nil || n != table-1 {
+		t.Errorf("removed %d of %d, %v", n, table-1, err)
+	}
+	if n, err := dropReindexLeftovers(ctx, db, run); err != nil || n != toast {
+		t.Errorf("removed %d of %d TOAST, %v", n, toast, err)
 	}
 	if table, toast = count(); table != 1 || toast != 0 {
 		t.Errorf("left invalid: %d and %d TOAST, want only lo_mine", table, toast)
@@ -75,7 +93,7 @@ func TestDropReindexLeftovers_Integration(t *testing.T) {
 	if err := db.QueryRow(`SELECT COUNT(*) FROM pg_indexes WHERE tablename = 'lo'`).Scan(&valid); err != nil || valid != 4 {
 		t.Errorf("indexes left on the table: %d, %v; want 4", valid, err)
 	}
-	if n, err := dropReindexLeftovers(ctx, db); err != nil || n != 0 {
+	if n, err := dropReindexLeftovers(ctx, db, run); err != nil || n != 0 {
 		t.Errorf("second run: %d, %v", n, err)
 	}
 }
