@@ -129,6 +129,10 @@ func (r *RoutingIntegrationManager) SyncRoutesWithWireGuardAllowedIPs(ctx contex
 
 	// Step 4: For each interface, update peer AllowedIPs
 	for interfaceName, routes := range routesByInterface {
+		if interfaceName == "" {
+			// A plain route via its gateway: no WireGuard peer carries it.
+			continue
+		}
 		err := r.syncInterfaceRoutes(ctx, agentID, interfaceName, routes)
 		if err != nil {
 			// Log error but continue with other interfaces
@@ -171,6 +175,10 @@ func (r *RoutingIntegrationManager) AddRouteToWireGuardAllowedIPs(ctx context.Co
 	interfaceName := template.InterfaceName
 	if assignment.OverrideInterface != "" {
 		interfaceName = assignment.OverrideInterface
+	}
+
+	if interfaceName == "" {
+		return nil // a plain route via its gateway: no WireGuard peer carries it
 	}
 
 	// Determine gateway (use override if provided)
@@ -236,6 +244,10 @@ func (r *RoutingIntegrationManager) RemoveRouteFromWireGuardAllowedIPs(ctx conte
 	interfaceName := template.InterfaceName
 	if assignment.OverrideInterface != "" {
 		interfaceName = assignment.OverrideInterface
+	}
+
+	if interfaceName == "" {
+		return nil // a plain route via its gateway: no WireGuard peer carries it
 	}
 
 	// Determine gateway

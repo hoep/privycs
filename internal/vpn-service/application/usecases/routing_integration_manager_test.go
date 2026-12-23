@@ -464,3 +464,26 @@ func TestContainsCIDR(t *testing.T) {
 		}
 	}
 }
+
+// A route without an interface goes via its gateway; no WireGuard peer carries
+// it, so there is nothing to look up and nothing to report.
+func TestRouteWithoutInterfaceIsNotAWireGuardRoute(t *testing.T) {
+	mockRepo := NewMockRoutingRepository()
+	mockRepo.templates["t"] = &RouteTemplate{ID: "t", DestinationCIDR: "192.168.50.0/24", Gateway: "10.0.0.1"}
+	assignment := RouteAssignment{ID: "a", RouteTemplateID: "t", AgentID: "agent-1", Enabled: true}
+	mockRepo.assignments = []RouteAssignment{assignment}
+	manager := NewRoutingIntegrationManager(mockRepo)
+	ctx := context.Background()
+	if err := manager.AddRouteToWireGuardAllowedIPs(ctx, assignment, "agent-1"); err != nil {
+		t.Errorf("add: %v", err)
+	}
+	if err := manager.SyncRoutesWithWireGuardAllowedIPs(ctx, "agent-1"); err != nil {
+		t.Errorf("sync: %v", err)
+	}
+	if err := manager.RemoveRouteFromWireGuardAllowedIPs(ctx, assignment, "agent-1"); err != nil {
+		t.Errorf("remove: %v", err)
+	}
+	if len(mockRepo.updatedPeerIPs) != 0 || len(mockRepo.markedInterfaces) != 0 {
+		t.Errorf("a plain route changed WireGuard peers: %v %v", mockRepo.updatedPeerIPs, mockRepo.markedInterfaces)
+	}
+}
