@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -219,15 +220,20 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 		return fmt.Errorf("failed to copy interface: %w", err)
 	}
 
+	rb := rollbackInfo{TargetInterfaceID: targetInterfaceID, notDeployed: true}
+
 	// Re-point overlay_provider_interface_id via the shared heuristic:
 	// user override > auto-match on target agent > NULL. The bulk INSERT
 	// above copied the source's value verbatim, which on a cross-agent
 	// twin would leave a dangling reference to an interface that lives
 	// on the source agent.
-	ms.applyTwinOverlayProvider(ctx, db,
+	if err := ms.applyTwinOverlayProvider(ctx, db,
 		"wireguard_interfaces", req.InterfaceID,
 		"wireguard_interfaces", targetInterfaceID,
-		req.TargetAgentID, req.TargetOverlayProviderID)
+		req.TargetAgentID, req.TargetOverlayProviderID); err != nil {
+		ms.rollbackWireguard(ctx, db, rb)
+		return err
+	}
 
 	// Apply address overrides for clone mode
 	if req.Mode == "clone" && (req.AddressOverride != "" || req.IPv6AddressOverride != "") {
@@ -328,7 +334,6 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 		}
 	}
 
-	rb := rollbackInfo{TargetInterfaceID: targetInterfaceID}
 	ms.updateJobProgress(job.ID, 15, "Copying peers...")
 
 	// Phase 2: Copy peers (including encrypted key columns for config download).
@@ -376,12 +381,19 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 		ms.rollbackWireguard(ctx, db, rb)
 		return fmt.Errorf("failed to copy peers: %w", err)
 	}
-	for rows.Next() {
+	// A failed INSERT can also show up here instead of at the query. Without
+	// the check it counted as "no peers", and a move then deleted the source.
+	if err := readRows(rows, nil, func() error {
 		var peerID int
-		_ = rows.Scan(&peerID)
+		if err := rows.Scan(&peerID); err != nil {
+			return err
+		}
 		rb.CreatedPeerIDs = append(rb.CreatedPeerIDs, peerID)
+		return nil
+	}); err != nil {
+		ms.rollbackWireguard(ctx, db, rb)
+		return fmt.Errorf("failed to copy peers: %w", err)
 	}
-	_ = rows.Close()
 
 	peerCount := len(rb.CreatedPeerIDs)
 	ms.updateJobProgress(job.ID, 30, fmt.Sprintf("Copied %d peers", peerCount))
@@ -397,18 +409,23 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 	}
 
 	// Phase 3: Copy connect client credentials (map old peer IDs to new)
-	if req.IncludeConnectClients && peerCount > 0 {
+	// A move keeps the enrolled peers themselves instead (finishMove).
+	if req.IncludeConnectClients && peerCount > 0 && req.Mode != "move" {
 		ms.updateJobProgress(job.ID, 35, "Copying connect client credentials...")
 		err = ms.copyConnectCredentials(ctx, db, req.InterfaceID, targetInterfaceID)
 		if err != nil {
-			logger.Info("[MigrationService] WARNING: Failed to copy connect credentials: %v", err)
+			ms.rollbackWireguard(ctx, db, rb)
+			return fmt.Errorf("failed to copy connect credentials: %w", err)
 		}
 	}
 
 	// Phase 3b: Copy peer bypass networks (overlay_clients specific)
 	if peerCount > 0 {
 		ms.updateJobProgress(job.ID, 36, "Copying peer bypass networks...")
-		ms.copyPeerBypassNetworks(ctx, db, req.InterfaceID, targetInterfaceID)
+		if err := ms.copyPeerBypassNetworks(ctx, db, req.InterfaceID, targetInterfaceID); err != nil {
+			ms.rollbackWireguard(ctx, db, rb)
+			return fmt.Errorf("failed to copy peer bypass networks: %w", err)
+		}
 	}
 
 	// Phase 3b2: Copy the INTERFACE-level split tunnel (overlay_bypass_networks).
@@ -427,12 +444,18 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 
 	// Phase 3c: Copy interface pool assignments (overlay exit pool links)
 	ms.updateJobProgress(job.ID, 37, "Copying interface pool assignments...")
-	ms.copyInterfacePoolAssignmentsForType(ctx, db, req.InterfaceID, targetInterfaceID, "wireguard")
+	if err := ms.copyInterfacePoolAssignmentsForType(ctx, db, req.InterfaceID, targetInterfaceID, "wireguard"); err != nil {
+		ms.rollbackWireguard(ctx, db, rb)
+		return fmt.Errorf("failed to copy exit pool assignments: %w", err)
+	}
 
 	// Phase 3d: Remap client-side peer routing rules (overlay_clients peers -> same provider exits)
 	if peerCount > 0 {
 		ms.updateJobProgress(job.ID, 38, "Remapping client routing rules...")
-		ms.remapClientRoutingRules(ctx, db, req.InterfaceID, targetInterfaceID)
+		if err := ms.remapClientRoutingRules(ctx, db, req.InterfaceID, targetInterfaceID); err != nil {
+			ms.rollbackWireguard(ctx, db, rb)
+			return fmt.Errorf("failed to copy client routing rules: %w", err)
+		}
 	}
 
 	// Phase 3e: Re-encrypt keys for target agent (cross-agent clone only)
@@ -440,28 +463,41 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 	// them (e.g., config downloads, deploy), they must be re-encrypted with the target agent's key.
 	if req.SourceAgentID != req.TargetAgentID {
 		ms.updateJobProgress(job.ID, 39, "Re-encrypting keys for target agent...")
-		ms.reEncryptKeysForTargetAgent(ctx, db, req.SourceAgentID, req.TargetAgentID, targetInterfaceID)
+		if err := ms.reEncryptKeysForTargetAgent(ctx, db, req.SourceAgentID, req.TargetAgentID, targetInterfaceID); err != nil {
+			ms.rollbackWireguard(ctx, db, rb)
+			return err
+		}
 	}
 
-	// Phase 4: Copy enrollment tokens
-	if req.IncludeEnrollmentTokens {
+	// Phase 4: Copy enrollment tokens. A move takes the tokens along (finishMove):
+	// a copy has a new secret, so tokens already handed out would stop working.
+	if req.IncludeEnrollmentTokens && req.Mode != "move" {
 		ms.updateJobProgress(job.ID, 40, "Copying enrollment tokens...")
-		ms.copyEnrollmentTokens(ctx, db, req.InterfaceID, targetInterfaceID)
+		if err := ms.copyEnrollmentTokens(ctx, db, req.InterfaceID, targetInterfaceID); err != nil {
+			ms.rollbackWireguard(ctx, db, rb)
+			return fmt.Errorf("failed to copy enrollment tokens: %w", err)
+		}
 	}
 
 	// Phase 5: Copy overlay providers
 	if req.IncludeOverlayProviders {
 		ms.updateJobProgress(job.ID, 45, "Copying overlay providers...")
-		ms.copyOverlayProviders(ctx, db, req.InterfaceID, targetInterfaceID, &rb)
+		if err := ms.copyOverlayProviders(ctx, db, req.InterfaceID, targetInterfaceID, &rb); err != nil {
+			ms.rollbackWireguard(ctx, db, rb)
+			return fmt.Errorf("failed to copy overlay providers: %w", err)
+		}
 	}
 
-	// Phase 5b: Remap peer routing rules to new provider peer IDs
-	if peerCount > 0 {
+	// Phase 5b: Remap peer routing rules to new provider peer IDs. A move
+	// repoints the existing rules instead (finishMove).
+	if peerCount > 0 && req.Mode != "move" {
 		ms.updateJobProgress(job.ID, 48, "Remapping peer routing rules...")
 		remapped, remapErr := ms.remapPeerRoutingRules(ctx, db, req.InterfaceID, targetInterfaceID)
 		if remapErr != nil {
-			logger.Info("[MigrationService] WARNING: Failed to remap peer routing rules: %v", remapErr)
-		} else if remapped > 0 {
+			ms.rollbackWireguard(ctx, db, rb)
+			return fmt.Errorf("failed to remap peer routing rules: %w", remapErr)
+		}
+		if remapped > 0 {
 			logger.Info("[MigrationService] Remapped %d peer routing rules to new provider peer IDs", remapped)
 		}
 	}
@@ -472,6 +508,7 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 		items_total = $3 WHERE id = $4`, targetInterfaceID, rbJSON, peerCount, job.ID)
 
 	// Phase 6: Deploy to target agent
+	rb.notDeployed = false
 	ms.updateJobProgress(job.ID, 50, "Deploying interface to target agent...")
 	ms.updateJobStatus(job.ID, "deploying", "")
 
@@ -629,7 +666,9 @@ func (ms *MigrationService) deployWireguardToAgent(ctx context.Context, db *sql.
 	// decide whether to emit Endpoint lines for each [Peer] block. The same
 	// variable is also used later in the deploy branch.
 	var interfaceRole string
-	_ = db.QueryRowContext(ctx, `SELECT COALESCE(interface_role, 'server') FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(&interfaceRole)
+	if err := db.QueryRowContext(ctx, `SELECT COALESCE(interface_role, 'server') FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(&interfaceRole); err != nil {
+		return fmt.Errorf("failed to read interface role: %w", err)
+	}
 
 	// Read peers (decrypt preshared_key_encrypted for config)
 	peerRows, err := db.QueryContext(ctx, `
@@ -637,10 +676,6 @@ func (ms *MigrationService) deployWireguardToAgent(ctx context.Context, db *sql.
 			COALESCE(preshared_key_encrypted, ''),
 			COALESCE(endpoint, ''), allowed_ips, COALESCE(persistent_keepalive, 0)
 		FROM wireguard_peers WHERE interface_id = $1`, interfaceID)
-	if err != nil {
-		return fmt.Errorf("failed to read peers: %w", err)
-	}
-	defer peerRows.Close()
 
 	type peerData struct {
 		PublicKey           string
@@ -651,10 +686,12 @@ func (ms *MigrationService) deployWireguardToAgent(ctx context.Context, db *sql.
 		PersistentKeepalive int
 	}
 	var peers []peerData
-	for peerRows.Next() {
+	if err := readRows(peerRows, err, func() error {
 		var p peerData
 		var pskEncrypted string
-		_ = peerRows.Scan(&p.PublicKey, &p.PeerName, &pskEncrypted, &p.Endpoint, &p.AllowedIPs, &p.PersistentKeepalive)
+		if err := peerRows.Scan(&p.PublicKey, &p.PeerName, &pskEncrypted, &p.Endpoint, &p.AllowedIPs, &p.PersistentKeepalive); err != nil {
+			return err
+		}
 		// Decrypt PSK: same target-first/source-fallback/master-fallback chain
 		// as the interface key above. reEncryptKeysForTargetAgent re-encrypts
 		// peer PSKs with the target agent key after the migration INSERT.
@@ -673,6 +710,9 @@ func (ms *MigrationService) deployWireguardToAgent(ctx context.Context, db *sql.
 			}
 		}
 		peers = append(peers, p)
+		return nil
+	}); err != nil {
+		return fmt.Errorf("failed to read peers: %w", err)
 	}
 
 	// In-memory remap peer AllowedIPs if this is a cloned interface with different address.
@@ -685,16 +725,14 @@ func (ms *MigrationService) deployWireguardToAgent(ctx context.Context, db *sql.
 		var sourceAddress string
 		// Find source interface address by matching a peer public key back to the source agent
 		var firstPeerKey string
-		_ = db.QueryRowContext(ctx, `SELECT public_key FROM wireguard_peers WHERE interface_id = $1 LIMIT 1`, interfaceID).Scan(&firstPeerKey)
-		rows2, _ := db.QueryContext(ctx, `SELECT wi.address FROM wireguard_interfaces wi
+		if err := db.QueryRowContext(ctx, `SELECT public_key FROM wireguard_peers WHERE interface_id = $1 LIMIT 1`, interfaceID).Scan(&firstPeerKey); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("failed to read source address: %w", err)
+		}
+		if err := db.QueryRowContext(ctx, `SELECT COALESCE(wi.address, '') FROM wireguard_interfaces wi
 			JOIN wireguard_peers wp ON wp.interface_id = wi.id
 			WHERE wi.agent_id = $1 AND wp.public_key = $2 LIMIT 1`,
-			sourceAgentID, firstPeerKey)
-		if rows2 != nil {
-			if rows2.Next() {
-				_ = rows2.Scan(&sourceAddress)
-			}
-			_ = rows2.Close()
+			sourceAgentID, firstPeerKey).Scan(&sourceAddress); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("failed to read source address: %w", err)
 		}
 
 		if sourceAddress != "" && sourceAddress != address {

@@ -132,7 +132,7 @@ func TestMigrationValidate_RejectsDisconnectedTarget(t *testing.T) {
 func TestMigrationValidate_HappyAllSupportedProtocolsAndModes(t *testing.T) {
 	t.Parallel()
 	g := &Gateway{
-		agents:      map[string]*AgentConnection{"tgt": {ID: "tgt"}},
+		agents:      map[string]*AgentConnection{"src": {ID: "src"}, "tgt": {ID: "tgt"}},
 		agentsMutex: sync.RWMutex{},
 	}
 	ms := NewMigrationService(g)
@@ -146,5 +146,19 @@ func TestMigrationValidate_HappyAllSupportedProtocolsAndModes(t *testing.T) {
 				t.Errorf("protocol=%s mode=%s should pass: %v", p, m, err)
 			}
 		}
+	}
+}
+
+// A move has to stop the interface on the source site, a clone does not.
+func TestMigrationValidate_MoveNeedsTheSourceSite(t *testing.T) {
+	t.Parallel()
+	ms := NewMigrationService(&Gateway{agents: map[string]*AgentConnection{"tgt": {ID: "tgt"}}})
+	req := MigrationRequest{SourceAgentID: "src", TargetAgentID: "tgt", Protocol: "wireguard", Mode: "move", InterfaceID: 1}
+	if err := ms.validate(req); err == nil {
+		t.Error("a move from an offline site must be refused")
+	}
+	req.Mode = "clone"
+	if err := ms.validate(req); err != nil {
+		t.Errorf("a clone does not need the source site: %v", err)
 	}
 }

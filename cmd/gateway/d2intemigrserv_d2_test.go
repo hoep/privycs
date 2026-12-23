@@ -6,7 +6,7 @@ import (
 )
 
 // Tests in this file add further coverage of interface_migration_service.go
-// DB-backed functions (executeMigration, cleanupSource, Rollback) beyond the
+// DB-backed functions (executeMigration, finishMove, Rollback) beyond the
 // wireguard-only scenarios already covered in d1intemigrserv_d1_test.go,
 // exercising the openvpn/ipsec protocol branches using Strategy 1 (DB-error
 // path): a sqlmock-backed *DatabaseManager/*ConnectionPoolManager with no
@@ -57,23 +57,23 @@ func TestD2InteMigrServExecuteMigrationIPSecLogsFailureOnDBError(t *testing.T) {
 	ms.executeMigration(job, req)
 }
 
-func TestD2InteMigrServCleanupSourceOpenVPNFailsOnDBError(t *testing.T) {
+func TestD2InteMigrServFinishMoveOpenVPNFailsOnDBError(t *testing.T) {
 	gw := D2InteMigrServNewGateway(t)
 	ms := NewMigrationService(gw)
 	db := gw.connectionPool.GetDB()
 
 	req := MigrationRequest{
-		SourceAgentID: "source-agent", // not connected -> agent lookup returns nil, DB delete still runs
+		SourceAgentID: "source-agent", // not connected
 		Protocol:      "openvpn",
 		InterfaceID:   1,
 	}
 
-	if err := ms.cleanupSource(context.Background(), db, req); err == nil {
-		t.Fatal("expected error from cleanupSource (openvpn) with no DB expectations, got nil")
+	if err := ms.finishMove(context.Background(), db, "job-1", req); err == nil {
+		t.Fatal("expected error from finishMove (openvpn) with no DB expectations, got nil")
 	}
 }
 
-func TestD2InteMigrServCleanupSourceIPSecFailsOnDBError(t *testing.T) {
+func TestD2InteMigrServFinishMoveIPSecFailsOnDBError(t *testing.T) {
 	gw := D2InteMigrServNewGateway(t)
 	ms := NewMigrationService(gw)
 	db := gw.connectionPool.GetDB()
@@ -84,28 +84,26 @@ func TestD2InteMigrServCleanupSourceIPSecFailsOnDBError(t *testing.T) {
 		InterfaceID:   1,
 	}
 
-	if err := ms.cleanupSource(context.Background(), db, req); err == nil {
-		t.Fatal("expected error from cleanupSource (ipsec) with no DB expectations, got nil")
+	if err := ms.finishMove(context.Background(), db, "job-1", req); err == nil {
+		t.Fatal("expected error from finishMove (ipsec) with no DB expectations, got nil")
 	}
 }
 
-func TestD2InteMigrServCleanupSourceAgentConnectedStillFailsOnDBError(t *testing.T) {
+func TestD2InteMigrServFinishMoveAgentConnectedStillFailsOnDBError(t *testing.T) {
 	gw := D2InteMigrServNewGateway(t)
 	gw.agents["source-agent"] = &AgentConnection{ID: "source-agent"}
 	ms := NewMigrationService(gw)
 	db := gw.connectionPool.GetDB()
 
 	req := MigrationRequest{
-		SourceAgentID: "source-agent", // connected -> exercises the sendCommandToAgent branch too
+		SourceAgentID: "source-agent",
 		Protocol:      "wireguard",
 		InterfaceID:   1,
 	}
 
-	// GetInterfaceName fails on the errored mock (name stays empty), agent
-	// commands are attempted (no-op against a stub connection), and the
-	// final DeleteInterface still fails, returning an error.
-	if err := ms.cleanupSource(context.Background(), db, req); err == nil {
-		t.Fatal("expected error from cleanupSource with connected agent, got nil")
+	// The interface cannot be read: nothing is sent, nothing deleted.
+	if err := ms.finishMove(context.Background(), db, "job-1", req); err == nil {
+		t.Fatal("expected error from finishMove with connected agent, got nil")
 	}
 }
 

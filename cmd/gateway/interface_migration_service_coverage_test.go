@@ -246,7 +246,9 @@ func TestImsCovCopyPeerBypassNetworks(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 4))
 
 	ms := &MigrationService{}
-	ms.copyPeerBypassNetworks(context.Background(), db, 1, 2)
+	if err := ms.copyPeerBypassNetworks(context.Background(), db, 1, 2); err != nil {
+		t.Fatal(err)
+	}
 
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet expectations: %v", err)
@@ -262,7 +264,9 @@ func TestImsCovCopyOpenVPNClientBypassNetworks(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 0)) // affected==0 -> no "copied" log
 
 	ms := &MigrationService{}
-	ms.copyOpenVPNClientBypassNetworks(context.Background(), db, 1, 2)
+	if err := ms.copyOpenVPNClientBypassNetworks(context.Background(), db, 1, 2); err != nil {
+		t.Fatal(err)
+	}
 
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet expectations: %v", err)
@@ -278,7 +282,9 @@ func TestImsCovCopyIPSecEAPUsers(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 2))
 
 	ms := &MigrationService{}
-	ms.copyIPSecEAPUsers(context.Background(), db, 1, 2)
+	if err := ms.copyIPSecEAPUsers(context.Background(), db, 1, 2); err != nil {
+		t.Fatal(err)
+	}
 
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet expectations: %v", err)
@@ -294,7 +300,9 @@ func TestImsCovCopyIPSecConnectionBypassNetworks(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
 	ms := &MigrationService{}
-	ms.copyIPSecConnectionBypassNetworks(context.Background(), db, 1, 2)
+	if err := ms.copyIPSecConnectionBypassNetworks(context.Background(), db, 1, 2); err != nil {
+		t.Fatal(err)
+	}
 
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet expectations: %v", err)
@@ -310,7 +318,9 @@ func TestImsCovCopyInterfacePoolAssignmentsForType(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 3))
 
 	ms := &MigrationService{}
-	ms.copyInterfacePoolAssignmentsForType(context.Background(), db, 1, 2, "wireguard")
+	if err := ms.copyInterfacePoolAssignmentsForType(context.Background(), db, 1, 2, "wireguard"); err != nil {
+		t.Fatal(err)
+	}
 
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet expectations: %v", err)
@@ -422,8 +432,10 @@ func TestImsCovApplyTwinOverlayProvider_WritesAutoMatched(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
 	ms := &MigrationService{}
-	ms.applyTwinOverlayProvider(context.Background(), db,
-		"wireguard_interfaces", 1, "wireguard_interfaces", 200, "tgt", 0)
+	if err := ms.applyTwinOverlayProvider(context.Background(), db,
+		"wireguard_interfaces", 1, "wireguard_interfaces", 200, "tgt", 0); err != nil {
+		t.Fatal(err)
+	}
 
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet expectations: %v", err)
@@ -446,8 +458,10 @@ func TestImsCovApplyTwinOverlayProvider_NullsOnAmbiguous(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
 	ms := &MigrationService{}
-	ms.applyTwinOverlayProvider(context.Background(), db,
-		"wireguard_interfaces", 1, "wireguard_interfaces", 200, "tgt", 0)
+	if err := ms.applyTwinOverlayProvider(context.Background(), db,
+		"wireguard_interfaces", 1, "wireguard_interfaces", 200, "tgt", 0); err != nil {
+		t.Fatal(err)
+	}
 
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet expectations: %v", err)

@@ -204,16 +204,19 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 
 	// Track the freshly-inserted target interface so every subsequent
 	// error branch can call rollbackOpenVPN(rb) for a complete cleanup.
-	rb := rollbackInfo{TargetInterfaceID: targetInterfaceID}
+	rb := rollbackInfo{TargetInterfaceID: targetInterfaceID, notDeployed: true}
 
 	// Re-point overlay_provider_interface_id via shared heuristic
 	// (see applyTwinOverlayProvider). Replaces the previous explicit-
 	// override-only path which left cross-agent dangling refs when the
 	// operator did not pre-pick a provider in the twin dialog.
-	ms.applyTwinOverlayProvider(ctx, db,
+	if err := ms.applyTwinOverlayProvider(ctx, db,
 		"openvpn_interfaces", req.InterfaceID,
 		"openvpn_interfaces", targetInterfaceID,
-		req.TargetAgentID, req.TargetOverlayProviderID)
+		req.TargetAgentID, req.TargetOverlayProviderID); err != nil {
+		ms.rollbackOpenVPN(ctx, db, rb)
+		return err
+	}
 
 	ms.updateJobProgress(job.ID, 25, "Copying clients...")
 
@@ -282,8 +285,14 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 	// verbatim — still enveloped with the SOURCE agent's key and thus
 	// undecryptable on the clone agent. Re-encrypt them for the target.
 	{
-		srcAgentID, _ := repository.NewOpenVPNSQL(db).GetInterfaceAgentID(ctx, req.InterfaceID)
-		ms.reEncryptOpenVPNKeysForTargetAgent(ctx, db, srcAgentID, req.TargetAgentID, targetInterfaceID)
+		srcAgentID, err := repository.NewOpenVPNSQL(db).GetInterfaceAgentID(ctx, req.InterfaceID)
+		if err == nil {
+			err = ms.reEncryptOpenVPNKeysForTargetAgent(ctx, db, srcAgentID, req.TargetAgentID, targetInterfaceID)
+		}
+		if err != nil {
+			ms.rollbackOpenVPN(ctx, db, rb)
+			return err
+		}
 	}
 
 	// Mirror the WG-side copyPeerBypassNetworks for the openvpn_client_id
@@ -295,7 +304,10 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 	// only a bare DNS host route, and the resulting tunnel was up but
 	// carried no default-route redirect — exactly the "whatismyip = home
 	// IP" symptom on the powerhouse clone.
-	ms.copyOpenVPNClientBypassNetworks(ctx, db, req.InterfaceID, targetInterfaceID)
+	if err := ms.copyOpenVPNClientBypassNetworks(ctx, db, req.InterfaceID, targetInterfaceID); err != nil {
+		ms.rollbackOpenVPN(ctx, db, rb)
+		return fmt.Errorf("failed to copy OpenVPN client bypass networks: %w", err)
+	}
 
 	// Mirror the WG-side copy of interface_pool_assignments rows so an
 	// OpenVPN overlay_clients twin keeps the same exit-pool routing
@@ -303,7 +315,10 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 	// to be defensive against numeric-id collisions across the multi-
 	// protocol assignments table. IPSec deliberately omitted (table
 	// CHECK constraint forbids 'ipsec').
-	ms.copyInterfacePoolAssignmentsForType(ctx, db, req.InterfaceID, targetInterfaceID, "openvpn")
+	if err := ms.copyInterfacePoolAssignmentsForType(ctx, db, req.InterfaceID, targetInterfaceID, "openvpn"); err != nil {
+		ms.rollbackOpenVPN(ctx, db, rb)
+		return fmt.Errorf("failed to copy exit pool assignments: %w", err)
+	}
 
 	// Re-home the clone's interface subnet + client IPs onto the
 	// address override (host part preserved). Must run before deploy:
@@ -319,7 +334,10 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 
 	// Remap OpenVPN client routing rules (overlay_clients specific)
 	ms.updateJobProgress(job.ID, 40, "Remapping client routing rules...")
-	ms.remapOpenVPNClientRoutingRules(ctx, db, req.InterfaceID, targetInterfaceID)
+	if err := ms.remapOpenVPNClientRoutingRules(ctx, db, req.InterfaceID, targetInterfaceID); err != nil {
+		ms.rollbackOpenVPN(ctx, db, rb)
+		return fmt.Errorf("failed to copy OpenVPN routing rules: %w", err)
+	}
 
 	// Authoritative per-client seeding: routing rules with a valid
 	// server_interface_id, plus the address-bearing fields re-based onto the clone's
@@ -353,6 +371,7 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 	// reference (the deploy still works because keys travel plaintext
 	// over the WS, but every later CA op — revoke→CRL, manual cert
 	// issuance, rotation — would hit the source agent's row).
+	rb.notDeployed = false
 	ms.updateJobProgress(job.ID, 45, "Cloning OpenVPN PKI to target agent...")
 	if err := ms.gateway.cloneOpenVPNPKIForInterface(ctx, db, req.InterfaceID, targetInterfaceID, req.TargetAgentID); err != nil {
 		ms.rollbackOpenVPN(ctx, db, rb)
@@ -545,25 +564,33 @@ func (ms *MigrationService) seedOpenVPNCloneClientState(ctx context.Context, db 
 // enveloped with the source agent's AES-256-GCM key; without this the
 // clone agent cannot decrypt them. Best-effort: a row is only rewritten
 // when re-encryption succeeds (mirrors reEncryptKeysForTargetAgent).
-func (ms *MigrationService) reEncryptOpenVPNKeysForTargetAgent(ctx context.Context, db *sql.DB, sourceAgentID, targetAgentID string, targetInterfaceID int) {
+//
+// What could not be read or stored is an error: a move deletes the source
+// afterwards.
+func (ms *MigrationService) reEncryptOpenVPNKeysForTargetAgent(ctx context.Context, db *sql.DB, sourceAgentID, targetAgentID string, targetInterfaceID int) error {
 	if sourceAgentID == "" || targetAgentID == "" || sourceAgentID == targetAgentID {
-		return
+		return nil
 	}
 	km := ms.gateway.agentKeyManager
 	if km == nil {
-		return
+		return nil
 	}
 
 	// Interface server key. A plaintext-PEM key is not agent-specific —
 	// the verbatim copy already works on the target agent; only an
 	// agent-key envelope needs re-sealing.
 	var srvKey string
-	if db.QueryRowContext(ctx,
+	if err := db.QueryRowContext(ctx,
 		`SELECT COALESCE(server_key_encrypted, '') FROM openvpn_interfaces WHERE id = $1`,
-		targetInterfaceID).Scan(&srvKey) == nil && srvKey != "" && !strings.Contains(srvKey, "-----BEGIN") {
+		targetInterfaceID).Scan(&srvKey); err != nil {
+		return fmt.Errorf("re-encrypt keys: read server key: %w", err)
+	}
+	if srvKey != "" && !strings.Contains(srvKey, "-----BEGIN") {
 		if re, rerr := km.ReEncryptForAgent(sourceAgentID, targetAgentID, srvKey); rerr == nil && re != "" {
-			_, _ = db.ExecContext(ctx,
-				`UPDATE openvpn_interfaces SET server_key_encrypted = $1 WHERE id = $2`, re, targetInterfaceID)
+			if _, err := db.ExecContext(ctx,
+				`UPDATE openvpn_interfaces SET server_key_encrypted = $1 WHERE id = $2`, re, targetInterfaceID); err != nil {
+				return fmt.Errorf("re-encrypt keys: store server key: %w", err)
+			}
 		} else if rerr != nil {
 			logger.Warning("[MigrationService] OVPN server key re-encrypt failed (iface %d): %v", targetInterfaceID, rerr)
 		}
@@ -577,17 +604,19 @@ func (ms *MigrationService) reEncryptOpenVPNKeysForTargetAgent(ctx context.Conte
 	// only re-seals a genuine agent-key envelope. Writing only on an actual change
 	// keeps this a no-op for the common case instead of logging a spurious failure.
 	var v2Key string
-	if db.QueryRowContext(ctx,
+	if err := db.QueryRowContext(ctx,
 		`SELECT COALESCE(tls_crypt_v2_server_key, '') FROM openvpn_interfaces WHERE id = $1`,
-		targetInterfaceID).Scan(&v2Key) == nil && v2Key != "" {
+		targetInterfaceID).Scan(&v2Key); err != nil {
+		return fmt.Errorf("re-encrypt keys: read tls-crypt-v2 key: %w", err)
+	}
+	if v2Key != "" {
 		if re := ms.gateway.reEncryptKeyMaterial(sourceAgentID, targetAgentID, v2Key); re != "" && re != v2Key {
 			if _, e := db.ExecContext(ctx,
 				`UPDATE openvpn_interfaces SET tls_crypt_v2_server_key = $1 WHERE id = $2`,
 				re, targetInterfaceID); e != nil {
-				logger.Warning("[MigrationService] OVPN tls-crypt-v2 server key re-seal failed (iface %d): %v", targetInterfaceID, e)
-			} else {
-				logger.Info("[MigrationService] OVPN re-sealed tls-crypt-v2 server key for target agent %s", targetAgentID)
+				return fmt.Errorf("re-encrypt keys: store tls-crypt-v2 key: %w", e)
 			}
+			logger.Info("[MigrationService] OVPN re-sealed tls-crypt-v2 server key for target agent %s", targetAgentID)
 		}
 	}
 
@@ -595,21 +624,21 @@ func (ms *MigrationService) reEncryptOpenVPNKeysForTargetAgent(ctx context.Conte
 	rows, err := db.QueryContext(ctx,
 		`SELECT id, COALESCE(private_key_encrypted, '') FROM openvpn_clients WHERE interface_id = $1`,
 		targetInterfaceID)
-	if err != nil {
-		return
-	}
 	type ck struct {
 		id  int
 		key string
 	}
 	var list []ck
-	for rows.Next() {
+	if err := readRows(rows, err, func() error {
 		var c ck
-		if rows.Scan(&c.id, &c.key) == nil {
-			list = append(list, c)
+		if err := rows.Scan(&c.id, &c.key); err != nil {
+			return err
 		}
+		list = append(list, c)
+		return nil
+	}); err != nil {
+		return fmt.Errorf("re-encrypt keys: read client keys: %w", err)
 	}
-	_ = rows.Close()
 	n := 0
 	for _, c := range list {
 		if c.key == "" || strings.Contains(c.key, "-----BEGIN") {
@@ -617,9 +646,10 @@ func (ms *MigrationService) reEncryptOpenVPNKeysForTargetAgent(ctx context.Conte
 		}
 		if re, rerr := km.ReEncryptForAgent(sourceAgentID, targetAgentID, c.key); rerr == nil && re != "" {
 			if _, e := db.ExecContext(ctx,
-				`UPDATE openvpn_clients SET private_key_encrypted = $1 WHERE id = $2`, re, c.id); e == nil {
-				n++
+				`UPDATE openvpn_clients SET private_key_encrypted = $1 WHERE id = $2`, re, c.id); e != nil {
+				return fmt.Errorf("re-encrypt keys: store key of client %d: %w", c.id, e)
 			}
+			n++
 		} else if rerr != nil {
 			logger.Warning("[MigrationService] OVPN client %d key re-encrypt failed: %v", c.id, rerr)
 		}
@@ -627,6 +657,7 @@ func (ms *MigrationService) reEncryptOpenVPNKeysForTargetAgent(ctx context.Conte
 	if n > 0 {
 		logger.Info("[MigrationService] OVPN re-encrypted %d client key(s) for target agent %s", n, targetAgentID)
 	}
+	return nil
 }
 
 // DeployOpenVPNToAgent deploys an OpenVPN interface to an agent.

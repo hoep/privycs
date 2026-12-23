@@ -52,18 +52,19 @@ import (
 // target agent during a rollback.
 const agentRollbackTimeout = 10 * time.Second
 
-// tearDownOnAgent sends the stop + config-removal pair to the target agent and
+// tearDownOnAgent sends the given stop / config-removal commands to an agent and
 // reports the TRUE outcome.
 //
-// Both commands are attempted even when the first fails -- a failed stop must
+// All commands are attempted even when the first fails -- a failed stop must
 // not prevent the attempt to remove the config -- and every error is collected
 // and returned. Nothing is discarded.
-func (ms *MigrationService) tearDownOnAgent(agentID, ifaceName, stopCmd, deleteCmd string) error {
+func (ms *MigrationService) tearDownOnAgent(agentID, ifaceName string, commands ...string) error {
 	var errs []error
 
-	for _, cmd := range []string{stopCmd, deleteCmd} {
+	for _, cmd := range commands {
 		if _, err := ms.gateway.SendCommandAndWait(agentID, cmd, map[string]interface{}{
-			"interface": ifaceName,
+			"interface":      ifaceName,
+			"interface_name": ifaceName, // the OpenVPN and IPSec handlers read only this one
 		}, agentRollbackTimeout); err != nil {
 			logger.Error("[MigrationService] Rollback: command %s failed for interface %s on agent %s: %v",
 				cmd, ifaceName, agentID, err)
@@ -119,7 +120,7 @@ func (ms *MigrationService) rollbackWireguard(ctx context.Context, db *sql.DB, r
 		return
 	}
 
-	if targetAgentID != "" && ifaceName != "" {
+	if targetAgentID != "" && ifaceName != "" && !rb.notDeployed {
 		if teardownErr := ms.tearDownOnAgent(targetAgentID, ifaceName,
 			"stop_wireguard_interface", "delete_wireguard_config"); teardownErr != nil {
 			strandInterface(ctx, db,
@@ -171,7 +172,7 @@ func (ms *MigrationService) rollbackOpenVPN(ctx context.Context, db *sql.DB, rb 
 		return
 	}
 
-	if targetAgentID != "" && ifaceName != "" {
+	if targetAgentID != "" && ifaceName != "" && !rb.notDeployed {
 		if teardownErr := ms.tearDownOnAgent(targetAgentID, ifaceName,
 			"openvpn_stop", "openvpn_delete_interface"); teardownErr != nil {
 			strandInterface(ctx, db,
@@ -225,7 +226,7 @@ func (ms *MigrationService) rollbackIPSec(ctx context.Context, db *sql.DB, rb ro
 		return
 	}
 
-	if targetAgentID != "" && ifaceName != "" {
+	if targetAgentID != "" && ifaceName != "" && !rb.notDeployed {
 		if teardownErr := ms.tearDownOnAgent(targetAgentID, ifaceName,
 			"ipsec_stop_interface", "ipsec_delete_interface"); teardownErr != nil {
 			// ipsec_interfaces carries last_error, so the reason the rollback could

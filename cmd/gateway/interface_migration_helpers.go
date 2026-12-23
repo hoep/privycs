@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"net"
 	"regexp"
@@ -30,8 +31,8 @@ func (ms *MigrationService) copyConnectCredentials(ctx context.Context, db *sql.
 	return err
 }
 
-func (ms *MigrationService) copyEnrollmentTokens(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
-	_, _ = db.ExecContext(ctx, `
+func (ms *MigrationService) copyEnrollmentTokens(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) error {
+	_, err := db.ExecContext(ctx, `
 		INSERT INTO connect_enrollment_tokens
 			(token, label, interface_id, peer_type, tunnel_type, server_networks, dns_override,
 			 expires_at, max_uses, use_count, is_revoked, created_by, created_at)
@@ -39,6 +40,7 @@ func (ms *MigrationService) copyEnrollmentTokens(ctx context.Context, db *sql.DB
 			expires_at, max_uses, 0, false, created_by, CURRENT_TIMESTAMP
 		FROM connect_enrollment_tokens WHERE interface_id = $2 AND is_revoked = false`,
 		targetInterfaceID, sourceInterfaceID)
+	return err
 }
 
 // copyOpenVPNClientBypassNetworks mirrors copyPeerBypassNetworks for the
@@ -52,7 +54,7 @@ func (ms *MigrationService) copyEnrollmentTokens(ctx context.Context, db *sql.DB
 // powerhouse client. Join key is certificate_cn, the OpenVPN equivalent
 // of WG's public_key (every cloned client carries the source cert
 // verbatim by design, so the CN matches across agents).
-func (ms *MigrationService) copyOpenVPNClientBypassNetworks(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
+func (ms *MigrationService) copyOpenVPNClientBypassNetworks(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) error {
 	result, err := db.ExecContext(ctx, `
 		INSERT INTO peer_bypass_networks
 			(openvpn_client_id, network, enabled, priority, network_type, created_at)
@@ -66,10 +68,12 @@ func (ms *MigrationService) copyOpenVPNClientBypassNetworks(ctx context.Context,
 		ON CONFLICT DO NOTHING`,
 		targetInterfaceID, sourceInterfaceID)
 	if err != nil {
-		logger.Info("[MigrationService] WARNING: Failed to copy OpenVPN client bypass networks: %v", err)
-	} else if affected, _ := result.RowsAffected(); affected > 0 {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected > 0 {
 		logger.Info("[MigrationService] Copied %d OpenVPN client bypass/excluded networks", affected)
 	}
+	return nil
 }
 
 // copyPeerBypassNetworks copies the bypass/excluded networks of every migrated
@@ -81,7 +85,7 @@ func (ms *MigrationService) copyOpenVPNClientBypassNetworks(ctx context.Context,
 // (peer_id, network, network_type) WHERE peer_id IS NOT NULL; the old
 // (peer_id, network) constraint was dropped by migration 103_excluded_networks and
 // naming it makes Postgres reject the statement outright.
-func (ms *MigrationService) copyPeerBypassNetworks(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
+func (ms *MigrationService) copyPeerBypassNetworks(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) error {
 	result, err := db.ExecContext(ctx, `
 		INSERT INTO peer_bypass_networks (peer_id, network, enabled, priority, network_type, created_at)
 		SELECT new_peer.id, pbn.network, pbn.enabled, pbn.priority, pbn.network_type,
@@ -94,10 +98,12 @@ func (ms *MigrationService) copyPeerBypassNetworks(ctx context.Context, db *sql.
 		ON CONFLICT DO NOTHING`,
 		targetInterfaceID, sourceInterfaceID)
 	if err != nil {
-		logger.Info("[MigrationService] WARNING: Failed to copy bypass networks: %v", err)
-	} else if affected, _ := result.RowsAffected(); affected > 0 {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected > 0 {
 		logger.Info("[MigrationService] Copied %d peer bypass networks", affected)
 	}
+	return nil
 }
 
 // copyInterfacePoolAssignmentsForType copies exit_pool assignments for the
@@ -118,7 +124,7 @@ func (ms *MigrationService) copyPeerBypassNetworks(ctx context.Context, db *sql.
 // and the statement fails to PARSE on EVERY call — no twin ever inherited an
 // exit-pool assignment. The cast pins $3 to varchar in the target list first,
 // so the WHERE comparison then resolves varchar = varchar.
-func (ms *MigrationService) copyInterfacePoolAssignmentsForType(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int, vpnType string) {
+func (ms *MigrationService) copyInterfacePoolAssignmentsForType(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int, vpnType string) error {
 	result, err := db.ExecContext(ctx, `
 		INSERT INTO interface_pool_assignments
 			(interface_id, interface_vpn_type, pool_id, priority, weight,
@@ -132,10 +138,12 @@ func (ms *MigrationService) copyInterfacePoolAssignmentsForType(ctx context.Cont
 		ON CONFLICT DO NOTHING`,
 		targetInterfaceID, sourceInterfaceID, vpnType)
 	if err != nil {
-		logger.Info("[MigrationService] WARNING: Failed to copy %s pool assignments: %v", vpnType, err)
-	} else if affected, _ := result.RowsAffected(); affected > 0 {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected > 0 {
 		logger.Info("[MigrationService] Copied %d %s interface pool assignments", affected, vpnType)
 	}
+	return nil
 }
 
 // reEncryptKeysForTargetAgent re-encrypts all private keys and preshared keys
@@ -143,18 +151,27 @@ func (ms *MigrationService) copyInterfacePoolAssignmentsForType(ctx context.Cont
 // This ensures the target agent can decrypt the keys for config generation and deployment.
 // Without this step, keys remain encrypted with the source agent's key, causing decryption
 // failures on the target agent.
-func (ms *MigrationService) reEncryptKeysForTargetAgent(ctx context.Context, db *sql.DB, sourceAgentID, targetAgentID string, targetInterfaceID int) {
+//
+// A key that does not open is kept as it is (it may not belong to an agent
+// key). What could not be read or stored is an error: a move deletes the
+// source afterwards.
+func (ms *MigrationService) reEncryptKeysForTargetAgent(ctx context.Context, db *sql.DB, sourceAgentID, targetAgentID string, targetInterfaceID int) error {
 	km := ms.gateway.agentKeyManager
 
 	// Re-encrypt interface private key
 	var ifaceKeyEncrypted string
 	err := db.QueryRowContext(ctx, `SELECT COALESCE(private_key_encrypted, '') FROM wireguard_interfaces WHERE id = $1`, targetInterfaceID).Scan(&ifaceKeyEncrypted)
-	if err == nil && ifaceKeyEncrypted != "" {
+	if err != nil {
+		return fmt.Errorf("re-encrypt keys: read interface key: %w", err)
+	}
+	if ifaceKeyEncrypted != "" {
 		reEncrypted, err := km.ReEncryptForAgent(sourceAgentID, targetAgentID, ifaceKeyEncrypted)
 		if err != nil {
 			logger.Info("[MigrationService] WARNING: Failed to re-encrypt interface key for target agent %s: %v", targetAgentID, err)
 		} else {
-			_, _ = db.ExecContext(ctx, `UPDATE wireguard_interfaces SET private_key_encrypted = $1 WHERE id = $2`, reEncrypted, targetInterfaceID)
+			if _, err := db.ExecContext(ctx, `UPDATE wireguard_interfaces SET private_key_encrypted = $1 WHERE id = $2`, reEncrypted, targetInterfaceID); err != nil {
+				return fmt.Errorf("re-encrypt keys: store interface key: %w", err)
+			}
 			logger.Info("[MigrationService] Re-encrypted interface private key for target agent %s", targetAgentID)
 		}
 	}
@@ -163,17 +180,13 @@ func (ms *MigrationService) reEncryptKeysForTargetAgent(ctx context.Context, db 
 	rows, err := db.QueryContext(ctx, `
 		SELECT id, COALESCE(private_key_encrypted, ''), COALESCE(preshared_key_encrypted, '')
 		FROM wireguard_peers WHERE interface_id = $1`, targetInterfaceID)
-	if err != nil {
-		logger.Info("[MigrationService] WARNING: Failed to query peers for key re-encryption: %v", err)
-		return
-	}
-	defer rows.Close()
-
 	reEncryptedCount := 0
-	for rows.Next() {
+	if err := readRows(rows, err, func() error {
 		var peerID int
 		var privKeyEnc, pskEnc string
-		_ = rows.Scan(&peerID, &privKeyEnc, &pskEnc)
+		if err := rows.Scan(&peerID, &privKeyEnc, &pskEnc); err != nil {
+			return err
+		}
 
 		var newPrivKey, newPSK string
 		if privKeyEnc != "" {
@@ -193,19 +206,27 @@ func (ms *MigrationService) reEncryptKeysForTargetAgent(ctx context.Context, db 
 
 		if newPrivKey != "" || newPSK != "" {
 			wgRepo := repository.NewWireGuardSQL(db)
+			var err error
 			switch {
 			case newPrivKey != "" && newPSK != "":
-				_ = wgRepo.SetPeerEncryptedKeys(ctx, peerID, newPrivKey, newPSK)
+				err = wgRepo.SetPeerEncryptedKeys(ctx, peerID, newPrivKey, newPSK)
 			case newPrivKey != "":
-				_ = wgRepo.SetPeerEncryptedPrivateKey(ctx, peerID, newPrivKey)
+				err = wgRepo.SetPeerEncryptedPrivateKey(ctx, peerID, newPrivKey)
 			default:
-				_, _ = wgRepo.SetPeerEncryptedPresharedKey(ctx, peerID, newPSK)
+				_, err = wgRepo.SetPeerEncryptedPresharedKey(ctx, peerID, newPSK)
+			}
+			if err != nil {
+				return fmt.Errorf("store keys of peer %d: %w", peerID, err)
 			}
 			reEncryptedCount++
 		}
+		return nil
+	}); err != nil {
+		return fmt.Errorf("re-encrypt keys: %w", err)
 	}
 
 	logger.Info("[MigrationService] Re-encrypted keys for %d peers on interface %d (source=%s, target=%s)", reEncryptedCount, targetInterfaceID, sourceAgentID, targetAgentID)
+	return nil
 }
 
 // remapClientRoutingRules copies routing rules for migrated overlay_clients peers
@@ -228,11 +249,17 @@ func (ms *MigrationService) reEncryptKeysForTargetAgent(ctx context.Context, db 
 // (server_interface_id, peer_country_code), where the arbiter-less
 // ON CONFLICT DO NOTHING below would silently drop the whole rule instead of
 // writing the peer's policy.
-func (ms *MigrationService) remapClientRoutingRules(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
+func (ms *MigrationService) remapClientRoutingRules(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) error {
 	// Detect if this is a cross-agent clone (source and target on different agents)
 	wgRepo := repository.NewWireGuardSQL(db)
-	sourceAgentID, _ := wgRepo.GetInterfaceAgentID(ctx, sourceInterfaceID)
-	targetAgentID, _ := wgRepo.GetInterfaceAgentID(ctx, targetInterfaceID)
+	sourceAgentID, err := wgRepo.GetInterfaceAgentID(ctx, sourceInterfaceID)
+	if err != nil {
+		return err
+	}
+	targetAgentID, err := wgRepo.GetInterfaceAgentID(ctx, targetInterfaceID)
+	if err != nil {
+		return err
+	}
 	isCrossAgent := sourceAgentID != targetAgentID
 
 	if isCrossAgent {
@@ -262,10 +289,12 @@ func (ms *MigrationService) remapClientRoutingRules(ctx context.Context, db *sql
 		ON CONFLICT DO NOTHING`,
 		targetInterfaceID, sourceInterfaceID, isCrossAgent)
 	if err != nil {
-		logger.Info("[MigrationService] WARNING: Failed to remap client routing rules: %v", err)
-	} else if affected, _ := result.RowsAffected(); affected > 0 {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected > 0 {
 		logger.Info("[MigrationService] Remapped %d client-side routing rules (cross-agent=%v)", affected, isCrossAgent)
 	}
+	return nil
 }
 
 // resolveCloneOverlayProviderInterface returns the wireguard_interfaces id that a
@@ -289,17 +318,20 @@ func (ms *MigrationService) remapClientRoutingRules(ctx context.Context, db *sql
 // ok=false means the clone's agent has no overlay-provider interface at all; the
 // caller must then write NO rule (server_interface_id is NOT NULL and FK-checked,
 // so there is no legal value) and say so in the log.
-func (ms *MigrationService) resolveCloneOverlayProviderInterface(ctx context.Context, db *sql.DB, cloneAgentID string) (int, bool) {
+func (ms *MigrationService) resolveCloneOverlayProviderInterface(ctx context.Context, db *sql.DB, cloneAgentID string) (int, bool, error) {
 	var providerInterfaceID int
 	err := db.QueryRowContext(ctx, `
 		SELECT id FROM wireguard_interfaces
 		 WHERE agent_id = $1 AND interface_role = 'overlay_providers'
 		 ORDER BY id ASC
 		 LIMIT 1`, cloneAgentID).Scan(&providerInterfaceID)
-	if err != nil {
-		return 0, false
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
 	}
-	return providerInterfaceID, true
+	if err != nil {
+		return 0, false, err
+	}
+	return providerInterfaceID, true, nil
 }
 
 // remapOpenVPNClientRoutingRules copies routing rules for migrated OpenVPN overlay_clients.
@@ -328,28 +360,27 @@ func (ms *MigrationService) resolveCloneOverlayProviderInterface(ctx context.Con
 //
 // priority is carried too: the reconciler syncs it, so a clone born without it
 // would be rewritten on the next tick.
-func (ms *MigrationService) remapOpenVPNClientRoutingRules(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
+func (ms *MigrationService) remapOpenVPNClientRoutingRules(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) error {
 	var sourceAgentID, targetAgentID string
 	if err := db.QueryRowContext(ctx,
 		"SELECT agent_id FROM openvpn_interfaces WHERE id = $1", sourceInterfaceID).Scan(&sourceAgentID); err != nil {
-		logger.Warning("[MigrationService] OpenVPN routing-rule remap: reading source interface %d failed: %v",
-			sourceInterfaceID, err)
-		return
+		return fmt.Errorf("read source interface %d: %w", sourceInterfaceID, err)
 	}
 	if err := db.QueryRowContext(ctx,
 		"SELECT agent_id FROM openvpn_interfaces WHERE id = $1", targetInterfaceID).Scan(&targetAgentID); err != nil {
-		logger.Warning("[MigrationService] OpenVPN routing-rule remap: reading clone interface %d failed: %v",
-			targetInterfaceID, err)
-		return
+		return fmt.Errorf("read target interface %d: %w", targetInterfaceID, err)
 	}
 	isCrossAgent := sourceAgentID != targetAgentID
 
-	serverInterfaceID, ok := ms.resolveCloneOverlayProviderInterface(ctx, db, targetAgentID)
+	serverInterfaceID, ok, err := ms.resolveCloneOverlayProviderInterface(ctx, db, targetAgentID)
+	if err != nil {
+		return fmt.Errorf("find overlay provider interface: %w", err)
+	}
 	if !ok {
 		logger.Warning("[MigrationService] OpenVPN routing-rule remap: agent %s has no overlay_providers WireGuard interface "+
 			"(clone interface %d) — no routing rules written; the routing engine creates them once a provider exists",
 			targetAgentID, targetInterfaceID)
-		return
+		return nil
 	}
 
 	// The ON CONFLICT arbiter is the PARTIAL unique index
@@ -397,13 +428,12 @@ func (ms *MigrationService) remapOpenVPNClientRoutingRules(ctx context.Context, 
 		DO NOTHING`,
 		serverInterfaceID, targetInterfaceID, sourceInterfaceID, targetAgentID)
 	if err != nil {
-		logger.Warning("[MigrationService] OpenVPN routing-rule remap for clone interface %d failed: %v",
-			targetInterfaceID, err)
-		return
+		return err
 	}
 	affected, _ := result.RowsAffected()
 	logger.Info("[MigrationService] Remapped %d OpenVPN client routing rules onto clone interface %d "+
 		"(server_interface_id=%d, cross-agent=%v)", affected, targetInterfaceID, serverInterfaceID, isCrossAgent)
+	return nil
 }
 
 // copyOverlayProviders clones the exit/provider peers of an overlay-provider
@@ -433,7 +463,11 @@ func (ms *MigrationService) remapOpenVPNClientRoutingRules(ctx context.Context, 
 // pending_deletion (activation state is agent/gateway-owned), routing_provider_peer_id
 // (exit binding is interface-scoped and gets re-selected), and overlay_veth_subnet /
 // overlay_* status / telemetry / geo columns (per-agent, must be re-allocated).
-func (ms *MigrationService) copyOverlayProviders(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int, rb *rollbackInfo) {
+//
+// The peer copy that runs before this one already takes every peer of the
+// interface, so normally all rows exist: the conflict clause skips them.
+// Without it this statement failed on every interface that has peers.
+func (ms *MigrationService) copyOverlayProviders(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int, rb *rollbackInfo) error {
 	rows, err := db.QueryContext(ctx, `
 		INSERT INTO wireguard_peers
 			(interface_id, peer_name, provider_country_code, provider_city,
@@ -451,18 +485,20 @@ func (ms *MigrationService) copyOverlayProviders(ctx context.Context, db *sql.DB
 			overlay_autostart, obfuscation_overrides, COALESCE(dns_only, false), expires_at,
 			false, false, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM wireguard_peers WHERE interface_id = $2 AND pending_deletion = false
+		ON CONFLICT (interface_id, public_key) DO NOTHING
 		RETURNING id`,
 		targetInterfaceID, sourceInterfaceID)
 	if err != nil {
-		logger.Info("[MigrationService] WARNING: Failed to copy overlay providers: %v", err)
-		return
+		return err
 	}
-	defer rows.Close()
-	for rows.Next() {
+	return readRows(rows, nil, func() error {
 		var id string
-		_ = rows.Scan(&id)
+		if err := rows.Scan(&id); err != nil {
+			return err
+		}
 		rb.CreatedProviderIDs = append(rb.CreatedProviderIDs, id)
-	}
+		return nil
+	})
 }
 
 // remapPeerRoutingRules creates new routing rules pointing to the cloned provider peers.
@@ -866,11 +902,15 @@ func (ms *MigrationService) resolveTwinOverlayProvider(
 	}
 	defer rows.Close()
 	var matches []int
-	for rows.Next() {
+	if err := readRows(rows, nil, func() error {
 		var id int
-		if rows.Scan(&id) == nil {
-			matches = append(matches, id)
+		if err := rows.Scan(&id); err != nil {
+			return err
 		}
+		matches = append(matches, id)
+		return nil
+	}); err != nil {
+		return 0, "query-error"
 	}
 	switch len(matches) {
 	case 0:
@@ -894,30 +934,37 @@ func (ms *MigrationService) applyTwinOverlayProvider(
 	targetInterfaceID int,
 	targetAgentID string,
 	userOverride int,
-) {
+) error {
 	resolvedID, decision := ms.resolveTwinOverlayProvider(
 		ctx, db, sourceTable, sourceInterfaceID, targetAgentID, userOverride)
 
 	switch decision {
 	case "explicit", "auto-matched":
 		// #nosec G202 -- targetTable is one of three internal constants, not user input
-		_, _ = db.ExecContext(ctx,
+		if _, err := db.ExecContext(ctx,
 			"UPDATE "+targetTable+" SET overlay_provider_interface_id = $1 WHERE id = $2",
-			resolvedID, targetInterfaceID)
+			resolvedID, targetInterfaceID); err != nil {
+			return fmt.Errorf("set overlay provider: %w", err)
+		}
 		logger.Info("[MigrationService] overlay_provider for cloned %s id=%d -> %d (%s)",
 			targetTable, targetInterfaceID, resolvedID, decision)
 	case "none-needed":
 		// Source had no provider; nothing to do (verbatim copy already
 		// carried NULL/0).
-	case "no-match", "ambiguous", "query-error":
+	case "query-error":
+		return fmt.Errorf("the overlay provider of the interface could not be read")
+	case "no-match", "ambiguous":
 		// Refuse to keep the cross-agent ref the bulk INSERT copied;
 		// NULL it out so the operator gets a clean dangling-free row
 		// and can pick a provider via the UI before re-deploying.
 		// #nosec G202 -- targetTable is one of three internal constants, not user input
-		_, _ = db.ExecContext(ctx,
+		if _, err := db.ExecContext(ctx,
 			"UPDATE "+targetTable+" SET overlay_provider_interface_id = NULL WHERE id = $1",
-			targetInterfaceID)
+			targetInterfaceID); err != nil {
+			return fmt.Errorf("clear overlay provider: %w", err)
+		}
 		logger.Warning("[MigrationService] overlay_provider for cloned %s id=%d -> NULL (%s on agent %s; operator must set manually)",
 			targetTable, targetInterfaceID, decision, targetAgentID)
 	}
+	return nil
 }

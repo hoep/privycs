@@ -43,10 +43,9 @@ func TestD1InteMigrHelp_RemapClientRoutingRules_DBError(t *testing.T) {
 	db := D1InteMigrHelp_newDB(t)
 	ms := &MigrationService{gateway: &Gateway{}}
 	ctx := context.Background()
-	// GetInterfaceAgentID errors are ignored (assigned via _), so execution
-	// continues to the main INSERT which also errors with no expectation
-	// registered; the function logs a warning and returns.
-	ms.remapClientRoutingRules(ctx, db, 1, 2)
+	if err := ms.remapClientRoutingRules(ctx, db, 1, 2); err == nil {
+		t.Error("a failed copy must be an error")
+	}
 }
 
 func TestD1InteMigrHelp_RemapOpenVPNClientRoutingRules_DBError(t *testing.T) {
@@ -54,7 +53,9 @@ func TestD1InteMigrHelp_RemapOpenVPNClientRoutingRules_DBError(t *testing.T) {
 	db := D1InteMigrHelp_newDB(t)
 	ms := &MigrationService{gateway: &Gateway{}}
 	ctx := context.Background()
-	ms.remapOpenVPNClientRoutingRules(ctx, db, 1, 2)
+	if err := ms.remapOpenVPNClientRoutingRules(ctx, db, 1, 2); err == nil {
+		t.Error("a failed copy must be an error")
+	}
 }
 
 func TestD1InteMigrHelp_CopyOverlayProviders_DBError(t *testing.T) {
@@ -63,9 +64,10 @@ func TestD1InteMigrHelp_CopyOverlayProviders_DBError(t *testing.T) {
 	ms := &MigrationService{gateway: &Gateway{}}
 	ctx := context.Background()
 	rb := &rollbackInfo{}
-	// QueryContext errors with no expectation registered -> logged and
-	// returned; rb.CreatedProviderIDs stays untouched.
-	ms.copyOverlayProviders(ctx, db, 1, 2, rb)
+	// rb.CreatedProviderIDs stays untouched.
+	if err := ms.copyOverlayProviders(ctx, db, 1, 2, rb); err == nil {
+		t.Error("a failed copy must be an error")
+	}
 	if len(rb.CreatedProviderIDs) != 0 {
 		t.Errorf("expected no created provider IDs on DB error, got %v", rb.CreatedProviderIDs)
 	}

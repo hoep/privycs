@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -141,17 +142,20 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 
 	// Track the freshly-inserted target interface so every subsequent
 	// error branch can call rollbackIPSec(rb) for a complete cleanup.
-	rb := rollbackInfo{TargetInterfaceID: targetInterfaceID}
+	rb := rollbackInfo{TargetInterfaceID: targetInterfaceID, notDeployed: true}
 
 	// Re-point overlay_provider_interface_id via shared heuristic
 	// (see applyTwinOverlayProvider). Replaces the previous explicit-
 	// override-only path; cross-agent dangling refs were the silent
 	// "tunnel up but whatismyip shows home IP" symptom on cloned
 	// overlay_clients interfaces.
-	ms.applyTwinOverlayProvider(ctx, db,
+	if err := ms.applyTwinOverlayProvider(ctx, db,
 		"ipsec_interfaces", req.InterfaceID,
 		"ipsec_interfaces", targetInterfaceID,
-		req.TargetAgentID, req.TargetOverlayProviderID)
+		req.TargetAgentID, req.TargetOverlayProviderID); err != nil {
+		ms.rollbackIPSec(ctx, db, rb)
+		return err
+	}
 
 	ms.updateJobProgress(job.ID, 25, "Copying connections...")
 
@@ -219,7 +223,10 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 	// via the wrong gateway). Match on connection_name, which is unique
 	// per interface — that is the same key the autosync engine uses to
 	// pair source and clone connections.
-	ms.copyIPSecConnectionBypassNetworks(ctx, db, req.InterfaceID, targetInterfaceID)
+	if err := ms.copyIPSecConnectionBypassNetworks(ctx, db, req.InterfaceID, targetInterfaceID); err != nil {
+		ms.rollbackIPSec(ctx, db, rb)
+		return fmt.Errorf("failed to copy IPSec bypass networks: %w", err)
+	}
 
 	// Copy ipsec_eap_users rows so EAP-authenticated tunnels still find
 	// their usernames on the clone interface. Keyed by interface_id
@@ -228,7 +235,10 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 	// VERBATIM and must stay that way — it is MASTER-key material, and the
 	// master key is one gateway-wide key, so the clone's agent is irrelevant
 	// to it. See the closing note in reEncryptIPSecConnectionSecretsForAgent.
-	ms.copyIPSecEAPUsers(ctx, db, req.InterfaceID, targetInterfaceID)
+	if err := ms.copyIPSecEAPUsers(ctx, db, req.InterfaceID, targetInterfaceID); err != nil {
+		ms.rollbackIPSec(ctx, db, rb)
+		return fmt.Errorf("failed to copy IPSec EAP users: %w", err)
+	}
 
 	// Cross-agent twin: the bulk copy of ipsec_connections above carried the
 	// PSK / EAP-password blobs of the SOURCE agent. Re-seal those two columns
@@ -240,7 +250,10 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 	// what once left clones with a blob their master-key-only reader could not
 	// open, so every EAP login on the clone failed silently. Do not extend the
 	// helper back onto that table.
-	ms.gateway.reEncryptIPSecConnectionSecretsForAgent(ctx, db, targetInterfaceID, req.SourceAgentID, req.TargetAgentID)
+	if err := ms.gateway.reEncryptIPSecConnectionSecretsForAgent(ctx, db, targetInterfaceID, req.SourceAgentID, req.TargetAgentID); err != nil {
+		ms.rollbackIPSec(ctx, db, rb)
+		return err
+	}
 
 	// Re-home the clone's virtual-IP pool + connection virtual IPs onto
 	// the address override (host part preserved). Must run before deploy.
@@ -250,7 +263,10 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 
 	// Remap IPSec connection routing rules (overlay_clients specific)
 	ms.updateJobProgress(job.ID, 40, "Remapping connection routing rules...")
-	ms.remapIPSecConnectionRoutingRules(ctx, db, req.InterfaceID, targetInterfaceID)
+	if err := ms.remapIPSecConnectionRoutingRules(ctx, db, req.InterfaceID, targetInterfaceID); err != nil {
+		ms.rollbackIPSec(ctx, db, rb)
+		return fmt.Errorf("failed to copy IPSec routing rules: %w", err)
+	}
 
 	// Save rollback data
 	rbJSON, _ := json.Marshal(rb)
@@ -260,6 +276,7 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 	// Clone + deploy the CA / server cert / per-connection remote certs so
 	// the target agent owns an identical, working PKI before the interface
 	// is deployed (without this the clone cannot do certificate auth).
+	rb.notDeployed = false
 	ms.updateJobProgress(job.ID, 45, "Cloning IPSec PKI to target agent...")
 	if err := ms.gateway.cloneIPSecPKIForInterface(ctx, db, req.InterfaceID, targetInterfaceID, req.TargetAgentID); err != nil {
 		ms.rollbackIPSec(ctx, db, rb)
@@ -352,7 +369,7 @@ func (ms *MigrationService) deployIPSecToAgent(ctx context.Context, db *sql.DB, 
 // key is gateway-wide, so the verbatim copy is readable on every agent. An
 // agent-key re-seal here produces a credential the clone cannot open and every
 // EAP login fails with no error anywhere — see reEncryptIPSecConnectionSecretsForAgent.
-func (ms *MigrationService) copyIPSecEAPUsers(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
+func (ms *MigrationService) copyIPSecEAPUsers(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) error {
 	result, err := db.ExecContext(ctx, `
 		INSERT INTO ipsec_eap_users
 			(interface_id, username, password_encrypted, enabled,
@@ -363,10 +380,12 @@ func (ms *MigrationService) copyIPSecEAPUsers(ctx context.Context, db *sql.DB, s
 		ON CONFLICT DO NOTHING`,
 		targetInterfaceID, sourceInterfaceID)
 	if err != nil {
-		logger.Info("[MigrationService] WARNING: Failed to copy IPSec EAP users: %v", err)
-	} else if affected, _ := result.RowsAffected(); affected > 0 {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected > 0 {
 		logger.Info("[MigrationService] Copied %d IPSec EAP users", affected)
 	}
+	return nil
 }
 
 // copyIPSecConnectionBypassNetworks copies ipsec_bypass_networks rows
@@ -380,7 +399,7 @@ func (ms *MigrationService) copyIPSecEAPUsers(ctx context.Context, db *sql.DB, s
 //
 // Extracted from the inline INSERT that lived in migrateIPSec so the IPSec
 // path matches the WG/OpenVPN bypass-copy helpers in shape and logging.
-func (ms *MigrationService) copyIPSecConnectionBypassNetworks(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
+func (ms *MigrationService) copyIPSecConnectionBypassNetworks(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) error {
 	res, err := db.ExecContext(ctx, `
 		INSERT INTO ipsec_bypass_networks
 			(connection_id, network, description, enabled, priority, network_type, created_at)
@@ -392,10 +411,12 @@ func (ms *MigrationService) copyIPSecConnectionBypassNetworks(ctx context.Contex
 		WHERE oc.interface_id = $2`,
 		targetInterfaceID, sourceInterfaceID)
 	if err != nil {
-		logger.Warning("[MigrationService] IPSec bypass/excluded networks copy failed: %v", err)
-	} else if n, _ := res.RowsAffected(); n > 0 {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
 		logger.Info("[MigrationService] copied %d IPSec bypass/excluded network rows", n)
 	}
+	return nil
 }
 
 // remapIPSecConnectionRoutingRules copies the source connections' exit-selection
@@ -426,7 +447,7 @@ func (ms *MigrationService) copyIPSecConnectionBypassNetworks(ctx context.Contex
 // The exit BINDINGS stay NULL cross-agent: an exit id names a row hosted by the
 // source's agent, and the routing engine re-selects the clone's own exit on
 // connect. Only the user-authored POLICY crosses over.
-func (ms *MigrationService) remapIPSecConnectionRoutingRules(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
+func (ms *MigrationService) remapIPSecConnectionRoutingRules(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) error {
 	// Nothing to remap when the source has no enabled rules — skip before the
 	// provider lookup so plain server interfaces produce no warning noise.
 	var sourceRules int
@@ -435,38 +456,35 @@ func (ms *MigrationService) remapIPSecConnectionRoutingRules(ctx context.Context
 		FROM peer_routing_rules prr
 		JOIN ipsec_connections c ON prr.ipsec_connection_id = c.id
 		WHERE c.interface_id = $1 AND prr.enabled = true`, sourceInterfaceID).Scan(&sourceRules); err != nil {
-		logger.Warning("[MigrationService] IPSec routing-rule remap: counting source rules of interface %d failed: %v",
-			sourceInterfaceID, err)
-		return
+		return fmt.Errorf("count rules of interface %d: %w", sourceInterfaceID, err)
 	}
 	if sourceRules == 0 {
-		return
+		return nil
 	}
 
 	var sourceAgentID string
 	if err := db.QueryRowContext(ctx,
 		"SELECT agent_id FROM ipsec_interfaces WHERE id = $1", sourceInterfaceID).Scan(&sourceAgentID); err != nil {
-		logger.Warning("[MigrationService] IPSec routing-rule remap: reading source interface %d failed: %v",
-			sourceInterfaceID, err)
-		return
+		return fmt.Errorf("read source interface %d: %w", sourceInterfaceID, err)
 	}
 	var targetAgentID string
 	var targetProviderID sql.NullInt64
 	if err := db.QueryRowContext(ctx,
 		"SELECT agent_id, overlay_provider_interface_id FROM ipsec_interfaces WHERE id = $1",
 		targetInterfaceID).Scan(&targetAgentID, &targetProviderID); err != nil {
-		logger.Warning("[MigrationService] IPSec routing-rule remap: reading clone interface %d failed: %v",
-			targetInterfaceID, err)
-		return
+		return fmt.Errorf("read target interface %d: %w", targetInterfaceID, err)
 	}
 	isCrossAgent := sourceAgentID != targetAgentID
 
 	serverInterfaceID, err := ms.resolveIPSecRuleServerInterface(ctx, db, targetProviderID, targetAgentID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
 	if err != nil {
 		logger.Warning("[MigrationService] IPSec routing-rule remap: no overlay_providers WireGuard interface on agent %s "+
 			"(clone interface %d) — %d source rule(s) NOT remapped; the routing engine will create them once a provider exists: %v",
 			targetAgentID, targetInterfaceID, sourceRules, err)
-		return
+		return nil
 	}
 
 	// ON CONFLICT arbiter = idx_peer_routing_rules_unique_ipsec, a PARTIAL unique
@@ -512,14 +530,13 @@ func (ms *MigrationService) remapIPSecConnectionRoutingRules(ctx context.Context
 			peer_routing_rules.priority                     IS DISTINCT FROM EXCLUDED.priority`,
 		serverInterfaceID, targetInterfaceID, sourceInterfaceID, isCrossAgent)
 	if err != nil {
-		logger.Warning("[MigrationService] IPSec routing-rule remap for clone interface %d failed: %v",
-			targetInterfaceID, err)
-		return
+		return err
 	}
 	affected, _ := result.RowsAffected()
 	logger.Info("[MigrationService] Remapped %d/%d IPSec connection routing rules onto clone interface %d "+
 		"(server_interface_id=%d, cross-agent=%v)",
 		affected, sourceRules, targetInterfaceID, serverInterfaceID, isCrossAgent)
+	return nil
 }
 
 // resolveIPSecRuleServerInterface returns the wireguard_interfaces id that a

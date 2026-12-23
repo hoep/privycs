@@ -95,6 +95,23 @@ type rollbackInfo struct {
 	CreatedTokenIDs           []int    `json:"created_token_ids"`
 	OldProviderInterfaceID    int      `json:"old_provider_interface_id,omitempty"`
 	UpdatedClientInterfaceIDs []int    `json:"updated_client_interface_ids,omitempty"`
+
+	// notDeployed: nothing reached the target agent yet, so a rollback only
+	// deletes the rows. Asking the agent to stop an interface it never had
+	// fails, and the row would be kept as possibly live.
+	notDeployed bool
+}
+
+// rollback undoes a partially completed migration of any protocol.
+func (ms *MigrationService) rollback(ctx context.Context, db *sql.DB, protocol string, rb rollbackInfo) {
+	switch protocol {
+	case "wireguard":
+		ms.rollbackWireguard(ctx, db, rb)
+	case "openvpn":
+		ms.rollbackOpenVPN(ctx, db, rb)
+	case "ipsec":
+		ms.rollbackIPSec(ctx, db, rb)
+	}
 }
 
 // NewMigrationService creates a new migration service
@@ -109,6 +126,9 @@ func (ms *MigrationService) Preview(ctx context.Context, req MigrationRequest) (
 	}
 
 	db := ms.gateway.connectionPool.GetDB()
+	if err := checkMovable(ctx, db, req); err != nil {
+		return nil, err
+	}
 
 	switch req.Protocol {
 	case "wireguard":
@@ -129,6 +149,10 @@ func (ms *MigrationService) Execute(ctx context.Context, req MigrationRequest, u
 	}
 
 	db := ms.gateway.connectionPool.GetDB()
+
+	if err := checkMovable(ctx, db, req); err != nil {
+		return nil, err
+	}
 
 	// Clone pre-flight: the clone INSERT copies the source's server_network /
 	// server_network_ipv6 verbatim, so the clone must be handed its OWN
@@ -195,31 +219,14 @@ func (ms *MigrationService) executeMigration(job *MigrationJob, req MigrationReq
 		return
 	}
 
-	// Move mode: handle provider references and cleanup source
 	if req.Mode == "move" {
-		var targetID int
-		_ = db.QueryRowContext(ctx, `SELECT target_interface_id FROM interface_migration_jobs WHERE id = $1`, job.ID).Scan(&targetID)
-
-		if req.Protocol == "wireguard" && targetID > 0 {
-			// Check if migrated interface is a provider — update client references
-			sourceRole, _ := repository.NewWireGuardSQL(db).GetInterfaceRole(ctx, req.InterfaceID)
-			if sourceRole == "overlay_providers" {
-				ms.updateJobProgress(job.ID, 88, "Updating client interface references...")
-				for _, table := range []string{"wireguard_interfaces", "openvpn_interfaces", "ipsec_interfaces"} {
-					if err := checkValidIdentifier(table); err != nil {
-						logger.Error("[MigrationService] skipping invalid table %q: %v", table, err)
-						continue
-					}
-					_, _ = db.ExecContext(ctx, fmt.Sprintf(`UPDATE %s SET overlay_provider_interface_id = $1
-						WHERE overlay_provider_interface_id = $2`, table), targetID, req.InterfaceID)
-				}
-				logger.Info("[MigrationService] Updated overlay_provider_interface_id references: %d -> %d", req.InterfaceID, targetID)
-			}
-		}
-
 		ms.updateJobProgress(job.ID, 90, "Removing source interface...")
-		if cleanupErr := ms.cleanupSource(ctx, db, req); cleanupErr != nil {
-			logger.Info("[MigrationService] WARNING: Source cleanup failed for job %s: %v", job.ID, cleanupErr)
+		if err := ms.finishMove(ctx, db, job.ID, req); err != nil {
+			logger.Error("[MigrationService] Move %s not finished, source interface %d kept: %v", job.ID, req.InterfaceID, err)
+			ms.updateJobStatus(job.ID, "failed",
+				"The interface was set up on the target site, but the source could not be removed and was kept. "+
+					"Roll back to remove the copy, or remove the source yourself: "+err.Error())
+			return
 		}
 	}
 
@@ -251,6 +258,9 @@ func (ms *MigrationService) validate(req MigrationRequest) error {
 	targetAgent := ms.gateway.GetAgentByID(req.TargetAgentID)
 	if targetAgent == nil {
 		return fmt.Errorf("target agent %s is not connected", req.TargetAgentID)
+	}
+	if req.Mode == "move" && ms.gateway.GetAgentByID(req.SourceAgentID) == nil {
+		return fmt.Errorf("source agent %s is not connected: a move has to stop the interface there", req.SourceAgentID)
 	}
 
 	return nil
@@ -307,42 +317,6 @@ func (ms *MigrationService) generateUniqueInterfaceName(ctx context.Context, db 
 
 	// Fallback
 	return fmt.Sprintf("wg%d", time.Now().Unix()%100000)
-}
-
-func (ms *MigrationService) cleanupSource(ctx context.Context, db *sql.DB, req MigrationRequest) error {
-	// Stop interface on source agent
-	agent := ms.gateway.GetAgentByID(req.SourceAgentID)
-	if agent != nil {
-		var name string
-		switch req.Protocol {
-		case "wireguard":
-			name, _ = repository.NewWireGuardSQL(db).GetInterfaceName(ctx, req.InterfaceID)
-			ms.gateway.sendCommandToAgent(agent, "stop_wireguard_interface", map[string]interface{}{"interface": name}, 15*time.Second)
-			ms.gateway.sendCommandToAgent(agent, "delete_wireguard_interface", map[string]interface{}{"interface": name}, 15*time.Second)
-		case "openvpn":
-			name, _ = repository.NewOpenVPNSQL(db).GetInterfaceName(ctx, req.InterfaceID)
-			ms.gateway.sendCommandToAgent(agent, "openvpn_stop", map[string]interface{}{"interface": name}, 15*time.Second)
-			ms.gateway.sendCommandToAgent(agent, "openvpn_delete_interface", map[string]interface{}{"interface": name}, 15*time.Second)
-		case "ipsec":
-			name, _ = repository.NewIPSecSQL(db).GetInterfaceNameByID(ctx, req.InterfaceID)
-			ms.gateway.sendCommandToAgent(agent, "ipsec_stop_interface", map[string]interface{}{"interface": name}, 15*time.Second)
-			ms.gateway.sendCommandToAgent(agent, "ipsec_delete_interface", map[string]interface{}{"interface": name}, 15*time.Second)
-		}
-	}
-
-	// Delete DB records (CASCADE handles peers/clients/connections)
-	switch req.Protocol {
-	case "wireguard":
-		err := repository.NewWireGuardSQL(db).DeleteInterface(ctx, req.InterfaceID)
-		return err
-	case "openvpn":
-		err := repository.NewOpenVPNSQL(db).DeleteInterface(ctx, req.InterfaceID)
-		return err
-	case "ipsec":
-		err := repository.NewIPSecSQL(db).DeleteInterface(ctx, req.InterfaceID)
-		return err
-	}
-	return nil
 }
 
 func (ms *MigrationService) resolveTargetPort(ctx context.Context, db *sql.DB, req MigrationRequest, table string) int {
@@ -409,15 +383,14 @@ func (ms *MigrationService) Rollback(ctx context.Context, jobID string) error {
 		return fmt.Errorf("invalid rollback data: %w", err)
 	}
 
-	// Delete created records (CASCADE handles child records)
 	if rb.TargetInterfaceID > 0 {
-		switch protocol {
-		case "wireguard":
-			_ = repository.NewWireGuardSQL(db).DeleteInterface(ctx, rb.TargetInterfaceID)
-		case "openvpn":
-			_ = repository.NewOpenVPNSQL(db).DeleteInterface(ctx, rb.TargetInterfaceID)
-		case "ipsec":
-			_ = repository.NewIPSecSQL(db).DeleteInterface(ctx, rb.TargetInterfaceID)
+		ms.rollback(ctx, db, protocol, rb)
+		exists, err := migrationInterfaceExists(ctx, db, protocol, rb.TargetInterfaceID)
+		if err != nil {
+			return fmt.Errorf("check rollback: %w", err)
+		}
+		if exists {
+			return fmt.Errorf("the target site did not confirm the removal, the interface was kept")
 		}
 	}
 

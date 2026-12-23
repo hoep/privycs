@@ -253,31 +253,27 @@ func TestGw1IfMigrateApplyExplicit(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
 	ms := &MigrationService{}
-	ms.applyTwinOverlayProvider(context.Background(), db,
-		"wireguard_interfaces", 5, "wireguard_interfaces", 22, "agent-target", 42)
+	if err := ms.applyTwinOverlayProvider(context.Background(), db,
+		"wireguard_interfaces", 5, "wireguard_interfaces", 22, "agent-target", 42); err != nil {
+		t.Fatal(err)
+	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet expectations: %v", err)
 	}
 }
 
-func TestGw1IfMigrateApplyQueryErrorNullsColumn(t *testing.T) {
+func TestGw1IfMigrateApplyQueryErrorIsReported(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	if err != nil {
 		t.Fatalf("sqlmock.New: %v", err)
 	}
 	defer db.Close()
 
-	// No expectation for the source SELECT -> resolve returns "query-error"
-	// -> apply NULLs the column on the target row.
-	mock.ExpectExec(regexp.QuoteMeta("UPDATE wireguard_interfaces SET overlay_provider_interface_id = NULL WHERE id = $1")).
-		WithArgs(22).
-		WillReturnResult(sqlmock.NewResult(0, 1))
-
+	mock.ExpectQuery("SELECT overlay_provider_interface_id").WillReturnError(errConnLost)
 	ms := &MigrationService{}
-	ms.applyTwinOverlayProvider(context.Background(), db,
-		"wireguard_interfaces", 5, "wireguard_interfaces", 22, "agent-target", 0)
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatalf("unmet expectations: %v", err)
+	if err := ms.applyTwinOverlayProvider(context.Background(), db,
+		"wireguard_interfaces", 5, "wireguard_interfaces", 22, "agent-target", 0); err == nil {
+		t.Fatal("an unreadable provider must stop the migration")
 	}
 }
 
@@ -376,7 +372,9 @@ func TestGw1IfMigrateCopyEnrollmentTokens(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
 	ms := &MigrationService{}
-	ms.copyEnrollmentTokens(context.Background(), db, 11, 22)
+	if err := ms.copyEnrollmentTokens(context.Background(), db, 11, 22); err != nil {
+		t.Fatal(err)
+	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet expectations: %v", err)
 	}
@@ -394,7 +392,9 @@ func TestGw1IfMigrateCopyPeerBypassNetworks(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 4))
 
 	ms := &MigrationService{}
-	ms.copyPeerBypassNetworks(context.Background(), db, 11, 22)
+	if err := ms.copyPeerBypassNetworks(context.Background(), db, 11, 22); err != nil {
+		t.Fatal(err)
+	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet expectations: %v", err)
 	}
@@ -412,7 +412,9 @@ func TestGw1IfMigrateCopyOpenVPNClientBypassNetworks(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 2))
 
 	ms := &MigrationService{}
-	ms.copyOpenVPNClientBypassNetworks(context.Background(), db, 11, 22)
+	if err := ms.copyOpenVPNClientBypassNetworks(context.Background(), db, 11, 22); err != nil {
+		t.Fatal(err)
+	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet expectations: %v", err)
 	}
@@ -430,7 +432,9 @@ func TestGw1IfMigrateCopyInterfacePoolAssignments(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
 	ms := &MigrationService{}
-	ms.copyInterfacePoolAssignmentsForType(context.Background(), db, 11, 22, "wireguard")
+	if err := ms.copyInterfacePoolAssignmentsForType(context.Background(), db, 11, 22, "wireguard"); err != nil {
+		t.Fatal(err)
+	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet expectations: %v", err)
 	}

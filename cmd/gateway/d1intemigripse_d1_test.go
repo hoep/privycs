@@ -62,7 +62,9 @@ func TestD1InteMigrIpseRemapIPSecConnectionRoutingRules(t *testing.T) {
 
 	// Void method; every internal query fails against the mock DB and is
 	// logged/ignored. Assert only that it does not panic.
-	ms.remapIPSecConnectionRoutingRules(ctx, db, 1, 2)
+	if err := ms.remapIPSecConnectionRoutingRules(ctx, db, 1, 2); err == nil {
+		t.Error("a failed copy must be an error")
+	}
 }
 
 func TestD1InteMigrIpseRehomeIPSecClone(t *testing.T) {

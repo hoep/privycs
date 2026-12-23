@@ -106,19 +106,19 @@ func TestD1InteMigrServGenerateUniqueInterfaceNameFallback(t *testing.T) {
 	}
 }
 
-func TestD1InteMigrServCleanupSource(t *testing.T) {
+func TestD1InteMigrServFinishMove(t *testing.T) {
 	gw := D1InteMigrServNewGateway(t)
 	ms := NewMigrationService(gw)
 	db := gw.connectionPool.GetDB()
 
 	req := MigrationRequest{
-		SourceAgentID: "source-agent", // not connected -> agent lookup returns nil
+		SourceAgentID: "source-agent", // not connected
 		Protocol:      "wireguard",
 		InterfaceID:   1,
 	}
 
-	if err := ms.cleanupSource(context.Background(), db, req); err == nil {
-		t.Fatal("expected error from cleanupSource DeleteInterface with no DB expectations, got nil")
+	if err := ms.finishMove(context.Background(), db, "job-1", req); err == nil {
+		t.Fatal("expected error from finishMove with no DB expectations, got nil")
 	}
 }
 
