@@ -464,6 +464,8 @@ import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModa
 import { apiRequest } from '@/config/api'
 import { getOpenVPNInterfaces, createOpenVPNClient } from '@/services/openvpnApi'
 import { listClientTemplates } from '@/services/openvpnClientTemplatesApi'
+import { replacePeerBypassNetworks, replacePeerExcludedNetworks } from '@/services/overlayClientRoutingApi'
+import { useToast } from '@/composables/useToast'
 import { getAllPeerTypes } from '@/utils/peerTypeIcons.js'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
@@ -508,6 +510,8 @@ const emit = defineEmits<{
   (e: 'close'): void
   (e: 'created'): void
 }>()
+
+const { showToast } = useToast()
 
 // Get all peer types for client type selection
 const allPeerTypes = getAllPeerTypes()
@@ -812,6 +816,8 @@ const applyCalculatorExcluded = (excluded: string) => {
   formData.value.excluded_networks = excluded
 }
 
+const splitList = (text: string) => (text || '').split(/[\n,]/).map(v => v.trim()).filter(v => v)
+
 const saveClient = async () => {
   if (!isFormValid.value) return
 
@@ -831,35 +837,24 @@ const saveClient = async () => {
       persistent_tunnel: formData.value.persistent_tunnel
     }
 
-    // Add push_routes (server_networks) if provided
-    if (formData.value.server_networks) {
-      payload.push_routes = formData.value.server_networks
-        .split(',')
-        .map(n => n.trim())
-        .filter(n => n)
-    }
+    const pushRoutes = splitList(formData.value.server_networks)
+    if (pushRoutes.length) payload.push_routes = pushRoutes
+    const iroutes = splitList(formData.value.peer_networks)
+    if (iroutes.length && !isOverlayClientInterface.value) payload.iroutes = iroutes
 
-    // Add iroutes (peer_networks) if provided
-    if (formData.value.peer_networks) {
-      payload.iroutes = formData.value.peer_networks
-        .split(',')
-        .map(n => n.trim())
-        .filter(n => n)
-    }
+    const created = await createOpenVPNClient(formData.value.interface_id, payload)
 
-    // Add excluded_networks if provided
-    if (formData.value.excluded_networks) {
-      payload.excluded_networks = formData.value.excluded_networks
-        .split(',')
-        .map((n: string) => n.trim())
-        .filter((n: string) => n)
-    }
-
-    await createOpenVPNClient(formData.value.interface_id, payload)
-
-    // Handle bypass networks for overlay_clients
-    if (isOverlayClientInterface.value && formData.value.bypass_networks) {
-      // Bypass networks would be handled via separate API if needed
+    // These belong to the client's routing and need its id. The client exists by
+    // now, so a failure is reported instead of offering "Create" again.
+    if (isOverlayClientInterface.value && created?.id) {
+      const bypass = splitList(formData.value.bypass_networks)
+      const excluded = splitList(formData.value.excluded_networks)
+      try {
+        if (bypass.length) await replacePeerBypassNetworks(created.id, 'openvpn', bypass)
+        if (excluded.length) await replacePeerExcludedNetworks(created.id, 'openvpn', excluded)
+      } catch (err: any) {
+        showToast(`${payload.client_name} was created, but its bypass or excluded networks were not saved: ${err.message}. Edit the client to set them.`, 'error', 15000)
+      }
     }
 
     emit('created')

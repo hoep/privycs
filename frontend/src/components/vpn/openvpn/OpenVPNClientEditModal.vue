@@ -174,8 +174,10 @@
                     <!-- Network Configuration (only for non-overlay_clients interfaces) -->
                     <NetworkSelector
                       v-if="!isOverlayClient"
-                      v-model:serverNetworks="formData.server_networks"
-                      v-model:peerNetworks="formData.peer_networks"
+                      :serverNetworks="formData.push_routes"
+                      :peerNetworks="formData.iroutes"
+                      @update:serverNetworks="v => (formData.push_routes = onePerLine(v))"
+                      @update:peerNetworks="v => (formData.iroutes = onePerLine(v))"
                       serverLabel="Push Routes"
                       peerLabel="Networks Behind Peer"
                       serverHelpText="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask')."
@@ -265,9 +267,9 @@
                     <button
                       v-else
                       type="submit"
-                      :disabled="saving"
+                      :disabled="saving || loadFailed"
                       class="btn btn-primary"
-                      :class="saving ? 'btn-disabled' : ''"
+                      :class="(saving || loadFailed) ? 'btn-disabled' : ''"
                     >
                       <span v-if="saving" class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-solid border-current border-r-transparent"></span>
                       {{ saving ? 'Saving...' : 'Save Changes' }}
@@ -340,6 +342,9 @@ const saving = ref(false)
 // Multi-page layout: 0 = Identity, 1 = Network, 2 = Connectivity.
 const page = ref(0)
 const formError = ref('')
+// Saving sends the complete settings. What could not be read must not be
+// written back as empty.
+const loadFailed = ref(false)
 const users = ref([])
 const interfaceData = ref(null)
 const showCalculator = ref(false)
@@ -349,8 +354,6 @@ const formData = ref({
   client_type: 'laptop',
   user_id: '',
   static_ip: '',
-  server_networks: '',
-  peer_networks: '',
   persistent_tunnel: true,
   bypass_networks: '',
   excluded_networks: '',
@@ -378,72 +381,59 @@ const selectedUserLabel = computed(() => {
   return user ? (user.display_name || user.email) : 'Unknown user'
 })
 
+const splitList = (text) => (text || '').split(/[\n,]/).map(v => v.trim()).filter(v => v)
+const onePerLine = (text) => splitList(text).join('\n')
+
+// The list the client came from does not carry its routes, so everything is
+// read fresh.
+const loadClient = async () => {
+  const id = props.client.id
+  // Only labels depend on these two; the client can be edited without them.
+  const [userData, iface] = await Promise.all([
+    apiRequest('/api/v1/users').catch(err => { console.warn('Could not load users:', err); return null }),
+    props.client.interface_id
+      ? apiRequest(`/api/v1/openvpn/interfaces/${props.client.interface_id}`).catch(err => { console.warn('Could not load interface data:', err); return null })
+      : null
+  ])
+  users.value = userData?.users || []
+  interfaceData.value = iface
+
+  const [client, bypass, excluded] = await Promise.all([
+    apiRequest(`/api/v1/openvpn/clients/${id}`),
+    isOverlayClient.value ? listPeerBypassNetworks(id, 'openvpn') : null,
+    listPeerExcludedNetworks(id, 'openvpn')
+  ])
+  if (!client?.id) throw new Error('the client could not be read')
+  const networks = (data) => (data?.networks || []).map(n => n.network).join(', ')
+
+  formData.value = {
+    client_name: client.client_name || '',
+    client_type: client.client_type || 'laptop',
+    user_id: client.user_id || '',
+    static_ip: client.assigned_ip || '',
+    persistent_tunnel: client.persistent_tunnel !== false,
+    bypass_networks: networks(bypass),
+    excluded_networks: networks(excluded),
+    push_routes: (client.push_routes || []).join('\n'),
+    iroutes: (client.iroutes || []).join('\n')
+  }
+}
+
 // Load data when modal opens
 watch(() => props.open, async (isOpen) => {
-  if (isOpen && props.client) {
-    page.value = 0
-    loading.value = true
-    formError.value = ''
-    try {
-      // Load users
-      const userData = await apiRequest('/api/v1/users')
-      users.value = userData.users || []
-
-      // Load interface data if we have interface_id
-      if (props.client.interface_id) {
-        try {
-          const interfaceResponse = await apiRequest(`/api/v1/openvpn/interfaces/${props.client.interface_id}`)
-          interfaceData.value = interfaceResponse
-        } catch (err) {
-          console.warn('Could not load interface data:', err)
-        }
-      }
-
-      // Populate form - handle both native and unified API field names
-      // static_ip can come from: static_ip, assigned_ip, or assigned_networks (unified API)
-      const staticIp = props.client.static_ip || props.client.assigned_ip || props.client.assigned_networks || ''
-
-      formData.value = {
-        client_name: props.client.client_name || props.client.connection_name || '',
-        client_type: props.client.client_type || 'laptop',
-        user_id: props.client.user_id || '',
-        static_ip: staticIp,
-        server_networks: Array.isArray(props.client.push_routes) ? props.client.push_routes.join(', ') : (props.client.push_routes || ''),
-        peer_networks: Array.isArray(props.client.iroutes) ? props.client.iroutes.join(', ') : (props.client.iroutes || ''),
-        persistent_tunnel: props.client.persistent_tunnel !== false,
-        bypass_networks: '',
-        excluded_networks: '',
-        push_routes: Array.isArray(props.client.push_routes) ? props.client.push_routes.join('\n') : (props.client.push_routes || ''),
-        iroutes: Array.isArray(props.client.iroutes) ? props.client.iroutes.join('\n') : ''
-      }
-
-      // Load bypass networks for overlay_clients
-      if (isOverlayClient.value) {
-        try {
-          const bypassData = await listPeerBypassNetworks(props.client.id, 'openvpn')
-          if (bypassData && bypassData.networks && bypassData.networks.length > 0) {
-            formData.value.bypass_networks = bypassData.networks.map(n => n.network).join(', ')
-          }
-        } catch (err) {
-          console.warn('Failed to load bypass networks:', err)
-        }
-      }
-
-      // Load excluded networks (for all OpenVPN clients)
-      try {
-        const excludedData = await listPeerExcludedNetworks(props.client.id, 'openvpn')
-        if (excludedData && excludedData.networks && excludedData.networks.length > 0) {
-          formData.value.excluded_networks = excludedData.networks.map(n => n.network).join(', ')
-        }
-      } catch (err) {
-        console.warn('Failed to load excluded networks:', err)
-      }
-    } catch (err) {
-      console.error('Failed to load data:', err)
-      formError.value = 'Failed to load client data'
-    } finally {
-      loading.value = false
-    }
+  if (!isOpen || !props.client) return
+  page.value = 0
+  loading.value = true
+  loadFailed.value = false
+  formError.value = ''
+  try {
+    await loadClient()
+  } catch (err) {
+    console.error('Failed to load client:', err)
+    loadFailed.value = true
+    formError.value = `Failed to load client data: ${err.message || 'unknown error'}. Close and reopen this dialog to try again.`
+  } finally {
+    loading.value = false
   }
 }, { immediate: true })
 
@@ -453,7 +443,7 @@ const handleClose = () => {
 }
 
 const handleSubmit = async () => {
-  if (!props.client?.id) return
+  if (!props.client?.id || loadFailed.value) return
 
   saving.value = true
   formError.value = ''
@@ -461,41 +451,18 @@ const handleSubmit = async () => {
   try {
     const clientName = formData.value.client_name || props.client.client_name || props.client.connection_name
 
+    // An empty value clears the field.
     const updateData = {
       client_name: clientName,
       client_type: formData.value.client_type,
-      user_id: formData.value.user_id || null,
-      static_ip: formData.value.static_ip || null,
-      persistent_tunnel: formData.value.persistent_tunnel
+      user_id: formData.value.user_id || '',
+      static_ip: formData.value.static_ip.trim(),
+      persistent_tunnel: formData.value.persistent_tunnel,
+      push_routes: splitList(formData.value.push_routes),
+      iroutes: splitList(formData.value.iroutes)
     }
 
-    // Use push_routes field for all client types, fallback to server_networks
-    if (formData.value.push_routes) {
-      const pushRoutesArray = formData.value.push_routes
-        .split(/[\n,]/).map(r => r.trim()).filter(r => r)
-      updateData.push_routes = pushRoutesArray
-    } else {
-      const serverNetworks = formData.value.server_networks
-        ? formData.value.server_networks.split(',').map(n => n.trim()).filter(n => n)
-        : []
-      updateData.push_routes = serverNetworks
-
-      // For regular clients - peer_networks as iroutes
-      const peerNetworks = formData.value.peer_networks
-        ? formData.value.peer_networks.split(',').map(n => n.trim()).filter(n => n)
-        : []
-      updateData.iroutes = peerNetworks
-    }
-
-    // Handle iroutes for router type clients
-    if (formData.value.client_type === 'router' && !isOverlayClient.value) {
-      const iroutesArray = formData.value.iroutes
-        ? formData.value.iroutes.split(/[\n,]/).map(r => r.trim()).filter(r => r)
-        : []
-      updateData.iroutes = iroutesArray
-    }
-
-    await apiRequest(`/api/v1/openvpn/clients/${props.client.id}`, {
+    const saved = await apiRequest(`/api/v1/openvpn/clients/${props.client.id}`, {
       method: 'PUT',
       body: JSON.stringify(updateData)
     })
@@ -505,9 +472,7 @@ const handleSubmit = async () => {
     // request at a time cost an agent push per difference, because each
     // single-network call pushes the client's complete set and waits.
     if (isOverlayClient.value) {
-      const newNetworks = formData.value.bypass_networks
-        ? formData.value.bypass_networks.split(',').map(n => n.trim()).filter(n => n)
-        : []
+      const newNetworks = splitList(formData.value.bypass_networks)
       const result = await replacePeerBypassNetworks(props.client.id, 'openvpn', newNetworks)
       if (result?.success === false) {
         throw new Error(result?.message || 'Failed to update bypass networks')
@@ -516,9 +481,7 @@ const handleSubmit = async () => {
 
     // Handle excluded networks (for all OpenVPN clients) -- one PUT, see above.
     {
-      const newExclNetworks = formData.value.excluded_networks
-        ? formData.value.excluded_networks.split(',').map(n => n.trim()).filter(n => n)
-        : []
+      const newExclNetworks = splitList(formData.value.excluded_networks)
       const result = await replacePeerExcludedNetworks(props.client.id, 'openvpn', newExclNetworks)
       if (result?.success === false) {
         throw new Error(result?.message || 'Failed to update excluded networks')
@@ -526,6 +489,7 @@ const handleSubmit = async () => {
     }
 
     showToast(`${clientName} updated successfully`, 'success')
+    if (saved?.warning) showToast(saved.warning, 'warning', 15000)
     emit('updated')
     emit('close')
   } catch (err) {

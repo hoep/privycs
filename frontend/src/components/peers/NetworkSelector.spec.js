@@ -120,11 +120,19 @@ describe('NetworkSelector', () => {
     expect(wrapper.text()).toContain('Lab')
   })
 
-  it('falls back to an empty catalogue when the API call fails (no crash)', async () => {
+  it('keeps a network that is not in the catalogue when another one is added', async () => {
+    const wrapper = await mountSelector({ serverNetworks: '10.99.0.0/16\n10.0.0.0/24' })
+    expect(wrapper.text()).toContain('10.99.0.0/16')
+    await findToggle(wrapper, 'Add Networks').trigger('click')
+    await wrapper.findAll('.max-h-64 button').find((b) => b.text().includes('Lab')).trigger('click')
+    const events = wrapper.emitted('update:serverNetworks')
+    expect(events[events.length - 1]).toEqual(['10.99.0.0/16,10.0.0.0/24,10.100.121.0/24'])
+  })
+
+  it('keeps the selection when the catalogue cannot be loaded', async () => {
     apiRequest.mockRejectedValue(new Error('boom'))
     const wrapper = mount(NetworkSelector, { props: { serverNetworks: '10.0.0.0/24' } })
     await flushPromises()
-    // Catalogue empty -> no chip resolves, the empty hint shows.
-    expect(wrapper.text()).toContain('No networks selected')
+    expect(wrapper.text()).toContain('10.0.0.0/24')
   })
 })

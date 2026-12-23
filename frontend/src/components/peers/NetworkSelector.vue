@@ -17,7 +17,7 @@
               :key="network.id"
               class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-[rgba(0,205,171,0.12)] text-[var(--teal)] rounded-md"
             >
-              <span>{{ network.network_name }}</span>
+              <span v-if="network.network_name">{{ network.network_name }}</span>
               <span class="text-[var(--teal)] font-mono">{{ network.network_cidr }}</span>
               <button
                 @click="removeServerNetwork(network)"
@@ -92,7 +92,7 @@
               :key="network.id"
               class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-[rgba(0,205,171,0.12)] text-[var(--teal)] rounded-md"
             >
-              <span>{{ network.network_name }}</span>
+              <span v-if="network.network_name">{{ network.network_name }}</span>
               <span class="text-[var(--teal)] font-mono">{{ network.network_cidr }}</span>
               <button
                 @click="removePeerNetwork(network)"
@@ -204,12 +204,16 @@ function parseNetworksInput(input) {
     return input
   }
 
-  // If string, split by comma and find matching networks
+  // A string holds one network per line or comma. An entry that is not in the
+  // catalogue stays selected: dropping it here would delete it on the next change.
   const cidrs = typeof input === 'string'
-    ? input.split(',').map(c => c.trim()).filter(c => c)
+    ? [...new Set(input.split(/[\n,]/).map(c => c.trim()).filter(c => c))]
     : []
 
-  return allNetworks.value.filter(n => cidrs.includes(n.network_cidr))
+  return cidrs.map(cidr =>
+    allNetworks.value.find(n => n.network_cidr === cidr) ||
+    { id: `custom:${cidr}`, network_name: '', network_cidr: cidr }
+  )
 }
 
 // Helper function to convert network objects to CIDR string

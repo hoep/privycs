@@ -1799,7 +1799,7 @@ useOpenVPNWebSocket({
       }
       // Recalculate stats
       stats.value.connected = clients.value.filter(c => c.is_connected).length
-      stats.value.disconnected = clients.value.filter(c => !c.is_connected && c.certificate_status === 'active').length
+      stats.value.disconnected = clients.value.filter(c => !c.is_connected && !c.certificate_revoked).length
     }
   },
   onClientDisconnected: (data) => {
@@ -1819,7 +1819,7 @@ useOpenVPNWebSocket({
       }
       // Recalculate stats
       stats.value.connected = clients.value.filter(c => c.is_connected).length
-      stats.value.disconnected = clients.value.filter(c => !c.is_connected && c.certificate_status === 'active').length
+      stats.value.disconnected = clients.value.filter(c => !c.is_connected && !c.certificate_revoked).length
     }
   }
 })
@@ -2158,7 +2158,7 @@ async function bulkDeleteClients() {
   bulkDeleting.value = true
   try {
     const { apiRequest } = await import('@/config/api')
-    await apiRequest('/api/v1/vpn/connections/bulk-delete', {
+    const result = await apiRequest('/api/v1/vpn/connections/bulk-delete', {
       method: 'POST',
       data: {
         connection_ids: selectedClients.value.map(id => ({ protocol: 'openvpn', id }))
@@ -2166,6 +2166,12 @@ async function bulkDeleteClients() {
     })
     selectedClients.value = []
     await loadClients()
+    if (result?.failed) {
+      const reason = result.results?.find(r => !r.success)?.error || 'unknown error'
+      toast.error(`Deleted ${result.success ?? 0}, failed ${result.failed}: ${reason}`)
+    } else {
+      toast.success(`Deleted ${result?.success ?? 0} client(s)`)
+    }
   } catch (e) {
     toast.error('Bulk delete failed: ' + (e.message || e))
   } finally {
@@ -2362,7 +2368,7 @@ const filteredClients = computed(() => {
     if (clientStatusFilter.value === 'connected') {
       result = result.filter(c => c.is_connected)
     } else if (clientStatusFilter.value === 'disconnected') {
-      result = result.filter(c => !c.is_connected)
+      result = result.filter(c => !c.is_connected && !c.certificate_revoked)
     }
   }
 
@@ -2401,6 +2407,11 @@ const sortedClients = computed(() => {
 })
 
 const totalPages = computed(() => Math.ceil(sortedClients.value.length / itemsPerPage))
+
+// A search can leave fewer pages than the one being shown.
+watch(() => sortedClients.value.length, () => {
+  currentPage.value = Math.max(1, Math.min(currentPage.value, totalPages.value))
+})
 
 const paginatedClients = computed(() => {
   const start = (currentPage.value - 1) * itemsPerPage
@@ -2872,7 +2883,7 @@ const fetchGeoDataForClients = async () => {
 const loadClients = async () => {
   try {
     loading.value = true
-    const response = await getOpenVPNClients()
+    const response = await getOpenVPNClients({ limit: 1000 })
 
     if (response && response.clients) {
       clients.value = response.clients || []
@@ -3693,7 +3704,8 @@ const regenerateCertificate = async (client) => {
     regeneratingCert.value = true
     toast.info(`Generating certificate for ${client.client_name}...`)
 
-    await regenerateOpenVPNClientCert(client.id)
+    const updated = await regenerateOpenVPNClientCert(client.id)
+    if (updated?.warning) toast.warning(updated.warning)
     await loadClients()
 
     toast.success(`Certificate generated for ${client.client_name}`)
@@ -4095,8 +4107,8 @@ const executeBulkDeleteExitPoints = async () => {
     const response = await openvpnOverlayApi.multiDeleteExits(exitIds)
 
     // Handle response
-    const successCount = response.success_count || totalCount
-    const failureCount = response.failure_count || 0
+    const successCount = response.summary?.deleted ?? 0
+    const failureCount = response.summary?.failed ?? 0
 
     if (failureCount > 0) {
       toast.warning(`Deleted ${successCount} exit points, ${failureCount} failed`)

@@ -40,6 +40,13 @@ vi.mock('@/config/api', () => ({
   apiRequest: (...a) => apiRequest(...a),
 }))
 
+const { routingApi, showToast } = vi.hoisted(() => ({
+  routingApi: { replacePeerBypassNetworks: vi.fn(), replacePeerExcludedNetworks: vi.fn() },
+  showToast: vi.fn(),
+}))
+vi.mock('@/services/overlayClientRoutingApi', () => routingApi)
+vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
+
 import AddExtendedClientModal from './AddExtendedClientModal.vue'
 
 // Headless-UI Dialog (the .dlg modal shell) uses ResizeObserver in jsdom.
@@ -222,17 +229,34 @@ describe('AddExtendedClientModal', () => {
     wrapper.vm.formData.interface_id = '7'
     wrapper.vm.formData.client_name = 'branch'
     wrapper.vm.formData.static_ip = '10.8.0.5'
-    wrapper.vm.formData.server_networks = '10.0.0.0/8, 10.1.0.0/16'
+    wrapper.vm.formData.server_networks = '10.0.0.0/8, 10.1.0.0/16\nroute 10.2.0.0 255.255.0.0'
     wrapper.vm.formData.peer_networks = '192.168.5.0/24'
-    wrapper.vm.formData.excluded_networks = '172.16.0.0/12'
     await flushPromises()
     await wrapper.vm.saveClient()
     expect(createOpenVPNClient).toHaveBeenCalledTimes(1)
     const [ifaceId, payload] = createOpenVPNClient.mock.calls[0]
     expect(ifaceId).toBe('7')
-    expect(payload.push_routes).toEqual(['10.0.0.0/8', '10.1.0.0/16'])
+    expect(payload.push_routes).toEqual(['10.0.0.0/8', '10.1.0.0/16', 'route 10.2.0.0 255.255.0.0'])
     expect(payload.iroutes).toEqual(['192.168.5.0/24'])
-    expect(payload.excluded_networks).toEqual(['172.16.0.0/12'])
+    expect(wrapper.emitted('created')).toBeTruthy()
+  })
+
+  it('stores bypass and excluded networks for the new client and reports a failure', async () => {
+    createOpenVPNClient.mockResolvedValue({ id: 44 })
+    routingApi.replacePeerBypassNetworks.mockResolvedValue({ success: true })
+    routingApi.replacePeerExcludedNetworks.mockRejectedValue(new Error('site offline'))
+    const wrapper = mountModal()
+    await flushPromises()
+    wrapper.vm.interfaces = [{ id: 4, interface_name: 'tun4', interface_role: 'overlay_clients', server_network: '10.8.0.0/24' }]
+    Object.assign(wrapper.vm.formData, {
+      interface_id: '4', client_name: 'branch', static_ip: '10.8.0.5',
+      bypass_networks: '10.0.0.0/8', excluded_networks: '192.168.0.0/16',
+    })
+    await flushPromises()
+    await wrapper.vm.saveClient()
+    expect(routingApi.replacePeerBypassNetworks).toHaveBeenCalledWith(44, 'openvpn', ['10.0.0.0/8'])
+    expect(routingApi.replacePeerExcludedNetworks).toHaveBeenCalledWith(44, 'openvpn', ['192.168.0.0/16'])
+    expect(showToast).toHaveBeenCalledWith(expect.stringContaining('site offline'), 'error', 15000)
     expect(wrapper.emitted('created')).toBeTruthy()
   })
 

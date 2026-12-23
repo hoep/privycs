@@ -237,7 +237,7 @@
               </button>
 
               <button
-                @click="showQRCode = true"
+                @click="generateQRCode"
                 class="w-full inline-flex items-center justify-center gap-x-2 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-700"
               >
                 <QrCodeIcon class="h-5 w-5" />
@@ -255,6 +255,7 @@
               </button>
 
               <button
+                v-if="!client.certificate_revoked"
                 @click="regenerateCert"
                 :disabled="loading"
                 class="w-full inline-flex items-center justify-center gap-x-2 rounded-md bg-warning-600 px-3 py-2 text-sm font-semibold text-white hover:bg-warning-500 disabled:opacity-50"
@@ -454,7 +455,7 @@ const loadClient = async () => {
 const downloadConfig = async () => {
   try {
     loading.value = true
-    const blob = await downloadOpenVPNClientConfig(clientId)
+    const blob = new Blob([await downloadOpenVPNClientConfig(clientId)], { type: 'application/x-openvpn-profile' })
 
     // Create download link
     const url = window.URL.createObjectURL(blob)
@@ -490,7 +491,7 @@ const disconnectClient = async () => {
     await loadClient()
   } catch (error) {
     console.error('Failed to disconnect client:', error)
-    showToast('Failed to disconnect client', 'error')
+    showToast('Failed to disconnect client: ' + (error.message || 'Unknown error'), 'error')
   } finally {
     loading.value = false
   }
@@ -508,11 +509,12 @@ const regenerateCert = async () => {
 
   try {
     loading.value = true
-    await regenerateOpenVPNClientCert(clientId)
+    const updated = await regenerateOpenVPNClientCert(clientId)
+    if (updated?.warning) showToast(updated.warning, 'warning', 15000)
     await loadClient()
   } catch (error) {
     console.error('Failed to regenerate certificate:', error)
-    showToast('Failed to regenerate certificate', 'error')
+    showToast('Failed to regenerate certificate: ' + (error.message || 'Unknown error'), 'error')
   } finally {
     loading.value = false
   }
@@ -534,7 +536,7 @@ const revokeCert = async () => {
     await loadClient()
   } catch (error) {
     console.error('Failed to revoke certificate:', error)
-    showToast('Failed to revoke certificate', 'error')
+    showToast('Failed to revoke certificate: ' + (error.message || 'Unknown error'), 'error')
   } finally {
     loading.value = false
   }
@@ -546,9 +548,7 @@ const generateQRCode = async () => {
     qrError.value = null
     showQRCode.value = true
 
-    // Download the .ovpn config as text
-    const blob = await downloadOpenVPNClientConfig(clientId)
-    const configText = await blob.text()
+    const configText = await downloadOpenVPNClientConfig(clientId)
 
     // Generate QR code from config text
     qrCodeDataUrl.value = await QRCode.toDataURL(configText, {

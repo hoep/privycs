@@ -199,3 +199,31 @@ describe('OpenVPNClientDetail with the real API response', () => {
   })
 })
 
+
+describe('OpenVPNClientDetail with the configuration text', () => {
+  // downloadOpenVPNClientConfig answers with the text of the file.
+  it('offers the text as a file', async () => {
+    downloadOpenVPNClientConfig.mockResolvedValue('client\nremote vpn.example 1194')
+    const { wrapper } = await mountView()
+    let file
+    window.URL.createObjectURL = vi.fn((f) => { file = f; return 'blob:x' })
+    window.URL.revokeObjectURL = vi.fn()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    await wrapper.vm.downloadConfig()
+    expect(file).toBeInstanceOf(Blob)
+    expect(click).toHaveBeenCalled()
+  })
+
+  it('fills the QR dialog when it is opened', async () => {
+    downloadOpenVPNClientConfig.mockResolvedValue('client')
+    const { wrapper } = await mountView()
+    await wrapper.findAll('button').find(b => b.text().includes('Show QR Code')).trigger('click')
+    await vi.waitFor(() => expect(wrapper.vm.qrCodeDataUrl).toContain('data:image'))
+    expect(wrapper.vm.qrError).toBeNull()
+  })
+
+  it('offers no new certificate for a revoked client', async () => {
+    const { wrapper } = await mountView({ client: makeClient({ certificate_revoked: true }) })
+    expect(wrapper.text()).not.toContain('Regenerate Certificate')
+  })
+})
