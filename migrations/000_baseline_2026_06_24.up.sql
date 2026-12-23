@@ -19656,20 +19656,6 @@ CREATE TABLE public.peer_bypass_networks (
 
 
 --
--- Name: peer_bypass_networks_backup_20251207; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.peer_bypass_networks_backup_20251207 (
-    id integer,
-    peer_id integer,
-    network cidr,
-    enabled boolean,
-    priority integer,
-    created_at timestamp with time zone
-);
-
-
---
 -- Name: peer_bypass_networks_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
