@@ -383,6 +383,30 @@ func TestInterfaceMove_Integration_WholeJob(t *testing.T) {
 		t.Errorf("job %s: %s", status, detail)
 	}
 
+	// OpenVPN behaves the same: the clone is created, without the exit rules.
+	if _, err := db.Exec(`INSERT INTO openvpn_certificate_authorities (id, name, agent_id, ca_cert, ca_key_encrypted, common_name) VALUES (51,'ca2','site-b','cert2','key','ca2');
+		INSERT INTO openvpn_interfaces (id, agent_id, interface_name, interface_role, listen_port, server_network, ca_id) VALUES (201,'site-b','ovBack','overlay_clients',1195,'10.201.0.0/24',51);
+		INSERT INTO openvpn_clients (id, interface_id, client_name, certificate_cn) VALUES (601,201,'tab','tab');
+		INSERT INTO peer_routing_rules (server_interface_id, openvpn_client_id, routing_policy, client_protocol, enabled)
+			SELECT id, 601, 'latency', 'openvpn', true FROM wireguard_interfaces WHERE interface_role='overlay_providers'`); err != nil {
+		t.Fatal(err)
+	}
+	ovpn := MigrationRequest{SourceAgentID: "site-b", TargetAgentID: "site-a", Protocol: "openvpn", Mode: "clone", InterfaceID: 201, AddressOverride: "10.202.0.0/24"}
+	job, err = ms.Execute(context.Background(), ovpn, "")
+	if err != nil || len(job.Warnings) != 1 {
+		t.Fatalf("execute openvpn: %+v, %v", job, err)
+	}
+	status = ""
+	for i := 0; i < 100 && status != "completed" && status != "failed"; i++ {
+		time.Sleep(100 * time.Millisecond)
+		if err := db.QueryRow(`SELECT status, COALESCE(progress_detail,'') || COALESCE(error_message,'') FROM interface_migration_jobs WHERE id=$1`, job.ID).Scan(&status, &detail); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if status != "completed" || !strings.Contains(detail, job.Warnings[0]) {
+		t.Errorf("openvpn job %s: %s", status, detail)
+	}
+
 	// With one provider at the target there is nothing to report, with two the
 	// operator has to choose.
 	for i, want := range []int{0, 1} {

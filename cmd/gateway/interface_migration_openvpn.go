@@ -502,7 +502,8 @@ func (ms *MigrationService) copyOpenVPNClientTemplates(ctx context.Context, db *
 // Pairing is by certificate_cn, the key the sibling copy helpers already rely on
 // (every cloned client carries the source certificate verbatim, so the CN matches
 // across agents). Errors are collected and returned, never swallowed: a clone whose
-// clients have no routing rule must fail the job, not report success.
+// clients have no routing rule must fail the job, not report success. The one
+// exception is a site without an overlay provider interface, see below.
 func (ms *MigrationService) seedOpenVPNCloneClientState(ctx context.Context, db *sql.DB, sourceInterfaceID, targetInterfaceID int) error {
 	rows, err := db.QueryContext(ctx, `
 		SELECT old_client.id, new_client.id
@@ -532,12 +533,26 @@ func (ms *MigrationService) seedOpenVPNCloneClientState(ctx context.Context, db 
 	}
 	_ = rows.Close()
 
+	// Without a provider interface on the clone's site no rule can exist; the
+	// operator was told (exitWarnings). A twin gets them from its sync later.
+	var cloneAgentID string
+	if err := db.QueryRowContext(ctx, `SELECT agent_id FROM openvpn_interfaces WHERE id = $1`, targetInterfaceID).Scan(&cloneAgentID); err != nil {
+		return fmt.Errorf("read clone interface %d: %w", targetInterfaceID, err)
+	}
+	_, hasProvider, err := ms.resolveCloneOverlayProviderInterface(ctx, db, cloneAgentID)
+	if err != nil {
+		return fmt.Errorf("find overlay provider interface: %w", err)
+	}
+
 	repo := repository.NewOpenVPNSQL(db)
 	var failures []string
 	seededRules := 0
 	for _, p := range pairs {
 		if _, err := ms.gateway.syncOpenVPNClientRehomedFields(ctx, db, p.srcID, p.cloneID, targetInterfaceID); err != nil {
 			failures = append(failures, fmt.Sprintf("client %d re-homed fields: %v", p.cloneID, err))
+			continue
+		}
+		if !hasProvider {
 			continue
 		}
 		changed, err := repo.SyncRoutingRuleToClone(ctx, p.srcID, p.cloneID, targetInterfaceID)

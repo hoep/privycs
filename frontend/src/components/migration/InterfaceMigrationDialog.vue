@@ -382,14 +382,14 @@ const statusColor = computed(() => {
                     <Listbox v-model="selectedTargetProvider">
                       <div class="relative">
                         <ListboxButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
-                          <span class="block truncate">{{ selectedTargetProvider ? selectedTargetProvider.interface_name : 'Keep current provider' }}</span>
+                          <span class="block truncate">{{ selectedTargetProvider ? selectedTargetProvider.interface_name : 'Auto-detect (recommended)' }}</span>
                           <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
                             <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" />
                           </span>
                         </ListboxButton>
                         <ListboxOptions class="absolute z-10 mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-border focus:outline-none sm:text-sm">
                           <ListboxOption :value="null" v-slot="{ active, selected }" class="cursor-default select-none relative py-2 pl-3 pr-9" :class="active ? 'bg-primary-600 text-white' : 'text-text'">
-                            <span :class="selected ? 'font-semibold' : ''">Keep current provider</span>
+                            <span :class="selected ? 'font-semibold' : ''">Auto-detect (recommended)</span>
                             <span v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-4"><CheckIcon class="h-5 w-5" /></span>
                           </ListboxOption>
                           <ListboxOption v-for="p in sortedTargetProviders" :key="p.id" :value="p" v-slot="{ active, selected }" class="cursor-default select-none relative py-2 pl-3 pr-9" :class="active ? 'bg-primary-600 text-white' : 'text-text'">
