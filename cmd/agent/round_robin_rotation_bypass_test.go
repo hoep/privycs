@@ -30,10 +30,7 @@ func rrbSwapExec(t *testing.T, fn func(string, ...string) *exec.Cmd) {
 // rrbHappyExec makes every system step of the rotation succeed: the veth lookup
 // resolves to a gateway IP, and the routing-table/rule commands return cleanly.
 //
-// It deliberately does NOT make the bypass step fail. The bypass failure in the
-// test below is produced by the ONE thing no mock can paper over: an IPv6 network
-// cannot be given an IPv4 source, so the kernel can hold no such rule. That keeps
-// the test about the reporting contract rather than about a contrived exec error.
+// It does not make the bypass step fail; rrbFailRuleFor does that for one network.
 func rrbHappyExec(_ string, args ...string) *exec.Cmd {
 	joined := strings.Join(args, " ")
 	// `ip link show v0-<exit>` -> the veth exists and is UP, which setupClientRoutingTable
@@ -52,6 +49,17 @@ func rrbHappyExec(_ string, args ...string) *exec.Cmd {
 	// Any other read (route show table ...) returns a non-empty listing so the
 	// routing table reads as initialized.
 	return exec.Command("printf", "%s", "default via 10.200.0.2 dev v0-7\n")
+}
+
+// rrbFailRuleFor is rrbHappyExec with `ip rule add` failing for one network.
+func rrbFailRuleFor(network string) func(string, ...string) *exec.Cmd {
+	return func(name string, args ...string) *exec.Cmd {
+		joined := strings.Join(args, " ")
+		if strings.Contains(joined, "rule add") && strings.Contains(joined, network) {
+			return exec.Command("false")
+		}
+		return rrbHappyExec(name, args...)
+	}
 }
 
 func rrbRotateArgs(serverNetworks string) map[string]interface{} {
@@ -75,19 +83,17 @@ func rrbRotateArgs(serverNetworks string) map[string]interface{} {
 // If this ever reports Success again, the gateway will persist the new exit and
 // stop retrying -- and the client silently keeps the wrong routing forever.
 func TestRoundRobinRotationFailsWhenABypassNetworkIsNotReapplied(t *testing.T) {
-	rrbSwapExec(t, rrbHappyExec)
+	rrbSwapExec(t, rrbFailRuleFor("192.168.77.0/24"))
 	w := &WebSocketAgent{}
 
-	// fd00:beef::/64 cannot be expressed as a rule with an IPv4 source, so after
-	// this rotation it is NOT in effect.
-	res := w.rotateRoundRobinExitCommand(rrbRotateArgs("10.10.10.0/24, fd00:beef::/64"))
+	res := w.rotateRoundRobinExitCommand(rrbRotateArgs("10.10.10.0/24, 192.168.77.0/24"))
 
 	if res.Success {
 		t.Fatal("rotation re-applied only some of the client's bypass networks and reported success: " +
 			"the gateway will now persist the new exit for a client whose bypassed traffic goes through the exit")
 	}
 	// The operator can only act on a network the error names.
-	if !strings.Contains(res.Error, "fd00:beef::/64") {
+	if !strings.Contains(res.Error, "192.168.77.0/24") {
 		t.Fatalf("error must name the bypass network that is not in effect, got: %s", res.Error)
 	}
 
@@ -96,8 +102,8 @@ func TestRoundRobinRotationFailsWhenABypassNetworkIsNotReapplied(t *testing.T) {
 		t.Fatal("expected a result payload even on failure, so the caller can see what DID happen")
 	}
 	failed, ok := m["failed_networks"].([]string)
-	if !ok || len(failed) != 1 || failed[0] != "fd00:beef::/64" {
-		t.Fatalf("failed_networks = %v, want [fd00:beef::/64]", m["failed_networks"])
+	if !ok || len(failed) != 1 || failed[0] != "192.168.77.0/24" {
+		t.Fatalf("failed_networks = %v, want [192.168.77.0/24]", m["failed_networks"])
 	}
 	// The network that COULD be applied must still have been applied: one bad
 	// entry must not cost the client the rules that can be built.
@@ -107,8 +113,8 @@ func TestRoundRobinRotationFailsWhenABypassNetworkIsNotReapplied(t *testing.T) {
 	}
 	// The reason must travel with the network, not just the fact of failure.
 	reasons, ok := m["failure_reasons"].([]string)
-	if !ok || len(reasons) != 1 || !strings.Contains(reasons[0], "fd00:beef::/64") {
-		t.Fatalf("failure_reasons = %v, want the reason for fd00:beef::/64", m["failure_reasons"])
+	if !ok || len(reasons) != 1 || !strings.Contains(reasons[0], "192.168.77.0/24") {
+		t.Fatalf("failure_reasons = %v, want the reason for 192.168.77.0/24", m["failure_reasons"])
 	}
 }
 
@@ -141,17 +147,68 @@ func TestRoundRobinRotationSucceedsWhenEveryBypassNetworkIsReapplied(t *testing.
 // to swallow add failures and return nothing the caller could act on. It must
 // report, network by network, what actually reached the kernel.
 func TestUpdateBypassNetworksForClientReportsPerNetworkOutcome(t *testing.T) {
-	rrbSwapExec(t, rrbHappyExec)
+	rrbSwapExec(t, rrbFailRuleFor("192.168.77.0/24"))
 	w := &WebSocketAgent{}
 
-	rep, _ := w.updateBypassNetworksForClient("10.100.50.12", 12,
-		[]string{"10.10.10.0/24", "fd00:beef::/64"})
+	rep, _ := w.updateBypassNetworksForClient("10.100.50.12", "", 12,
+		[]string{"10.10.10.0/24", "192.168.77.0/24", "fd00:beef::/64"})
 
 	if len(rep.applied) != 1 || rep.applied[0] != "10.10.10.0/24" {
 		t.Errorf("applied = %v, want [10.10.10.0/24]", rep.applied)
 	}
-	if len(rep.failed) != 1 || rep.failed[0] != "fd00:beef::/64" {
-		t.Errorf("failed = %v, want [fd00:beef::/64]: a network with no rule in the kernel is not applied", rep.failed)
+	if len(rep.failed) != 1 || rep.failed[0] != "192.168.77.0/24" {
+		t.Errorf("failed = %v, want [192.168.77.0/24]: a network with no rule in the kernel is not applied", rep.failed)
+	}
+	// This client has no IPv6 address, so it has no IPv6 traffic to exempt.
+	if len(rep.skipped) != 1 || rep.skipped[0] != "fd00:beef::/64" {
+		t.Errorf("skipped = %v, want [fd00:beef::/64]", rep.skipped)
+	}
+}
+
+// A dual-stack client moves with both address families. The rotation used to
+// know only the IPv4 address: IPv6 stayed on the old exit, and one IPv6 bypass
+// network made the whole rotation fail after it had been carried out.
+func TestRoundRobinRotationMovesIPv6WithIPv4(t *testing.T) {
+	var calls []string
+	rrbSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		calls = append(calls, name+" "+strings.Join(args, " "))
+		return rrbHappyExec(name, args...)
+	})
+	args := rrbRotateArgs("10.10.10.0/24, fd00:beef::/64")
+	args["client_allowed_ips"] = "10.100.50.12/32,fd43:43:45::c/128"
+
+	res := (&WebSocketAgent{}).rotateRoundRobinExitCommand(args)
+	if !res.Success {
+		t.Fatalf("dual-stack rotation failed: %s", res.Error)
+	}
+	m := res.Result.(map[string]interface{})
+	if applied, _ := m["bypass_networks"].([]string); len(applied) != 2 {
+		t.Errorf("bypass_networks = %v, want both", applied)
+	}
+	all := strings.Join(calls, "\n")
+	for _, want := range []string{
+		"ip -6 route replace default",
+		"ip -6 rule add from fd43:43:45::c/128 table",
+		"to fd00:beef::/64",
+	} {
+		if !strings.Contains(all, want) {
+			t.Errorf("no command containing %q was run", want)
+		}
+	}
+}
+
+// An older gateway sends no client_allowed_ips; the agent then looks the IPv6
+// address up by the exact IPv4 address, not by a prefix of it.
+func TestGetClientIPv6FromPeerMatchesWholeAddress(t *testing.T) {
+	rrbSwapExec(t, func(_ string, _ ...string) *exec.Cmd {
+		return exec.Command("printf", "%s",
+			"keyA\t10.100.113.13/32,fd43::d/128\nkeyB\t10.100.113.1/32,fd43::1/128\nkeyC\t10.100.113.2/32\n")
+	})
+	w := &WebSocketAgent{}
+	for ip, want := range map[string]string{"10.100.113.1": "fd43::1", "10.100.113.13": "fd43::d", "10.100.113.2": "", "10.100.113.3": ""} {
+		if got := w.getClientIPv6FromPeer("wgShield1", ip); got != want {
+			t.Errorf("%s: got %q, want %q", ip, got, want)
+		}
 	}
 }
 

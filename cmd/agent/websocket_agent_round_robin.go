@@ -32,6 +32,7 @@ func (w *WebSocketAgent) rotateRoundRobinExitCommand(args map[string]interface{}
 	newExitNamespace, _ := args["exit_namespace"].(string)
 	clientInterface, _ := args["client_interface"].(string)
 	clientAllowedIP, _ := args["client_allowed_ip"].(string)
+	clientAllowedIPs, _ := args["client_allowed_ips"].(string) // both families; absent from older gateways
 	region, _ := args["region"].(string)
 	nextIndex, _ := args["next_index"].(float64)
 	serverNetworks, _ := args["server_networks"].(string) // Bypass networks from gateway
@@ -67,6 +68,12 @@ func (w *WebSocketAgent) rotateRoundRobinExitCommand(args map[string]interface{}
 			}
 		}
 		logger.Debug("[ROUND-ROBIN] Looked up client IP: %s", clientWGIP)
+	}
+
+	// The client's IPv6 address moves to the new exit together with IPv4.
+	clientIPv6 := extractClientIPv6(clientAllowedIPs)
+	if clientAllowedIPs == "" {
+		clientIPv6 = w.getClientIPv6FromPeer(clientInterface, clientWGIP)
 	}
 
 	// Step 2: Get new veth gateway IP
@@ -107,6 +114,9 @@ func (w *WebSocketAgent) rotateRoundRobinExitCommand(args map[string]interface{}
 		}
 	}
 
+	// Step 4a: Move the client's IPv6 traffic to the same exit.
+	warnings := w.rotateClientIPv6(clientIPv6, tableNum, newVethGatewayIP, newExitPeerIDInt, newExitNamespace)
+
 	// Step 5: Ensure NAT MASQUERADE in new exit namespace
 	if err := w.ensureNATMasquerade(newExitPeerIDInt, newExitNamespace); err != nil {
 		logger.Warning("[ROUND-ROBIN] Failed to setup NAT MASQUERADE in new namespace: %v", err)
@@ -132,7 +142,7 @@ func (w *WebSocketAgent) rotateRoundRobinExitCommand(args map[string]interface{}
 	var staleErrs []string
 	if len(networks) > 0 {
 		logger.Info("[ROUND-ROBIN] Updating bypass networks for client %d: %v", clientPeerIDInt, networks)
-		rep, staleErrs = w.updateBypassNetworksForClient(clientWGIP, clientPeerIDInt, networks)
+		rep, staleErrs = w.updateBypassNetworksForClient(clientWGIP, clientIPv6, clientPeerIDInt, networks)
 	}
 	bypassErr := bypassFailureError(len(networks), rep, staleErrs)
 
@@ -143,6 +153,8 @@ func (w *WebSocketAgent) rotateRoundRobinExitCommand(args map[string]interface{}
 		"new_exit_peer_id":       newExitPeerIDInt,
 		"exit_namespace":         newExitNamespace,
 		"client_wg_ip":           clientWGIP,
+		"client_ipv6":            clientIPv6,
+		"warnings":               warnings,
 		"routing_table":          tableNum,
 		"veth_gateway":           newVethGatewayIP,
 		"region":                 region,
@@ -150,6 +162,8 @@ func (w *WebSocketAgent) rotateRoundRobinExitCommand(args map[string]interface{}
 		"bypass_networks":        rep.applied,
 		"failed_networks":        rep.failed,
 		"failure_reasons":        rep.reasons,
+		"skipped_networks":       rep.skipped,
+		"skip_reasons":           rep.skipReasons,
 		"stale_rule_errors":      staleErrs,
 		"requested_bypass_count": len(networks),
 		"execution_time_ms":      executionTime,
@@ -182,6 +196,41 @@ func (w *WebSocketAgent) rotateRoundRobinExitCommand(args map[string]interface{}
 	}
 }
 
+// rotateClientIPv6 points the IPv6 half of the client's routing at the new
+// exit, with the same steps setup_overlay_client_routing uses. Without it a
+// rotation moved only IPv4 and the client's IPv6 traffic kept leaving through
+// the old exit until the next full routing setup. As there, a failed step does
+// not undo the IPv4 rotation; it is returned so the result names it.
+func (w *WebSocketAgent) rotateClientIPv6(clientIPv6 string, tableNum int, vethGatewayIP string, exitPeerID int, exitNamespace string) []string {
+	warnings := []string{}
+	note := func(format string, a ...interface{}) {
+		msg := fmt.Sprintf(format, a...)
+		logger.Warning("[ROUND-ROBIN] %s", msg)
+		warnings = append(warnings, msg)
+	}
+
+	// The table's IPv6 default moves for every client, so that both defaults
+	// point at the same exit.
+	if err := w.setupClientRoutingTableIPv6(tableNum, vethGatewayIP, exitPeerID); err != nil {
+		note("failed to update IPv6 routing table %d: %v", tableNum, err)
+	}
+	if clientIPv6 == "" {
+		return warnings
+	}
+	if err := w.addClientRoutingRuleIPv6(clientIPv6, tableNum); err != nil {
+		note("failed to add IPv6 routing rule for %s: %v", clientIPv6, err)
+	}
+	if err := w.ensureNATMasqueradeIPv6(exitPeerID, exitNamespace, "wireguard"); err != nil {
+		note("failed to set up IPv6 NAT in %s: %v", exitNamespace, err)
+	}
+	if subnet := w.getClientSubnetIPv6(clientIPv6); subnet != "" {
+		if err := w.ensureNamespaceReturnRouteIPv6(exitNamespace, subnet, exitPeerID, "wireguard"); err != nil {
+			note("failed to set up IPv6 return route for %s in %s: %v", subnet, exitNamespace, err)
+		}
+	}
+	return warnings
+}
+
 // updateBypassNetworksForClient re-applies a client's bypass networks after an
 // exit rotation and reports, network by network, what actually reached the
 // kernel. It returns the apply report plus the errors from removing the
@@ -197,22 +246,31 @@ func (w *WebSocketAgent) rotateRoundRobinExitCommand(args map[string]interface{}
 // client ends up with FEWER bypass rules than before the rotation and nothing
 // anywhere says so.
 //
-// Family note: the rotate command carries only the client's IPv4 address
-// (client_allowed_ip), so an IPv6 bypass network cannot be given a matching v6
-// source. addBypassNetworkRule rejects that mismatch with an error, which lands
-// in the report as a failed network with its reason -- visible and actionable,
-// instead of a rule the kernel never received.
-func (w *WebSocketAgent) updateBypassNetworksForClient(clientIP string, clientPeerID int, networks []string) (*bypassApplyReport, []string) {
+// Family note: a rule needs source and destination in the same family, so an
+// IPv6 network is installed with the client's IPv6 address. A client without
+// one has no IPv6 traffic to exempt: the network is reported as skipped, the
+// same as update_peer_bypass_networks does. Counting it as a failure made every
+// rotation of a client with IPv6 bypass networks fail after it had been carried
+// out, and the gateway kept the old exit in its database.
+func (w *WebSocketAgent) updateBypassNetworksForClient(clientIP, clientIPv6 string, clientPeerID int, networks []string) (*bypassApplyReport, []string) {
 	tableNum := overlayClientTableBase + clientPeerID
 
-	// Remove the client's previous bypass rules (IPv4 only here -- no v6 source
-	// is supplied by the rotate command). A stale rule that could not be removed
-	// is a failure of this command, not a warning, so it is carried out.
-	staleErrs := w.removeStaleBypassRules(clientIP, "")
+	// Remove the client's previous bypass rules in both families. A stale rule
+	// that could not be removed is a failure of this command, not a warning, so
+	// it is carried out.
+	staleErrs := w.removeStaleBypassRules(clientIP, clientIPv6)
 
 	rep := newBypassApplyReport()
 	for _, network := range networks {
-		if err := w.addBypassNetworkRule(clientIP, network, tableNum); err != nil {
+		srcIP := clientIP
+		if strings.Contains(network, ":") {
+			if clientIPv6 == "" {
+				rep.markSkipped(network, "client has no IPv6 address - v6 network not applicable")
+				continue
+			}
+			srcIP = clientIPv6
+		}
+		if err := w.addBypassNetworkRule(srcIP, network, tableNum); err != nil {
 			rep.markFailed(network, err.Error())
 			continue
 		}

@@ -257,10 +257,12 @@ func (w *RoundRobinRotationWorker) rotateRoundRobinPeer(ctx context.Context, pee
 		"exit_namespace":    exitNamespace,
 		"client_interface":  peer.ClientInterfaceName,
 		"client_allowed_ip": extractFirstIP(peer.ClientAllowedIP),
-		"region":            peer.Region,
-		"next_index":        float64(nextIndex),
-		"server_networks":   peer.ServerNetworks, // Bypass networks to apply during rotation
-		"pushed_dns":        w.loadInterfacePushDNS(ctx, peer.ClientInterfaceID),
+		// All of the client's addresses: the agent moves IPv6 with IPv4.
+		"client_allowed_ips": peer.ClientAllowedIP,
+		"region":             peer.Region,
+		"next_index":         float64(nextIndex),
+		"server_networks":    peer.ServerNetworks, // Bypass networks to apply during rotation
+		"pushed_dns":         w.loadInterfacePushDNS(ctx, peer.ClientInterfaceID),
 	}
 
 	logger.Debug("[ROUND-ROBIN] Sending rotate command to agent %s: %+v", peer.AgentID, commandArgs)
@@ -356,6 +358,9 @@ func (w *RoundRobinRotationWorker) optimizeLowestLatencyPeer(ctx context.Context
 		"exit_peer_id":        float64(bestExitPeerID),
 		"exit_namespace":      exitNamespace,
 		"exit_peer_name":      bestExitPeerName,
+		"client_interface":    peer.ClientInterfaceName,
+		"client_allowed_ip":   extractFirstIP(peer.ClientAllowedIP),
+		"client_allowed_ips":  peer.ClientAllowedIP,
 		"routing_policy":      "lowest_latency",
 		"latency_ms":          bestExitLatency,
 		"latency_improvement": latencyImprovement,
@@ -646,6 +651,7 @@ func (w *RoundRobinRotationWorker) optimizeGeoPeer(ctx context.Context, peer *Pe
 		"exit_namespace":      exitNamespace,
 		"client_interface":    peer.ClientInterfaceName,
 		"client_allowed_ip":   extractFirstIP(peer.ClientAllowedIP),
+		"client_allowed_ips":  peer.ClientAllowedIP,
 		"region":              peer.Region,
 		"server_networks":     peer.ServerNetworks,
 		"routing_policy":      "geo_nearest",

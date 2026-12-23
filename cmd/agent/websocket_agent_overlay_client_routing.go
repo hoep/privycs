@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -416,11 +417,16 @@ func (w *WebSocketAgent) getClientIPv6FromPeer(interfaceName string, clientIPv4 
 	}
 	// Find the line that contains the client's IPv4 address
 	for _, line := range strings.Split(string(out), "\n") {
-		if !strings.Contains(line, searchIP) {
+		// Compare whole addresses: as a substring, 10.100.113.1 also matched
+		// the line of 10.100.113.13 and returned that client's IPv6 address.
+		fields := strings.FieldsFunc(line, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' })
+		if !slices.ContainsFunc(fields, func(f string) bool {
+			addr, _, _ := strings.Cut(f, "/")
+			return addr == searchIP
+		}) {
 			continue
 		}
 		// This peer's line — extract IPv6 from it
-		fields := strings.Fields(line)
 		for _, f := range fields {
 			if isIPv6(f) {
 				if idx := strings.Index(f, "/"); idx != -1 {
