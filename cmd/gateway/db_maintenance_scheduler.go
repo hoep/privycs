@@ -319,6 +319,14 @@ func (w *ScheduledMaintenanceWorker) doMaintenance() {
 		}
 	}
 
+	// Every run, also without REINDEX: an interrupted one is noticed here.
+	if n, err := dropReindexLeftovers(context.Background(), w.db); err != nil {
+		messages = append(messages, fmt.Sprintf("removing leftovers of an interrupted REINDEX failed: %v", err))
+		hadError = true
+	} else if n > 0 {
+		messages = append(messages, fmt.Sprintf("%d leftover index(es) of an interrupted REINDEX removed", n))
+	}
+
 	// Run REINDEX if enabled (via sudo -u postgres psql for permissions)
 	if reindex {
 		logger.Info("Scheduled maintenance: Running REINDEX CONCURRENTLY")
@@ -350,6 +358,44 @@ func (w *ScheduledMaintenanceWorker) doMaintenance() {
 	message := strings.Join(messages, "; ")
 	logger.Info("Scheduled maintenance completed: %s - %s (%dms)", status, message, duration)
 	w.saveRunResult(status, message, duration)
+}
+
+// reindexLeftoversSQL lists the DROP statements for the half-built indexes an
+// interrupted REINDEX CONCURRENTLY leaves behind. No query uses them, but every
+// write maintains them, and PostgreSQL never removes them itself. While an index
+// is being built, by whomever, nothing is listed: its new index looks the same.
+const reindexLeftoversSQL = `
+	SELECT format('DROP INDEX CONCURRENTLY IF EXISTS %I.%I', n.nspname, c.relname)
+	  FROM pg_index i
+	  JOIN pg_class c ON c.oid = i.indexrelid
+	  JOIN pg_namespace n ON n.oid = c.relnamespace
+	 WHERE NOT i.indisvalid
+	   AND n.nspname IN ('public', 'pg_toast')
+	   AND c.relname ~ '_cc(new|old)[0-9]*$'
+	   AND NOT EXISTS (SELECT 1 FROM pg_stat_progress_create_index)
+	   AND NOT EXISTS (SELECT 1 FROM pg_stat_activity WHERE state = 'active' AND query ILIKE 'reindex%')
+	 ORDER BY 1`
+
+// dropReindexLeftovers removes them and returns how many.
+func dropReindexLeftovers(ctx context.Context, db *sql.DB) (int, error) {
+	var drops []string
+	rows, err := db.QueryContext(ctx, reindexLeftoversSQL)
+	if err := readRows(rows, err, func() error {
+		var drop string
+		if err := rows.Scan(&drop); err != nil {
+			return err
+		}
+		drops = append(drops, drop)
+		return nil
+	}); err != nil {
+		return 0, fmt.Errorf("list them: %w", err)
+	}
+	for i, drop := range drops {
+		if _, err := db.ExecContext(ctx, drop); err != nil {
+			return i, err
+		}
+	}
+	return len(drops), nil
 }
 
 // GetConfig returns the current config

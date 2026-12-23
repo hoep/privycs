@@ -580,6 +580,9 @@ func (g *Gateway) handleGetCrowdSecAlertStatistics(w http.ResponseWriter, r *htt
 
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	stats, err := repo.GetAlertStatistics(r.Context(), agentID, timeRange)
+	if r.Context().Err() != nil {
+		return // the browser is gone, its query was cancelled with it
+	}
 	if err != nil {
 		logger.Error("Failed to get CrowdSec alert statistics for agent %s: %v", agentID, err)
 		g.respondJSON(w, map[string]interface{}{
@@ -605,6 +608,9 @@ func (g *Gateway) handleGetCrowdSecDecisionStatistics(w http.ResponseWriter, r *
 
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	stats, err := repo.GetDecisionStatistics(r.Context(), agentID, timeRange)
+	if r.Context().Err() != nil {
+		return // the browser is gone, its query was cancelled with it
+	}
 	if err != nil {
 		logger.Error("Failed to get CrowdSec decision statistics for agent %s: %v", agentID, err)
 		g.respondJSON(w, map[string]interface{}{

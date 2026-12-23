@@ -23,7 +23,6 @@ var configScopeBulkFixture = []string{
 	"agent_logs_2026_09",
 	"crowdsec_alerts",
 	"crowdsec_decisions",
-	"crowdsec_decisions_churn_backup",
 	"crowdsec_metrics",
 	"crowdsec_metrics_1min",
 	"crowdsec_metrics_5min",

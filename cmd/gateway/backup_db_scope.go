@@ -60,7 +60,6 @@ var configScopeBulkTables = []string{
 	"suricata_auto_bans",
 	"crowdsec_alerts",
 	"crowdsec_decisions",
-	"crowdsec_decisions_churn_backup",
 	"system_activity_events",
 	"service_health_history",
 	"web_access_health_history",
