@@ -282,21 +282,23 @@ func (g *Gateway) installOpenVPNCRL(agentID, interfaceName, crlPEM string) error
 }
 
 // disconnectOpenVPNClient ends a client's running session, so a revoked or
-// deleted client does not stay connected until it reconnects. Best effort.
-func (g *Gateway) disconnectOpenVPNClient(agentID, interfaceName, commonName string) {
-	agent := g.GetAgentByID(agentID)
-	if agent == nil || commonName == "" {
-		return
+// deleted client does not stay connected until it reconnects. A client that is
+// not connected is success.
+func (g *Gateway) disconnectOpenVPNClient(agentID, interfaceName, commonName string) error {
+	if g.GetAgentByID(agentID) == nil {
+		return errOpenVPNSiteOffline
 	}
-	if _, err := g.sendCommandWithTimeout(agent, GatewayMessage{
-		Type:      "openvpn_disconnect_client",
-		AgentID:   agentID,
-		Timestamp: time.Now(),
-		RequestID: uuid.New().String(),
-		Data:      map[string]interface{}{"interface_name": interfaceName, "common_name": commonName},
-	}, 15*time.Second); err != nil {
+	if commonName == "" {
+		return nil
+	}
+	err := g.sendUnifiedVPNCommand(agentID, "openvpn_disconnect_client", map[string]interface{}{
+		"interface_name": interfaceName,
+		"common_name":    commonName,
+	})
+	if err != nil {
 		logger.Warning("OpenVPN client %s on %s not disconnected: %v", commonName, interfaceName, err)
 	}
+	return err
 }
 
 // revokeOpenVPNClientForRemoval puts an OpenVPN client's certificate on its
@@ -335,6 +337,6 @@ func (g *Gateway) revokeOpenVPNClientForRemoval(ctx context.Context, clientID in
 		}
 		return "the site is offline and receives the revocation list with the next CRL update", nil
 	}
-	g.disconnectOpenVPNClient(iface.AgentID, iface.InterfaceName, openvpnClientCommonName(client))
+	_ = g.disconnectOpenVPNClient(iface.AgentID, iface.InterfaceName, openvpnClientCommonName(client))
 	return "", nil
 }

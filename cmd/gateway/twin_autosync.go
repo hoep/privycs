@@ -1740,7 +1740,7 @@ func (g *Gateway) propagateOpenVPNRevokeToTwins(ctx context.Context, srcClientID
 			logger.Warning("[TwinCertPropagation] OpenVPN revoke twin=%d: clone CRL not applied: %v", t.ID, err)
 			continue
 		}
-		g.disconnectOpenVPNClient(cloneIface.AgentID, cloneIface.InterfaceName, openvpnClientCommonName(cloneClient))
+		_ = g.disconnectOpenVPNClient(cloneIface.AgentID, cloneIface.InterfaceName, openvpnClientCommonName(cloneClient))
 		logger.Info("[TwinCertPropagation] OpenVPN twin=%d: revoke propagated for client_name=%q to clone interface %s", t.ID, clientName, cloneIface.InterfaceName)
 	}
 }

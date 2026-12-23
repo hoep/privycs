@@ -392,13 +392,17 @@ func (r *OpenVPNSQL) GetClientBypassUpdateDetailsRow(ctx context.Context, client
 // GetClientCCDDetailsRow migrated from
 // cmd/gateway/overlay_client_routing_api.go's
 // triggerExcludedNetworkCCDUpdate. SQL preserved verbatim including
-// the 7-column scan list (client_name, interface_name, agent_id,
-// assigned_ip, persistent_tunnel, interface_id, interface_role) and
+// the scan list (client_name, interface_name, agent_id, assigned_ip,
+// persistent_tunnel, interface_id, interface_role, IPv6 address, server
+// network, expired) and
 // the JOIN to openvpn_interfaces.
 func (r *OpenVPNSQL) GetClientCCDDetailsRow(ctx context.Context, clientID int) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		SELECT c.client_name, i.interface_name, i.agent_id, c.assigned_ip,
-		       c.persistent_tunnel, c.interface_id, i.interface_role
+		       c.persistent_tunnel, c.interface_id, i.interface_role,
+		       COALESCE(host(c.assigned_ip_ipv6::inet), ''),
+		       COALESCE(i.server_network::text, ''),
+		       (c.expires_at IS NOT NULL AND c.expires_at < NOW()) AS expired
 		FROM openvpn_clients c
 		JOIN openvpn_interfaces i ON c.interface_id = i.id
 		WHERE c.id = $1

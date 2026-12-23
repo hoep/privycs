@@ -401,7 +401,10 @@ func (g *Gateway) HandleRevokeOpenVPNClientCert(w http.ResponseWriter, r *http.R
 			"The certificate is revoked in the console, but the server has not applied the revocation yet: "+openvpnCRLUserMessage(err)+". Use \"Update CRL\" on the CA once the site is reachable.", nil)
 		return
 	}
-	g.disconnectOpenVPNClient(iface.AgentID, iface.InterfaceName, openvpnClientCommonName(client))
+	message := "Certificate revoked successfully"
+	if err := g.disconnectOpenVPNClient(iface.AgentID, iface.InterfaceName, openvpnClientCommonName(client)); err != nil {
+		message = "Certificate revoked; the client cannot connect again, but its running session could not be ended"
+	}
 
 	// Twins: revoke the matching clone clients and publish their CRLs.
 	go g.propagateOpenVPNRevokeToTwins(context.Background(), id)
@@ -409,7 +412,7 @@ func (g *Gateway) HandleRevokeOpenVPNClientCert(w http.ResponseWriter, r *http.R
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
 		"success": true,
-		"message": "Certificate revoked successfully",
+		"message": message,
 	})
 }
 

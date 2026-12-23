@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"net"
 	"strings"
 	"time"
 
@@ -581,8 +582,7 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientType
 // argument map for an OpenVPN client from DB state and returns the agent that
 // owns the client's interface.
 //
-// Every CCD writer outside the create/update handlers must go through this
-// builder. The agent rewrites the CCD file wholesale (tee) and emits push-reset
+// Every CCD writer must go through this builder. The agent rewrites the CCD file wholesale (tee) and emits push-reset
 // as soon as push_routes is present, which discards every server-level push --
 // including the interface's `push "dhcp-option DNS ..."`. A payload that carries
 // push_routes but omits push_dns / excluded_networks therefore does not merge
@@ -594,11 +594,13 @@ func (g *Gateway) buildOpenVPNClientCCDArgs(ctx context.Context, clientID int) (
 
 	var clientName, interfaceName, agentID, interfaceRole string
 	var assignedIP sql.NullString
-	var persistentTunnel bool
+	var persistentTunnel, expired bool
 	var interfaceID int
+	var storedIPv6, serverNetwork string
 
 	if err := ovRepo.GetClientCCDDetailsRow(ctx, clientID).Scan(
 		&clientName, &interfaceName, &agentID, &assignedIP, &persistentTunnel, &interfaceID, &interfaceRole,
+		&storedIPv6, &serverNetwork, &expired,
 	); err != nil {
 		return nil, "", fmt.Errorf("client %d CCD details: %w", clientID, err)
 	}
@@ -657,10 +659,23 @@ func (g *Gateway) buildOpenVPNClientCCDArgs(ctx context.Context, clientID int) (
 	}
 
 	if assignedIP.Valid && assignedIP.String != "" {
-		ccdData["assigned_ip"] = assignedIP.String
-		for k, v := range g.buildOpenVPNCCDIPv6Fields(ctx, interfaceID, assignedIP.String) {
+		clientIPv4 := stripHostPrefix(assignedIP.String)
+		ccdData["assigned_ip"] = clientIPv4
+		if srvIP, srvNet, perr := net.ParseCIDR(serverNetwork); perr == nil && srvIP.To4() != nil {
+			ccdData["assigned_netmask"] = net.IP(srvNet.Mask).String()
+			ccdData["server_ipv4"] = srvIP.String()
+		}
+		for k, v := range g.buildOpenVPNCCDIPv6Fields(ctx, interfaceID, clientIPv4) {
 			ccdData[k] = v
 		}
+		if derived, ok := ccdData["assigned_ipv6"].(string); ok {
+			serverIPv6, _ := ccdData["server_ipv6"].(string)
+			ccdData["assigned_ipv6"] = openvpnClientStoredIPv6(storedIPv6, derived, serverIPv6)
+		}
+	}
+	applyOpenVPNCCDIPv6Policy(ccdData)
+	if expired {
+		ccdData["disabled"] = true // the server refuses the client
 	}
 	if pushRoutesRaw.Valid && pushRoutesRaw.String != "" {
 		ccdData["push_routes"] = pushRoutesRaw.String
@@ -698,11 +713,5 @@ func (g *Gateway) triggerExcludedNetworkCCDUpdate(ctx context.Context, clientID 
 	}
 	ccdData["command"] = "openvpn_update_client_ccd"
 
-	if err := g.sendOverlayRoutingCommandSync(agentID, ccdData); err != nil {
-		g.reportOverlayRoutingFailure(agentID, ccdData, err)
-		return err
-	}
-
-	logger.Info("Excluded network CCD update applied for client %v", ccdData["client_name"])
-	return nil
+	return g.applyOpenVPNClientCCDSync(agentID, ccdData)
 }

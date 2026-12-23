@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"net"
 	"os"
 	"os/exec"
@@ -423,51 +424,80 @@ func TestUc6OvpnClientDisconnectInvalidCommonName(t *testing.T) {
 	}
 }
 
-func TestUc6OvpnClientDisconnectDialFailure(t *testing.T) {
-	// Port 1 has nothing listening for a non-root process -> dial refused.
-	w := &WebSocketAgent{}
-	res := w.disconnectOpenVPNClientCommand(map[string]interface{}{
-		"interface_name":  "tun0",
-		"common_name":     "validclient",
-		"management_port": float64(1),
-	})
-	if res.Success || !strings.Contains(res.Error, "failed to connect") {
-		t.Fatalf("expected dial failure, got %+v", res)
+// uc6OvpnServerConf makes the interface's server config name the given
+// management port, the only place the port is known from.
+func uc6OvpnServerConf(t *testing.T, port int) {
+	t.Helper()
+	orig := readFileWithSudo
+	t.Cleanup(func() { readFileWithSudo = orig })
+	readFileWithSudo = func(path string) ([]byte, error) {
+		if path != "/etc/openvpn/server/ovn1.conf" {
+			t.Errorf("read %s", path)
+		}
+		return []byte(fmt.Sprintf("dev tun\nmanagement 127.0.0.1 %d\n", port)), nil
 	}
 }
 
-func TestUc6OvpnClientDisconnectSuccess(t *testing.T) {
-	// Stand up a throwaway TCP listener acting as the OpenVPN management
-	// interface so the kill command can be written and a response read.
+// uc6OvpnManagement answers one kill command exactly as OpenVPN does: a
+// greeting, then a single SUCCESS or ERROR line and no END.
+func uc6OvpnManagement(t *testing.T, answer string) (port int, got <-chan string) {
+	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
-	defer ln.Close()
+	t.Cleanup(func() { _ = ln.Close() })
+	ch := make(chan string, 1)
 	go func() {
 		conn, err := ln.Accept()
 		if err != nil {
 			return
 		}
 		defer conn.Close()
+		_, _ = conn.Write([]byte(">INFO:OpenVPN Management Interface Version 5\r\n"))
 		buf := make([]byte, 256)
+		n, _ := conn.Read(buf)
+		ch <- strings.TrimSpace(string(buf[:n]))
+		_, _ = conn.Write([]byte(answer + "\r\n"))
 		_, _ = conn.Read(buf)
-		_, _ = conn.Write([]byte("SUCCESS: common name 'validclient' found, 1 client(s) killed\n"))
 	}()
+	return ln.Addr().(*net.TCPAddr).Port, ch
+}
 
-	port := ln.Addr().(*net.TCPAddr).Port
-	w := &WebSocketAgent{}
-	res := w.disconnectOpenVPNClientCommand(map[string]interface{}{
-		"interface_name":  "tun0",
-		"common_name":     "validclient",
-		"management_port": float64(port),
+func TestUc6OvpnClientDisconnectDialFailure(t *testing.T) {
+	uc6OvpnServerConf(t, 1) // nothing listens there
+	res := (&WebSocketAgent{}).disconnectOpenVPNClientCommand(map[string]interface{}{
+		"interface_name": "ovn1", "common_name": "validclient",
 	})
-	if !res.Success {
-		t.Fatalf("expected success, got %+v", res)
+	if res.Success || !strings.Contains(res.Error, "unreachable") {
+		t.Fatalf("expected dial failure, got %+v", res)
 	}
-	m := res.Result.(map[string]interface{})
-	if m["common_name"].(string) != "validclient" {
-		t.Errorf("common_name mismatch: %v", m["common_name"])
+}
+
+func TestUc6OvpnClientDisconnect_RealAnswers(t *testing.T) {
+	for _, tc := range []struct {
+		name, answer string
+		key          string
+		success      bool
+	}{
+		{"killed", "SUCCESS: common name 'validclient' found, 1 client(s) killed", "common_name", true},
+		{"name given as client_name", "SUCCESS: common name 'validclient' found, 1 client(s) killed", "client_name", true},
+		{"not connected is the wanted state", "ERROR: common name 'validclient' not found", "common_name", true},
+		{"refused", "ERROR: command failed", "common_name", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			port, got := uc6OvpnManagement(t, tc.answer)
+			uc6OvpnServerConf(t, port)
+			res := (&WebSocketAgent{}).disconnectOpenVPNClientCommand(map[string]interface{}{
+				"interface_name": "ovn1", tc.key: "validclient",
+			})
+			if res.Success != tc.success {
+				t.Fatalf("success = %v, want %v: %+v", res.Success, tc.success, res)
+			}
+			if cmd := <-got; cmd != "kill validclient" {
+				t.Errorf("server got %q", cmd)
+			}
+		})
 	}
 }
 

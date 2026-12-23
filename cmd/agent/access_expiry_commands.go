@@ -116,7 +116,7 @@ func (w *WebSocketAgent) killOpenVPNClientCommand(args map[string]interface{}) *
 		}
 	}
 
-	logger.Info("Revoked expired OpenVPN client %s on %s", clientName, interfaceName)
+	logger.Info("Ended the session of OpenVPN client %s on %s", clientName, interfaceName)
 	return &CommandResult{
 		Success: true,
 		Result:  map[string]interface{}{"status": "killed", "client_name": clientName},

@@ -151,18 +151,34 @@ func (c *OpenVPNManagementClient) Close() error {
 // TODO-4.5.4: SendCommand
 // ============================================================================
 
-// SendCommand sends a command and reads the response
+// managementCommandTimeout bounds one command, so an unresponsive server
+// cannot block the caller forever.
+const managementCommandTimeout = 10 * time.Second
+
+// SendCommand sends a command and returns the response body, without the
+// line that ended it.
 func (c *OpenVPNManagementClient) SendCommand(cmd string) (string, error) {
+	body, _, err := c.sendCommandWithStatus(cmd)
+	return body, err
+}
+
+// sendCommandWithStatus sends a command and returns the response body and the
+// line that ended it ("END", "SUCCESS: ..." or "ERROR: ..."). Single-line
+// commands such as kill answer with nothing but that last line.
+func (c *OpenVPNManagementClient) sendCommandWithStatus(cmd string) (body, status string, err error) {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 
 	if c.conn == nil {
-		return "", fmt.Errorf("not connected")
+		return "", "", fmt.Errorf("not connected")
 	}
+
+	_ = c.conn.SetDeadline(time.Now().Add(managementCommandTimeout))
+	defer func() { _ = c.conn.SetDeadline(time.Time{}) }()
 
 	// Send command
 	if _, err := c.conn.Write([]byte(cmd + "\n")); err != nil {
-		return "", fmt.Errorf("failed to send command: %v", err)
+		return "", "", fmt.Errorf("failed to send command: %v", err)
 	}
 
 	// Read response until END marker
@@ -170,20 +186,18 @@ func (c *OpenVPNManagementClient) SendCommand(cmd string) (string, error) {
 	for {
 		line, err := c.reader.ReadString('\n')
 		if err != nil {
-			return "", fmt.Errorf("failed to read response: %v", err)
+			return "", "", fmt.Errorf("failed to read response: %v", err)
 		}
 
 		line = strings.TrimSpace(line)
 
 		// Check for end markers
 		if line == "END" || strings.HasPrefix(line, "SUCCESS") || strings.HasPrefix(line, "ERROR") {
-			break
+			return response.String(), line, nil
 		}
 
 		response.WriteString(line + "\n")
 	}
-
-	return response.String(), nil
 }
 
 // ============================================================================
@@ -261,13 +275,13 @@ func (c *OpenVPNManagementClient) GetStatus() (*OpenVPNStatus, error) {
 
 // KillClient disconnects a client by common name
 func (c *OpenVPNManagementClient) KillClient(cn string) error {
-	response, err := c.SendCommand(fmt.Sprintf("kill %s", cn))
+	response, status, err := c.sendCommandWithStatus(fmt.Sprintf("kill %s", cn))
 	if err != nil {
 		return err
 	}
 
-	if !strings.Contains(response, "SUCCESS") && !strings.Contains(response, "killed") {
-		return fmt.Errorf("failed to kill client: %s", response)
+	if !strings.HasPrefix(status, "SUCCESS") && !strings.Contains(response, "killed") {
+		return fmt.Errorf("failed to kill client: %s", strings.TrimSpace(response+status))
 	}
 
 	logger.Info("Client killed via management interface: %s", cn)

@@ -362,6 +362,7 @@ func (g *Gateway) HandleDisconnectUnifiedConnection(w http.ResponseWriter, r *ht
 		cmdData := map[string]interface{}{
 			"interface_name": conn.InterfaceName,
 			"client_id":      id,
+			"client_name":    conn.ConnectionName,
 		}
 		if conn.CertificateCN != nil {
 			cmdData["common_name"] = *conn.CertificateCN

@@ -33,11 +33,8 @@ import (
 //   - Agent: receives openvpn_create_client; produces new cert+key with
 //     newClientName as CN.
 //
-// Note: the previous cert is NOT explicitly revoked here; the server config
-// still loads only the active cert chain from agent_keys / db. A separate
-// revoke pass for orphaned OpenVPN client certs would be a hygiene
-// follow-up (the IPSec helper already does this since strongSwan checks
-// CRLs more strictly than openvpn does).
+// The previous certificate is revoked by the caller once the rename is stored
+// (revokeReplacedOpenVPNCert).
 func (g *Gateway) regenerateOpenVPNClientCertForRename(ctx context.Context, clientID int, newClientName string) error {
 	repo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
 	client, err := repo.GetByID(ctx, clientID)

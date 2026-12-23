@@ -147,10 +147,16 @@ func (w *PeerExpiryWorker) expireOpenVPNClients() {
 		// running, indefinitely. Marking a session revoked that is still up is worse
 		// than leaving it flagged as expired-but-live: the first hides the problem,
 		// the second surfaces it on the next sweep.
-		_, cmdErr := w.gateway.SendCommandAndWait(agentID, "openvpn_kill_client", map[string]interface{}{
-			"interface_name": interfaceName,
-			"client_name":    clientName,
-		}, 15*time.Second)
+		//
+		// Ending the session alone is not enough: the client reconnects on its
+		// own within seconds. The CCD written first makes the server refuse it.
+		cmdErr := w.gateway.triggerExcludedNetworkCCDUpdate(ctx, clientID)
+		if cmdErr == nil {
+			_, cmdErr = w.gateway.SendCommandAndWait(agentID, "openvpn_kill_client", map[string]interface{}{
+				"interface_name": interfaceName,
+				"client_name":    clientName,
+			}, 15*time.Second)
+		}
 		if cmdErr != nil {
 			logger.Error("[PeerExpiryWorker] REVOCATION FAILED for OpenVPN client %d (%s) on %s: %v — "+
 				"the session is still live and the client is NOT marked disconnected; the next sweep will retry",

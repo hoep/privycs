@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
 
@@ -120,6 +121,15 @@ func (r *OpenVPNClientsRepository) Delete(ctx context.Context, id int) error {
 	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected == 0 {
 		return fmt.Errorf("OpenVPN client not found: %d", id)
+	}
+	return nil
+}
+
+// SetExpiry limits a client's access to a point in time; nil makes it permanent.
+func (r *OpenVPNClientsRepository) SetExpiry(ctx context.Context, id int, expiresAt *time.Time) error {
+	if _, err := r.db.ExecContext(ctx,
+		`UPDATE openvpn_clients SET expires_at = $1, updated_at = NOW() WHERE id = $2`, expiresAt, id); err != nil {
+		return fmt.Errorf("failed to set the client's expiry: %w", err)
 	}
 	return nil
 }
@@ -441,7 +451,7 @@ func (r *OpenVPNClientsRepository) scanClient(row *sql.Row) (*OpenVPNClient, err
 		&client.OpenVPNClientID, &client.OpenVPNPeerID,
 		&client.CreatedAt, &client.UpdatedAt,
 		&client.InterfaceName, &client.AgentID, &client.UserEmail,
-		&client.PendingDeletion,
+		&client.PendingDeletion, &client.ExpiresAt,
 	)
 
 	if err == sql.ErrNoRows {
@@ -496,7 +506,7 @@ func (r *OpenVPNClientsRepository) scanClients(rows *sql.Rows) ([]OpenVPNClient,
 			&client.OpenVPNClientID, &client.OpenVPNPeerID,
 			&client.CreatedAt, &client.UpdatedAt,
 			&client.InterfaceName, &client.AgentID, &client.UserEmail,
-			&client.PendingDeletion,
+			&client.PendingDeletion, &client.ExpiresAt,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan client row: %w", err)

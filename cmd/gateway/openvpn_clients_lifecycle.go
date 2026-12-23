@@ -187,6 +187,29 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		assignedIPv6 = req.AssignedIPIPv6
 	}
 
+	serverV4, serverV6 := openvpnServerCIDRs(iface)
+	for _, c := range []struct{ addr, server string }{{assignedIP, serverV4}, {assignedIPv6, serverV6}} {
+		if c.addr == "" {
+			continue
+		}
+		if verr := validateOpenVPNClientAddress(c.addr, c.server); verr != nil {
+			respondWithError(w, http.StatusBadRequest, "static_ip: "+verr.Error(), nil)
+			return
+		}
+	}
+	if req.PushRoutes, err = normalizeOpenVPNClientRoutes("push_routes", req.PushRoutes); err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+		return
+	}
+	if req.IRoutes, err = normalizeOpenVPNClientRoutes("iroutes", req.IRoutes); err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+		return
+	}
+	if ve := services.ValidateExpiresAtFuture(req.ExpiresAt, time.Now()); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
+		return
+	}
+
 	// Reject collisions with other clients on the same interface. Without this
 	// guard two clients can end up with the same ifconfig-push IP in their
 	// CCDs; the second one to connect then kicks the first off the static IP
@@ -263,6 +286,15 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		logger.Error("Failed to create client: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create client", nil)
 		return
+	}
+
+	if req.ExpiresAt != nil {
+		if err := clientRepo.SetExpiry(persistCtx, created.ID, req.ExpiresAt); err != nil {
+			logger.Error("OpenVPN client %d: %v", created.ID, err)
+			_ = clientRepo.Delete(persistCtx, created.ID)
+			respondWithError(w, http.StatusInternalServerError, "Failed to store the access duration", nil)
+			return
+		}
 	}
 
 	// TLS-Crypt-v2: when the interface uses per-client control-channel keys,
@@ -398,91 +430,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	// push_dns / excluded_networks does not merge with the server config, it erases
 	// it: full tunnel, no resolver, no net_gateway exceptions. Running inline keeps
 	// the request context alive and makes a failed CCD an error the operator sees.
-	createdClientID := created.ID
-	ccdErr := func() error {
-		ccdData := map[string]interface{}{
-			"command":           "openvpn_update_client_ccd",
-			"interface_name":    iface.InterfaceName,
-			"client_name":       req.ClientName,
-			"persistent_tunnel": persistentTunnel,
-		}
-		// Add assigned IP if present
-		if dbReq.AssignedIP != nil && *dbReq.AssignedIP != "" {
-			ccdData["assigned_ip"] = *dbReq.AssignedIP
-			// Derive matching IPv6 so every dual-stack client gets a unique
-			// ifconfig-ipv6-push. Without this, ifconfig-ipv6-pool hands out
-			// the same pool-start IPv6 to every client.
-			for k, v := range g.buildOpenVPNCCDIPv6Fields(persistCtx, iface.ID, *dbReq.AssignedIP) {
-				ccdData[k] = v
-			}
-		}
-		// Add push routes if present
-		if len(dbReq.PushRoutes) > 0 {
-			ccdData["push_routes"] = strings.Join(dbReq.PushRoutes, ",")
-		}
-		applyOpenVPNCCDOverlayPushRoutes(ccdData, iface.InterfaceRole, strings.Join(iface.PushRoutes, ","))
-		// Add iroutes if present
-		if len(dbReq.IRoute) > 0 {
-			ccdData["iroutes"] = strings.Join(dbReq.IRoute, ",")
-		}
-		// Send interface DNS servers
-		resolvedCCDDNS := g.resolveOpenVPNPushDNS(persistCtx, iface.PushDNS, iface.AgentID)
-		if len(resolvedCCDDNS) > 0 {
-			ccdData["push_dns"] = strings.Join(resolvedCCDDNS, ",")
-		}
-		applyOpenVPNCCDRedirectGateway(ccdData, iface.InterfaceName, iface.InterfaceRole)
-
-		// IPv6 leak-prevention policy. Two states, both enforced via the
-		// CCD push so it applies regardless of whether the client uses our
-		// own client app or a stock OpenVPN client:
-		//
-		//   interface has server_network_ipv6 set (server_ipv6 in CCD):
-		//     route all v6 through tunnel via redirect-gateway-ipv6 plus
-		//     route-ipv6 ::/0. Even with ULA-only addressing the packet
-		//     hits the tunnel; if the agent has no global v6 to NAT to,
-		//     the packet dies at the agent — which is the desired
-		//     defence-in-depth outcome (no leak).
-		//
-		//   interface has no IPv6 configured:
-		//     push block-ipv6 so the client installs reject routes for
-		//     ::/0 OUTSIDE the tunnel. AAAA lookups go nowhere, apps fall
-		//     back to v4. Without this directive the client falls through
-		//     to its native interface for any IPv6 traffic — that's the
-		//     home-network leak client-macbook-shielded reproduced on
-		//     ovnShield1 before this change.
-		if srvV6, ok := ccdData["server_ipv6"].(string); ok && srvV6 != "" {
-			ccdData["push_route_ipv6_default"] = "::/0"
-			ccdData["push_redirect_gateway_ipv6"] = true
-		} else {
-			ccdData["block_ipv6"] = true
-		}
-		// Pass interface_role for MTU optimization (overlay_clients need reduced MTU)
-		ccdData["interface_role"] = iface.InterfaceRole
-		// Fetch excluded networks for client-side local routing (net_gateway).
-		// A lookup error must not be swallowed: with push_routes present the
-		// agent push-resets, so shipping the CCD without the net_gateway
-		// exceptions actively routes the excluded networks INTO the tunnel.
-		// Refusing the push is the honest outcome -- better an operator-visible
-		// failure than a client silently given the wrong routing.
-		routingMgr := NewOverlayClientRoutingManager(g)
-		excludedNets, exclErr := routingMgr.GetPeerBypassNetworks(persistCtx, ClientTypeOpenVPN, createdClientID, "excluded")
-		if exclErr != nil {
-			return fmt.Errorf("excluded networks for client %d: %w", createdClientID, exclErr)
-		}
-		if len(excludedNets) > 0 {
-			var cidrs []string
-			for _, n := range excludedNets {
-				if n.Enabled {
-					cidrs = append(cidrs, n.Network)
-				}
-			}
-			if len(cidrs) > 0 {
-				ccdData["excluded_networks"] = strings.Join(cidrs, ",")
-			}
-		}
-
-		return g.applyOpenVPNClientCCDSync(iface.AgentID, ccdData)
-	}()
+	ccdErr := g.triggerExcludedNetworkCCDUpdate(persistCtx, created.ID)
 	if ccdErr != nil {
 		// The client and its certificate genuinely exist -- the agent issued the
 		// cert in the synchronous round-trip above -- so the row is NOT deleted:
@@ -526,14 +474,17 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	var req OpenVPNClientCreateRequest
+	var req OpenVPNClientUpdateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
+	// What follows spans several round trips to the site; leaving the page
+	// must not stop it half-way.
+	ctx := context.WithoutCancel(r.Context())
 	repo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
-	existing, err := repo.GetByID(r.Context(), id)
+	existing, err := repo.GetByID(ctx, id)
 	if err == sql.ErrNoRows {
 		respondWithError(w, http.StatusNotFound, "Client not found", nil)
 		return
@@ -543,211 +494,71 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve client", nil)
 		return
 	}
-
-	clientType := req.ClientType
-	if clientType == "" {
-		clientType = existing.ClientType
+	iface, err := NewOpenVPNInterfacesRepository(g.dbManager.GetDB()).GetByID(ctx, existing.InterfaceID)
+	if err != nil {
+		logger.Error("Failed to get interface of client %d: %v", id, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
+		return
 	}
 
-	// Determine assigned IP (prefer static_ip over assigned_ip for frontend compatibility)
-	assignedIP := req.StaticIP
-	if assignedIP == "" {
-		assignedIP = req.AssignedIP
-	}
-	assignedIPv6 := req.StaticIPIPv6
-	if assignedIPv6 == "" {
-		assignedIPv6 = req.AssignedIPIPv6
+	dbReq, status, err := g.openvpnClientUpdate(ctx, existing, iface, &req)
+	if err != nil {
+		respondWithError(w, status, err.Error(), nil)
+		return
 	}
 
-	// Reject collisions with OTHER clients on the same interface. Self-IP
-	// updates (same ID keeping its existing IP) are allowed via the `id !=`
-	// guard. See matching block in HandleCreateOpenVPNClient for rationale.
-	if assignedIP != "" {
-		var existingID int
-		var existingName string
-		err := repository.NewOpenVPNSQL(g.dbManager.GetDB()).
-			FindOpenVPNClientByIPExcludingRow(r.Context(), existing.InterfaceID, assignedIP, existing.ID).Scan(&existingID, &existingName)
-		if err == nil {
-			respondWithError(w, http.StatusConflict,
-				fmt.Sprintf("Assigned IP %s already used by client %q on this interface", assignedIP, existingName), nil)
-			return
-		}
-	}
-	if assignedIPv6 != "" {
-		var existingID int
-		var existingName string
-		err := repository.NewOpenVPNSQL(g.dbManager.GetDB()).
-			FindOpenVPNClientByIPv6ExcludingRow(r.Context(), existing.InterfaceID, assignedIPv6, existing.ID).Scan(&existingID, &existingName)
-		if err == nil {
-			respondWithError(w, http.StatusConflict,
-				fmt.Sprintf("Assigned IPv6 %s already used by client %q on this interface", assignedIPv6, existingName), nil)
-			return
-		}
-	}
-
-	// Determine persistent tunnel setting (keep existing if not specified)
-	persistentTunnel := existing.PersistentTunnel
-	if req.PersistentTunnel != nil {
-		persistentTunnel = *req.PersistentTunnel
-	}
-
-	// Determine push routes (keep existing if not provided in request)
-	pushRoutes := req.PushRoutes
-	if len(pushRoutes) == 0 {
-		pushRoutes = existing.PushRoutes
-	}
-	iroutes := req.IRoutes
-	if len(iroutes) == 0 {
-		iroutes = existing.IRoute
-	}
-
-	// Allow client name update if provided
-	clientName := existing.ClientName
-	nameChanged := req.ClientName != "" && req.ClientName != existing.ClientName
-	if nameChanged {
-		clientName = req.ClientName
-	}
-
-	// If the client is being renamed, reissue its cert with the new CN BEFORE
-	// the DB row's client_name is overwritten. The OpenVPN server's CCD
-	// lookup keys off cert CN, so without this the renamed client downloads
-	// a fresh .ovpn but the embedded cert silently fails to receive any
-	// push-options (split-tunnel, redirect-gateway, DNS) — connection goes
-	// up but routing is broken.
-	//
-	// On any reissue failure we abort the whole update so the DB stays
-	// consistent with what the agent's swanctl/openvpn server has loaded.
-	if nameChanged {
-		if err := g.regenerateOpenVPNClientCertForRename(r.Context(), id, clientName); err != nil {
-			logger.Error("OpenVPN cert reissue failed for client %d rename to %q: %v", id, clientName, err)
+	// A new name needs a new certificate BEFORE the row is renamed: the server
+	// finds the client's settings by the certificate's CN. On any failure the
+	// whole update is dropped, so database and site stay consistent.
+	renamed := dbReq.ClientName != existing.ClientName
+	if renamed {
+		if err := g.regenerateOpenVPNClientCertForRename(ctx, id, dbReq.ClientName); err != nil {
+			logger.Error("OpenVPN cert reissue failed for client %d rename to %q: %v", id, dbReq.ClientName, err)
 			respondWithError(w, http.StatusInternalServerError,
 				"Client rename aborted: certificate reissue failed: "+err.Error(), nil)
 			return
 		}
 	}
 
-	dbReq := &CreateOpenVPNClientRequest{
-		InterfaceID:      existing.InterfaceID,
-		ClientName:       clientName,
-		ClientType:       clientType,
-		PersistentTunnel: persistentTunnel,
-		OVPNClientCCD: OVPNClientCCD{
-			PushRoutes: pushRoutes,
-			IRoute:     iroutes,
-		},
-	}
-
-	// Set assigned IPs (use new value or keep existing)
-	if assignedIP != "" {
-		dbReq.AssignedIP = &assignedIP
-	} else if existing.AssignedIP != nil {
-		dbReq.AssignedIP = existing.AssignedIP
-	}
-	if assignedIPv6 != "" {
-		dbReq.AssignedIPIPv6 = &assignedIPv6
-	} else if existing.AssignedIPIPv6 != nil {
-		dbReq.AssignedIPIPv6 = existing.AssignedIPIPv6
-	}
-
-	if req.UserID != "" {
-		dbReq.UserID = &req.UserID
-	} else if existing.UserID != nil {
-		dbReq.UserID = existing.UserID
-	}
-
-	_, err = repo.Update(r.Context(), id, dbReq)
-	if err != nil {
+	if _, err = repo.Update(ctx, id, dbReq); err != nil {
 		logger.Error("Failed to update client: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update client", nil)
 		return
 	}
+	if req.ClearExpiry || req.ExpiresAt != nil {
+		expiresAt := req.ExpiresAt
+		if req.ClearExpiry {
+			expiresAt = nil
+		}
+		if err := repo.SetExpiry(ctx, id, expiresAt); err != nil {
+			logger.Error("OpenVPN client %d: %v", id, err)
+			respondWithError(w, http.StatusInternalServerError, "The client was updated, but not its access duration", nil)
+			return
+		}
+	}
 
 	// Regenerate .ovpn config file to include updated settings (e.g., persistent_tunnel)
 	configGenerator := NewOpenVPNConfigGenerator(g.dbManager.GetDB(), g.agentKeyManager)
-	if err := configGenerator.UpdateClientConfigFile(r.Context(), id); err != nil {
+	if err := configGenerator.UpdateClientConfigFile(ctx, id); err != nil {
 		logger.Warning("Failed to regenerate config file after update: %v", err)
 		// Don't fail the request, config can be regenerated later
 	}
 
-	// Update CCD file on agent (for server-side push options like persistent_tunnel).
-	//
-	// SYNCHRONOUS, and the agent's answer is read. The DB row has already been
-	// rewritten with the new routing above; if the CCD never lands, the database
-	// describes routing the client does not have. There is no column on
-	// openvpn_clients to persist that divergence, so the only honest thing left is
-	// to refuse to report success. Both the operator (HTTP error) and the admins
-	// (critical notification, via applyOpenVPNClientCCDSync) learn that the client
-	// is not routed as configured.
-	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
-	existingClientID := id
-	iface, ifaceErr := interfaceRepo.GetByID(r.Context(), existing.InterfaceID)
-	if ifaceErr != nil {
-		// Without the interface there is no agent to push to, so the update the
-		// caller just made exists only in the database. Never report that as done.
-		logger.Error("Failed to get interface for CCD update of client %d: %v", id, ifaceErr)
+	// Apply the settings on the site (CCD file) and read its answer. The row
+	// has already been rewritten; if the CCD never lands, the database
+	// describes routing the client does not have, so success is not reported.
+	if ccdErr := g.triggerExcludedNetworkCCDUpdate(ctx, id); ccdErr != nil {
+		logger.Error("CCD not applied for client %s (id=%d): %v", dbReq.ClientName, id, ccdErr)
 		respondWithError(w, http.StatusInternalServerError,
-			"Client updated in database, but its routing configuration (CCD) could not be applied: interface lookup failed", nil)
+			fmt.Sprintf("Client %q was updated in the database, but the new routing configuration (CCD) was not applied by the agent: %v. "+
+				"The client is still running the previous routing. Save again to retry.", dbReq.ClientName, ccdErr), nil)
 		return
 	}
 
-	ccdErr := func() error {
-		ccdData := map[string]interface{}{
-			"command":           "openvpn_update_client_ccd",
-			"interface_name":    iface.InterfaceName,
-			"client_name":       clientName,
-			"persistent_tunnel": persistentTunnel,
-		}
-		// Add assigned IP if present
-		if dbReq.AssignedIP != nil && *dbReq.AssignedIP != "" {
-			ccdData["assigned_ip"] = *dbReq.AssignedIP
-			for k, v := range g.buildOpenVPNCCDIPv6Fields(r.Context(), iface.ID, *dbReq.AssignedIP) {
-				ccdData[k] = v
-			}
-		}
-		// Send push_routes
-		pushRoutes := strings.Join(dbReq.PushRoutes, ",")
-		if pushRoutes != "" {
-			ccdData["push_routes"] = pushRoutes
-		}
-		applyOpenVPNCCDOverlayPushRoutes(ccdData, iface.InterfaceRole, strings.Join(iface.PushRoutes, ","))
-		// Always send iroutes (even if empty) so agent can clear them
-		ccdData["iroutes"] = strings.Join(dbReq.IRoute, ",")
-		// Send interface DNS servers
-		resolvedCCDUpdateDNS := g.resolveOpenVPNPushDNS(r.Context(), iface.PushDNS, iface.AgentID)
-		if len(resolvedCCDUpdateDNS) > 0 {
-			ccdData["push_dns"] = strings.Join(resolvedCCDUpdateDNS, ",")
-		}
-		applyOpenVPNCCDRedirectGateway(ccdData, iface.InterfaceName, iface.InterfaceRole)
-		// Pass interface_role for MTU optimization
-		ccdData["interface_role"] = iface.InterfaceRole
-		// Fetch excluded networks for client-side local routing (net_gateway).
-		// See the create handler: an error here cannot be swallowed, because the
-		// agent push-resets and would route the excluded networks into the tunnel.
-		routingMgr := NewOverlayClientRoutingManager(g)
-		excludedNets, exclErr := routingMgr.GetPeerBypassNetworks(r.Context(), ClientTypeOpenVPN, existingClientID, "excluded")
-		if exclErr != nil {
-			return fmt.Errorf("excluded networks for client %d: %w", existingClientID, exclErr)
-		}
-		if len(excludedNets) > 0 {
-			var cidrs []string
-			for _, n := range excludedNets {
-				if n.Enabled {
-					cidrs = append(cidrs, n.Network)
-				}
-			}
-			if len(cidrs) > 0 {
-				ccdData["excluded_networks"] = strings.Join(cidrs, ",")
-			}
-		}
-
-		return g.applyOpenVPNClientCCDSync(iface.AgentID, ccdData)
-	}()
-	if ccdErr != nil {
-		logger.Error("CCD not applied for client %s (id=%d): %v", clientName, id, ccdErr)
-		respondWithError(w, http.StatusInternalServerError,
-			fmt.Sprintf("Client %q was updated in the database, but the new routing configuration (CCD) was not applied by the agent: %v. "+
-				"The client is still running the previous routing. Save again to retry.", clientName, ccdErr), nil)
-		return
+	warning := ""
+	if renamed {
+		warning = g.revokeReplacedOpenVPNCert(ctx, iface, existing)
+		g.removeRenamedOpenVPNClientFiles(iface, existing.ClientName)
 	}
 
 	// Trigger Shield bypass network update if push_routes changed.
@@ -755,7 +566,7 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	// The context is deliberately NOT derived from r.Context(): the server cancels
 	// the request context as soon as this handler returns, which would kill the
 	// trigger before it reached the agent.
-	if len(dbReq.PushRoutes) > 0 {
+	if len(dbReq.PushRoutes) > 0 || len(existing.PushRoutes) > 0 {
 		clientID := id // capture for goroutine
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -766,15 +577,154 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	}
 
 	// Fetch updated client with regenerated config
-	updated, err := repo.GetByID(r.Context(), id)
+	updated, err := repo.GetByID(ctx, id)
 	if err != nil {
 		logger.Error("Failed to fetch updated client: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Client updated but failed to fetch updated data", nil)
 		return
 	}
 
+	resp := convertOpenVPNClientToResponse(*updated)
+	resp.Warning = warning
 	w.Header().Set("Content-Type", "application/json")
-	g.respondJSON(w, convertOpenVPNClientToResponse(*updated))
+	g.respondJSON(w, resp)
+}
+
+// openvpnClientUpdate checks an update request against the stored client and
+// returns the complete new row. Absent fields keep their value, empty ones
+// clear it. On error the status says whose fault it is.
+func (g *Gateway) openvpnClientUpdate(ctx context.Context, existing *OpenVPNClient, iface *OpenVPNInterface, req *OpenVPNClientUpdateRequest) (*CreateOpenVPNClientRequest, int, error) {
+	out := &CreateOpenVPNClientRequest{
+		InterfaceID:       existing.InterfaceID,
+		ClientName:        existing.ClientName,
+		ClientType:        existing.ClientType,
+		UserID:            existing.UserID,
+		PersistentTunnel:  existing.PersistentTunnel,
+		OVPNClientNetwork: existing.OVPNClientNetwork,
+		OVPNClientCCD:     existing.OVPNClientCCD,
+	}
+	bad := func(err error) (*CreateOpenVPNClientRequest, int, error) { return nil, http.StatusBadRequest, err }
+
+	if req.ClientName != nil && *req.ClientName != "" && *req.ClientName != existing.ClientName {
+		if ve := services.ValidateOpenVPNClientName(*req.ClientName); ve != nil {
+			return bad(errors.New(ve.Msg))
+		}
+		other, err := NewOpenVPNClientsRepository(g.dbManager.GetDB()).GetByName(ctx, existing.InterfaceID, *req.ClientName)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			logger.Error("OpenVPN client name lookup: %v", err)
+			return nil, http.StatusInternalServerError, errors.New("failed to check the new name")
+		}
+		if other != nil {
+			return nil, http.StatusConflict, errors.New("a client with this name already exists on this interface")
+		}
+		out.ClientName = *req.ClientName
+	}
+	if req.ClientType != nil && *req.ClientType != "" {
+		out.ClientType = *req.ClientType
+	}
+	if req.UserID != nil {
+		out.UserID = nil
+		if *req.UserID != "" {
+			out.UserID = req.UserID
+		}
+	}
+	if req.PersistentTunnel != nil {
+		out.PersistentTunnel = *req.PersistentTunnel
+	}
+
+	var err error
+	if req.PushRoutes != nil {
+		if out.PushRoutes, err = normalizeOpenVPNClientRoutes("push_routes", *req.PushRoutes); err != nil {
+			return bad(err)
+		}
+	}
+	if req.IRoutes != nil {
+		if out.IRoute, err = normalizeOpenVPNClientRoutes("iroutes", *req.IRoutes); err != nil {
+			return bad(err)
+		}
+	}
+	if !req.ClearExpiry {
+		if ve := services.ValidateExpiresAtFuture(req.ExpiresAt, time.Now()); ve != nil {
+			return bad(errors.New(ve.Msg))
+		}
+	}
+
+	if status, err := g.openvpnClientUpdateAddresses(ctx, existing, iface, req, out); err != nil {
+		return nil, status, err
+	}
+	return out, http.StatusOK, nil
+}
+
+// openvpnClientUpdateAddresses applies the address part of an update to out.
+func (g *Gateway) openvpnClientUpdateAddresses(ctx context.Context, existing *OpenVPNClient, iface *OpenVPNInterface, req *OpenVPNClientUpdateRequest, out *CreateOpenVPNClientRequest) (int, error) {
+	stored := func(p *string) string {
+		if p == nil {
+			return ""
+		}
+		return stripHostPrefix(*p)
+	}
+	pick := func(p, alias *string) (string, bool) {
+		if p == nil {
+			p = alias
+		}
+		if p == nil {
+			return "", false
+		}
+		return stripHostPrefix(strings.TrimSpace(*p)), true
+	}
+	oldV4, oldV6 := stored(existing.AssignedIP), stored(existing.AssignedIPIPv6)
+	v4, v4Set := pick(req.StaticIP, req.AssignedIP)
+	v6, v6Set := pick(req.StaticIPIPv6, req.AssignedIPIPv6)
+	v4Changed := v4Set && v4 != oldV4
+	v6Changed := v6Set && v6 != oldV6
+	if !v4Changed && !v6Changed {
+		return http.StatusOK, nil
+	}
+	if v4Changed && v4 == "" && iface.InterfaceRole == "overlay_clients" {
+		return http.StatusBadRequest, errors.New("a client with VPN exit routing needs a static IP address")
+	}
+	serverV4, serverV6 := openvpnServerCIDRs(iface)
+	ovRepo := repository.NewOpenVPNSQL(g.dbManager.GetDB())
+
+	if v4Changed {
+		out.AssignedIP = nil
+		if v4 != "" {
+			if err := validateOpenVPNClientAddress(v4, serverV4); err != nil {
+				return http.StatusBadRequest, fmt.Errorf("static_ip: %w", err)
+			}
+			if other, taken := openvpnAddressTaken(ovRepo.FindOpenVPNClientByIPExcludingRow(ctx, existing.InterfaceID, v4, existing.ID)); taken {
+				return http.StatusConflict, fmt.Errorf("assigned IP %s already used by client %q on this interface", v4, other)
+			}
+			out.AssignedIP = &v4
+		}
+		// The IPv6 address follows the IPv4 one unless it is set as well.
+		if !v6Changed {
+			v6, v6Changed = "", true
+			if derived, ok := derivePerClientIPv6(v4, serverV6); ok {
+				v6 = derived
+			}
+		}
+	}
+	if v6Changed {
+		out.AssignedIPIPv6 = nil
+		if v6 != "" {
+			if err := validateOpenVPNClientAddress(v6, serverV6); err != nil {
+				return http.StatusBadRequest, fmt.Errorf("static_ip_ipv6: %w", err)
+			}
+			if other, taken := openvpnAddressTaken(ovRepo.FindOpenVPNClientByIPv6ExcludingRow(ctx, existing.InterfaceID, v6, existing.ID)); taken {
+				return http.StatusConflict, fmt.Errorf("assigned IPv6 %s already used by client %q on this interface", v6, other)
+			}
+			out.AssignedIPIPv6 = &v6
+		}
+	}
+	return http.StatusOK, nil
+}
+
+// openvpnAddressTaken reads an "id, name" lookup of an address's owner.
+func openvpnAddressTaken(row *sql.Row) (name string, taken bool) {
+	var id int
+	err := row.Scan(&id, &name)
+	return name, err == nil
 }
 
 // HandleDeleteOpenVPNClient deletes an OpenVPN client.
@@ -792,8 +742,11 @@ func (g *Gateway) HandleDeleteOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	// Leaving the page must not stop the deletion half-way: a client left
+	// marked as "deletion in progress" could never be deleted again.
+	ctx := context.WithoutCancel(r.Context())
 	repo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
-	client, err := repo.GetByID(r.Context(), id)
+	client, err := repo.GetByID(ctx, id)
 	if err == sql.ErrNoRows {
 		respondWithError(w, http.StatusNotFound, "Client not found", nil)
 		return
@@ -811,7 +764,7 @@ func (g *Gateway) HandleDeleteOpenVPNClient(w http.ResponseWriter, r *http.Reque
 
 	// Get interface info for agent communication
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
-	iface, err := interfaceRepo.GetByID(r.Context(), client.InterfaceID)
+	iface, err := interfaceRepo.GetByID(ctx, client.InterfaceID)
 	if err != nil {
 		logger.Error("Failed to get interface %d: %v", client.InterfaceID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
@@ -822,7 +775,7 @@ func (g *Gateway) HandleDeleteOpenVPNClient(w http.ResponseWriter, r *http.Reque
 
 	// Revoke the certificate first: the CA otherwise keeps trusting it and
 	// the deleted client's configuration keeps working.
-	offlineNote, revokeErr := g.revokeOpenVPNClientForRemoval(context.WithoutCancel(r.Context()), id)
+	offlineNote, revokeErr := g.revokeOpenVPNClientForRemoval(ctx, id)
 	if revokeErr != nil {
 		logger.Error("OpenVPN client %d not deleted: %v", id, revokeErr)
 		respondWithError(w, http.StatusBadGateway, "The client was not deleted: "+revokeErr.Error(), nil)
@@ -835,7 +788,7 @@ func (g *Gateway) HandleDeleteOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	if agent == nil {
 		// No agent connected - delete directly from DB
 		logger.Warning("Agent %s not connected, deleting client %d directly from DB", iface.AgentID, id)
-		if err := repo.Delete(r.Context(), id); err != nil {
+		if err := repo.Delete(ctx, id); err != nil {
 			logger.Error("Failed to delete client: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "Failed to delete client", nil)
 			return
@@ -849,7 +802,7 @@ func (g *Gateway) HandleDeleteOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	}
 
 	// Mark as pending deletion
-	if err := repo.SetPendingDeletion(r.Context(), id, true); err != nil {
+	if err := repo.SetPendingDeletion(ctx, id, true); err != nil {
 		logger.Error("Failed to mark client as pending deletion: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to initiate deletion", nil)
 		return
@@ -872,7 +825,7 @@ func (g *Gateway) HandleDeleteOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	if err != nil {
 		// Agent command failed - rollback pending_deletion
 		logger.Error("Agent command failed for client %d deletion: %v", id, err)
-		_ = repo.SetPendingDeletion(r.Context(), id, false)
+		_ = repo.SetPendingDeletion(ctx, id, false)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete client on agent", err)
 		return
 	}
@@ -886,14 +839,14 @@ func (g *Gateway) HandleDeleteOpenVPNClient(w http.ResponseWriter, r *http.Reque
 				errMsg = errStr
 			}
 			logger.Error("Agent reported failure for client %d deletion: %s", id, errMsg)
-			_ = repo.SetPendingDeletion(r.Context(), id, false)
+			_ = repo.SetPendingDeletion(ctx, id, false)
 			respondWithError(w, http.StatusInternalServerError, "Agent failed to delete client: "+errMsg, nil)
 			return
 		}
 	}
 
 	// Agent success - delete from database
-	if err := repo.Delete(r.Context(), id); err != nil {
+	if err := repo.Delete(ctx, id); err != nil {
 		logger.Error("Failed to delete client from DB after agent success: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to complete deletion", nil)
 		return
@@ -945,24 +898,14 @@ func (g *Gateway) HandleDisconnectOpenVPNClient(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	agent := g.GetAgentByID(iface.AgentID)
-	if agent == nil {
-		respondSiteOffline(w)
+	if err := g.disconnectOpenVPNClient(iface.AgentID, iface.InterfaceName, openvpnClientCommonName(client)); err != nil {
+		if errors.Is(err, errOpenVPNSiteOffline) {
+			respondSiteOffline(w)
+			return
+		}
+		respondWithError(w, http.StatusBadGateway, "The client was not disconnected: "+err.Error(), nil)
 		return
 	}
-
-	msg := GatewayMessage{
-		Type:      "openvpn_disconnect_client",
-		AgentID:   iface.AgentID,
-		Timestamp: time.Now(),
-		RequestID: uuid.New().String(),
-		Data: map[string]interface{}{
-			"interface_name": iface.InterfaceName,
-			"client_name":    client.ClientName,
-		},
-	}
-
-	_, _ = g.sendCommandWithTimeout(agent, msg, 10*time.Second)
 
 	disconnectStatus := &ConnectionStatusUpdate{
 		IsConnected:    false,
@@ -972,7 +915,7 @@ func (g *Gateway) HandleDisconnectOpenVPNClient(w http.ResponseWriter, r *http.R
 		BytesSent:      0,
 	}
 
-	_ = repo.UpdateConnectionStatusByCommonName(r.Context(), client.InterfaceID, client.ClientName, disconnectStatus)
+	_ = repo.UpdateConnectionStatus(r.Context(), id, disconnectStatus)
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
@@ -1126,7 +1069,10 @@ func (g *Gateway) HandleRegenerateOpenVPNClientCert(w http.ResponseWriter, r *ht
 		PrivateKeyEncrypted: encKeyPEM,
 	}
 
-	if err := repo.UpdateCertificate(r.Context(), id, certUpdate); err != nil {
+	// The site has issued the certificate; storing it must not depend on the page
+	// staying open.
+	ctx := context.WithoutCancel(r.Context())
+	if err := repo.UpdateCertificate(ctx, id, certUpdate); err != nil {
 		logger.Error("Failed to update client certificate: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to save certificate", nil)
 		return
@@ -1142,12 +1088,15 @@ func (g *Gateway) HandleRegenerateOpenVPNClientCert(w http.ResponseWriter, r *ht
 
 	// Regenerate .ovpn config file
 	configGenerator := NewOpenVPNConfigGenerator(g.dbManager.GetDB(), g.agentKeyManager)
-	if err := configGenerator.UpdateClientConfigFile(r.Context(), id); err != nil {
+	if err := configGenerator.UpdateClientConfigFile(ctx, id); err != nil {
 		logger.Warning("Failed to regenerate config file: %v", err)
 	}
 
+	// The certificate this one replaces must stop working.
+	warning := g.revokeReplacedOpenVPNCert(ctx, iface, client)
+
 	// Fetch updated client
-	updated, err := repo.GetByID(r.Context(), id)
+	updated, err := repo.GetByID(ctx, id)
 	if err != nil {
 		logger.Error("Failed to fetch updated client: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Certificate saved but failed to fetch updated data", nil)
@@ -1156,5 +1105,7 @@ func (g *Gateway) HandleRegenerateOpenVPNClientCert(w http.ResponseWriter, r *ht
 
 	logger.Info("Certificate generated successfully for client %s", client.ClientName)
 	w.Header().Set("Content-Type", "application/json")
-	g.respondJSON(w, convertOpenVPNClientToResponse(*updated))
+	response := convertOpenVPNClientToResponse(*updated)
+	response.Warning = warning
+	g.respondJSON(w, response)
 }

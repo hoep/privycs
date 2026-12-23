@@ -262,8 +262,14 @@ type OpenVPNClientResponse struct {
 	IsConnected      bool       `json:"is_connected"`
 	LastRef          *time.Time `json:"last_ref,omitempty"`
 
+	// ExpiresAt ends a time-limited access; absent means permanent.
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+
 	// Computed Fields
 	CanDownloadConfig bool `json:"can_download_config"`
+
+	// Warning says what did not fully take effect although the request worked.
+	Warning string `json:"warning,omitempty"`
 
 	// MTU fragmentation warning (set at API response time, not stored)
 	MtuWarning interface{} `json:"mtu_warning"`
@@ -293,18 +299,26 @@ type OpenVPNClientCreateRequest struct {
 
 	// Certificate Options
 	CertificateDaysValid int `json:"certificate_days_valid,omitempty"` // Default: use CA setting
+
+	// ExpiresAt ends a time-limited access; absent means permanent.
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 }
 
 // OpenVPNClientUpdateRequest represents a request to update an OpenVPN client.
+// An absent field keeps the stored value; an empty one clears it.
 type OpenVPNClientUpdateRequest struct {
-	ClientType     *string  `json:"client_type,omitempty"`
-	UserID         *string  `json:"user_id,omitempty"`
-	StaticIP       *string  `json:"static_ip,omitempty"`        // Static IPv4 for this client
-	StaticIPIPv6   *string  `json:"static_ip_ipv6,omitempty"`   // Static IPv6 for this client
-	AssignedIP     *string  `json:"assigned_ip,omitempty"`      // Alias for static_ip (backwards compat)
-	AssignedIPIPv6 *string  `json:"assigned_ip_ipv6,omitempty"` // Alias for static_ip_ipv6 (backwards compat)
-	PushRoutes     []string `json:"push_routes,omitempty"`
-	IRoutes        []string `json:"iroutes,omitempty"`
+	ClientName       *string    `json:"client_name,omitempty"`
+	ClientType       *string    `json:"client_type,omitempty"`
+	UserID           *string    `json:"user_id,omitempty"`
+	StaticIP         *string    `json:"static_ip,omitempty"`        // Static IPv4 for this client
+	StaticIPIPv6     *string    `json:"static_ip_ipv6,omitempty"`   // Static IPv6 for this client
+	AssignedIP       *string    `json:"assigned_ip,omitempty"`      // Alias for static_ip (backwards compat)
+	AssignedIPIPv6   *string    `json:"assigned_ip_ipv6,omitempty"` // Alias for static_ip_ipv6 (backwards compat)
+	PushRoutes       *[]string  `json:"push_routes,omitempty"`
+	IRoutes          *[]string  `json:"iroutes,omitempty"`
+	PersistentTunnel *bool      `json:"persistent_tunnel,omitempty"`
+	ExpiresAt        *time.Time `json:"expires_at,omitempty"`
+	ClearExpiry      bool       `json:"clear_expiry,omitempty"` // back to permanent
 }
 
 // ============================================================================

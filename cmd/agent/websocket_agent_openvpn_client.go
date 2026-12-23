@@ -383,13 +383,21 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 	// Build CCD configuration
 	var ccdConfig strings.Builder
 
+	// An expired client is refused by the server until it is extended.
+	if disabled, ok := args["disabled"].(bool); ok && disabled {
+		ccdConfig.WriteString("disable\n")
+	}
+
 	// Assigned IP (ifconfig-push) — validate to prevent config injection
 	if assignedIP, ok := args["assigned_ip"].(string); ok && assignedIP != "" {
 		if err := validateIPAddress(assignedIP); err != nil {
 			logger.Warning("Skipping invalid assigned_ip for client %s: %v", clientName, err)
 		} else {
-			// Default to /24 netmask
-			ccdConfig.WriteString(fmt.Sprintf("ifconfig-push %s 255.255.255.0\n", assignedIP))
+			netmask, _ := args["assigned_netmask"].(string)
+			if !isDottedNetmask(netmask) {
+				netmask = "255.255.255.0"
+			}
+			ccdConfig.WriteString(fmt.Sprintf("ifconfig-push %s %s\n", assignedIP, netmask))
 		}
 	}
 
@@ -482,12 +490,15 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 		}
 
 		// Add route-gateway after push-reset (required for routes to work in topology subnet mode)
-		// Calculate server gateway IP from assigned client IP (server is always .254 in the network)
+		// The gateway sends the server's address; without it, assume .254 in the client's /24.
 		if assignedIP, ok := args["assigned_ip"].(string); ok && assignedIP != "" {
 			if err := validateIPAddress(assignedIP); err == nil {
 				parts := strings.Split(assignedIP, ".")
 				if len(parts) == 4 {
 					gatewayIP := fmt.Sprintf("%s.%s.%s.254", parts[0], parts[1], parts[2])
+					if server, _ := args["server_ipv4"].(string); net.ParseIP(server).To4() != nil {
+						gatewayIP = server
+					}
 					ccdConfig.WriteString(fmt.Sprintf("push \"route-gateway %s\"\n", gatewayIP))
 				}
 			}
@@ -655,7 +666,7 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 				logger.Warning("Skipping invalid iroute for client %s: %v", clientName, err)
 				continue
 			}
-			ccdConfig.WriteString(fmt.Sprintf("iroute %s\n", route))
+			ccdConfig.WriteString(openVPNIrouteLine(route) + "\n")
 		}
 	}
 
@@ -698,6 +709,7 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 	// Write CCD file using sudo tee (directory is owned by root)
 	ccdPath := filepath.Join(ccdDir, clientName)
 	ccdContent := ccdConfig.String()
+	previousCCD, _ := readFileWithSudo(ccdPath)
 
 	logger.Debug("Writing CCD file: %s with content length: %d", ccdPath, len(ccdContent))
 
@@ -719,6 +731,7 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 	}
 
 	logger.Info("CCD file updated: %s", ccdPath)
+	removeOpenVPNClientLANRoutes(interfaceName, string(previousCCD), ccdContent)
 
 	return &CommandResult{
 		Success: true,
@@ -855,10 +868,16 @@ default_md = sha256
 // TODO-4.2.4: Disconnect OpenVPN Client
 // ============================================================================
 
-// disconnectOpenVPNClientCommand disconnects a client via management interface
+// disconnectOpenVPNClientCommand ends a client's running session. The client
+// is named by its certificate CN (common_name; client_name is accepted too).
+// The management port comes from the interface's own config: every interface
+// has a different one.
 func (w *WebSocketAgent) disconnectOpenVPNClientCommand(args map[string]interface{}) *CommandResult {
 	interfaceName, _ := args["interface_name"].(string)
 	commonName, _ := args["common_name"].(string)
+	if commonName == "" {
+		commonName, _ = args["client_name"].(string)
+	}
 
 	if interfaceName == "" || commonName == "" {
 		return &CommandResult{
@@ -866,60 +885,18 @@ func (w *WebSocketAgent) disconnectOpenVPNClientCommand(args map[string]interfac
 			Error:   "interface_name and common_name are required",
 		}
 	}
+	if err := validateClientName(interfaceName); err != nil {
+		return &CommandResult{Success: false, Error: "invalid interface name: " + err.Error()}
+	}
+	if err := validateShellIdentifier(commonName); err != nil {
+		return &CommandResult{Success: false, Error: fmt.Sprintf("invalid common name: %v", err)}
+	}
 
 	logger.Info("Disconnecting client: %s from interface %s", commonName, interfaceName)
-
-	// Get management port from config (default: 7505)
-	managementPort := 7505
-	if port, ok := args["management_port"].(float64); ok {
-		managementPort = int(port)
-	}
-
-	// Validate commonName to prevent injection
-	if err := validateShellIdentifier(commonName); err != nil {
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("invalid common name: %v", err),
-		}
-	}
-
-	// Send kill command via management interface using Go net.Dial (no shell)
-	addr := fmt.Sprintf("localhost:%d", managementPort)
-	conn, err := net.DialTimeout("tcp", addr, 5*time.Second)
-	if err != nil {
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("failed to connect to management interface at %s: %v", addr, err),
-		}
-	}
-	defer conn.Close()
-
-	killCmd := fmt.Sprintf("kill %s\n", commonName)
-	_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
-	if _, err := conn.Write([]byte(killCmd)); err != nil {
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("failed to send disconnect command: %v", err),
-		}
-	}
-
-	// Read response (brief wait for acknowledgment)
-	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
-	buf := make([]byte, 4096)
-	n, _ := conn.Read(buf) // Ignore read errors — command may have already taken effect
-	output := buf[:n]
-	_ = output // Response logged below
-
-	logger.Info("Client disconnected: %s", commonName)
-
-	return &CommandResult{
-		Success: true,
-		Result: map[string]interface{}{
-			"interface_name":  interfaceName,
-			"common_name":     commonName,
-			"disconnected_at": time.Now().Unix(),
-		},
-	}
+	return w.killOpenVPNClientCommand(map[string]interface{}{
+		"interface_name": interfaceName,
+		"client_name":    commonName,
+	})
 }
 
 // ============================================================================

@@ -274,6 +274,7 @@ func (c *OpenVPNMetricsCollector) detectClientEvents(iface *OpenVPNInterfaceStat
 
 // sendClientConnectEvent sends openvpn_client_connect event to Gateway
 func (c *OpenVPNMetricsCollector) sendClientConnectEvent(interfaceName string, client *OpenVPNClientSnapshot) {
+	applyOpenVPNClientLANRoutes(interfaceName, client.CommonName)
 	_ = c.agent.SendMessage(GatewayMessage{
 		Type: "openvpn_client_connect",
 		Data: map[string]interface{}{

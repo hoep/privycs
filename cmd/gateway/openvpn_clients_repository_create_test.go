@@ -31,7 +31,7 @@ var openvpnClientCols = []string{
 	"openvpn_client_id", "openvpn_peer_id",
 	"created_at", "updated_at",
 	"interface_name", "agent_id", "user_email",
-	"pending_deletion",
+	"pending_deletion", "expires_at",
 }
 
 // openvpnClientFullRow returns a single fully-populated row for scanClient.
@@ -52,7 +52,7 @@ func openvpnClientFullRow(id int) *sqlmock.Rows {
 		1234, 5678,
 		now, now,
 		"tun0", "agent-1", "alice@example.com",
-		false,
+		false, nil,
 	)
 }
 
@@ -272,7 +272,7 @@ func TestOpenVPNClientsRepo_GetByInterfaceID_Happy(t *testing.T) {
 		nil, nil,
 		now, now,
 		"tun0", "agent-1", nil,
-		false,
+		false, nil,
 	)
 	mock.ExpectQuery(`FROM openvpn_clients oc.*WHERE oc.interface_id = \$1 ORDER BY oc.client_name`).
 		WithArgs(1).

@@ -259,6 +259,8 @@ type OVPNClientMetadata struct {
 	AgentID         string    `json:"agent_id,omitempty"`
 	UserEmail       *string   `json:"user_email,omitempty"`
 	PendingDeletion bool      `json:"pending_deletion"`
+	// ExpiresAt ends a time-limited access; nil is permanent.
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 }
 
 // ============================================================================

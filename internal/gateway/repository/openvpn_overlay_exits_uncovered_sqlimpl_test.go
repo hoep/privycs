@@ -44,7 +44,7 @@ func TestOpenVPNSQL_GetClientBypassUpdateDetailsRow(t *testing.T) {
 	}
 }
 
-// TestOpenVPNSQL_GetClientCCDDetailsRow verifies the 7-column CCD lookup.
+// TestOpenVPNSQL_GetClientCCDDetailsRow verifies the CCD lookup.
 func TestOpenVPNSQL_GetClientCCDDetailsRow(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 
@@ -52,16 +52,16 @@ func TestOpenVPNSQL_GetClientCCDDetailsRow(t *testing.T) {
 		WithArgs(7).
 		WillReturnRows(sqlmock.NewRows([]string{
 			"client_name", "interface_name", "agent_id", "assigned_ip",
-			"persistent_tunnel", "interface_id", "interface_role",
-		}).AddRow("client", "tun0", "agent-1", "10.8.0.2", true, 4, "overlay_clients"))
+			"persistent_tunnel", "interface_id", "interface_role", "ipv6", "server_network", "expired",
+		}).AddRow("client", "tun0", "agent-1", "10.8.0.2", true, 4, "overlay_clients", "fd00::2", "10.8.0.1/24", false))
 
 	var (
-		name, ifname, agent, ip, role string
-		persistent                    bool
-		ifaceID                       int
+		name, ifname, agent, ip, role, ipv6, server string
+		persistent, expired                         bool
+		ifaceID                                     int
 	)
 	err := NewOpenVPNSQL(db).GetClientCCDDetailsRow(context.Background(), 7).
-		Scan(&name, &ifname, &agent, &ip, &persistent, &ifaceID, &role)
+		Scan(&name, &ifname, &agent, &ip, &persistent, &ifaceID, &role, &ipv6, &server, &expired)
 	if err != nil {
 		t.Fatalf("scan: %v", err)
 	}

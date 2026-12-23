@@ -249,6 +249,28 @@ func convertOpenVPNClientToResponse(client OpenVPNClient) OpenVPNClientResponse 
 	if client.AssignedIP != nil {
 		resp.AssignedIP = *client.AssignedIP
 	}
+	if client.AssignedIPIPv6 != nil {
+		resp.AssignedIPIPv6 = stripHostPrefix(*client.AssignedIPIPv6)
+	}
+	resp.ExpiresAt = client.ExpiresAt
+	resp.LastRef = client.LastRef
+
+	// Certificate details
+	if client.CertificateCN != nil {
+		resp.CertificateCN = *client.CertificateCN
+	}
+	if client.CertificateSerial != nil {
+		resp.CertificateSerial = *client.CertificateSerial
+	}
+	if client.CertificateFingerprint != nil {
+		resp.CertificateFingerprint = *client.CertificateFingerprint
+	}
+	resp.CertificateIssuedAt = client.CertificateIssuedAt
+	resp.CertificateExpiresAt = client.CertificateExpiresAt
+	resp.CertificateRevokedAt = client.CertificateRevokedAt
+	if client.CertificateRevokedReason != nil {
+		resp.CertificateRevokedReason = *client.CertificateRevokedReason
+	}
 
 	// Copy CCD options (networks behind server / client networks)
 	resp.PushRoutes = client.PushRoutes

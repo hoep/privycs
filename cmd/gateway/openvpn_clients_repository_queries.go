@@ -29,7 +29,8 @@ const openvpnClientSelectQuery = `
 		oc.openvpn_client_id, oc.openvpn_peer_id,
 		oc.created_at, oc.updated_at,
 		oi.interface_name, oi.agent_id, u.email AS user_email,
-		COALESCE(oc.pending_deletion, false) AS pending_deletion
+		COALESCE(oc.pending_deletion, false) AS pending_deletion,
+		oc.expires_at
 	FROM openvpn_clients oc
 	INNER JOIN openvpn_interfaces oi ON oc.interface_id = oi.id
 	LEFT JOIN users u ON oc.user_id = u.id::text

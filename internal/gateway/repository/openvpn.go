@@ -168,10 +168,12 @@ type OpenVPNRepository interface {
 	// virtual_address rows.
 	GetClientBypassUpdateDetailsRow(ctx context.Context, clientID int) *sql.Row
 
-	// GetClientCCDDetailsRow returns *sql.Row with the 7-column lookup
+	// GetClientCCDDetailsRow returns *sql.Row with the 10-column lookup
 	// used by triggerExcludedNetworkCCDUpdate to assemble a CCD agent
 	// command payload: client_name, interface_name, agent_id,
-	// assigned_ip, persistent_tunnel, interface_id, interface_role.
+	// assigned_ip, persistent_tunnel, interface_id, interface_role, the stored
+	// IPv6 address, the interface's server network, and whether the client's
+	// access has expired.
 	// Pattern-D row-handoff.
 	GetClientCCDDetailsRow(ctx context.Context, clientID int) *sql.Row
 
