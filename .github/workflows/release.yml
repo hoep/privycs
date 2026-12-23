@@ -75,8 +75,7 @@ jobs:
           BASELINE=$(ls migrations/000_baseline_*.up.sql | head -1)
           test -n "${BASELINE}"
           cp "${BASELINE}" ./artifacts/schema.sql
-          cp database/seed_data.sql ./artifacts/seed_data.sql
-          tar czf ./artifacts/migrations-latest.tar.gz migrations/ database/seed_data.sql
+          tar czf ./artifacts/migrations-latest.tar.gz migrations/
           ls -l ./artifacts
 
       - name: Read version and build numbers for the binary ldflags

@@ -225,8 +225,7 @@ publish-downloads: ## Copy release binaries to web server and connect-releases d
 		$(MAKE) --no-print-directory publish-release-manifest \
 			|| echo "WARNING: release.json was NOT updated -- see the error above"; \
 		sudo cp -f migrations/000_baseline_*.up.sql /var/www/privycs/downloads/schema.sql 2>/dev/null || true; \
-		sudo cp -f database/seed_data.sql /var/www/privycs/downloads/seed_data.sql 2>/dev/null || true; \
-		tar czf /tmp/migrations-latest.tar.gz -C . migrations/ database/seed_data.sql 2>/dev/null && \
+		tar czf /tmp/migrations-latest.tar.gz -C . migrations/ 2>/dev/null && \
 			sudo cp -f /tmp/migrations-latest.tar.gz /var/www/privycs/downloads/migrations-latest.tar.gz && \
 			rm -f /tmp/migrations-latest.tar.gz || true; \
 		if [ -f /var/www/html/index.html ]; then \
@@ -323,7 +322,7 @@ publish-vpn-client-downloads: ## Download-only: mirror latest hoep/privycs-vpn d
 # Retention policy for /var/www/privycs/downloads/. Each publish-github-release
 # call prunes the directory to keep only:
 #   - Static-named files (always overwritten on next publish): version.txt,
-#     install.sh, update.sh, *-latest.tar.gz, schema.sql, seed_data.sql,
+#     install.sh, update.sh, *-latest.tar.gz, schema.sql,
 #     desktop-version.txt, and the current privycs-vpn-* desktop bundles.
 #   - The N most recent versioned snapshots per binary family
 #     (frontend-N.M.O.P.tar.gz, privycs-agent-vN.M.O.P, privycs-gateway-vN.M.O.P).

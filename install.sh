@@ -2407,15 +2407,6 @@ run_migrations() {
         timeout 20 $PRIVYCS_HOME/bin/gateway 2>&1 || true
     " 2>&1 | grep -iE "migration|table|success|ready" | head -5 || true
 
-    # Apply seed data (threat taxonomy, default configs)
-    if curl -fsSL $CURL_AUTH -o /tmp/seed_data.sql "$DOWNLOAD_BASE/seed_data.sql" 2>/dev/null; then
-        PGPASSWORD="$DB_PASSWORD" psql -U "$PRIVYCS_USER" -h localhost -d privycs \
-            -f /tmp/seed_data.sql > /dev/null 2>&1 || \
-            sudo -u postgres psql -d privycs -f /tmp/seed_data.sql > /dev/null 2>&1 || true
-        rm -f /tmp/seed_data.sql
-        log_info "Seed data applied"
-    fi
-
     # Provision a matching agent enrollment token in the DB so the LOCAL agent can
     # authenticate. The same token is written into the agent config (agent.enrollment_token)
     # at config-write time; on first start the agent enrolls, the gateway issues a per-agent
