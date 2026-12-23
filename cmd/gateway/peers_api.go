@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -187,7 +188,9 @@ func (g *Gateway) HandleGetPeer(w http.ResponseWriter, r *http.Request) {
 	g.respondJSON(w, peer)
 }
 
-// HandleUpdatePeer updates peer metadata (database only, not agent config)
+// HandleUpdatePeer updates a peer. What also exists on the site (addresses,
+// keepalive, endpoint) is changed there first; if the site does not take it,
+// nothing is saved. A field that is not sent keeps its stored value.
 func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 	if g.dbManager == nil {
 		respondWithError(w, http.StatusInternalServerError, "Database not available", nil)
@@ -223,10 +226,10 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		WgInterfaceIPv6     *string    `json:"wg_interface_ipv6"`
 		PeerNetworks        *string    `json:"peer_networks"`
 		ServerNetworks      *string    `json:"server_networks"`
-		Endpoint            string     `json:"endpoint"`
-		PersistentKeepalive int        `json:"persistent_keepalive"`
+		Endpoint            *string    `json:"endpoint"`
+		PersistentKeepalive *int       `json:"persistent_keepalive"`
 		PresharedKey        string     `json:"preshared_key"`
-		UserID              *string    `json:"user_id"`
+		UserID              *string    `json:"user_id"`      // null = no user
 		ExpiresAt           *time.Time `json:"expires_at"`   // null = permanent, ISO8601 = TTL
 		ClearExpiry         bool       `json:"clear_expiry"` // true = remove expiry (make permanent)
 		DNSOnly             *bool      `json:"dns_only"`     // true = exit used only for DNS routing, excluded from overlay routing
@@ -240,8 +243,18 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		ObfuscationOverrides *json.RawMessage `json:"obfuscation_overrides,omitempty"`
 	}
 
-	if err := json.NewDecoder(r.Body).Decode(&updateData); err != nil {
+	body, err := io.ReadAll(r.Body)
+	// sent tells a field that is null from one that was left out.
+	var sent map[string]json.RawMessage
+	if err != nil || json.Unmarshal(body, &updateData) != nil || json.Unmarshal(body, &sent) != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
+		return
+	}
+	if raw, ok := sent["obfuscation_overrides"]; ok && updateData.ObfuscationOverrides == nil {
+		updateData.ObfuscationOverrides = &raw
+	}
+	if k := updateData.PersistentKeepalive; k != nil && (*k < 0 || *k > 65535) {
+		respondWithError(w, http.StatusBadRequest, "persistent_keepalive must be between 0 and 65535", nil)
 		return
 	}
 
@@ -272,6 +285,13 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The peer as the site has it, before the update.
+	cur, err := loadWGPeerTunnel(r.Context(), db, peerID)
+	if err != nil {
+		logger.Error("Failed to load peer %d for update: %v", peerID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load peer", nil)
+		return
+	}
 	// The exit's tunnel values before the update: a change is applied to the
 	// running exit below (exit_tunnel_apply.go).
 	exitBefore, _ := readExitTunnelValues(r.Context(), db, peerID)
@@ -279,15 +299,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 	// Determine effective peer_type (use new if provided, else keep existing)
 	effectivePeerType := services.ResolveEffectivePeerType(updateData.PeerType, currentPeerType)
 
-	// Handle wg_interface_ip based on peer type:
-	// - vpn_exit peers: PRESERVE existing wg_interface_ip (critical for VPN tunnel)
-	// - Regular peers: set to NULL (IPs stored in allowed_ips only)
-	combinedWgInterfaceIP := services.ResolveVPNExitInterfaceIP(effectivePeerType, existingWgInterfaceIP.Valid, existingWgInterfaceIP.String)
-
-	// Update allowed_ips to include both IPv4 and IPv6
-	// Build allowed_ips from WgInterfaceIP and WgInterfaceIPv6 fields
-	updatedAllowedIPs := services.MergeWGInterfaceIPsIntoAllowedIPs(updateData.AllowedIPs, updateData.WgInterfaceIP, updateData.WgInterfaceIPv6)
-	allowedIPsStr := strings.Join(updatedAllowedIPs, ",")
+	addresses := services.MergeWGInterfaceIPsIntoAllowedIPs(updateData.AllowedIPs, updateData.WgInterfaceIP, updateData.WgInterfaceIPv6)
 
 	// Determine effective expires_at value
 	// ClearExpiry = true -> set to NULL (permanent), ExpiresAt set -> use it, otherwise keep existing
@@ -307,11 +319,10 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		DNSOnlySet:    updateData.DNSOnly != nil,
 		PeerName:      updateData.PeerName,
 		PeerType:      updateData.PeerType,
-		Endpoint:      updateData.Endpoint,
-		AllowedIPsLen: len(updateData.AllowedIPs),
+		AllowedIPsLen: len(addresses),
 		ExpiresAtSet:  updateData.ExpiresAt != nil,
 		ClearExpiry:   updateData.ClearExpiry,
-	})
+	}) && len(sent) == 1
 	if isDNSOnlyUpdate {
 		err := repository.NewWireGuardSQL(db).SetPeerDNSOnly(r.Context(), peerID, *updateData.DNSOnly)
 		if err != nil {
@@ -336,6 +347,52 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		effectivePeerName = currentPeerName
 	}
 
+	next, err := planWGPeerUpdate(r.Context(), db, cur, addresses, updateData.PeerNetworks, updateData.PersistentKeepalive, updateData.Endpoint)
+	if err != nil {
+		var input wgPeerInputError
+		if errors.As(err, &input) {
+			respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+			return
+		}
+		logger.Error("Failed to check the addresses of peer %d: %v", peerID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to check the peer's addresses", nil)
+		return
+	}
+	if updateData.ServerNetworks != nil {
+		next.serverNetworks = *updateData.ServerNetworks
+	}
+	userID := cur.userID
+	if _, ok := sent["user_id"]; ok {
+		userID = sql.NullString{}
+		if updateData.UserID != nil && *updateData.UserID != "" {
+			userID = sql.NullString{String: *updateData.UserID, Valid: true}
+		}
+	}
+	if updateData.ClearExpiry {
+		next.expiresAt = sql.NullTime{}
+	} else if updateData.ExpiresAt != nil {
+		next.expiresAt = sql.NullTime{Time: *updateData.ExpiresAt, Valid: true}
+	}
+	allowedIPsStr := strings.Join(next.allowedIPs, ",")
+	addressesChanged := !sameWGEntries(next.allowedIPs, cur.allowedIPs)
+
+	// Overrides only make sense when the parent interface is obfuscated.
+	// Clearing them is always allowed.
+	if raw := updateData.ObfuscationOverrides; raw != nil && !cur.obfuscated && !services.IsObfuscationOverrideClear(string(*raw)) {
+		respondWithError(w, http.StatusBadRequest,
+			"obfuscation_overrides may only be set when the parent interface has obfuscation_enabled=true", nil)
+		return
+	}
+
+	// The site first: if it does not take the change, nothing is saved and the
+	// console keeps showing what is really in effect.
+	onSite, err := g.changeWGPeerOnSite(cur, next)
+	if err != nil {
+		logger.Error("Peer %d not updated, the site did not apply the change: %v", peerID, err)
+		respondAgentCommandError(w, err)
+		return
+	}
+
 	// Update peer in database (metadata only - NEVER update keys!)
 	// public_key and preshared_key_encrypted are NEVER updated for security reasons
 	var result sql.Result
@@ -345,12 +402,12 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 			effectivePeerName,
 			effectivePeerType,
 			allowedIPsStr,
-			combinedWgInterfaceIP,
-			updateData.PeerNetworks,
-			updateData.ServerNetworks,
-			updateData.Endpoint,
-			updateData.PersistentKeepalive,
-			updateData.UserID,
+			nullIfEmpty(next.wgInterfaceIP),
+			next.peerNetworks,
+			next.serverNetworks,
+			next.endpoint,
+			next.keepalive,
+			userID,
 			expiresAtParam,
 			time.Now(),
 			peerID,
@@ -361,12 +418,12 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 			effectivePeerName,
 			effectivePeerType,
 			allowedIPsStr,
-			combinedWgInterfaceIP,
-			updateData.PeerNetworks,
-			updateData.ServerNetworks,
-			updateData.Endpoint,
-			updateData.PersistentKeepalive,
-			updateData.UserID,
+			nullIfEmpty(next.wgInterfaceIP),
+			next.peerNetworks,
+			next.serverNetworks,
+			next.endpoint,
+			next.keepalive,
+			userID,
 			time.Now(),
 			peerID,
 		)
@@ -390,10 +447,20 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// A new owner brings different network access grants: push the access
-	// rules now instead of leaving the old ones in place until the next sync.
-	if updateData.UserID != nil {
+	if onSite && !cur.inConfig {
+		if flagErr := wgRepo.SetPeerInConfigFile(r.Context(), peerID, true); flagErr != nil {
+			logger.Warning("in_config_file of peer %d not set: %v - the next WireGuard sync corrects it", peerID, flagErr)
+		}
+	}
+
+	// A new owner or address brings different network access grants: push the
+	// access rules now instead of leaving the old ones in place until the next
+	// sync.
+	if userID != cur.userID || addressesChanged {
 		go g.syncNetworkAccessToAllAgents()
+	}
+	if addressesChanged {
+		go g.rebuildWebPKINginx()
 	}
 
 	// Update dns_only flag if provided (separate query to avoid breaking existing update logic)
@@ -430,18 +497,6 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 				logger.Info("Cleared obfuscation_overrides for peer %d (peer now inherits interface defaults)", peerID)
 			}
 		} else {
-			// Reject setting overrides on a peer whose parent interface
-			// is vanilla WG. Frontend already gates the override section
-			// behind the parent's obfuscation_enabled flag; this is the
-			// API-level belt to that braces. Clearing (null/empty/"{}")
-			// is always allowed because it's a no-op for vanilla-WG
-			// peers and a useful cleanup for legacy rows.
-			parentObfEnabled, _ := repository.NewWireGuardSQL(db).IsParentInterfaceObfuscationEnabled(r.Context(), peerID)
-			if !parentObfEnabled {
-				respondWithError(w, http.StatusBadRequest,
-					"obfuscation_overrides may only be set when the parent interface has obfuscation_enabled=true", nil)
-				return
-			}
 			err := repository.NewWireGuardSQL(db).SetPeerObfuscationOverrides(r.Context(), peerID, raw)
 			if err != nil {
 				logger.Info("Failed to update obfuscation_overrides for peer %d: %v", peerID, err)
@@ -459,22 +514,25 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !exitApply.changed {
-		logger.Info("Updated peer %d metadata (database only, agent config not affected)", peerID)
+		logger.Info("Updated peer %d (site changed: %v)", peerID, onSite)
 	}
 
-	// Trigger Shield bypass network update if server_networks changed
-	// This updates ip rules on the agent for active shield-provider links
-	if updateData.ServerNetworks != nil && *updateData.ServerNetworks != "" {
-		peerIDCopy := peerID // capture for goroutine
+	// The site's rules for active shield-provider links follow the client's
+	// split networks (also when they are cleared) and its address. Not tied to
+	// the request, whose context ends with the response.
+	if next.serverNetworks != cur.serverNetworks || addressesChanged {
 		go func() {
-			ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
-			logger.Info("Triggering Shield bypass network update for WireGuard peer %d", peerIDCopy)
-			g.TriggerShieldBypassNetworkUpdateForClient(ctx, peerIDCopy, "wireguard")
+			logger.Info("Triggering Shield bypass network update for WireGuard peer %d", peerID)
+			g.TriggerShieldBypassNetworkUpdateForClient(ctx, peerID, "wireguard")
 		}()
 	}
 
-	message := "Peer metadata updated successfully"
+	message := "Peer updated"
+	if onSite {
+		message = "Peer updated and applied on the site"
+	}
 	if exitApply.changed {
 		message = exitApply.message
 	}

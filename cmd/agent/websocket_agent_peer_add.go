@@ -91,19 +91,8 @@ func (w *WebSocketAgent) addPeerToInterface(args map[string]interface{}) *Comman
 
 	newContent := configWithPeer(originalContent, &peerPayload)
 
-	if err := writeConfigFile(configPath, newContent); err != nil {
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("failed to write config: %v", err),
-		}
-	}
-
-	if err := syncVariantConfig(variant, peerPayload.InterfaceName); err != nil {
-		rollbackConfig(configPath, originalContent)
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("failed to sync config: %v", err),
-		}
+	if err := applyPeerConfig(variant, peerPayload.InterfaceName, configPath, originalContent, newContent); err != nil {
+		return &CommandResult{Success: false, Error: err.Error()}
 	}
 
 	logger.Info("Successfully added peer %s to interface %s", peerPayload.PublicKey[:12], peerPayload.InterfaceName)

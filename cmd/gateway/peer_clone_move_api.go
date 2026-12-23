@@ -103,14 +103,12 @@ func (g *Gateway) HandlePeerCloneMovePreview(w http.ResponseWriter, r *http.Requ
 		if len(ipConflicts) > 0 {
 			if req.AllowReassign {
 				// Find next free IPs as alternative
-				altIPv4 := findNextFreeIPv4(target.Address, usedIPs)
-				altIPv6 := findNextFreeIPv6(target.Address, usedIPv6s)
-				altParts := []string{}
-				if altIPv4 != "" {
-					altParts = append(altParts, altIPv4)
-				}
-				if altIPv6 != "" {
-					altParts = append(altParts, altIPv6)
+				altParts, altErr := reassignedPeerIPs(src.AllowedIPs, target.Address, usedIPs, usedIPv6s)
+				if altErr != nil {
+					item.Status = "error"
+					item.Error = altErr.Error()
+					items = append(items, item)
+					continue
 				}
 				item.TargetIP = strings.Join(altParts, ",")
 				item.Status = "reassigned"
@@ -227,27 +225,16 @@ func (g *Gateway) executePeerCloneMoveWithReassign(ctx context.Context, req Peer
 
 		if len(ipConflicts) > 0 && req.AllowReassign {
 			// Override source AllowedIPs with next free IPs on target
-			altIPv4 := findNextFreeIPv4(target.Address, usedIPs)
-			altIPv6 := findNextFreeIPv6(target.Address, usedIPv6s)
-			altParts := []string{}
-			if altIPv4 != "" {
-				altParts = append(altParts, altIPv4)
-			}
-			if altIPv6 != "" {
-				altParts = append(altParts, altIPv6)
-			}
-			if len(altParts) == 0 {
+			altParts, altErr := reassignedPeerIPs(src.AllowedIPs, target.Address, usedIPs, usedIPv6s)
+			if altErr != nil {
 				resp.Results = append(resp.Results, PeerCloneMoveResult{
-					SourcePeerID: peerID, PeerName: src.PeerName, Status: "error",
-					Error: "IP conflict and no free IPs available on target interface",
+					SourcePeerID: peerID, PeerName: src.PeerName, Status: "error", Error: altErr.Error(),
 				})
 				resp.Summary.Total++
 				resp.Summary.Failed++
 				continue
 			}
-			// Temporarily override the source allowed_ips and wg_interface_ip in the DB query
-			// We do this by directly processing with remapped IPs
-			result := g.processOnePeerWithOverrideIPs(ctx, db, peerID, target, strings.Join(altParts, ","), altIPv4, usedIPs, usedIPv6s, req.Mode)
+			result := g.processOnePeerWithOverrideIPs(ctx, db, peerID, target, strings.Join(altParts, ","), altParts[0], req.Mode)
 			resp.Results = append(resp.Results, result)
 			resp.Summary.Total++
 			if result.Status == "ok" {
@@ -295,7 +282,6 @@ func (g *Gateway) processOnePeerWithOverrideIPs(
 	ctx context.Context, db *sql.DB,
 	peerID int, target *targetInterfaceInfo,
 	overrideAllowedIPs, overrideWgInterfaceIP string,
-	usedIPs, usedIPv6s map[string]bool,
 	mode string,
 ) PeerCloneMoveResult {
 	src, err := g.loadSourcePeer(ctx, db, peerID)
@@ -322,93 +308,44 @@ func (g *Gateway) processOnePeerWithOverrideIPs(
 		return result
 	}
 
-	// Decrypt PSK
-	presharedKeyPlain := ""
-	if src.PresharedKeyEnc != "" {
-		presharedKeyPlain, err = g.agentKeyManager.DecryptWithAnyAgentKey(src.AgentID, src.PresharedKeyEnc)
-		if err != nil {
-			presharedKeyPlain, _ = g.agentKeyManager.decryptKey(src.PresharedKeyEnc)
+	return g.deployClonedPeer(ctx, db, src, target, overrideAllowedIPs, overrideWgInterfaceIP, mode, result)
+}
+
+// reassignedPeerIPs gives a peer the next free addresses on the target
+// interface, one per address family it had and the interface has. The first
+// entry is its tunnel address; networks behind the peer follow unchanged.
+func reassignedPeerIPs(srcAllowedIPs, targetAddress string, usedIPs, usedIPv6s map[string]bool) ([]string, error) {
+	hosts, networks := splitWGEntries(splitCommaList(srcAllowedIPs))
+	for _, n := range networks {
+		ip, _, _ := strings.Cut(n, "/")
+		if usedIPs[ip] || usedIPv6s[ip] {
+			return nil, fmt.Errorf("network %s behind the peer is already behind another peer of the target interface", n)
 		}
 	}
-
-	// Build allowed_ips list
-	allowedIPsList := strings.Split(overrideAllowedIPs, ",")
-	for i := range allowedIPsList {
-		allowedIPsList[i] = strings.TrimSpace(allowedIPsList[i])
-	}
-
-	// AGENT-FIRST: Deploy to agent. obfuscation_enabled lookup matches
-	// the peer_clone_move_service equivalent — see comment there.
-	targetObfEnabled, _ := repository.NewWireGuardSQL(g.dbManager.GetDB()).
-		IsInterfaceObfuscationEnabled(ctx, target.ID)
-
-	peerAddPayload := map[string]interface{}{
-		"interface_name":       target.InterfaceName,
-		"public_key":           src.PublicKey,
-		"wg_interface_ip":      overrideWgInterfaceIP,
-		"allowed_ips":          allowedIPsList,
-		"persistent_keepalive": src.PersistentKeepalive,
-		"obfuscation_enabled":  targetObfEnabled,
-	}
-	if presharedKeyPlain != "" {
-		peerAddPayload["preshared_key"] = presharedKeyPlain
-	}
-
-	logger.Info("[PeerCloneMove] Deploying peer %d (%s) with reassigned IPs to agent %s", peerID, src.PeerName, target.AgentID)
-
-	_, err = g.SendCommandAndWait(target.AgentID, "peer.add", peerAddPayload, 30*time.Second)
-	if err != nil {
-		result.Status = "error"
-		result.Error = fmt.Sprintf("agent deploy failed: %v", err)
-		return result
-	}
-
-	// Agent confirmed — write to DB
-	isCrossAgent := src.AgentID != target.AgentID
-	newPrivKeyEnc := src.PrivateKeyEncrypted
-	newPSKEnc := src.PresharedKeyEnc
-	if isCrossAgent {
-		if src.PrivateKeyEncrypted != "" {
-			if re, err := g.agentKeyManager.ReEncryptForAgent(src.AgentID, target.AgentID, src.PrivateKeyEncrypted); err == nil {
-				newPrivKeyEnc = re
-			}
-		}
-		if src.PresharedKeyEnc != "" {
-			if re, err := g.agentKeyManager.ReEncryptForAgent(src.AgentID, target.AgentID, src.PresharedKeyEnc); err == nil {
-				newPSKEnc = re
-			}
+	hasV4, hasV6 := false, false
+	for _, h := range hosts {
+		if strings.Contains(h, ":") {
+			hasV6 = true
+		} else {
+			hasV4 = true
 		}
 	}
-
-	var newPeerID int
-	err = repository.NewWireGuardSQL(db).InsertClonedPeerRow(ctx,
-		target.ID, src.PublicKey, src.PeerName, newPrivKeyEnc, newPSKEnc,
-		src.EncryptionMethod, src.Endpoint, overrideAllowedIPs, src.PersistentKeepalive,
-		src.PeerType, src.UserID, src.CountryCode, overrideWgInterfaceIP, src.PeerNetworks, src.ServerNetworks,
-		src.NetworkNamespace, src.OverlayAutostart, src.ObfuscationOverrides,
-	).Scan(&newPeerID)
-	if err != nil {
-		logger.Info("[PeerCloneMove] CRITICAL: Peer %d deployed to agent but DB insert failed: %v", peerID, err)
-		result.Status = "error"
-		result.Error = fmt.Sprintf("DB insert failed (peer deployed on agent): %v", err)
-		return result
+	v4Addr, v6Addr := splitIfaceAddr(targetAddress)
+	var out []string
+	if hasV4 && v4Addr != "" {
+		if ip := findNextFreeIPv4(v4Addr, usedIPs); ip != "" {
+			out = append(out, ip)
+		}
 	}
-
-	result.NewPeerID = newPeerID
-	// The agent confirmed the peer above; record it, or a later delete treats the
-	// row as orphaned (see HandleDeletePeer).
-	if flagErr := repository.NewWireGuardSQL(db).SetPeerInConfigFile(ctx, newPeerID, true); flagErr != nil {
-		logger.Warning("[PeerCloneMove] peer %d in_config_file=true failed: %v - the next WireGuard sync corrects it", newPeerID, flagErr)
+	if hasV6 && v6Addr != "" {
+		if ip := findNextFreeIPv6(v6Addr, usedIPv6s); ip != "" {
+			out = append(out, ip)
+		}
 	}
-	g.copyPeerRelatedData(ctx, db, peerID, newPeerID, src.InterfaceID, target.ID, isCrossAgent)
-
-	if mode == "move" {
-		g.removePeerFromSource(ctx, db, peerID, src)
+	if len(out) == 0 {
+		return nil, fmt.Errorf("IP conflict and no free IPs available on target interface")
 	}
-
-	result.Status = "ok"
-	logger.Info("[PeerCloneMove] Peer %d (%s) %sd with reassigned IP → new peer %d", peerID, src.PeerName, mode, newPeerID)
-	return result
+	return append(out, networks...), nil
 }
 
 // validateCloneMoveRequest validates the API request

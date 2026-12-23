@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/ecdh"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"time"
@@ -44,10 +46,16 @@ func (g *Gateway) handleImportPeerPrivateKey(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// Validate private key format (base64, 44 chars for WireGuard)
-	if len(req.PrivateKey) != 44 {
+	derivedPublicKey, err := wgPublicKeyOf(req.PrivateKey)
+	if err != nil {
 		respondWithError(w, http.StatusBadRequest, "invalid private key format", nil)
 		return
+	}
+	if req.PresharedKey != nil {
+		if err := validateWireGuardKey(*req.PresharedKey, "preshared_key", false); err != nil {
+			respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+			return
+		}
 	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
@@ -55,12 +63,15 @@ func (g *Gateway) handleImportPeerPrivateKey(w http.ResponseWriter, r *http.Requ
 
 	db := g.dbManager.GetDB()
 
-	// Check if peer exists
-	var exists bool
 	keyRepo := repository.NewPeerKeyImportSQL(db)
-	err := keyRepo.PeerExistsRow(ctx, peerID).Scan(&exists)
-	if err != nil || !exists {
+	var publicKey string
+	if err := keyRepo.PeerPublicKeyRow(ctx, peerID).Scan(&publicKey); err != nil {
 		respondWithError(w, http.StatusNotFound, "peer not found", nil)
+		return
+	}
+	// A key of another peer would give a configuration that never connects.
+	if derivedPublicKey != publicKey {
+		respondWithError(w, http.StatusBadRequest, "this private key does not belong to the peer's public key", nil)
 		return
 	}
 
@@ -101,7 +112,20 @@ func (g *Gateway) handleImportPeerPrivateKey(w http.ResponseWriter, r *http.Requ
 	logger.Info("Private key imported for peer %s", peerID)
 }
 
-// handleDeletePeerKeys deletes imported private and preshared keys for a peer
+// wgPublicKeyOf derives the public key of a WireGuard private key.
+func wgPublicKeyOf(privateKey string) (string, error) {
+	raw, err := base64.StdEncoding.DecodeString(privateKey)
+	if err != nil {
+		return "", err
+	}
+	key, err := ecdh.X25519().NewPrivateKey(raw)
+	if err != nil {
+		return "", err
+	}
+	return base64.StdEncoding.EncodeToString(key.PublicKey().Bytes()), nil
+}
+
+// handleDeletePeerKeys deletes the stored private key of a peer
 func (g *Gateway) handleDeletePeerKeys(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	peerID := vars["peer_id"]
@@ -120,7 +144,6 @@ func (g *Gateway) handleDeletePeerKeys(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Delete encrypted keys by setting them to NULL
 	err = keyRepo.ClearPeerImportedKeys(ctx, peerID)
 	if err != nil {
 		logger.Error("Failed to delete keys for peer %s: %v", peerID, err)
@@ -131,7 +154,7 @@ func (g *Gateway) handleDeletePeerKeys(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
-		"message": "Private and preshared keys deleted successfully",
+		"message": "Private key deleted successfully",
 	})
 
 	logger.Info("Keys deleted for peer %s", peerID)

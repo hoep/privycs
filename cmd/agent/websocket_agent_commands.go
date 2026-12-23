@@ -55,6 +55,8 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.deletePeerFromInterface(args)
 	case "remove_wireguard_peer":
 		return w.removeWireguardPeer(args)
+	case "update_wireguard_peer":
+		return w.updateWireguardPeer(args)
 	case "delete_overlay_namespace":
 		return w.deleteOverlayNamespace(args)
 	case "rename_overlay_namespace":

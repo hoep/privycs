@@ -91,8 +91,16 @@ func reHomePeerIPsToInterface(peerIPs []string, interfaceAddress, peerName strin
 			ifV4Prefix = services.ExtractSubnetPrefix(a)
 		}
 	}
+	nets := wgInterfaceNetworks(interfaceAddress)
 	out := make([]string, 0, len(peerIPs))
 	for _, ip := range peerIPs {
+		// Already in the interface's network, whatever its size: the comparison
+		// below looks at three octets only and rewrote the address of every
+		// peer beyond the first /24 of a larger network.
+		if p, err := parseWGPrefix(ip); err == nil && wgNetworksContain(nets, p.Addr()) {
+			out = append(out, ip)
+			continue
+		}
 		fixed := ip
 		if strings.Contains(ip, ":") {
 			if ifV6Prefix != "" {

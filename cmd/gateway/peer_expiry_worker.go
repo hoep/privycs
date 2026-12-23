@@ -58,57 +58,67 @@ func (w *PeerExpiryWorker) Stop() {
 	<-w.doneChan
 }
 
-// expireWireGuardPeers deactivates expired WireGuard peers
+// expireWireGuardPeers takes expired WireGuard peers off their interface. Also
+// a peer that is not connected right now: its key would open the tunnel again.
 func (w *PeerExpiryWorker) expireWireGuardPeers() {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	db := w.gateway.dbManager.GetDB()
-	expiryRepo := repository.NewPeerExpirySQL(db)
+	expiryRepo := repository.NewPeerExpirySQL(w.gateway.dbManager.GetDB())
 
+	type expiredPeer struct {
+		id, interfaceID                       int
+		name, publicKey, interfaceName, agent string
+	}
+	var expired []expiredPeer
 	rows, err := expiryRepo.ListExpiredWireGuardPeersRows(ctx)
-	if err != nil {
-		if err != sql.ErrNoRows {
-			logger.Error("[PeerExpiryWorker] Failed to query expired WireGuard peers: %v", err)
+	if err = readRows(rows, err, func() error {
+		var p expiredPeer
+		if err := rows.Scan(&p.id, &p.name, &p.publicKey, &p.interfaceID, &p.interfaceName, &p.agent); err != nil {
+			return err
 		}
+		expired = append(expired, p)
+		return nil
+	}); err != nil {
+		logger.Error("[PeerExpiryWorker] Failed to query expired WireGuard peers: %v", err)
 		return
 	}
-	defer rows.Close()
+	for _, p := range expired {
+		w.expireWireGuardPeer(expiryRepo, p.id, p.interfaceID, p.name, p.publicKey, p.interfaceName, p.agent)
+	}
+}
 
-	for rows.Next() {
-		var peerID, interfaceID int
-		var peerName, publicKey, interfaceName, agentID string
-		if err := rows.Scan(&peerID, &peerName, &publicKey, &interfaceID, &interfaceName, &agentID); err != nil {
-			logger.Error("[PeerExpiryWorker] Scan error: %v", err)
-			continue
-		}
+// expireWireGuardPeer removes one peer from its site. Only when the site has
+// done so is the peer recorded as expired; otherwise the next sweep tries
+// again. The peer itself is kept, so its access can be extended.
+func (w *PeerExpiryWorker) expireWireGuardPeer(expiryRepo *repository.PeerExpirySQL, peerID, interfaceID int, peerName, publicKey, interfaceName, agentID string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
 
-		logger.Info("[PeerExpiryWorker] Expiring WireGuard peer %d (%s) on %s — access duration ended",
-			peerID, peerName, interfaceName)
-
-		// Remove peer from running WireGuard interface via agent.
-		// obfuscation_enabled selects the AWG conf dir + tool on the agent
-		// (issue #10); an obfuscated interface otherwise keeps the expired
-		// peer in its running config.
-		obfEnabled, _ := repository.NewWireGuardSQL(db).IsInterfaceObfuscationEnabled(ctx, interfaceID)
-		_, cmdErr := w.gateway.SendCommandAndWait(agentID, "remove_wireguard_peer", map[string]interface{}{
+	// obfuscation_enabled selects the AWG conf dir + tool on the agent
+	// (issue #10); without it the agent would clean the wrong config file and
+	// report success.
+	obfEnabled, err := repository.NewWireGuardSQL(w.gateway.dbManager.GetDB()).IsInterfaceObfuscationEnabled(ctx, interfaceID)
+	if err == nil {
+		_, err = w.gateway.SendCommandAndWait(agentID, "remove_wireguard_peer", map[string]interface{}{
 			"interface":           interfaceName,
 			"public_key":          publicKey,
 			"obfuscation_enabled": obfEnabled,
 		}, 15*time.Second)
-		if cmdErr != nil {
-			logger.Warning("[PeerExpiryWorker] Failed to remove peer %d from agent (may already be disconnected): %v", peerID, cmdErr)
-		}
-
-		// Mark as disconnected in DB (do NOT delete the peer)
-		_ = expiryRepo.MarkWireGuardPeerDisconnected(ctx, peerID)
-
-		// Send notification
-		w.sendExpiryNotification("wireguard", peerID, peerName, interfaceName)
-
-		// Broadcast to frontend
-		w.broadcastPeerExpired("wireguard", peerID, peerName, interfaceName)
 	}
+	if err != nil {
+		logger.Error("[PeerExpiryWorker] WireGuard peer %d (%s) on %s has expired but is still on the interface: %v - the next sweep will retry",
+			peerID, peerName, interfaceName, err)
+		return
+	}
+	if err := expiryRepo.MarkWireGuardPeerExpired(ctx, peerID); err != nil {
+		logger.Error("[PeerExpiryWorker] WireGuard peer %d was removed from the interface but the database update failed: %v - the next sweep will retry", peerID, err)
+		return
+	}
+	logger.Info("[PeerExpiryWorker] WireGuard peer %d (%s) removed from %s - access duration ended", peerID, peerName, interfaceName)
+
+	w.sendExpiryNotification("wireguard", peerID, peerName, interfaceName)
+	w.broadcastPeerExpired("wireguard", peerID, peerName, interfaceName)
 }
 
 // expireOpenVPNClients deactivates expired OpenVPN clients

@@ -166,7 +166,20 @@ func (g *Gateway) processOnePeer(
 		result.Error = fmt.Sprintf("IP conflict on target interface: %s", strings.Join(ipConflicts, ", "))
 		return result
 	}
+	return g.deployClonedPeer(ctx, db, src, target, newAllowedIPs, newWgInterfaceIP, mode, result)
+}
+
+// deployClonedPeer creates a copy of src with the given addresses on the target
+// interface: first on the site, then in the database, and removes the source
+// when the peer is moved.
+func (g *Gateway) deployClonedPeer(
+	ctx context.Context, db *sql.DB,
+	src *peerSourceData, target *targetInterfaceInfo,
+	newAllowedIPs, newWgInterfaceIP, mode string, result PeerCloneMoveResult,
+) PeerCloneMoveResult {
+	peerID := src.ID
 	result.TargetIP = newAllowedIPs
+	var err error
 
 	// 4. Decrypt keys
 	presharedKeyPlain := ""
@@ -256,10 +269,18 @@ func (g *Gateway) processOnePeer(
 		nullIfEmpty(src.RoutingPolicy), src.DNSOnly, src.ExpiresAt,
 	).Scan(&newPeerID)
 	if err != nil {
-		// Peer is deployed on agent but DB insert failed — log critical error
-		logger.Info("[PeerCloneMove] CRITICAL: Peer %d deployed to agent but DB insert failed: %v", peerID, err)
+		logger.Error("[PeerCloneMove] Peer %d deployed to agent but DB insert failed: %v", peerID, err)
 		result.Status = "error"
-		result.Error = fmt.Sprintf("DB insert failed (peer deployed on agent): %v", err)
+		result.Error = fmt.Sprintf("the copy could not be saved: %v", err)
+		// Without a record nobody could remove it from the console.
+		if _, undoErr := g.SendCommandAndWait(target.AgentID, "remove_wireguard_peer", map[string]interface{}{
+			"interface":           target.InterfaceName,
+			"public_key":          src.PublicKey,
+			"obfuscation_enabled": targetObfEnabled,
+		}, 30*time.Second); undoErr != nil {
+			logger.Error("[PeerCloneMove] Peer %d stays on %s without a record: %v", peerID, target.InterfaceName, undoErr)
+			result.Error += " (and it is still active on the target site)"
+		}
 		return result
 	}
 
@@ -275,7 +296,12 @@ func (g *Gateway) processOnePeer(
 
 	// 8. If mode == "move": remove from source
 	if mode == "move" {
-		g.removePeerFromSource(ctx, db, peerID, src)
+		if err := g.removePeerFromSource(ctx, db, peerID, src); err != nil {
+			result.Status = "error"
+			result.Error = fmt.Sprintf("copied to %s, but still on %s as well: %v. Delete it there once the site is reachable.",
+				target.InterfaceName, src.InterfaceName, err)
+			return result
+		}
 	}
 
 	result.Status = "ok"
@@ -388,6 +414,7 @@ func parseInterfacePrefixes(address string) (string, string) {
 }
 
 // remapPeerIPs maps peer IPs from source subnet to target subnet, preserving the host part.
+// Networks behind the peer stay as they are: they exist independently of the tunnel.
 // Returns new allowed_ips, new wg_interface_ip, and any IP conflicts.
 func remapPeerIPs(srcAllowedIPs, srcWgInterfaceIP, targetV4Prefix, targetV6Prefix string, usedIPs, usedIPv6s map[string]bool) (string, string, []string) {
 	var conflicts []string
@@ -403,6 +430,15 @@ func remapPeerIPs(srcAllowedIPs, srcWgInterfaceIP, targetV4Prefix, targetV6Prefi
 		cidr := ""
 		if idx := strings.Index(part, "/"); idx >= 0 {
 			cidr = part[idx:]
+		}
+
+		if p, err := parseWGPrefix(part); err == nil && !p.IsSingleIP() && p == p.Masked() {
+			if usedIPs[ipOnly] || usedIPv6s[ipOnly] {
+				conflicts = append(conflicts, part)
+			} else {
+				remappedParts = append(remappedParts, part)
+			}
+			continue
 		}
 
 		if strings.Contains(ipOnly, ":") {
@@ -528,8 +564,10 @@ func (g *Gateway) copyPeerRelatedData(ctx context.Context, db *sql.DB, srcPeerID
 	}
 }
 
-// removePeerFromSource removes a peer from the source interface (for move operations)
-func (g *Gateway) removePeerFromSource(ctx context.Context, db *sql.DB, peerID int, src *peerSourceData) {
+// removePeerFromSource removes a moved peer from its old interface. The record
+// goes only when the site has removed the peer: a key that still opens the old
+// tunnel must not disappear from the console.
+func (g *Gateway) removePeerFromSource(ctx context.Context, db *sql.DB, peerID int, src *peerSourceData) error {
 	// 1. Remove from agent. obfuscation_enabled selects the AWG conf
 	// dir + tool on the agent (issue #10) — without it an obfuscated
 	// source interface keeps the moved peer in its running config.
@@ -540,7 +578,8 @@ func (g *Gateway) removePeerFromSource(ctx context.Context, db *sql.DB, peerID i
 		"obfuscation_enabled": obfEnabled,
 	}, 15*time.Second)
 	if err != nil {
-		logger.Info("[PeerCloneMove] WARNING: Failed to remove peer %d from agent %s: %v (DB will still be cleaned up)", peerID, src.AgentID, err)
+		logger.Error("[PeerCloneMove] Failed to remove peer %d from agent %s: %v (record kept)", peerID, src.AgentID, err)
+		return fmt.Errorf("the site did not remove it: %w", err)
 	}
 
 	// 2. Remove related data from DB
@@ -552,8 +591,8 @@ func (g *Gateway) removePeerFromSource(ctx context.Context, db *sql.DB, peerID i
 	// 3. Remove peer record
 	_, err = wgRepo.DeletePeer(ctx, peerID)
 	if err != nil {
-		logger.Info("[PeerCloneMove] WARNING: Failed to delete source peer %d from DB: %v", peerID, err)
-	} else {
-		logger.Info("[PeerCloneMove] Removed source peer %d from interface %s on %s", peerID, src.InterfaceName, src.AgentID)
+		return fmt.Errorf("its record could not be deleted: %w", err)
 	}
+	logger.Info("[PeerCloneMove] Removed source peer %d from interface %s on %s", peerID, src.InterfaceName, src.AgentID)
+	return nil
 }

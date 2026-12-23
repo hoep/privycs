@@ -386,6 +386,8 @@ func (w *WebSocketAgent) removeWireguardPeer(args map[string]interface{}) *Comma
 		}
 	}
 
+	_ = syncPeerRoutes(interfaceName, originalContent, newContent) // only removes routes
+
 	logger.Info("Successfully removed peer %s from interface %s (config + running, variant=%s)", publicKey[:12], interfaceName, variant)
 
 	return &CommandResult{

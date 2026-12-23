@@ -2984,12 +2984,15 @@ func (r *WireGuardSQL) UpdateInterfaceCrudFull(ctx context.Context, args ...inte
 }
 
 // ListPeerConfigsForInterfaceRows returns the peer rows used to rebuild
-// [Peer] blocks during an interface update. Pattern-D row-handoff.
+// [Peer] blocks during an interface update. Pattern-D row-handoff. An expired
+// peer is left out: the update would open its access again.
 func (r *WireGuardSQL) ListPeerConfigsForInterfaceRows(ctx context.Context, interfaceID string) (*sql.Rows, error) {
 	return r.db.QueryContext(ctx, `
 		SELECT public_key, COALESCE(allowed_ips, ''), COALESCE(endpoint, ''),
 		       COALESCE(preshared_key_encrypted, ''), COALESCE(persistent_keepalive, 0)
-		FROM wireguard_peers WHERE interface_id = $1 ORDER BY id
+		FROM wireguard_peers
+		WHERE interface_id = $1 AND (expires_at IS NULL OR expires_at > NOW())
+		ORDER BY id
 	`, interfaceID)
 }
 

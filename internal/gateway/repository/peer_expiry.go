@@ -19,8 +19,8 @@ type PeerExpiryRepository interface {
 	// ListExpiredWireGuardPeersRows returns connected WG peers whose
 	// expires_at has passed (Pattern-D).
 	ListExpiredWireGuardPeersRows(ctx context.Context) (*sql.Rows, error)
-	// MarkWireGuardPeerDisconnected sets a peer is_connected=false (no delete).
-	MarkWireGuardPeerDisconnected(ctx context.Context, peerID int) error
+	// MarkWireGuardPeerExpired records that the site removed a peer (no delete).
+	MarkWireGuardPeerExpired(ctx context.Context, peerID int) error
 	// ListExpiredOpenVPNClientsRows returns connected OpenVPN clients whose
 	// expires_at has passed (Pattern-D).
 	ListExpiredOpenVPNClientsRows(ctx context.Context) (*sql.Rows, error)

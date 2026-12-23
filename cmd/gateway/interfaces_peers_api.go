@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
 	"regexp"
 	"strconv"
 	"strings"
@@ -65,7 +66,10 @@ type AddPeerRequest struct {
 	RoundRobinRegion   string     `json:"round_robin_region,omitempty"`   // europe, americas, asia, oceania, africa, all
 	RoundRobinInterval int        `json:"round_robin_interval,omitempty"` // Interval in seconds for round_robin rotation
 	ExpiresAt          *time.Time `json:"expires_at,omitempty"`           // null = permanent, ISO8601 = TTL
-	DNSOnly            *bool      `json:"dns_only,omitempty"`             // true = exit used only for DNS routing rules, excluded from overlay routing (geo/latency/round-robin/failover)
+	// ObfuscationOverrides are the peer's own AmneziaWG Jc/Jmin/Jmax values
+	// (only on an obfuscated interface); without them the interface's apply.
+	ObfuscationOverrides json.RawMessage `json:"obfuscation_overrides,omitempty"`
+	DNSOnly              *bool           `json:"dns_only,omitempty"` // true = exit used only for DNS routing rules, excluded from overlay routing (geo/latency/round-robin/failover)
 }
 
 // AddPeerWebSocketPayload represents the WebSocket command payload for agent
@@ -115,7 +119,7 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 	var req AddPeerRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		logger.Error("Failed to decode peer request: %v", err)
-		respondWithError(w, http.StatusBadRequest, fmt.Sprintf(`{"error":"invalid request body: %v"}`, err), nil)
+		respondWithError(w, http.StatusBadRequest, fmt.Sprintf("invalid request body: %v", err), nil)
 		return
 	}
 
@@ -134,7 +138,7 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 
 	if err := g.validateAddPeerRequest(&req, isVPNProvider); err != nil {
 		logger.Error("Validation failed: %v", err)
-		respondWithError(w, http.StatusBadRequest, fmt.Sprintf(`{"error":"%v"}`, err), nil)
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
 		return
 	}
 
@@ -153,7 +157,7 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 	agentID, interfaceName, err := g.getInterfaceAgentInfo(ctx, interfaceID)
 	if err != nil {
 		logger.Error("Interface not found: %v", err)
-		respondWithError(w, http.StatusNotFound, fmt.Sprintf(`{"error":"%v"}`, err), nil)
+		respondWithError(w, http.StatusNotFound, err.Error(), nil)
 		return
 	}
 
@@ -173,6 +177,19 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 			               WHERE wi.agent_id = $1 AND wi.interface_role = 'overlay_providers' AND wp.peer_name = $2)`,
 			agentID, req.PeerName).Scan(&taken); err != nil || taken {
 			respondWithError(w, http.StatusConflict, `{"error":"an interface or exit with this name already exists on this site"}`, nil)
+			return
+		}
+	}
+
+	if !isVPNProvider {
+		if err := g.checkNewPeerAddresses(ctx, interfaceID, interfaceRoleForValidation.String, &req); err != nil {
+			var input wgPeerInputError
+			if errors.As(err, &input) {
+				respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+				return
+			}
+			logger.Error("Failed to check the addresses of the new peer: %v", err)
+			respondWithError(w, http.StatusInternalServerError, "failed to check the peer's addresses", nil)
 			return
 		}
 	}
@@ -227,8 +244,17 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 	// awg interface never saw the new peer.
 	parentObfEnabled, _ := repository.NewWireGuardSQL(g.dbManager.GetDB()).IsInterfaceObfuscationEnabled(ctx, interfaceID)
 
+	if parentObfEnabled && len(req.ObfuscationOverrides) > 0 && !services.IsObfuscationOverrideClear(string(req.ObfuscationOverrides)) {
+		if err := repository.NewWireGuardSQL(g.dbManager.GetDB()).SetPeerObfuscationOverrides(ctx, peerID, req.ObfuscationOverrides); err != nil {
+			logger.Error("Failed to store the obfuscation values of new peer %d: %v", peerID, err)
+		}
+	}
+
 	wsPayload := g.buildWebSocketPayload(interfaceName, &req, allowedIPs)
 	wsPayload.ObfuscationEnabled = parentObfEnabled
+	if !peerEndpointApplies(interfaceRoleForValidation.String) {
+		wsPayload.Endpoint = ""
+	}
 
 	// Optimistically mark the peer as in_config_file BEFORE dispatching; the agent's
 	// outcome corrects it. The ordering is load-bearing now that the dispatch is
@@ -241,69 +267,16 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 		logger.Error("Failed to set in_config_file=true for peer %d: %v - will be corrected by WireGuard sync", peerID, err)
 	}
 
-	addCmd, err := g.dispatchAddPeerCommand(ctx, agentID, peerID, wsPayload)
-	if err != nil {
-		// Only errPeerNeverDispatched proves the peer never reached the agent. Any
-		// other failure (a dead WebSocket write, a timeout) leaves it UNKNOWN
-		// whether the peer was applied to the live interface, so the rollback has
-		// to reach out to the agent instead of just dropping the row.
-		mayBeOnAgent := !errors.Is(err, errPeerNeverDispatched)
-
-		// Check if error is due to context timeout
-		if errors.Is(err, context.DeadlineExceeded) {
-			logger.Error("Command timeout for peer %d - agent may be hung or unreachable", peerID)
-			g.rollbackPeerCreation(ctx, peerID, interfaceID, agentID, interfaceName, req.PublicKey, mayBeOnAgent)
-			respondWithError(w, http.StatusGatewayTimeout, "agent command timeout - peer creation failed", nil)
-			return
-		}
-
-		g.rollbackPeerCreation(ctx, peerID, interfaceID, agentID, interfaceName, req.PublicKey, mayBeOnAgent)
-		if isAgentOffline(err) {
-			respondSiteOffline(w)
-			return
-		}
-		respondWithError(w, http.StatusInternalServerError, fmt.Sprintf("failed to add peer to agent: %v", err), nil)
+	outcome, ok := g.deployNewPeer(ctx, w, isVPNProvider, peerID, interfaceID, agentID, interfaceName, wsPayload)
+	if !ok {
 		return
 	}
 
 	logger.Info("Created peer %d on interface %s (agent: %s) by user %s", peerID, interfaceName, agentID, claims.UserID)
 
-	// Check if interface is overlay_providers - if so, automatically activate namespace
-	var interfaceRole sql.NullString
-	interfaceRole, err = repository.NewWireGuardSQL(g.dbManager.GetDB()).GetInterfaceRoleRaw(ctx, interfaceID)
-	if err == nil && interfaceRole.Valid && interfaceRole.String == "overlay_providers" {
-		logger.Info("Interface %s has overlay_providers role - activating namespace for peer %d automatically", interfaceName, peerID)
-
-		// Capture variables for goroutine
-		capturedPeerID := peerID
-		capturedInterfaceID := interfaceID
-		capturedGateway := g
-
-		// Activate namespace in background to not block the response.
-		// IMPORTANT: use context.Background(), NOT r.Context(). The HTTP handler
-		// returns (flushes the JSON response) immediately, which cancels
-		// r.Context(); a detached goroutine tied to it would abort on its first
-		// ctx-bound DB read BEFORE any overlay_namespace_* command reaches the
-		// agent -> the exit's namespace would never be created (the single-create
-		// path's long-standing bug; bulk-import + manual activate already use a
-		// non-request context). The agent commands enforce their own timeouts.
-		go func() {
-			activateCtx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
-			defer cancel()
-
-			nsManager := NewOverlayNamespaceManager(capturedGateway.dbManager.GetDB, capturedGateway)
-			if err := nsManager.ActivatePeerNamespace(activateCtx, capturedPeerID, capturedInterfaceID); err != nil {
-				logger.Error("Failed to automatically activate namespace for peer %d: %v", capturedPeerID, err)
-			} else {
-				logger.Info("Namespace activated automatically for overlay provider peer %d", capturedPeerID)
-			}
-		}()
-	}
-
 	// Rebuild NGINX access control (new peer may affect allowed IPs)
 	go g.rebuildWebPKINginx()
 
-	outcome := waitPeerAddOutcome(addCmd, peerAddConfirmWait)
 	resp := map[string]interface{}{
 		"success":     true,
 		"peer_id":     peerID,
@@ -318,6 +291,73 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 	}
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, resp)
+}
+
+// deployNewPeer brings a new peer to its site. ok is false when it was rolled
+// back and the request has been answered.
+func (g *Gateway) deployNewPeer(ctx context.Context, w http.ResponseWriter, isExit bool, peerID, interfaceID int, agentID, interfaceName string, wsPayload AddPeerWebSocketPayload) (outcome peerAddOutcome, ok bool) {
+	if isExit {
+		if g.GetAgentByID(agentID) == nil {
+			g.rollbackPeerCreation(ctx, peerID, interfaceID, agentID, interfaceName, wsPayload.PublicKey, false)
+			respondSiteOffline(w)
+			return peerAddOutcome{}, false
+		}
+		return g.startNewExit(peerID, interfaceID), true
+	}
+
+	addCmd, err := g.dispatchAddPeerCommand(ctx, agentID, peerID, wsPayload)
+	if err != nil {
+		// Only errPeerNeverDispatched proves the peer never reached the agent. Any
+		// other failure (a dead WebSocket write, a timeout) leaves it UNKNOWN
+		// whether the peer was applied to the live interface, so the rollback has
+		// to reach out to the agent instead of just dropping the row.
+		mayBeOnAgent := !errors.Is(err, errPeerNeverDispatched)
+
+		// Check if error is due to context timeout
+		if errors.Is(err, context.DeadlineExceeded) {
+			logger.Error("Command timeout for peer %d - agent may be hung or unreachable", peerID)
+			g.rollbackPeerCreation(ctx, peerID, interfaceID, agentID, interfaceName, wsPayload.PublicKey, mayBeOnAgent)
+			respondWithError(w, http.StatusGatewayTimeout, "agent command timeout - peer creation failed", nil)
+			return peerAddOutcome{}, false
+		}
+
+		g.rollbackPeerCreation(ctx, peerID, interfaceID, agentID, interfaceName, wsPayload.PublicKey, mayBeOnAgent)
+		if isAgentOffline(err) {
+			respondSiteOffline(w)
+			return peerAddOutcome{}, false
+		}
+		respondWithError(w, http.StatusInternalServerError, fmt.Sprintf("failed to add peer to agent: %v", err), nil)
+		return peerAddOutcome{}, false
+	}
+	return waitPeerAddOutcome(addCmd, peerAddConfirmWait), true
+}
+
+// startNewExit starts a new exit in its namespace. The interface an exit is
+// listed under has no config on the site (each exit has its own), so there is
+// no peer to add to it. It keeps running after the response: the request's
+// context ends with it.
+func (g *Gateway) startNewExit(peerID, interfaceID int) peerAddOutcome {
+	done := make(chan error, 1)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+		defer cancel()
+		err := NewOverlayNamespaceManager(g.dbManager.GetDB, g).ActivatePeerNamespace(ctx, peerID, interfaceID)
+		if err != nil {
+			logger.Error("Failed to start new exit (peer %d): %v", peerID, err)
+		} else {
+			logger.Info("New exit (peer %d) started", peerID)
+		}
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			return peerAddOutcome{warning: "The exit is saved, but the site could not start it: " + err.Error()}
+		}
+		return peerAddOutcome{applied: true}
+	case <-time.After(peerAddConfirmWait):
+		return peerAddOutcome{pending: true, warning: "The exit is saved; the site is still starting it."}
+	}
 }
 
 // Common placeholder patterns that indicate incomplete configuration
@@ -456,7 +496,32 @@ func (g *Gateway) buildAllowedIPs(req *AddPeerRequest) []string {
 		allowedIPs = append(allowedIPs, req.WgInterfaceIPv6)
 	}
 
-	return allowedIPs
+	// The networks behind the peer: without them the site neither accepts
+	// packets from there nor sends any there.
+	return append(allowedIPs, withoutWGEntries(splitCommaList(req.PeerNetworks), allowedIPs)...)
+}
+
+// checkNewPeerAddresses checks and normalizes the addresses of a new client or
+// router peer and the networks behind it.
+func (g *Gateway) checkNewPeerAddresses(ctx context.Context, interfaceID int, role string, req *AddPeerRequest) error {
+	db := g.dbManager.GetDB()
+	address, err := repository.NewWireGuardSQL(db).GetInterfaceAddress(ctx, interfaceID)
+	if err != nil {
+		return err
+	}
+	for _, field := range []*string{&req.WgInterfaceIP, &req.WgInterfaceIPv6} {
+		hosts, err := normalizeWGPeerHosts(splitCommaList(*field), address.String, role)
+		if err != nil {
+			return wgPeerInputError{err}
+		}
+		*field = strings.Join(hosts, ",")
+	}
+	networks, err := normalizeWGPeerNetworks(req.PeerNetworks, address.String)
+	if err != nil {
+		return wgPeerInputError{err}
+	}
+	req.PeerNetworks = strings.Join(networks, ", ")
+	return checkWGPeerEntriesFree(ctx, db, interfaceID, 0, append(splitCommaList(req.WgInterfaceIP+","+req.WgInterfaceIPv6), networks...))
 }
 
 // insertPeerToDB inserts peer into database (ONLY gateway writes to DB)
@@ -574,14 +639,14 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 
 	// Endpoint is only meaningful on the SERVER-side [Peer] block for
 	// overlay_providers interfaces, where the gateway acts as a CLIENT
-	// connecting outward to an external VPN provider. For every other role
-	// (overlay_clients, server, etc.) the server should wait for the peer
+	// connecting outward to an external VPN provider, and for a router on a
+	// routing interface. For every other role (overlay_clients, server, etc.) the server should wait for the peer
 	// to initiate — and the kernel auto-learns the peer's endpoint from
 	// the first valid handshake. Persisting the server's own FQDN as the
 	// peer endpoint (which the UI did) created a self-loop where the
 	// kernel sent handshakes to its own IPv6 and dropped them.
 	endpointValue := req.Endpoint
-	if !isVPNProvider {
+	if !peerEndpointApplies(interfaceRole.String) {
 		endpointValue = ""
 	}
 
@@ -665,6 +730,12 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 	}
 
 	return peerID, nil
+}
+
+// peerEndpointApplies reports whether the site is to open connections to the
+// peers of an interface with this role itself.
+func peerEndpointApplies(role string) bool {
+	return role == "overlay_providers" || role == "routing"
 }
 
 // buildWebSocketPayload creates the WebSocket command payload for agent
@@ -1100,20 +1171,28 @@ func findNextFreeIPv4(interfaceIP string, usedIPs map[string]bool) string {
 	return ""
 }
 
-// findNextFreeIPv6 finds the next available IPv6 address in the subnet
+// findNextFreeIPv6 finds the next available IPv6 address in the interface's
+// network, starting at the network's ::2.
 func findNextFreeIPv6(interfaceIPv6 string, usedIPv6s map[string]bool) string {
-	if interfaceIPv6 == "" {
+	iface, err := parseWGPrefix(strings.TrimSpace(interfaceIPv6))
+	if err != nil || !iface.Addr().Is6() {
 		return ""
 	}
-
-	prefix := strings.Split(strings.Split(interfaceIPv6, "/")[0], "::")[0]
-
-	for i := 2; i < 1000; i++ {
-		testIP := fmt.Sprintf("%s::%x", prefix, i)
-		if !usedIPv6s[testIP] {
-			return testIP + "/128"
+	if iface.IsSingleIP() { // no network given: the customary /64
+		iface = netip.PrefixFrom(iface.Addr(), 64)
+	}
+	used := map[netip.Addr]bool{iface.Addr(): true}
+	for ip := range usedIPv6s {
+		if a, err := netip.ParseAddr(ip); err == nil {
+			used[a] = true
 		}
 	}
-
+	candidate := iface.Masked().Addr().Next().Next()
+	for i := 0; i < 65535 && iface.Contains(candidate); i++ {
+		if !used[candidate] {
+			return candidate.String() + "/128"
+		}
+		candidate = candidate.Next()
+	}
 	return ""
 }

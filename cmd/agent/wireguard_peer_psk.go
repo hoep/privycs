@@ -71,12 +71,16 @@ func isWGKey(s string) bool {
 	return err == nil && len(raw) == 32
 }
 
-// setPeerPresharedKeyInConf returns content with the PresharedKey of the
-// [Peer] whose PublicKey is pubKey replaced by psk (removed when psk is empty).
-// The peer is matched as a whole section, so a PresharedKey line before the
-// PublicKey line is replaced too. All other lines are kept unchanged. It fails
-// when that peer is not present, so a typo never silently changes nothing.
+// setPeerPresharedKeyInConf sets or removes the PresharedKey in the peer's section.
 func setPeerPresharedKeyInConf(content, pubKey, psk string) (string, error) {
+	return editPeerSectionInConf(content, pubKey, func(section []string) []string {
+		return withPresharedKey(section, psk)
+	})
+}
+
+// editPeerSectionInConf applies edit to the [Peer] section with this public
+// key and leaves the rest of the config as it is.
+func editPeerSectionInConf(content, pubKey string, edit func([]string) []string) (string, error) {
 	lines := strings.Split(content, "\n")
 	out := make([]string, 0, len(lines)+1)
 	found := false
@@ -88,7 +92,7 @@ func setPeerPresharedKeyInConf(content, pubKey, psk string) (string, error) {
 		section := lines[start:end]
 		if isPeerSectionFor(section, pubKey) {
 			found = true
-			section = withPresharedKey(section, psk)
+			section = edit(section)
 		}
 		out = append(out, section...)
 		start = end

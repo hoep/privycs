@@ -96,6 +96,8 @@ func (w *WebSocketAgent) deletePeerFromInterface(args map[string]interface{}) *C
 		}
 	}
 
+	_ = syncPeerRoutes(payload.InterfaceName, originalContent, newContent) // only removes routes
+
 	logger.Info("Successfully deleted peer %s from interface %s", payload.PublicKey[:12], payload.InterfaceName)
 
 	return &CommandResult{

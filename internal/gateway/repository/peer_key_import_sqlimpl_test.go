@@ -40,7 +40,7 @@ func TestPeerKeyImportSQL_SetPeerImportedKeys(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectExec(`UPDATE wireguard_peers\s+SET\s+private_key_encrypted = \$1,\s+preshared_key_encrypted = \$2`).
+	mock.ExpectExec(`UPDATE wireguard_peers\s+SET\s+private_key_encrypted = \$1,\s+preshared_key_encrypted = COALESCE\(\$2, preshared_key_encrypted\)`).
 		WithArgs("ENC_PRIV", "ENC_PSK", "p1").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
@@ -60,7 +60,7 @@ func TestPeerKeyImportSQL_ClearPeerImportedKeys(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectExec(`UPDATE wireguard_peers\s+SET\s+private_key_encrypted = NULL,\s+preshared_key_encrypted = NULL`).
+	mock.ExpectExec(`UPDATE wireguard_peers\s+SET\s+private_key_encrypted = NULL,\s+updated_at`).
 		WithArgs("p1").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 

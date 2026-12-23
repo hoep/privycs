@@ -33,9 +33,9 @@ func TestPeerExpirySQL_ListExpiredWireGuardPeersRows(t *testing.T) {
 	}
 }
 
-// TestPeerExpirySQL_MarkWireGuardPeerDisconnected verifies the WG disconnect
+// TestPeerExpirySQL_MarkWireGuardPeerExpired verifies the WG disconnect
 // write (no delete).
-func TestPeerExpirySQL_MarkWireGuardPeerDisconnected(t *testing.T) {
+func TestPeerExpirySQL_MarkWireGuardPeerExpired(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	if err != nil {
 		t.Fatalf("sqlmock.New: %v", err)
@@ -46,8 +46,8 @@ func TestPeerExpirySQL_MarkWireGuardPeerDisconnected(t *testing.T) {
 		WithArgs(7).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
-	if err := NewPeerExpirySQL(db).MarkWireGuardPeerDisconnected(context.Background(), 7); err != nil {
-		t.Fatalf("MarkWireGuardPeerDisconnected: %v", err)
+	if err := NewPeerExpirySQL(db).MarkWireGuardPeerExpired(context.Background(), 7); err != nil {
+		t.Fatalf("MarkWireGuardPeerExpired: %v", err)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("expectations: %v", err)

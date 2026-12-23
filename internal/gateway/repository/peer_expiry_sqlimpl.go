@@ -15,7 +15,8 @@ func NewPeerExpirySQL(db *sql.DB) *PeerExpirySQL {
 	return &PeerExpirySQL{db: db}
 }
 
-// ListExpiredWireGuardPeersRows -- expireWireGuardPeers. SQL preserved verbatim.
+// ListExpiredWireGuardPeersRows lists expired peers that are still on their
+// interface, connected or not. Exits have no peer entry of their own there.
 func (r *PeerExpirySQL) ListExpiredWireGuardPeersRows(ctx context.Context) (*sql.Rows, error) {
 	return r.db.QueryContext(ctx, `
 		SELECT p.id, p.peer_name, p.public_key, p.interface_id, i.interface_name, i.agent_id
@@ -23,15 +24,15 @@ func (r *PeerExpirySQL) ListExpiredWireGuardPeersRows(ctx context.Context) (*sql
 		JOIN wireguard_interfaces i ON p.interface_id = i.id
 		WHERE p.expires_at IS NOT NULL
 		  AND p.expires_at < NOW()
-		  AND p.is_connected = true
+		  AND (p.is_connected = true OR p.in_config_file = true)
+		  AND COALESCE(i.interface_role, '') <> 'overlay_providers'
 	`)
 }
 
-// MarkWireGuardPeerDisconnected -- expireWireGuardPeers update. SQL preserved
-// verbatim.
-func (r *PeerExpirySQL) MarkWireGuardPeerDisconnected(ctx context.Context, peerID int) error {
+// MarkWireGuardPeerExpired records that the site has removed the peer.
+func (r *PeerExpirySQL) MarkWireGuardPeerExpired(ctx context.Context, peerID int) error {
 	_, err := r.db.ExecContext(ctx, `
-		UPDATE wireguard_peers SET is_connected = false, updated_at = NOW() WHERE id = $1
+		UPDATE wireguard_peers SET is_connected = false, in_config_file = false, updated_at = NOW() WHERE id = $1
 	`, peerID)
 	return err
 }

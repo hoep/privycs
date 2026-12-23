@@ -4,7 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"time"
@@ -98,8 +100,9 @@ func (g *Gateway) HandleBulkPeerOperation(w http.ResponseWriter, r *http.Request
 
 	// Parse request body
 	var request usecases.BulkPeerOperation
-	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
-		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
+	body, err := io.ReadAll(r.Body)
+	if err != nil || json.Unmarshal(body, &request) != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -119,36 +122,28 @@ func (g *Gateway) HandleBulkPeerOperation(w http.ResponseWriter, r *http.Request
 	// Result variable for response
 	var result *usecases.BulkOperationResult
 
-	// TWO-PHASE COMMIT FOR BULK DELETE
-	// For remove operations, use Two-Phase Commit pattern to ensure proper cleanup
-	if request.Type == usecases.BulkPeerOperationRemove {
-		// PHASE 1: Collect peer info and mark for deletion (do NOT delete yet!)
-		peersToDelete, err := g.markPeersForBulkDeletion(ctx, db, request.Peers)
-		if err != nil {
-			logger.Info("[BULK] Failed to mark peers for deletion: %v", err)
-			respondWithError(w, http.StatusInternalServerError, "Failed to prepare bulk deletion", err)
-			return
-		}
-
-		if len(peersToDelete) == 0 {
-			logger.Info("[BULK] No valid peers found for deletion")
+	keepalives, onlyKeepalive := bulkKeepalives(body)
+	switch {
+	case request.Type == usecases.BulkPeerOperationRemove:
+		if len(request.Peers) == 0 {
 			respondWithError(w, http.StatusBadRequest, "No valid peers found for deletion", nil)
 			return
 		}
-
-		// PHASE 2: Send cleanup commands to agent and wait for responses
-		successCount, failureCount, _ := g.executeBulkPeerDeletion(ctx, db, interfaceID, peersToDelete)
-
-		// Create result object
-		result = &usecases.BulkOperationResult{
-			TotalCount:   len(peersToDelete),
-			SuccessCount: successCount,
-			FailureCount: failureCount,
+		result = runBulkPeers(request.Peers, func(_, peerID int) (string, error) {
+			return g.bulkDeletePeer(ctx, db, peerID)
+		})
+		logger.Info("Bulk peer deletion completed (total=%d, success=%d, failed=%d)",
+			result.TotalCount, result.SuccessCount, result.FailureCount)
+		if result.SuccessCount > 0 {
+			go g.rebuildWebPKINginx()
 		}
-
-		logger.Info("Bulk peer deletion completed (interface_id=%d, total=%d, success=%d, failed=%d)",
-			interfaceID, result.TotalCount, result.SuccessCount, result.FailureCount)
-	} else {
+	case request.Type == usecases.BulkPeerOperationUpdate && onlyKeepalive:
+		result = runBulkPeers(request.Peers, func(i, peerID int) (string, error) {
+			return g.bulkSetPeerKeepalive(ctx, db, peerID, keepalives[i])
+		})
+		logger.Info("Bulk keepalive update completed (total=%d, success=%d, failed=%d)",
+			result.TotalCount, result.SuccessCount, result.FailureCount)
+	default:
 		// For add/update operations, use original use case
 		bulkUseCase := usecases.NewBulkPeerOperationUseCase(db)
 		result, err = bulkUseCase.Execute(ctx, &request)
@@ -243,203 +238,137 @@ func (g *Gateway) HandleGetBulkOperationProgress(w http.ResponseWriter, r *http.
 	}
 }
 
-// PeerDeleteInfo holds information needed for namespace cleanup
-type PeerDeleteInfo struct {
-	PeerID           int
-	PeerName         string
-	PeerType         string
-	NetworkNamespace string
-	PublicKey        string
-	InterfaceName    string
+// bulkKeepalives returns the keepalive of each peer when a bulk update sets
+// nothing else. 0 (off) counts as a value.
+func bulkKeepalives(body []byte) ([]int, bool) {
+	var req struct {
+		Peers []map[string]json.RawMessage `json:"peers"`
+	}
+	if json.Unmarshal(body, &req) != nil || len(req.Peers) == 0 {
+		return nil, false
+	}
+	out := make([]int, len(req.Peers))
+	for i, p := range req.Peers {
+		raw, ok := p["persistent_keepalive"]
+		if _, hasID := p["id"]; !ok || !hasID || len(p) != 2 || json.Unmarshal(raw, &out[i]) != nil {
+			return nil, false
+		}
+	}
+	return out, true
 }
 
-// markPeersForBulkDeletion marks peers as pending_deletion and collects their info
-// PHASE 1 of Two-Phase Commit - does NOT delete from database yet
-func (g *Gateway) markPeersForBulkDeletion(ctx context.Context, db interface{}, peers []usecases.PeerOperationItem) ([]PeerDeleteInfo, error) {
-	var peersToDelete []PeerDeleteInfo
-
-	sqlDB, ok := db.(*sql.DB)
-	if !ok {
-		return nil, fmt.Errorf("invalid database type")
-	}
-
-	for _, peer := range peers {
-		if peer.ID == nil {
-			continue
+// runBulkPeers applies op to each peer and records what came of it.
+func runBulkPeers(peers []usecases.PeerOperationItem, op func(i, peerID int) (peerName string, err error)) *usecases.BulkOperationResult {
+	res := &usecases.BulkOperationResult{TotalCount: len(peers), StartedAt: time.Now()}
+	for i, p := range peers {
+		r := usecases.PeerOperationResult{Index: i, PeerID: p.ID}
+		err := errors.New("no peer id given")
+		if p.ID != nil {
+			r.PeerName, err = op(i, *p.ID)
 		}
-
-		// Get peer information before marking for deletion
-		var info PeerDeleteInfo
-		var networkNamespace sql.NullString
-
-		err := sqlDB.QueryRowContext(ctx, `
-			SELECT id, peer_name, peer_type, network_namespace, public_key
-			FROM wireguard_peers
-			WHERE id = $1
-		`, *peer.ID).Scan(&info.PeerID, &info.PeerName, &info.PeerType, &networkNamespace, &info.PublicKey)
-
 		if err != nil {
-			logger.Info("[BULK] Failed to get peer info for peer %d: %v", *peer.ID, err)
-			continue
+			r.Error = err.Error()
+			res.FailureCount++
+		} else {
+			r.Success = true
+			res.SuccessCount++
 		}
-
-		if networkNamespace.Valid {
-			info.NetworkNamespace = networkNamespace.String
-		}
-
-		// PHASE 1: Mark peer as pending_deletion (soft delete)
-		_, err = sqlDB.ExecContext(ctx, `
-			UPDATE wireguard_peers
-			SET pending_deletion = true, is_active = false
-			WHERE id = $1
-		`, *peer.ID)
-
-		if err != nil {
-			logger.Info("[BULK] Failed to mark peer %d for deletion: %v", *peer.ID, err)
-			continue
-		}
-
-		logger.Info("[BULK] Marked peer %d (%s) as pending_deletion", info.PeerID, info.PeerName)
-		peersToDelete = append(peersToDelete, info)
+		res.Results = append(res.Results, r)
 	}
-
-	return peersToDelete, nil
+	res.CompletedAt = time.Now()
+	res.DurationMs = res.CompletedAt.Sub(res.StartedAt).Milliseconds()
+	res.PartialSuccess = res.SuccessCount > 0 && res.FailureCount > 0
+	return res
 }
 
-// executeBulkPeerDeletion sends cleanup commands to agent and waits for responses
-// PHASE 2 of Two-Phase Commit - completes deletion after agent confirms cleanup
-func (g *Gateway) executeBulkPeerDeletion(ctx context.Context, db interface{}, interfaceID int, peers []PeerDeleteInfo) (int, int, error) {
-	sqlDB, ok := db.(*sql.DB)
-	if !ok {
-		return 0, 0, fmt.Errorf("invalid database type")
+// loadPeerForBulk loads a peer with its own interface and site: a selection may
+// span several interfaces. A peer of a managed twin is refused like in the
+// single operations.
+func (g *Gateway) loadPeerForBulk(ctx context.Context, db *sql.DB, peerID int) (wgPeerTunnel, string, error) {
+	t, err := loadWGPeerTunnel(ctx, db, peerID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return t, "", errors.New("peer not found")
 	}
-
-	// Get agent ID and interface name
-	var agentID, interfaceName string
-	err := sqlDB.QueryRowContext(ctx, `
-		SELECT agent_id, interface_name
-		FROM wireguard_interfaces
-		WHERE id = $1
-	`, interfaceID).Scan(&agentID, &interfaceName)
-
 	if err != nil {
-		return 0, 0, fmt.Errorf("failed to get interface info: %w", err)
+		return t, "", err
 	}
-
-	// Get agent connection
-	g.agentsMutex.RLock()
-	agent, exists := g.agents[agentID]
-	g.agentsMutex.RUnlock()
-
-	if !exists || agent == nil {
-		return 0, 0, fmt.Errorf("agent %s not connected", agentID)
+	name := t.peerName
+	if !isTwinEngineWriter(ctx) && isManagedTwinClone(ctx, db, "wireguard", t.interfaceID) {
+		return t, name, errors.New("managed digital-twin clone is read-only, edit the source interface")
 	}
-
-	successCount := 0
-	failureCount := 0
-
-	// Process each peer
-	for _, peerInfo := range peers {
-		peerInfo.InterfaceName = interfaceName
-
-		var deleteSuccess bool
-
-		// Check if peer actually exists in the config file on the agent.
-		// Orphaned peers (in_config_file=false) can be deleted directly from DB
-		// without contacting the agent — they are "ghost" entries left behind
-		// by failed deletions, config overwrites, or manual config edits.
-		var inConfigFile bool
-		_ = sqlDB.QueryRowContext(ctx, `
-			SELECT COALESCE(in_config_file, false) FROM wireguard_peers WHERE id = $1
-		`, peerInfo.PeerID).Scan(&inConfigFile)
-
-		if !inConfigFile {
-			// Orphaned peer — delete directly from DB, no agent command needed
-			_, dbErr := repository.NewWireGuardSQL(sqlDB).DeletePeer(ctx, peerInfo.PeerID)
-			if dbErr != nil {
-				logger.Info("[BULK] Failed to delete orphaned peer %d from DB: %v", peerInfo.PeerID, dbErr)
-				failureCount++
-			} else {
-				logger.Info("[BULK] Deleted orphaned peer %d (%s) directly from DB (not in config file)", peerInfo.PeerID, peerInfo.PeerName)
-				successCount++
-			}
-			continue
-		}
-
-		// Peer exists in config — use agent to remove from config file
-		if peerInfo.PeerType == "vpn_exit" {
-			deleteSuccess = g.deleteOverlayPeerViaAgent(ctx, sqlDB, agentID, agent, peerInfo)
-		} else {
-			deleteSuccess = g.deleteRegularPeerViaAgent(ctx, sqlDB, agentID, agent, peerInfo)
-		}
-
-		if deleteSuccess {
-			successCount++
-		} else {
-			failureCount++
-		}
+	if g.GetAgentByID(t.agentID) == nil {
+		return t, name, errors.New("the site is offline")
 	}
-
-	return successCount, failureCount, nil
+	return t, name, nil
 }
 
-// deleteOverlayPeerViaAgent deletes an overlay provider peer via agent and completes DB deletion
-func (g *Gateway) deleteOverlayPeerViaAgent(ctx context.Context, db *sql.DB, agentID string, agent *AgentConnection, info PeerDeleteInfo) bool {
-	// Extract namespace name (use network_namespace OR fallback to "ns-{peer_name}")
-	namespaceName := info.NetworkNamespace
-	if namespaceName == "" {
-		namespaceName = fmt.Sprintf("ns-%s", info.PeerName)
+// bulkDeletePeer removes one peer from its site and then from the database. If
+// the site does not confirm, the peer stays as it was.
+func (g *Gateway) bulkDeletePeer(ctx context.Context, db *sql.DB, peerID int) (string, error) {
+	t, name, err := g.loadPeerForBulk(ctx, db, peerID)
+	if err != nil {
+		return name, err
+	}
+	wgRepo := repository.NewWireGuardSQL(db)
+	if err := wgRepo.MarkPeerPendingDeletionInactive(ctx, peerID); err != nil {
+		return name, err
 	}
 
-	logger.Info("[BULK] Deleting overlay peer %d (%s) with namespace %s", info.PeerID, info.PeerName, namespaceName)
-
-	// Send delete_overlay_namespace and WAIT for the agent to tear the namespace
-	// down, then hard-delete the DB row. Previously fire-and-forget (relied solely
-	// on the async WS response to run the DELETE), so a lost/dropped response left
-	// the peer removed from config/namespace but never deleted from the DB.
-	args := map[string]interface{}{
-		"peer_id":   info.PeerID,
-		"peer_name": info.PeerName, // Agent derives namespace + config path from peer_name
-		"namespace": namespaceName, // Legacy fallback for backwards compatibility
+	command, args := "remove_wireguard_peer", map[string]interface{}{
+		"interface":           t.interfaceName,
+		"public_key":          t.publicKey,
+		"obfuscation_enabled": t.obfuscated,
 	}
-	if _, err := g.SendCommandAndWait(agentID, "delete_overlay_namespace", args, 30*time.Second); err != nil {
-		logger.Info("[BULK] delete_overlay_namespace for peer %d failed/timed out: %v", info.PeerID, err)
-		_ = repository.NewWireGuardSQL(db).UnmarkPeerPendingDeletion(ctx, info.PeerID)
-		return false
+	if t.isExit() {
+		namespace := t.namespace
+		if namespace == "" {
+			namespace = "ns-" + name
+		}
+		command, args = "delete_overlay_namespace", map[string]interface{}{
+			"peer_id":   peerID,
+			"peer_name": name,      // Agent derives namespace + config path from peer_name
+			"namespace": namespace, // Legacy fallback for backwards compatibility
+		}
 	}
-	if _, dbErr := repository.NewWireGuardSQL(db).DeletePeer(ctx, info.PeerID); dbErr != nil {
-		logger.Error("[BULK] agent tore down namespace for peer %d but DB delete failed: %v", info.PeerID, dbErr)
-		return false
+	if _, err := g.SendCommandAndWait(t.agentID, command, args, 30*time.Second); err != nil {
+		if undoErr := wgRepo.UnmarkPeerPendingDeletion(context.WithoutCancel(ctx), peerID); undoErr != nil {
+			logger.Error("[BULK] Peer %d stays marked for deletion: %v", peerID, undoErr)
+		}
+		return name, fmt.Errorf("the site did not remove it: %w", err)
 	}
-	logger.Info("[BULK] Deleted overlay peer %d (%s) from agent + DB", info.PeerID, info.PeerName)
-	return true
+	if _, err := wgRepo.DeletePeer(ctx, peerID); err != nil {
+		return name, fmt.Errorf("removed from the site, but not from the database: %w", err)
+	}
+	g.propagateToTwins(ctx, "wireguard", t.interfaceID)
+	return name, nil
 }
 
-// deleteRegularPeerViaAgent deletes a regular peer via agent and completes DB deletion
-func (g *Gateway) deleteRegularPeerViaAgent(ctx context.Context, db *sql.DB, agentID string, _ *AgentConnection, info PeerDeleteInfo) bool {
-	logger.Info("[BULK] Deleting regular peer %d (%s) from interface %s", info.PeerID, info.PeerName, info.InterfaceName)
-
-	// Send delete_peer and WAIT for the agent's confirmation, then hard-delete the
-	// DB row. The previous path was fire-and-forget: it relied SOLELY on the async
-	// WS response to run the DELETE, so a lost/dropped response (e.g. the agent
-	// reconnecting) removed the peer from the config but never deleted the DB row
-	// -> orphan peers that kept appearing in the connections view. This mirrors the
-	// reliable single-delete path (HandleDeletePeer): wait, then delete.
-	args := map[string]interface{}{
-		"interface":  info.InterfaceName,
-		"public_key": info.PublicKey,
-		"peer_id":    info.PeerID,
+// bulkSetPeerKeepalive changes one peer's keepalive on its site and in the
+// database.
+func (g *Gateway) bulkSetPeerKeepalive(ctx context.Context, db *sql.DB, peerID, keepalive int) (string, error) {
+	if keepalive < 0 || keepalive > 65535 {
+		return "", errors.New("keepalive must be between 0 and 65535")
 	}
-	if _, err := g.SendCommandAndWait(agentID, "delete_peer", args, 30*time.Second); err != nil {
-		logger.Info("[BULK] delete_peer for peer %d failed/timed out: %v", info.PeerID, err)
-		// Rollback: unmark pending_deletion so the row is not left half-marked.
-		_ = repository.NewWireGuardSQL(db).UnmarkPeerPendingDeletion(ctx, info.PeerID)
-		return false
+	t, name, err := g.loadPeerForBulk(ctx, db, peerID)
+	if err != nil {
+		return name, err
 	}
-	if _, dbErr := repository.NewWireGuardSQL(db).DeletePeer(ctx, info.PeerID); dbErr != nil {
-		logger.Error("[BULK] agent removed peer %d from config but DB delete failed: %v", info.PeerID, dbErr)
-		return false
+	next := t
+	next.keepalive = keepalive
+	if _, err := g.changeWGPeerOnSite(t, next); err != nil {
+		return name, fmt.Errorf("the site did not apply it: %w", err)
 	}
-	logger.Info("[BULK] Deleted regular peer %d (%s) from agent config + DB", info.PeerID, info.PeerName)
-	return true
+	exitBefore, err := readExitTunnelValues(ctx, db, peerID)
+	if err != nil {
+		return name, err
+	}
+	if _, err := db.ExecContext(ctx,
+		`UPDATE wireguard_peers SET persistent_keepalive = $1, updated_at = NOW() WHERE id = $2`, keepalive, peerID); err != nil {
+		return name, err
+	}
+	if res := g.applyExitTunnelChange(ctx, db, peerID, exitBefore); res.err != nil {
+		return name, fmt.Errorf("saved, but the running exit was not updated: %w", res.err)
+	}
+	g.propagateToTwins(ctx, "wireguard", t.interfaceID)
+	return name, nil
 }

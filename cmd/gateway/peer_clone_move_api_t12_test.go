@@ -304,7 +304,7 @@ func TestT12AProcessOnePeerWithOverrideIPs_DuplicatePublicKey(t *testing.T) {
 	mock.ExpectQuery(`FROM wireguard_peers WHERE interface_id`).WithArgs(5, "pubkey123").
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 
-	result := g.processOnePeerWithOverrideIPs(context.Background(), db, 42, target, "10.8.0.9/32", "10.8.0.9", map[string]bool{}, map[string]bool{}, "clone")
+	result := g.processOnePeerWithOverrideIPs(context.Background(), db, 42, target, "10.8.0.9/32", "10.8.0.9", "clone")
 
 	if result.Status != "error" {
 		t.Fatalf("expected error status, got %q", result.Status)
@@ -318,7 +318,7 @@ func TestT12AProcessOnePeerWithOverrideIPs_LoadFails(t *testing.T) {
 	g, _, db := t12ACloneGateway(t)
 	target := &targetInterfaceInfo{ID: 5, InterfaceName: "wg0", AgentID: "agent-1"}
 
-	result := g.processOnePeerWithOverrideIPs(context.Background(), db, 42, target, "10.8.0.9/32", "10.8.0.9", map[string]bool{}, map[string]bool{}, "clone")
+	result := g.processOnePeerWithOverrideIPs(context.Background(), db, 42, target, "10.8.0.9/32", "10.8.0.9", "clone")
 
 	if result.Status != "error" {
 		t.Fatalf("expected error status, got %q", result.Status)

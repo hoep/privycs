@@ -22,6 +22,12 @@ func TestHandleUpdatePeerOmittedNameAndTypeKeepStoredValues(t *testing.T) {
 	mock.ExpectQuery(`SELECT peer_type, peer_name, wg_interface_ip FROM wireguard_peers`).
 		WillReturnRows(sqlmock.NewRows([]string{"peer_type", "peer_name", "wg_interface_ip"}).
 			AddRow("vpn_exit", "exit-renamed", "10.64.0.2/32"))
+	mock.ExpectQuery(`FROM wireguard_peers p\s+JOIN wireguard_interfaces`).WillReturnRows(sqlmock.NewRows([]string{
+		"interface_id", "peer_name", "network_namespace", "interface_name", "address", "role", "agent_id", "obfuscated", "public_key",
+		"psk", "allowed_ips", "peer_networks", "server_networks", "keepalive", "endpoint", "wg_interface_ip", "user_id", "in_config", "expires_at"}).
+		AddRow(7, "exit-renamed", "ns-exit-renamed", "wgProviders", "", "overlay_providers", "site", false, "key",
+			"", "10.64.0.2/32", "", "", 25, "192.0.2.10:51820", "10.64.0.2/32", nil, false, nil))
+	mock.ExpectQuery(`.`).WillReturnError(sqlmock.ErrCancelled) // exit tunnel values before
 	mock.ExpectExec(`UPDATE wireguard_peers`).
 		WithArgs("exit-renamed", "vpn_exit", sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
 			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
