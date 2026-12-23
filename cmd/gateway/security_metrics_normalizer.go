@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"time"
 )
 
@@ -61,7 +62,7 @@ func (n *SecurityMetricsNormalizer) NormalizeCrowdSecMetrics(
 		ProcessingSuccessRate: successRate,
 
 		MemoryUsageMB:   raw.MemoryUsageMB,
-		CPUUsagePercent: raw.CPUUsagePercent,
+		CPUUsagePercent: storableCPUPercent(raw.CPUUsagePercent),
 
 		ActiveThreats:       raw.Buckets,              // Active scenario instances
 		BlockDecisionsTotal: raw.ActiveDecisionsTotal, // Active ban/block decisions from cscli
@@ -110,7 +111,7 @@ func (n *SecurityMetricsNormalizer) NormalizeSuricataMetrics(
 		ProcessingSuccessRate: successRate,
 
 		MemoryUsageMB:   memoryMB,
-		CPUUsagePercent: raw.CPUUsagePercent,
+		CPUUsagePercent: storableCPUPercent(raw.CPUUsagePercent),
 
 		ActiveThreats:       raw.FlowActive, // Active flows (potential threats)
 		BlockDecisionsTotal: 0,              // Suricata doesn't track this (set by auto-ban count separately)
@@ -158,6 +159,18 @@ func (n *SecurityMetricsNormalizer) SerializeSuricataMetrics(
 // ============================================================================
 // HELPER FUNCTIONS
 // ============================================================================
+
+// maxStorableCPUPercent is the largest value cpu_usage_percent numeric(5,2) holds.
+const maxStorableCPUPercent = 999.99
+
+// storableCPUPercent limits a reported CPU value to what the column can hold.
+// One value outside it made the whole metrics row fail to store.
+func storableCPUPercent(v float64) float64 {
+	if math.IsNaN(v) || v < 0 {
+		return 0
+	}
+	return math.Min(v, maxStorableCPUPercent)
+}
 
 // calculateSuccessRate calculates processing success rate percentage
 func (n *SecurityMetricsNormalizer) calculateSuccessRate(success, total int64) float64 {

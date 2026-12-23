@@ -410,7 +410,9 @@ func (c *SecurityMetricsCollector) getCrowdSecPID() int {
 }
 
 func (c *SecurityMetricsCollector) getSuricataPID() int {
-	return c.getProcessPID("suricata")
+	// Suricata renames its main thread to "Suricata-Main"; "suricata" is only
+	// its name while it starts, so looking for that alone never found it.
+	return c.getProcessPID("Suricata-Main|suricata")
 }
 
 func (c *SecurityMetricsCollector) getSuricataVersion() string {

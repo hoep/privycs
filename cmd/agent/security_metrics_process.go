@@ -19,9 +19,11 @@ import (
 // - Comprehensive error handling
 // - Max function complexity: <50 lines
 
-// getProcessPID finds the PID of a running process by name
+// getProcessPID finds the PID of a running process by its exact name (a pgrep
+// pattern). With several matches the oldest one is the daemon; the others are
+// short-lived helpers such as a configuration test.
 func (c *SecurityMetricsCollector) getProcessPID(processName string) int {
-	cmd := execCommand("pgrep", "-x", processName)
+	cmd := execCommand("pgrep", "-o", "-x", processName)
 	output, err := cmd.Output()
 	if err != nil {
 		return 0
@@ -48,7 +50,7 @@ func (c *SecurityMetricsCollector) getProcessCPU(pid int) float64 {
 
 	// Parse stat file (space-separated values)
 	fields := strings.Fields(string(statContent))
-	if len(fields) < 15 {
+	if len(fields) < 22 {
 		return 0.0
 	}
 
@@ -76,10 +78,17 @@ func (c *SecurityMetricsCollector) getProcessCPU(pid int) float64 {
 	// Calculate process uptime
 	processUptime := uptime - (float64(starttime) / clockTicks)
 
-	// Calculate CPU percentage
-	cpuPercent := (totalTime / clockTicks / processUptime) * 100.0
+	return averageCPUPercent(totalTime/clockTicks, processUptime)
+}
 
-	return cpuPercent
+// averageCPUPercent is the CPU use of a process averaged over its lifetime.
+// A process younger than a second has no meaningful average: dividing by an
+// uptime near zero produced values the gateway could not store.
+func averageCPUPercent(cpuSeconds, uptimeSeconds float64) float64 {
+	if uptimeSeconds < 1 {
+		return 0
+	}
+	return cpuSeconds / uptimeSeconds * 100
 }
 
 // getProcessMemory gets memory usage in MB for a process
