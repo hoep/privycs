@@ -90,6 +90,7 @@ type PeerBypassNetworkEntry struct {
 // networkType: "bypass" (default), "excluded", or "" (both types)
 func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 	ctx context.Context,
+	clientType ClientType,
 	clientID int,
 	networkType ...string,
 ) ([]PeerBypassNetworkEntry, error) {
@@ -99,12 +100,6 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 	ntFilter := "bypass" // default
 	if len(networkType) > 0 && networkType[0] != "" {
 		ntFilter = networkType[0]
-	}
-
-	// Detect client type
-	clientType, exists := m.DetectClientType(ctx, clientID)
-	if !exists {
-		return nil, sql.ErrNoRows
 	}
 
 	// Build a map of CIDR -> network name from networks table
@@ -228,6 +223,7 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 // networkType: "bypass" (default) or "excluded"
 func (m *OverlayClientRoutingManager) AddPeerBypassNetwork(
 	ctx context.Context,
+	clientType ClientType,
 	clientID int,
 	network string,
 	networkType ...string,
@@ -248,12 +244,6 @@ func (m *OverlayClientRoutingManager) AddPeerBypassNetwork(
 	}
 
 	db := m.getDB()
-
-	// Detect client type
-	clientType, exists := m.DetectClientType(ctx, clientID)
-	if !exists {
-		return fmt.Errorf("client not found: %d", clientID)
-	}
 
 	// Insert into appropriate bypass networks table
 	switch clientType {
@@ -276,6 +266,7 @@ func (m *OverlayClientRoutingManager) AddPeerBypassNetwork(
 // networkType: "bypass" (default) or "excluded"
 func (m *OverlayClientRoutingManager) DeletePeerBypassNetwork(
 	ctx context.Context,
+	clientType ClientType,
 	clientID int,
 	network string,
 	networkType ...string,
@@ -286,12 +277,6 @@ func (m *OverlayClientRoutingManager) DeletePeerBypassNetwork(
 	nt := "bypass"
 	if len(networkType) > 0 && networkType[0] != "" {
 		nt = networkType[0]
-	}
-
-	// Detect client type
-	clientType, exists := m.DetectClientType(ctx, clientID)
-	if !exists {
-		return fmt.Errorf("client not found: %d", clientID)
 	}
 
 	// Delete from appropriate bypass networks table based on client type
@@ -383,7 +368,7 @@ func (m *OverlayClientRoutingManager) GetAllBypassNetworksForPeer(
 	}
 
 	// Get peer-level bypass networks from peer_bypass_networks table (new implementation)
-	peerNetworks, err := m.GetPeerBypassNetworks(ctx, peerID)
+	peerNetworks, err := m.GetPeerBypassNetworks(ctx, ClientTypeWireGuard, peerID)
 	if err == nil {
 		for _, n := range peerNetworks {
 			if n.Enabled {

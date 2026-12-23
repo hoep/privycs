@@ -35,6 +35,7 @@ vi.mock('@/config/api', () => ({
 }))
 
 import PeerRoutingConfig from './PeerRoutingConfig.vue'
+import * as routingApi from '@/services/overlayClientRoutingApi'
 
 const headless = ['Dialog', 'DialogPanel', 'DialogTitle', 'TransitionChild', 'TransitionRoot',
   'RadioGroup', 'RadioGroupOption', 'Listbox', 'ListboxButton', 'ListboxOptions', 'ListboxOption']
@@ -43,13 +44,31 @@ for (const h of headless) stubs[h] = { template: '<div><slot /></div>' }
 
 function mountConfig(props = {}) {
   return mount(PeerRoutingConfig, {
-    props: { isOpen: false, peer: { id: 7 }, ...props },
+    props: { isOpen: false, peer: { id: 7 }, clientProtocol: 'wireguard', ...props },
     global: { stubs },
   })
 }
 
 describe('PeerRoutingConfig', () => {
   afterEach(() => { vi.restoreAllMocks() })
+
+  // Connection 92 can be an IPSec connection and an OpenVPN client at once; the
+  // dialog used to load and save the wrong one.
+  it('passes the client protocol to every request', async () => {
+    const wrapper = mountConfig({ isOpen: true, peer: { id: 92 }, clientProtocol: 'ipsec', providerInterfaceId: 3, serverInterfaceId: 27 })
+    await vi.waitFor(() => expect(routingApi.listPeerBypassNetworks).toHaveBeenCalledWith(92, 'ipsec'))
+    expect(routingApi.getPeerRouting).toHaveBeenCalledWith(92, 'ipsec')
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+
+    wrapper.vm.selectedPolicy = 'lowest_latency'
+    await wrapper.vm.saveRouting()
+    expect(routingApi.selectExit).toHaveBeenCalledWith(92, 'lowest_latency', 3, 27, 'ipsec')
+
+    await wrapper.vm.addBypassNetworkFromPicker({ network_cidr: '10.0.0.0/24' })
+    expect(routingApi.addPeerBypassNetwork).toHaveBeenCalledWith(92, 'ipsec', '10.0.0.0/24')
+    await wrapper.vm.removeBypassNetwork('10.0.0.0/24')
+    expect(routingApi.deletePeerBypassNetwork).toHaveBeenCalledWith(92, 'ipsec', '10.0.0.0/24')
+  })
 
   it('builds a flag emoji from a valid 2-letter country code', () => {
     const vm = mountConfig().vm

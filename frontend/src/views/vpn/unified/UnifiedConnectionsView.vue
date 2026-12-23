@@ -1220,6 +1220,7 @@
     <PeerRoutingConfig
       v-if="routingConfigPeer"
       :peer="routingConfigPeer"
+      :client-protocol="routingConfigPeer.protocol"
       :is-open="showRoutingConfig"
       :provider-interface-id="overlayProviderInterfaceId"
       :server-interface-id="routingConfigPeer?.interface_id"

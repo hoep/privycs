@@ -38,7 +38,7 @@ import (
 //     report the persisted manual assignment (assigned/configured=true, the
 //     exit peer id + name, routing_policy='manual'); the readback drives the
 //     real repository row-scans (ManualExitForPeerRow JOIN + the
-//     OverlayClientRouting per-peer rule read, and DetectClientType's
+//     OverlayClientRouting per-peer rule read, and ResolveClientType's
 //     overlay_clients-role detection).
 //  4. RE-ASSIGN (HTTP)  -- assign a SECOND exit to the same client; SetManualExit
 //     now takes the UPDATE branch (existing enabled rule) and rewrites
@@ -77,7 +77,7 @@ func TestFlowShieldRouting(t *testing.T) {
 
 	// Seed the two interfaces: the overlay-providers interface that hosts the
 	// exit peers (server_interface_id / FK target), and the overlay-clients
-	// interface that hosts the shield client peer (so DetectClientType resolves
+	// interface that hosts the shield client peer (so ResolveClientType resolves
 	// it as a WireGuard overlay client via the interface_role join).
 	providerIfaceID := shieldFlowSeedInterface(t, db, agentID, "shield-prov0", "overlay_providers", 51840, "pub-prov-shield")
 	clientIfaceID := shieldFlowSeedInterface(t, db, agentID, "shield-cli0", "overlay_clients", 51841, "pub-cli-shield")

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"testing"
 )
 
@@ -14,31 +13,6 @@ func D2OverClieRout1_newManager(t *testing.T) *OverlayClientRoutingManager {
 	t.Helper()
 	g := &Gateway{dbManager: newSQLMockDBManager(t)}
 	return NewOverlayClientRoutingManager(g)
-}
-
-func TestD2OverClieRout1_GetPeerBypassNetworks_ClientNotFound(t *testing.T) {
-	m := D2OverClieRout1_newManager(t)
-	ctx := context.Background()
-
-	// DetectClientType fails every count query against the unmocked DB, so
-	// exists=false -> sql.ErrNoRows is returned immediately.
-	networks, err := m.GetPeerBypassNetworks(ctx, 1)
-	if err != sql.ErrNoRows {
-		t.Fatalf("expected sql.ErrNoRows, got %v", err)
-	}
-	if networks != nil {
-		t.Fatalf("expected nil networks, got %v", networks)
-	}
-}
-
-func TestD2OverClieRout1_DeletePeerBypassNetwork_ClientNotFound(t *testing.T) {
-	m := D2OverClieRout1_newManager(t)
-	ctx := context.Background()
-
-	err := m.DeletePeerBypassNetwork(ctx, 1, "10.0.0.0/24")
-	if err == nil {
-		t.Fatal("expected error when client type cannot be detected")
-	}
 }
 
 func TestD2OverClieRout1_GetAllBypassNetworksForPeer_DBError(t *testing.T) {

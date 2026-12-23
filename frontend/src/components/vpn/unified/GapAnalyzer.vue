@@ -957,7 +957,7 @@ const ifaceAddrFromUnified = (ifaceId, ents, vipField) => {
 }
 
 // Per-protocol bypass/excluded fetch. WG + OpenVPN share the protocol-
-// agnostic overlay routing endpoint (client type auto-detected server-side);
+// agnostic overlay routing endpoint, with the protocol named;
 // IPSec uses its dedicated connection bypass endpoint. WireGuard remains
 // byte-for-byte the original two-call pattern.
 const fetchBypassExcluded = async (protocol, ids) => {
@@ -972,20 +972,19 @@ const fetchBypassExcluded = async (protocol, ids) => {
   }
   // wireguard + openvpn
   await Promise.all(idList.flatMap(id => [
-    listPeerBypassNetworks(id, 'bypass').then(r => { bypassMap[id] = r }).catch(() => { bypassMap[id] = [] }),
-    listPeerExcludedNetworks(id).then(r => { excludedMap[id] = r }).catch(() => { excludedMap[id] = [] }),
+    listPeerBypassNetworks(id, protocol).then(r => { bypassMap[id] = r }).catch(() => { bypassMap[id] = [] }),
+    listPeerExcludedNetworks(id, protocol).then(r => { excludedMap[id] = r }).catch(() => { excludedMap[id] = [] }),
   ]))
   return { bypassMap, excludedMap }
 }
 
-// Per-entity routing rule (peer_routing_rules). The endpoint is
-// protocol-agnostic (the gateway detects the client type from the id), so all
-// three protocols use it. A missing rule answers { configured: false }, which
+// Per-entity routing rule (peer_routing_rules). All three protocols use the
+// same endpoint and name their protocol: ids repeat across protocols. A missing rule answers { configured: false }, which
 // routingRows() reads as "no rule" rather than as an empty policy.
-const fetchRoutingRules = async (ids) => {
+const fetchRoutingRules = async (protocol, ids) => {
   const ruleMap = {}
   await Promise.all([...ids].map(id =>
-    getPeerRouting(id)
+    getPeerRouting(id, protocol)
       .then(r => { ruleMap[id] = r?.data || r })
       .catch(() => { ruleMap[id] = null })))
   return ruleMap
@@ -1025,7 +1024,7 @@ const runCompare = async () => {
     pairs.forEach(([pp, cp]) => { if (pp) ids.add(spec.idOf(pp)); if (cp) ids.add(spec.idOf(cp)) })
     const [{ bypassMap, excludedMap }, ruleMap] = await Promise.all([
       fetchBypassExcluded(protocol, ids),
-      fetchRoutingRules(ids),
+      fetchRoutingRules(protocol, ids),
     ])
 
     const ctx = { parentIfaceAddr: parentIfaceAddr.value, cloneIfaceAddr: cloneIfaceAddr.value }

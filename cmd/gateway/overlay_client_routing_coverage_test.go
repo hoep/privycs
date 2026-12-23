@@ -102,7 +102,7 @@ func ocrCovPool() []*PoolExitSelection {
 func TestOcrCovSelectExitFromPool_EmptyErrors(t *testing.T) {
 	t.Parallel()
 	m := &OverlayClientRoutingManager{geoIP: NewGeoIPLookup()}
-	_, err := m.selectExitFromPool(context.Background(), 1, RoutingPolicyLowestLatency, nil)
+	_, err := m.selectExitFromPool(context.Background(), 1, RoutingPolicyLowestLatency, nil, "wireguard")
 	if err == nil {
 		t.Fatal("empty pool must error")
 	}
@@ -114,7 +114,7 @@ func TestOcrCovSelectExitFromPool_WireGuardPreference(t *testing.T) {
 	// Mixed pool (1 WG, 1 OVPN). Lowest-latency policy: WG preference
 	// restricts to WG-only, so the OVPN exit (lower latency irrelevant)
 	// is dropped and the WG exit is selected.
-	sel, err := m.selectExitFromPool(context.Background(), 1, RoutingPolicyLowestLatency, ocrCovPool())
+	sel, err := m.selectExitFromPool(context.Background(), 1, RoutingPolicyLowestLatency, ocrCovPool(), "wireguard")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -130,7 +130,7 @@ func TestOcrCovSelectExitFromPool_OpenVPNOnlyFallsBack(t *testing.T) {
 	ovpnOnly := []*PoolExitSelection{
 		{ExitID: "20", ExitName: "ovpn-us", ExitVPNType: "openvpn", CountryCode: "US", LatencyMs: 40, Priority: 2},
 	}
-	sel, err := m.selectExitFromPool(context.Background(), 1, RoutingPolicyManual, ovpnOnly)
+	sel, err := m.selectExitFromPool(context.Background(), 1, RoutingPolicyManual, ovpnOnly, "wireguard")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -147,7 +147,7 @@ func TestOcrCovSelectExitFromPool_RoundRobinInRange(t *testing.T) {
 		{ExitID: "10", ExitName: "wg-de", ExitVPNType: "wireguard", CountryCode: "DE", LatencyMs: 12, Priority: 1},
 		{ExitID: "11", ExitName: "wg-fr", ExitVPNType: "wireguard", CountryCode: "FR", LatencyMs: 18, Priority: 2},
 	}
-	sel, err := m.selectExitFromPool(context.Background(), 1, RoutingPolicyRoundRobin, pool)
+	sel, err := m.selectExitFromPool(context.Background(), 1, RoutingPolicyRoundRobin, pool, "wireguard")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -380,7 +380,7 @@ func TestOcrCovGetAvailableRegions_Rows(t *testing.T) {
 func TestOcrCovAddPeerBypassNetwork_InvalidCIDR(t *testing.T) {
 	t.Parallel()
 	m := &OverlayClientRoutingManager{geoIP: NewGeoIPLookup()}
-	err := m.AddPeerBypassNetwork(context.Background(), 1, "not-a-cidr")
+	err := m.AddPeerBypassNetwork(context.Background(), ClientTypeWireGuard, 1, "not-a-cidr")
 	if err == nil || !strings.Contains(err.Error(), "invalid CIDR") {
 		t.Fatalf("expected invalid CIDR rejection, got %v", err)
 	}
@@ -389,55 +389,8 @@ func TestOcrCovAddPeerBypassNetwork_InvalidCIDR(t *testing.T) {
 func TestOcrCovAddPeerBypassNetwork_InvalidNetworkType(t *testing.T) {
 	t.Parallel()
 	m := &OverlayClientRoutingManager{geoIP: NewGeoIPLookup()}
-	err := m.AddPeerBypassNetwork(context.Background(), 1, "10.0.0.0/8", "bogus")
+	err := m.AddPeerBypassNetwork(context.Background(), ClientTypeWireGuard, 1, "10.0.0.0/8", "bogus")
 	if err == nil || !strings.Contains(err.Error(), "invalid network_type") {
 		t.Fatalf("expected invalid network_type rejection, got %v", err)
-	}
-}
-
-// ----------------------------------------------------------------------------
-// DetectClientType -- IPSec match path
-// ----------------------------------------------------------------------------
-
-func TestOcrCovDetectClientType_IPSec(t *testing.T) {
-	m, mock, done := ocrCovManager(t)
-	defer done()
-
-	// 1) OpenVPN overlay client count -> 0
-	mock.ExpectQuery("FROM openvpn_clients c").
-		WithArgs(50).
-		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
-	// 2) WireGuard overlay peer count -> 0
-	mock.ExpectQuery("FROM wireguard_peers p").
-		WithArgs(50).
-		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
-	// 3) IPSec overlay connection count -> 1 (match)
-	mock.ExpectQuery("FROM ipsec_connections c").
-		WithArgs(50).
-		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
-
-	ct, ok := m.DetectClientType(context.Background(), 50)
-	if !ok {
-		t.Fatal("expected client to be detected")
-	}
-	if ct != ClientTypeIPSec {
-		t.Errorf("expected IPSec client type, got %q", ct)
-	}
-}
-
-func TestOcrCovDetectClientType_NotFound(t *testing.T) {
-	m, mock, done := ocrCovManager(t)
-	defer done()
-
-	// All five detection queries return 0 / false, in source order.
-	mock.ExpectQuery("FROM openvpn_clients c").WithArgs(77).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
-	mock.ExpectQuery("FROM wireguard_peers p").WithArgs(77).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
-	mock.ExpectQuery("FROM ipsec_connections c").WithArgs(77).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
-	mock.ExpectQuery("FROM openvpn_clients WHERE").WithArgs(77).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
-	mock.ExpectQuery("FROM wireguard_peers WHERE").WithArgs(77).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
-
-	_, ok := m.DetectClientType(context.Background(), 77)
-	if ok {
-		t.Error("expected client NOT found")
 	}
 }

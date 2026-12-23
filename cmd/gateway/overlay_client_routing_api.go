@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -76,7 +78,7 @@ type SelectExitRequest struct {
 	Policy              string `json:"policy"` // manual, geo, lowest_latency, round_robin
 	ProviderInterfaceID int    `json:"provider_interface_id"`
 	ServerInterfaceID   int    `json:"server_interface_id"` // Optional: overlay_clients interface ID
-	ClientProtocol      string `json:"client_protocol"`     // wireguard or openvpn (optional, auto-detected if not provided)
+	ClientProtocol      string `json:"client_protocol"`     // wireguard, openvpn or ipsec; required when the id exists for more than one
 }
 
 // HandleSelectExit selects the best VPN exit for a client peer
@@ -114,30 +116,12 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	db := g.dbManager.GetDB()
 
-	// Auto-detect client protocol if not provided
-	clientProtocol := req.ClientProtocol
-	if clientProtocol == "" {
-		// Try WireGuard first
-		wgExists, err := repository.NewWireGuardSQL(db).PeerExists(ctx, req.ClientPeerID)
-		if err == nil && wgExists {
-			clientProtocol = "wireguard"
-		} else {
-			// Check OpenVPN
-			if ovpnExists, err := repository.NewOpenVPNSQL(db).ClientExists(ctx, req.ClientPeerID); err == nil && ovpnExists {
-				clientProtocol = "openvpn"
-			} else {
-				// Check IPSec
-				if ipsecExists, err := repository.NewIPSecSQL(db).ConnectionExists(ctx, req.ClientPeerID); err == nil && ipsecExists {
-					clientProtocol = "ipsec"
-				}
-			}
-		}
-	}
-
-	if clientProtocol == "" {
-		respondWithError(w, http.StatusBadRequest, "Client not found in wireguard_peers, openvpn_clients, or ipsec_connections", nil)
+	resolvedType, err := NewOverlayClientRoutingManager(g).ResolveClientType(ctx, req.ClientPeerID, req.ClientProtocol)
+	if err != nil {
+		respondClientTypeError(w, req.ClientPeerID, err)
 		return
 	}
+	clientProtocol := string(resolvedType)
 
 	// For IPSec and OpenVPN: override provider_interface_id with the actual
 	// overlay_provider_interface_id from the connection's interface.
@@ -246,7 +230,9 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 				vip6 = connVIPv6.String
 			}
 			logger.Info("IPSec connection %d is already connected (vip=%s), triggering routing setup now", req.ClientPeerID, vip)
-			go g.processIPSecAutoRouting(r.Context(), connAgentID, req.ClientPeerID, vip, vip6, connInterfaceName)
+			// Outlives the request: with the request's context the setup was
+			// cancelled as soon as this handler had answered.
+			go g.processIPSecAutoRouting(context.WithoutCancel(ctx), connAgentID, req.ClientPeerID, vip, vip6, connInterfaceName)
 		}
 
 	case "openvpn":
@@ -434,6 +420,17 @@ func (g *Gateway) HandleSetPeerExit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	routingManager := NewOverlayClientRoutingManager(g)
+	// These rules are stored for WireGuard peers only. An OpenVPN or IPSec id
+	// would be looked up among the WireGuard peers.
+	clientType, err := routingManager.requestClientType(r, peerID)
+	if err != nil {
+		respondClientTypeError(w, peerID, err)
+		return
+	}
+	if clientType != ClientTypeWireGuard {
+		respondWithError(w, http.StatusBadRequest, "A fixed exit is available for WireGuard clients only; choose Lowest Latency or Geographic", nil)
+		return
+	}
 	err = routingManager.SetManualExit(r.Context(), peerID, req.ExitPeerID, req.ServerInterfaceID)
 
 	if err != nil {
@@ -495,9 +492,12 @@ func (g *Gateway) HandleGetPeerRouting(w http.ResponseWriter, r *http.Request) {
 	db := g.dbManager.GetDB()
 	routingManager := NewOverlayClientRoutingManager(g)
 
-	// Detect client type
-	clientType, exists := routingManager.DetectClientType(r.Context(), clientID)
-	if !exists {
+	clientType, err := routingManager.requestClientType(r, clientID)
+	if err != nil && !errors.Is(err, errClientNotFound) {
+		respondClientTypeError(w, clientID, err)
+		return
+	}
+	if err != nil {
 		g.respondJSON(w, map[string]interface{}{
 			"success":    true,
 			"configured": false,
@@ -527,6 +527,11 @@ func (g *Gateway) HandleGetPeerRouting(w http.ResponseWriter, r *http.Request) {
 	// protocol); exit_protocol says which table exit_peer_id refers to.
 	err = ruleRow.Scan(&routingPolicy, &region, &intervalSeconds, &currentIndex, &exitPeerID, &exitPeerName, &exitProtocol)
 
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		logger.Error("Failed to read the routing rule of %s client %d: %v", clientType, clientID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to read the routing rule", nil)
+		return
+	}
 	if err != nil {
 		g.respondJSON(w, map[string]interface{}{
 			"success":    true,
@@ -586,6 +591,17 @@ func (g *Gateway) HandleSetRoundRobin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	routingManager := NewOverlayClientRoutingManager(g)
+	// These rules are stored for WireGuard peers only. An OpenVPN or IPSec id
+	// would be looked up among the WireGuard peers.
+	clientType, err := routingManager.requestClientType(r, peerID)
+	if err != nil {
+		respondClientTypeError(w, peerID, err)
+		return
+	}
+	if clientType != ClientTypeWireGuard {
+		respondWithError(w, http.StatusBadRequest, "Round robin is available for WireGuard clients only; choose Lowest Latency or Geographic", nil)
+		return
+	}
 	err = routingManager.SetRoundRobinConfig(r.Context(), peerID, req.ServerInterfaceID, req.Region, req.IntervalSeconds)
 
 	if err != nil {

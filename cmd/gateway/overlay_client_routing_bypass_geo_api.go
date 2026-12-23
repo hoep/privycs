@@ -265,7 +265,16 @@ func (g *Gateway) HandleListPeerBypassNetworks(w http.ResponseWriter, r *http.Re
 	}
 
 	routingManager := NewOverlayClientRoutingManager(g)
-	networks, err := routingManager.GetPeerBypassNetworks(r.Context(), peerID, networkType)
+	clientType, err := routingManager.requestClientType(r, peerID)
+	var networks []PeerBypassNetworkEntry
+	if errors.Is(err, errClientNotFound) {
+		err = sql.ErrNoRows // answered as an empty list below
+	} else if err != nil {
+		respondClientTypeError(w, peerID, err)
+		return
+	} else {
+		networks, err = routingManager.GetPeerBypassNetworks(r.Context(), clientType, peerID, networkType)
+	}
 
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -306,9 +315,6 @@ func (g *Gateway) HandleAddPeerBypassNetwork(w http.ResponseWriter, r *http.Requ
 		respondWithError(w, http.StatusBadRequest, "Invalid peer ID", nil)
 		return
 	}
-	if !g.enforceNotManagedTwinClone(r.Context(), w, "wireguard", resolveWGPeerInterface(r.Context(), g.dbManager.GetDB(), peerID)) {
-		return
-	}
 
 	var req AddPeerBypassNetworkRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -327,7 +333,15 @@ func (g *Gateway) HandleAddPeerBypassNetwork(w http.ResponseWriter, r *http.Requ
 	}
 
 	routingManager := NewOverlayClientRoutingManager(g)
-	err = routingManager.AddPeerBypassNetwork(r.Context(), peerID, req.Network, req.NetworkType)
+	clientType, err := routingManager.requestClientType(r, peerID)
+	if err != nil {
+		respondClientTypeError(w, peerID, err)
+		return
+	}
+	if !g.enforceNotManagedTwinClone(r.Context(), w, string(clientType), clientInterfaceID(r.Context(), g.dbManager.GetDB(), clientType, peerID)) {
+		return
+	}
+	err = routingManager.AddPeerBypassNetwork(r.Context(), clientType, peerID, req.Network, req.NetworkType)
 
 	if err != nil {
 		logger.Error("Failed to add peer %s network: %v", req.NetworkType, err)
@@ -341,7 +355,7 @@ func (g *Gateway) HandleAddPeerBypassNetwork(w http.ResponseWriter, r *http.Requ
 	// leaves the client on a full tunnel without its net_gateway exception, an
 	// unapplied "bypass" network leaves the ip rule missing. Both used to be
 	// reported as success.
-	if applyErr := g.applyPeerNetworkChange(r.Context(), peerID, req.NetworkType); applyErr != nil {
+	if applyErr := g.applyPeerNetworkChange(r.Context(), clientType, peerID, req.NetworkType); applyErr != nil {
 		logger.Error("Peer %s network %s stored for peer %d, but the agent did not apply it: %v", req.NetworkType, req.Network, peerID, applyErr)
 		respondWithJSON(w, http.StatusBadGateway, map[string]interface{}{
 			"success":      false,
@@ -380,11 +394,18 @@ func (g *Gateway) HandleAddPeerBypassNetwork(w http.ResponseWriter, r *http.Requ
 // this HTTP response. The callers therefore report the DATABASE change on
 // success and never claim the agent confirmed it; only the failure path, where
 // the agent's answer IS available, speaks about the live state.
-func (g *Gateway) applyPeerNetworkChange(ctx context.Context, peerID int, networkType string) error {
+func (g *Gateway) applyPeerNetworkChange(ctx context.Context, clientType ClientType, peerID int, networkType string) error {
 	if networkType == "excluded" {
-		return g.triggerExcludedNetworkCCDUpdate(ctx, peerID)
+		switch clientType {
+		case ClientTypeOpenVPN:
+			return g.triggerExcludedNetworkCCDUpdate(ctx, peerID)
+		case ClientTypeWireGuard:
+			// Only the client's own configuration carries its excluded
+			// networks; there is nothing to change on the site.
+			return nil
+		}
 	}
-	return g.triggerPeerBypassNetworkUpdate(ctx, peerID)
+	return g.triggerPeerBypassNetworkUpdate(ctx, clientType, peerID)
 }
 
 // DeletePeerBypassNetworkRequest represents a request to delete a bypass or excluded network
@@ -399,9 +420,6 @@ func (g *Gateway) HandleDeletePeerBypassNetwork(w http.ResponseWriter, r *http.R
 	peerID, err := strconv.Atoi(vars["peerId"])
 	if err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid peer ID", nil)
-		return
-	}
-	if !g.enforceNotManagedTwinClone(r.Context(), w, "wireguard", resolveWGPeerInterface(r.Context(), g.dbManager.GetDB(), peerID)) {
 		return
 	}
 
@@ -422,7 +440,15 @@ func (g *Gateway) HandleDeletePeerBypassNetwork(w http.ResponseWriter, r *http.R
 	}
 
 	routingManager := NewOverlayClientRoutingManager(g)
-	err = routingManager.DeletePeerBypassNetwork(r.Context(), peerID, req.Network, req.NetworkType)
+	clientType, err := routingManager.requestClientType(r, peerID)
+	if err != nil {
+		respondClientTypeError(w, peerID, err)
+		return
+	}
+	if !g.enforceNotManagedTwinClone(r.Context(), w, string(clientType), clientInterfaceID(r.Context(), g.dbManager.GetDB(), clientType, peerID)) {
+		return
+	}
+	err = routingManager.DeletePeerBypassNetwork(r.Context(), clientType, peerID, req.Network, req.NetworkType)
 
 	if err != nil {
 		logger.Error("Failed to delete peer %s network: %v", req.NetworkType, err)
@@ -435,7 +461,7 @@ func (g *Gateway) HandleDeletePeerBypassNetwork(w http.ResponseWriter, r *http.R
 	// gone while the ip rule (bypass) or the CCD net_gateway route (excluded) is
 	// still live, so the traffic the operator just re-tunnelled keeps leaving
 	// outside the tunnel.
-	if applyErr := g.applyPeerNetworkChange(r.Context(), peerID, req.NetworkType); applyErr != nil {
+	if applyErr := g.applyPeerNetworkChange(r.Context(), clientType, peerID, req.NetworkType); applyErr != nil {
 		logger.Error("Peer %s network %s deleted for peer %d, but the agent did not withdraw it: %v", req.NetworkType, req.Network, peerID, applyErr)
 		respondWithJSON(w, http.StatusBadGateway, map[string]interface{}{
 			"success":      false,

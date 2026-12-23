@@ -1625,6 +1625,7 @@
     v-if="selectedPeerForRouting"
     :is-open="routingConfigModalOpen"
     :peer="selectedPeerForRouting"
+    client-protocol="wireguard"
     :provider-interface-id="overlayProviderInterfaceId"
     :server-interface-id="selectedPeerForRouting?.interface_id"
     @close="closeRoutingConfig"
@@ -3868,7 +3869,7 @@ const savePeer = async () => {
             ? formData.value.bypass_networks.split(',').map((n: string) => n.trim()).filter((n: string) => n)
             : []
 
-          const result = await replacePeerBypassNetworks(selectedPeer.value.id, newNetworks)
+          const result = await replacePeerBypassNetworks(selectedPeer.value.id, 'wireguard', newNetworks)
           if (result?.success === false) {
             console.error('Bypass networks not fully updated:', result?.message, result?.failed)
           }

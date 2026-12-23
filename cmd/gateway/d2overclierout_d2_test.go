@@ -32,10 +32,9 @@ func TestD2OverClieRout_TriggerPeerBypassNetworkUpdate_DBError(t *testing.T) {
 	g := D2OverClieRout_newGateway(t)
 	ctx := context.Background()
 
-	// DetectClientType fails to find a matching client type on every count
-	// query against the unmocked DB, so exists=false and the function
-	// returns early.
-	g.triggerPeerBypassNetworkUpdate(ctx, 1)
+	if err := g.triggerPeerBypassNetworkUpdate(ctx, ClientTypeWireGuard, 1); err == nil {
+		t.Fatal("a failed lookup must be reported")
+	}
 }
 
 func TestD2OverClieRout_TriggerExcludedNetworkCCDUpdate_DBError(t *testing.T) {

@@ -102,7 +102,7 @@ describe('UnifiedConnectionDetail', () => {
     const { wrapper } = await mountView(makeConnection({ protocol: 'openvpn' }), {
       excluded: [{ network: '192.168.0.0/24' }],
     })
-    expect(listPeerExcludedNetworks).toHaveBeenCalledWith(42)
+    expect(listPeerExcludedNetworks).toHaveBeenCalledWith(42, 'openvpn')
     expect(wrapper.vm.excludedNetworks).toHaveLength(1)
   })
 

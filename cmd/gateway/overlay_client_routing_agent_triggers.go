@@ -493,16 +493,9 @@ func (g *Gateway) sendOverlayRoutingCommand(agentID string, cmd map[string]inter
 // notification -- but it cannot be returned from here without changing that
 // file. So this function returns nil for IPSec on successful dispatch; it does
 // not claim the rules were applied.
-func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientID int) error {
+func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientType ClientType, clientID int) error {
 	db := g.dbManager.GetDB()
 	routingManager := NewOverlayClientRoutingManager(g)
-
-	// Detect client type
-	clientType, exists := routingManager.DetectClientType(ctx, clientID)
-	if !exists {
-		logger.Error("Failed to detect client type for bypass update: client %d not found", clientID)
-		return fmt.Errorf("client %d not found", clientID)
-	}
 
 	var agentID, interfaceName, clientAllowedIPs string
 
@@ -551,7 +544,7 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientID i
 		}
 	}
 
-	networks, err := routingManager.GetPeerBypassNetworks(ctx, clientID)
+	networks, err := routingManager.GetPeerBypassNetworks(ctx, clientType, clientID)
 	if err != nil {
 		logger.Error("Failed to get peer bypass networks: %v", err)
 		return fmt.Errorf("peer %d bypass networks: %w", clientID, err)
@@ -642,7 +635,7 @@ func (g *Gateway) buildOpenVPNClientCCDArgs(ctx context.Context, clientID int) (
 
 	// Get excluded networks
 	routingManager := NewOverlayClientRoutingManager(g)
-	excludedNetworks, err := routingManager.GetPeerBypassNetworks(ctx, clientID, "excluded")
+	excludedNetworks, err := routingManager.GetPeerBypassNetworks(ctx, ClientTypeOpenVPN, clientID, "excluded")
 	if err != nil {
 		return nil, "", fmt.Errorf("excluded networks for client %d: %w", clientID, err)
 	}

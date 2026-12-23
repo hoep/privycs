@@ -420,7 +420,7 @@ watch(() => props.open, async (isOpen) => {
       // Load bypass networks for overlay_clients
       if (isOverlayClient.value) {
         try {
-          const bypassData = await listPeerBypassNetworks(props.client.id)
+          const bypassData = await listPeerBypassNetworks(props.client.id, 'openvpn')
           if (bypassData && bypassData.networks && bypassData.networks.length > 0) {
             formData.value.bypass_networks = bypassData.networks.map(n => n.network).join(', ')
           }
@@ -431,7 +431,7 @@ watch(() => props.open, async (isOpen) => {
 
       // Load excluded networks (for all OpenVPN clients)
       try {
-        const excludedData = await listPeerExcludedNetworks(props.client.id)
+        const excludedData = await listPeerExcludedNetworks(props.client.id, 'openvpn')
         if (excludedData && excludedData.networks && excludedData.networks.length > 0) {
           formData.value.excluded_networks = excludedData.networks.map(n => n.network).join(', ')
         }
@@ -508,7 +508,7 @@ const handleSubmit = async () => {
       const newNetworks = formData.value.bypass_networks
         ? formData.value.bypass_networks.split(',').map(n => n.trim()).filter(n => n)
         : []
-      const result = await replacePeerBypassNetworks(props.client.id, newNetworks)
+      const result = await replacePeerBypassNetworks(props.client.id, 'openvpn', newNetworks)
       if (result?.success === false) {
         throw new Error(result?.message || 'Failed to update bypass networks')
       }
@@ -519,7 +519,7 @@ const handleSubmit = async () => {
       const newExclNetworks = formData.value.excluded_networks
         ? formData.value.excluded_networks.split(',').map(n => n.trim()).filter(n => n)
         : []
-      const result = await replacePeerExcludedNetworks(props.client.id, newExclNetworks)
+      const result = await replacePeerExcludedNetworks(props.client.id, 'openvpn', newExclNetworks)
       if (result?.success === false) {
         throw new Error(result?.message || 'Failed to update excluded networks')
       }

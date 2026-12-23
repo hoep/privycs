@@ -38,7 +38,7 @@ func TestD1OverClieRout1TriggerPeerBypassNetworkUpdate(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	g.triggerPeerBypassNetworkUpdate(ctx, 1)
+	_ = g.triggerPeerBypassNetworkUpdate(ctx, ClientTypeOpenVPN, 1)
 }
 
 func TestD1OverClieRout1TriggerExcludedNetworkCCDUpdate(t *testing.T) {

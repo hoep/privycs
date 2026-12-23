@@ -21,7 +21,7 @@ func D2OverClieRout2NewManager(t *testing.T) *OverlayClientRoutingManager {
 
 func TestD2OverClieRout2SelectGeoExitFailsOnDBError(t *testing.T) {
 	m := D2OverClieRout2NewManager(t)
-	exit, err := m.selectGeoExit(context.Background(), 1, 2)
+	exit, err := m.selectGeoExit(context.Background(), 1, 2, "ipsec")
 	if err == nil {
 		t.Fatal("expected error from selectGeoExit with no DB expectations, got nil")
 	}

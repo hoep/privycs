@@ -136,19 +136,16 @@ func TestGwCovHandleGenerateCCDFromTemplate_NotFound_404(t *testing.T) {
 // overlay_client_routing_api.go
 // ---------------------------------------------------------------------
 
-func TestGwCovHandleSelectExit_ClientNotFoundInAnyProtocol_400(t *testing.T) {
+func TestGwCovHandleSelectExit_LookupError_500(t *testing.T) {
 	g := newOvTmplRoutTestGateway(t)
-	// No sqlmock expectations set -> WireGuard/OpenVPN/IPSec existence checks
-	// all error out -> clientProtocol stays empty -> 400.
+	// No sqlmock expectations set -> the existence check fails. That is not
+	// "client not found".
 	body := `{"client_peer_id":1,"provider_interface_id":2,"policy":"lowest_latency"}`
 	req := httptest.NewRequest(http.MethodPost, "/x", bytes.NewBufferString(body))
 	w := httptest.NewRecorder()
 	g.HandleSelectExit(w, req)
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("want 400, got %d (%s)", w.Code, w.Body.String())
-	}
-	if !bytes.Contains(w.Body.Bytes(), []byte("wireguard_peers")) {
-		t.Errorf("expected protocol-not-found message, got %s", w.Body.String())
+	if w.Code != http.StatusInternalServerError {
+		t.Errorf("want 500, got %d (%s)", w.Code, w.Body.String())
 	}
 }
 

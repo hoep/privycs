@@ -551,6 +551,7 @@
       v-if="selectedConnectionForModal"
       :is-open="showRoutingModal"
       :peer="selectedConnectionForModal"
+      :client-protocol="selectedConnectionForModal.client_protocol"
       :provider-interface-id="overlayProviderInterfaceId"
       :server-interface-id="selectedConnectionForModal.interface_id"
       @close="showRoutingModal = false"

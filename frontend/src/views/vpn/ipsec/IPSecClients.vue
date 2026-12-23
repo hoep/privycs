@@ -844,6 +844,7 @@
     <PeerRoutingConfig
       v-if="routingConfigPeer"
       :peer="routingConfigPeer"
+      client-protocol="ipsec"
       :is-open="showRoutingConfig"
       :provider-interface-id="overlayProviderInterfaceId"
       :server-interface-id="routingConfigPeer?.interface_id"

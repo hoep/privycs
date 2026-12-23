@@ -1227,7 +1227,7 @@ const savePeer = async () => {
         // so 19 networks cost 28 seconds while the peer row itself took under one.
         if (peerId && bypassNetworks.length > 0) {
           try {
-            const result = await addPeerBypassNetworksBatch(peerId, bypassNetworks)
+            const result = await addPeerBypassNetworksBatch(peerId, 'wireguard', bypassNetworks)
             if (result?.success === false) {
               console.error('Bypass networks not fully applied:', result?.message, result?.failed)
             }
@@ -1245,7 +1245,7 @@ const savePeer = async () => {
 
         if (excludedNetworks.length > 0) {
           try {
-            const result = await addPeerExcludedNetworksBatch(peerId, excludedNetworks)
+            const result = await addPeerExcludedNetworksBatch(peerId, 'wireguard', excludedNetworks)
             if (result?.success === false) {
               console.error('Excluded networks not fully applied:', result?.message, result?.failed)
             }

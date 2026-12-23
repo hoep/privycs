@@ -1654,6 +1654,7 @@
       v-if="selectedClientForRouting"
       :is-open="showRoutingModal"
       :peer="selectedClientForRouting"
+      client-protocol="openvpn"
       :provider-interface-id="overlayProviderInterfaceId"
       :server-interface-id="selectedClientForRouting?.interface_id"
       @close="closeRoutingConfig"
@@ -3172,7 +3173,7 @@ const submitCreate = async () => {
       // single-network call pushes the client's COMPLETE set to the agent and waits.
       if (clientId && bypassNetworks.length > 0) {
         try {
-          const result = await addPeerBypassNetworksBatch(clientId, bypassNetworks)
+          const result = await addPeerBypassNetworksBatch(clientId, 'openvpn', bypassNetworks)
           if (result?.success === false) {
             console.error('Bypass networks not fully applied:', result?.message, result?.failed)
           }
@@ -3194,7 +3195,7 @@ const submitCreate = async () => {
 
       if (clientId && excludedNetworks.length > 0) {
         try {
-          const result = await addPeerExcludedNetworksBatch(clientId, excludedNetworks)
+          const result = await addPeerExcludedNetworksBatch(clientId, 'openvpn', excludedNetworks)
           if (result?.success === false) {
             console.error('Excluded networks not fully applied:', result?.message, result?.failed)
           }
@@ -3508,7 +3509,7 @@ const submitEdit = async () => {
           ? editFormData.value.bypass_networks.split(',').map(n => n.trim()).filter(n => n)
           : []
 
-        const result = await replacePeerBypassNetworks(clientToEdit.value.id, newNetworks)
+        const result = await replacePeerBypassNetworks(clientToEdit.value.id, 'openvpn', newNetworks)
         if (result?.success === false) {
           console.error('Bypass networks not fully updated:', result?.message, result?.failed)
         }
@@ -3524,7 +3525,7 @@ const submitEdit = async () => {
         ? editFormData.value.excluded_networks.split(',').map(n => n.trim()).filter(n => n)
         : []
 
-      const result = await replacePeerExcludedNetworks(clientToEdit.value.id, newExclNetworks)
+      const result = await replacePeerExcludedNetworks(clientToEdit.value.id, 'openvpn', newExclNetworks)
       if (result?.success === false) {
         console.error('Excluded networks not fully updated:', result?.message, result?.failed)
       }

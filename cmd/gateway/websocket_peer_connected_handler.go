@@ -191,7 +191,7 @@ func (g *Gateway) processAutoRouting(agentID, interfaceName, peerPublicKey, endp
 		}
 
 		// Select geo-optimized exit
-		exit, err := routingManager.selectGeoExit(ctx, peerID, providerIfaceID)
+		exit, err := routingManager.selectGeoExit(ctx, peerID, providerIfaceID, string(ClientTypeWireGuard))
 		if err != nil {
 			logger.Error("Failed to select geo-optimized exit: %v", err)
 			return

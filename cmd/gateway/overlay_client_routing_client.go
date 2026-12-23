@@ -2,8 +2,13 @@ package main
 
 import (
 	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"net/http"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // UpdateClientGeoInfo updates the client's geographic information based on their IP
@@ -32,37 +37,90 @@ const (
 	ClientTypeIPSec     ClientType = "ipsec"
 )
 
-// DetectClientType determines if an ID belongs to a WireGuard peer, OpenVPN client, or IPSec connection
-// Returns the client type and whether the client exists
-func (m *OverlayClientRoutingManager) DetectClientType(ctx context.Context, id int) (ClientType, bool) {
+// Errors of ResolveClientType. respondClientTypeError maps them to a status.
+var (
+	errClientTypeInvalid   = errors.New("client_protocol must be wireguard, openvpn or ipsec")
+	errClientNotFound      = errors.New("client not found")
+	errClientTypeAmbiguous = errors.New("this client id exists for more than one protocol; client_protocol is required")
+)
+
+// ResolveClientType says which protocol table a client id belongs to.
+//
+// WireGuard peers, OpenVPN clients and IPSec connections are numbered
+// independently, so the id alone does not identify a client: an IPSec
+// connection and an OpenVPN client on another site can both be number 92. The
+// type used to be guessed from the id, OpenVPN before IPSec, and the exit
+// routing dialog of such an IPSec connection showed and changed the OpenVPN
+// client. The caller therefore declares the protocol. Without a declaration the
+// id is accepted only when it exists for exactly one protocol.
+//
+// A failed lookup is returned as an error, never as "not found".
+func (m *OverlayClientRoutingManager) ResolveClientType(ctx context.Context, id int, declared string) (ClientType, error) {
 	db := m.getDB()
-
-	// First check if it's an OpenVPN client (overlay shield clients have interface_role = 'overlay_clients')
-	ovRepo := repository.NewOpenVPNSQL(db)
-	if count, err := ovRepo.CountOverlayClientsByID(ctx, id); err == nil && count > 0 {
-		return ClientTypeOpenVPN, true
+	lookups := []struct {
+		clientType ClientType
+		exists     func(context.Context, int) (bool, error)
+	}{
+		{ClientTypeWireGuard, repository.NewWireGuardSQL(db).PeerExists},
+		{ClientTypeOpenVPN, repository.NewOpenVPNSQL(db).ClientExists},
+		{ClientTypeIPSec, repository.NewIPSecSQL(db).ConnectionExists},
 	}
 
-	// Check if it's a WireGuard peer (overlay shield clients have interface_role = 'overlay_clients')
-	if count, err := repository.NewWireGuardSQL(db).CountOverlayClientPeersByID(ctx, id); err == nil && count > 0 {
-		return ClientTypeWireGuard, true
+	known := declared == ""
+	var found []ClientType
+	for _, l := range lookups {
+		if declared != "" && declared != string(l.clientType) {
+			continue
+		}
+		known = true
+		exists, err := l.exists(ctx, id)
+		if err != nil {
+			return "", fmt.Errorf("look up %s client %d: %w", l.clientType, id, err)
+		}
+		if exists {
+			found = append(found, l.clientType)
+		}
 	}
-
-	// Check if it's an IPSec connection (overlay shield clients have interface_role = 'overlay_clients')
-	if count, err := repository.NewIPSecSQL(db).CountOverlayConnectionsByID(ctx, id); err == nil && count > 0 {
-		return ClientTypeIPSec, true
+	switch {
+	case !known:
+		return "", errClientTypeInvalid
+	case len(found) == 0:
+		return "", errClientNotFound
+	case len(found) > 1:
+		return "", errClientTypeAmbiguous
 	}
+	return found[0], nil
+}
 
-	// Fallback: check any OpenVPN client (for excluded networks on non-overlay clients)
-	if count, err := ovRepo.CountClientsByID(ctx, id); err == nil && count > 0 {
-		return ClientTypeOpenVPN, true
+// requestClientType resolves the client of a /overlay/routing/peer/{peerId}
+// request from its client_protocol query parameter.
+func (m *OverlayClientRoutingManager) requestClientType(r *http.Request, id int) (ClientType, error) {
+	return m.ResolveClientType(r.Context(), id, r.URL.Query().Get("client_protocol"))
+}
+
+// respondClientTypeError answers a request whose client could not be resolved.
+func respondClientTypeError(w http.ResponseWriter, id int, err error) {
+	switch {
+	case errors.Is(err, errClientTypeInvalid):
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+	case errors.Is(err, errClientNotFound):
+		respondWithError(w, http.StatusNotFound, "Client not found", nil)
+	case errors.Is(err, errClientTypeAmbiguous):
+		respondWithError(w, http.StatusConflict, err.Error(), nil)
+	default:
+		logger.Error("Failed to resolve client %d: %v", id, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to look up the client", nil)
 	}
+}
 
-	// Fallback: check any WireGuard peer (for backwards compatibility)
-	exists, perr := repository.NewWireGuardSQL(db).PeerExists(ctx, id)
-	if perr == nil && exists {
-		return ClientTypeWireGuard, true
+// clientInterfaceID returns the interface a client belongs to, 0 when unknown.
+func clientInterfaceID(ctx context.Context, db *sql.DB, clientType ClientType, id int) int {
+	switch clientType {
+	case ClientTypeOpenVPN:
+		return resolveOVPNClientInterface(ctx, db, id)
+	case ClientTypeIPSec:
+		return resolveIPSecConnInterface(ctx, db, id)
+	default:
+		return resolveWGPeerInterface(ctx, db, id)
 	}
-
-	return "", false
 }

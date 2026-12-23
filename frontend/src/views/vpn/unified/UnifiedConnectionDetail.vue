@@ -73,7 +73,7 @@ const fetchConnection = async () => {
     // with excluded networks rendered as if they had none.
     if (connection.value?.id && (connection.value?.protocol === 'openvpn' || connection.value?.protocol === 'wireguard')) {
       try {
-        const exclData = await listPeerExcludedNetworks(connection.value.id)
+        const exclData = await listPeerExcludedNetworks(connection.value.id, connection.value.protocol)
         excludedNetworks.value = exclData?.networks || []
       } catch (e) {
         excludedNetworks.value = []

@@ -53,12 +53,11 @@ func TestP2OverClieRout_HandleListPeerBypassNetworks_BadPeerID_400(t *testing.T)
 	}
 }
 
-// With an unconfigured sqlmock DB, DetectClientType fails every lookup and
-// returns ("", false), so GetPeerBypassNetworks returns sql.ErrNoRows --
-// the handler's documented "empty list" 200 branch, not an error.
+// An id no protocol knows is answered with an empty list.
 func TestP2OverClieRout_HandleListPeerBypassNetworks_UnknownClientReturnsEmptyList200(t *testing.T) {
 	t.Parallel()
-	g := &Gateway{dbManager: newSQLMockDBManager(t)}
+	g, mock := gwWithMockDB(t)
+	expectClientLookups(mock, 42, 0, 0, 0)
 	req := httptest.NewRequest(http.MethodGet, "/x", nil)
 	req = mux.SetURLVars(req, map[string]string{"peerId": "42"})
 	w := httptest.NewRecorder()
@@ -73,7 +72,8 @@ func TestP2OverClieRout_HandleListPeerBypassNetworks_UnknownClientReturnsEmptyLi
 
 func TestP2OverClieRout_HandleListPeerBypassNetworks_ExcludedNetworkType(t *testing.T) {
 	t.Parallel()
-	g := &Gateway{dbManager: newSQLMockDBManager(t)}
+	g, mock := gwWithMockDB(t)
+	expectClientLookups(mock, 42, 0, 0, 0)
 	req := httptest.NewRequest(http.MethodGet, "/x?network_type=excluded", nil)
 	req = mux.SetURLVars(req, map[string]string{"peerId": "42"})
 	w := httptest.NewRecorder()

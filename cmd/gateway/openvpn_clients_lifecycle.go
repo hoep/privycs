@@ -465,7 +465,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		// Refusing the push is the honest outcome -- better an operator-visible
 		// failure than a client silently given the wrong routing.
 		routingMgr := NewOverlayClientRoutingManager(g)
-		excludedNets, exclErr := routingMgr.GetPeerBypassNetworks(persistCtx, createdClientID, "excluded")
+		excludedNets, exclErr := routingMgr.GetPeerBypassNetworks(persistCtx, ClientTypeOpenVPN, createdClientID, "excluded")
 		if exclErr != nil {
 			return fmt.Errorf("excluded networks for client %d: %w", createdClientID, exclErr)
 		}
@@ -724,7 +724,7 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		// See the create handler: an error here cannot be swallowed, because the
 		// agent push-resets and would route the excluded networks into the tunnel.
 		routingMgr := NewOverlayClientRoutingManager(g)
-		excludedNets, exclErr := routingMgr.GetPeerBypassNetworks(r.Context(), existingClientID, "excluded")
+		excludedNets, exclErr := routingMgr.GetPeerBypassNetworks(r.Context(), ClientTypeOpenVPN, existingClientID, "excluded")
 		if exclErr != nil {
 			return fmt.Errorf("excluded networks for client %d: %w", existingClientID, exclErr)
 		}

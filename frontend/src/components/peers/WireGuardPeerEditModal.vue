@@ -705,7 +705,7 @@ watch(() => props.open, async (isOpen) => {
       // Load bypass networks for overlay_clients
       if (isOverlayClientInterface.value) {
         try {
-          const bypassData = await listPeerBypassNetworks(props.peer.id)
+          const bypassData = await listPeerBypassNetworks(props.peer.id, 'wireguard')
           if (bypassData && bypassData.networks && bypassData.networks.length > 0) {
             formData.value.bypass_networks = bypassData.networks.map(n => n.network).join(', ')
           }
@@ -726,7 +726,7 @@ watch(() => props.open, async (isOpen) => {
       // tunnel as 'full' when we discover excluded rows — the heuristic
       // never wins against a hard data signal.
       try {
-        const excludedData = await listPeerExcludedNetworks(props.peer.id)
+        const excludedData = await listPeerExcludedNetworks(props.peer.id, 'wireguard')
         if (excludedData && excludedData.networks && excludedData.networks.length > 0) {
           formData.value.excluded_networks = excludedData.networks.map(n => n.network).join(', ')
           formData.value.tunnel_type = 'full'
@@ -897,7 +897,7 @@ const handleSubmit = async () => {
     // there is no per-row addressing left to get wrong.
     if (isOverlayClientInterface.value && formData.value.bypass_networks) {
       const newNetworks = formData.value.bypass_networks.split(',').map(n => n.trim()).filter(n => n)
-      const result = await replacePeerBypassNetworks(props.peer.id, newNetworks)
+      const result = await replacePeerBypassNetworks(props.peer.id, 'wireguard', newNetworks)
       if (result?.success === false) {
         throw new Error(result?.message || 'Failed to update bypass networks')
       }
@@ -909,7 +909,7 @@ const handleSubmit = async () => {
       const newExclNetworks = formData.value.excluded_networks
         ? formData.value.excluded_networks.split(',').map(n => n.trim()).filter(n => n)
         : []
-      const result = await replacePeerExcludedNetworks(props.peer.id, newExclNetworks)
+      const result = await replacePeerExcludedNetworks(props.peer.id, 'wireguard', newExclNetworks)
       if (result?.success === false) {
         throw new Error(result?.message || 'Failed to update excluded networks')
       }

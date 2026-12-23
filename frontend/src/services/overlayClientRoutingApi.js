@@ -1,6 +1,20 @@
 import { apiRequest } from '../config/api'
 
 /**
+ * URL of a client's routing resource, with the client's protocol.
+ *
+ * WireGuard peers, OpenVPN clients and IPSec connections are numbered
+ * independently, so an id alone can name two different clients. A caller that
+ * does not know the protocol must not send the request.
+ */
+const clientUrl = (peerId, path, protocol, query = '') => {
+  if (!['wireguard', 'openvpn', 'ipsec'].includes(protocol)) {
+    throw new Error(`Client protocol missing for client ${peerId}`)
+  }
+  return `/api/v1/overlay/routing/peer/${peerId}/${path}?client_protocol=${protocol}${query}`
+}
+
+/**
  * Overlay Client Routing API Service
  * Handles policy-based routing for overlay client peers through VPN exit nodes
  */
@@ -14,16 +28,20 @@ import { apiRequest } from '../config/api'
  * @param {number} clientPeerId - Client peer ID
  * @param {string} policy - Routing policy: manual, geo, lowest_latency, round_robin
  * @param {number} providerInterfaceId - Provider interface ID (overlay_providers)
+ * @param {number|null} serverInterfaceId - The client's interface ID
+ * @param {string} protocol - wireguard, openvpn or ipsec
  * @returns {Promise} Selected exit with details
  */
-export const selectExit = async (clientPeerId, policy, providerInterfaceId, serverInterfaceId = null) => {
+export const selectExit = async (clientPeerId, policy, providerInterfaceId, serverInterfaceId, protocol) => {
+  if (!protocol) throw new Error(`Client protocol missing for client ${clientPeerId}`)
   return await apiRequest('/api/v1/overlay/routing/select-exit', {
     method: 'POST',
     data: {
       client_peer_id: clientPeerId,
       policy: policy,
       provider_interface_id: providerInterfaceId,
-      server_interface_id: serverInterfaceId
+      server_interface_id: serverInterfaceId,
+      client_protocol: protocol
     }
   })
 }
@@ -61,10 +79,11 @@ export const listAvailableRegions = async (providerInterfaceId = null) => {
  * @param {number} peerId - Client peer ID
  * @param {number} exitPeerId - Exit peer ID to assign
  * @param {number} serverInterfaceId - Server interface ID
+ * @param {string} protocol - wireguard, openvpn or ipsec
  * @returns {Promise} Assignment result
  */
-export const setPeerExit = async (peerId, exitPeerId, serverInterfaceId) => {
-  return await apiRequest(`/api/v1/overlay/routing/peer/${peerId}/exit`, {
+export const setPeerExit = async (peerId, exitPeerId, serverInterfaceId, protocol) => {
+  return await apiRequest(clientUrl(peerId, 'exit', protocol), {
     method: 'PUT',
     data: {
       exit_peer_id: exitPeerId,
@@ -87,10 +106,11 @@ export const getPeerExit = async (peerId) => {
 /**
  * Get complete routing configuration for a peer
  * @param {number} peerId - Client peer ID
+ * @param {string} protocol - wireguard, openvpn or ipsec
  * @returns {Promise} Routing configuration with policy, exit, and settings
  */
-export const getPeerRouting = async (peerId) => {
-  return await apiRequest(`/api/v1/overlay/routing/peer/${peerId}/routing`, {
+export const getPeerRouting = async (peerId, protocol) => {
+  return await apiRequest(clientUrl(peerId, 'routing', protocol), {
     method: 'GET'
   })
 }
@@ -105,10 +125,11 @@ export const getPeerRouting = async (peerId) => {
  * @param {number} serverInterfaceId - Server interface ID
  * @param {string} region - Region code: europe, americas, asia, oceania, africa, all
  * @param {number} intervalSeconds - Rotation interval in seconds
+ * @param {string} protocol - wireguard, openvpn or ipsec
  * @returns {Promise} Configuration result
  */
-export const setRoundRobin = async (peerId, serverInterfaceId, region, intervalSeconds) => {
-  return await apiRequest(`/api/v1/overlay/routing/peer/${peerId}/round-robin`, {
+export const setRoundRobin = async (peerId, serverInterfaceId, region, intervalSeconds, protocol) => {
+  return await apiRequest(clientUrl(peerId, 'round-robin', protocol), {
     method: 'PUT',
     data: {
       server_interface_id: serverInterfaceId,
@@ -172,10 +193,11 @@ export const deleteBypassNetwork = async (networkId) => {
  * List bypass networks for a specific peer
  * @param {number} peerId - Peer ID
  * @param {string} networkType - Optional: 'bypass' (default) or 'excluded'
+ * @param {string} protocol - wireguard, openvpn or ipsec
  * @returns {Promise} List of peer bypass networks
  */
-export const listPeerBypassNetworks = async (peerId, networkType = 'bypass') => {
-  return await apiRequest(`/api/v1/overlay/routing/peer/${peerId}/bypass-networks?network_type=${networkType}`, {
+export const listPeerBypassNetworks = async (peerId, protocol, networkType = 'bypass') => {
+  return await apiRequest(clientUrl(peerId, 'bypass-networks', protocol, `&network_type=${networkType}`), {
     method: 'GET'
   })
 }
@@ -185,10 +207,11 @@ export const listPeerBypassNetworks = async (peerId, networkType = 'bypass') => 
  * @param {number} peerId - Peer ID
  * @param {string} network - CIDR notation (e.g., 192.168.1.0/24)
  * @param {string} networkType - Optional: 'bypass' (default) or 'excluded'
+ * @param {string} protocol - wireguard, openvpn or ipsec
  * @returns {Promise} Result
  */
-export const addPeerBypassNetwork = async (peerId, network, networkType = 'bypass') => {
-  return await apiRequest(`/api/v1/overlay/routing/peer/${peerId}/bypass-networks`, {
+export const addPeerBypassNetwork = async (peerId, protocol, network, networkType = 'bypass') => {
+  return await apiRequest(clientUrl(peerId, 'bypass-networks', protocol), {
     method: 'POST',
     data: {
       network: network,
@@ -212,10 +235,11 @@ export const addPeerBypassNetwork = async (peerId, network, networkType = 'bypas
  * @param {number} peerId - Peer ID
  * @param {string[]} networks - CIDRs, e.g. ['10.0.0.0/8', '192.168.1.0/24']
  * @param {string} networkType - Optional: 'bypass' (default) or 'excluded'
+ * @param {string} protocol - wireguard, openvpn or ipsec
  * @returns {Promise} Result with stored[] and, on partial failure, failed{}
  */
-export const addPeerBypassNetworksBatch = async (peerId, networks, networkType = 'bypass') => {
-  return await apiRequest(`/api/v1/overlay/routing/peer/${peerId}/bypass-networks/batch`, {
+export const addPeerBypassNetworksBatch = async (peerId, protocol, networks, networkType = 'bypass') => {
+  return await apiRequest(clientUrl(peerId, 'bypass-networks/batch', protocol), {
     method: 'POST',
     data: {
       networks: networks,
@@ -228,10 +252,11 @@ export const addPeerBypassNetworksBatch = async (peerId, networks, networkType =
  * Add several excluded networks to a peer in ONE request.
  * @param {number} peerId - Peer ID
  * @param {string[]} networks - CIDRs
+ * @param {string} protocol - wireguard, openvpn or ipsec
  * @returns {Promise} Result
  */
-export const addPeerExcludedNetworksBatch = async (peerId, networks) => {
-  return await addPeerBypassNetworksBatch(peerId, networks, 'excluded')
+export const addPeerExcludedNetworksBatch = async (peerId, protocol, networks) => {
+  return await addPeerBypassNetworksBatch(peerId, protocol, networks, 'excluded')
 }
 
 /**
@@ -247,10 +272,11 @@ export const addPeerExcludedNetworksBatch = async (peerId, networks) => {
  * @param {number} peerId - Peer ID
  * @param {string[]} networks - the desired set of CIDRs
  * @param {string} networkType - Optional: 'bypass' (default) or 'excluded'
+ * @param {string} protocol - wireguard, openvpn or ipsec
  * @returns {Promise} Result with added[], removed[] and, on partial failure, failed{}
  */
-export const replacePeerBypassNetworks = async (peerId, networks, networkType = 'bypass') => {
-  return await apiRequest(`/api/v1/overlay/routing/peer/${peerId}/bypass-networks`, {
+export const replacePeerBypassNetworks = async (peerId, protocol, networks, networkType = 'bypass') => {
+  return await apiRequest(clientUrl(peerId, 'bypass-networks', protocol), {
     method: 'PUT',
     data: {
       networks: networks,
@@ -263,10 +289,11 @@ export const replacePeerBypassNetworks = async (peerId, networks, networkType = 
  * Set a peer's excluded networks to EXACTLY this list, in ONE request.
  * @param {number} peerId - Peer ID
  * @param {string[]} networks - the desired set of CIDRs
+ * @param {string} protocol - wireguard, openvpn or ipsec
  * @returns {Promise} Result
  */
-export const replacePeerExcludedNetworks = async (peerId, networks) => {
-  return await replacePeerBypassNetworks(peerId, networks, 'excluded')
+export const replacePeerExcludedNetworks = async (peerId, protocol, networks) => {
+  return await replacePeerBypassNetworks(peerId, protocol, networks, 'excluded')
 }
 
 /**
@@ -274,10 +301,11 @@ export const replacePeerExcludedNetworks = async (peerId, networks) => {
  * @param {number} peerId - Peer ID
  * @param {string} network - CIDR to remove (e.g., 192.168.1.0/24)
  * @param {string} networkType - Optional: 'bypass' (default) or 'excluded'
+ * @param {string} protocol - wireguard, openvpn or ipsec
  * @returns {Promise} Deletion result
  */
-export const deletePeerBypassNetwork = async (peerId, network, networkType = 'bypass') => {
-  return await apiRequest(`/api/v1/overlay/routing/peer/${peerId}/bypass-networks`, {
+export const deletePeerBypassNetwork = async (peerId, protocol, network, networkType = 'bypass') => {
+  return await apiRequest(clientUrl(peerId, 'bypass-networks', protocol), {
     method: 'DELETE',
     data: {
       network: network,
@@ -294,30 +322,33 @@ export const deletePeerBypassNetwork = async (peerId, network, networkType = 'by
 /**
  * List excluded networks for a specific peer (client-side local routing)
  * @param {number} peerId - Peer ID
+ * @param {string} protocol - wireguard, openvpn or ipsec
  * @returns {Promise} List of excluded networks
  */
-export const listPeerExcludedNetworks = async (peerId) => {
-  return await listPeerBypassNetworks(peerId, 'excluded')
+export const listPeerExcludedNetworks = async (peerId, protocol) => {
+  return await listPeerBypassNetworks(peerId, protocol, 'excluded')
 }
 
 /**
  * Add an excluded network for a peer (client-side local routing via net_gateway)
  * @param {number} peerId - Peer ID
  * @param {string} network - CIDR notation (e.g., 192.168.0.0/16)
+ * @param {string} protocol - wireguard, openvpn or ipsec
  * @returns {Promise} Result
  */
-export const addPeerExcludedNetwork = async (peerId, network) => {
-  return await addPeerBypassNetwork(peerId, network, 'excluded')
+export const addPeerExcludedNetwork = async (peerId, protocol, network) => {
+  return await addPeerBypassNetwork(peerId, protocol, network, 'excluded')
 }
 
 /**
  * Delete an excluded network from a peer
  * @param {number} peerId - Peer ID
  * @param {string} network - CIDR to remove
+ * @param {string} protocol - wireguard, openvpn or ipsec
  * @returns {Promise} Deletion result
  */
-export const deletePeerExcludedNetwork = async (peerId, network) => {
-  return await deletePeerBypassNetwork(peerId, network, 'excluded')
+export const deletePeerExcludedNetwork = async (peerId, protocol, network) => {
+  return await deletePeerBypassNetwork(peerId, protocol, network, 'excluded')
 }
 
 // ============================================================================

@@ -234,8 +234,8 @@ describe('GapAnalyzer protocol dispatch', () => {
 
     await mountAndCompare(8, 9)
 
-    expect(getPeerRouting).toHaveBeenCalledWith(900)
-    expect(getPeerRouting).toHaveBeenCalledWith(901)
+    expect(getPeerRouting).toHaveBeenCalledWith(900, 'openvpn')
+    expect(getPeerRouting).toHaveBeenCalledWith(901, 'openvpn')
   })
 })
 

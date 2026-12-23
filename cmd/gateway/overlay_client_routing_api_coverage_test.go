@@ -199,16 +199,24 @@ func TestOCR_GetPeerRouting_BadID400(t *testing.T) {
 }
 
 func TestOCR_GetPeerRouting_NotConfigured200(t *testing.T) {
-	g, _ := ocrCovGateway(t)
-	// DetectClientType count queries all error -> client not found -> configured:false, 200.
+	g, mock := ocrCovGateway(t)
+	expectClientLookups(mock, 123, 0, 0, 0)
 	req := ocrCovVars(httptest.NewRequest(http.MethodGet, "/peer/123/routing", nil), map[string]string{"peerId": "123"})
 	rec := httptest.NewRecorder()
 	g.HandleGetPeerRouting(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d (%s)", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusOK || !bytes.Contains(rec.Body.Bytes(), []byte(`"configured":false`)) {
+		t.Fatalf("unknown client: got %d (%s)", rec.Code, rec.Body.String())
 	}
-	if !bytes.Contains(rec.Body.Bytes(), []byte(`"configured":false`)) {
-		t.Fatalf("expected configured:false, got %s", rec.Body.String())
+}
+
+// A database error used to read as "no rule configured".
+func TestOCR_GetPeerRouting_DBError500(t *testing.T) {
+	g, _ := ocrCovGateway(t)
+	req := ocrCovVars(httptest.NewRequest(http.MethodGet, "/peer/123/routing", nil), map[string]string{"peerId": "123"})
+	rec := httptest.NewRecorder()
+	g.HandleGetPeerRouting(rec, req)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d (%s)", rec.Code, rec.Body.String())
 	}
 }
 

@@ -177,7 +177,8 @@ func TestHandleAddPeerBypassNetworksBatch_StorageFailureIsNotReportedAsSuccess(t
 func TestBatchTypeDefaultsToBypass(t *testing.T) {
 	t.Parallel()
 
-	g := &Gateway{dbManager: newSQLMockDBManager(t)}
+	g, mock := gwWithMockDB(t)
+	expectClientLookups(mock, 5418955, 1, 0, 0)
 	w := httptest.NewRecorder()
 
 	// No network_type given. It must be accepted (not a 400 for an unknown type)

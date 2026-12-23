@@ -64,9 +64,6 @@ func (g *Gateway) HandleAddPeerBypassNetworksBatch(w http.ResponseWriter, r *htt
 		respondWithError(w, http.StatusBadRequest, "Invalid peer ID", nil)
 		return
 	}
-	if !g.enforceNotManagedTwinClone(r.Context(), w, "wireguard", resolveWGPeerInterface(r.Context(), g.dbManager.GetDB(), peerID)) {
-		return
-	}
 
 	var req AddPeerBypassNetworksBatchRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -93,11 +90,19 @@ func (g *Gateway) HandleAddPeerBypassNetworksBatch(w http.ResponseWriter, r *htt
 	// from the database, so it must run after the last insert or it would carry an
 	// incomplete set and the agent would converge on the wrong state.
 	routingManager := NewOverlayClientRoutingManager(g)
+	clientType, err := routingManager.requestClientType(r, peerID)
+	if err != nil {
+		respondClientTypeError(w, peerID, err)
+		return
+	}
+	if !g.enforceNotManagedTwinClone(r.Context(), w, string(clientType), clientInterfaceID(r.Context(), g.dbManager.GetDB(), clientType, peerID)) {
+		return
+	}
 	stored := make([]string, 0, len(networks))
 	failed := make(map[string]string)
 
 	for _, network := range networks {
-		if err := routingManager.AddPeerBypassNetwork(r.Context(), peerID, network, req.NetworkType); err != nil {
+		if err := routingManager.AddPeerBypassNetwork(r.Context(), clientType, peerID, network, req.NetworkType); err != nil {
 			logger.Error("Failed to add peer %s network %s for peer %d: %v",
 				req.NetworkType, network, peerID, err)
 			failed[network] = err.Error()
@@ -121,7 +126,7 @@ func (g *Gateway) HandleAddPeerBypassNetworksBatch(w http.ResponseWriter, r *htt
 		return
 	}
 
-	applyErr := g.applyPeerNetworkChange(r.Context(), peerID, req.NetworkType)
+	applyErr := g.applyPeerNetworkChange(r.Context(), clientType, peerID, req.NetworkType)
 	if applyErr != nil {
 		logger.Error("Peer %s networks stored for peer %d (%d of %d), but the agent did not apply them: %v",
 			req.NetworkType, peerID, len(stored), len(networks), applyErr)
@@ -248,9 +253,6 @@ func (g *Gateway) HandleReplacePeerBypassNetworks(w http.ResponseWriter, r *http
 		respondWithError(w, http.StatusBadRequest, "Invalid peer ID", nil)
 		return
 	}
-	if !g.enforceNotManagedTwinClone(r.Context(), w, "wireguard", resolveWGPeerInterface(r.Context(), g.dbManager.GetDB(), peerID)) {
-		return
-	}
 
 	var req ReplacePeerBypassNetworksRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -277,8 +279,16 @@ func (g *Gateway) HandleReplacePeerBypassNetworks(w http.ResponseWriter, r *http
 	}
 
 	routingManager := NewOverlayClientRoutingManager(g)
+	clientType, err := routingManager.requestClientType(r, peerID)
+	if err != nil {
+		respondClientTypeError(w, peerID, err)
+		return
+	}
+	if !g.enforceNotManagedTwinClone(r.Context(), w, string(clientType), clientInterfaceID(r.Context(), g.dbManager.GetDB(), clientType, peerID)) {
+		return
+	}
 
-	existing, err := routingManager.GetPeerBypassNetworks(r.Context(), peerID, req.NetworkType)
+	existing, err := routingManager.GetPeerBypassNetworks(r.Context(), clientType, peerID, req.NetworkType)
 	if err != nil {
 		// Without the current set there is no diff, and guessing it would mean
 		// either re-adding what the operator removed or deleting what they kept.
@@ -291,9 +301,9 @@ func (g *Gateway) HandleReplacePeerBypassNetworks(w http.ResponseWriter, r *http
 	toAdd, toRemove := diffBypassNetworks(existing, desired)
 
 	removed, added, failed := g.applyBypassNetworkDiff(
-		r.Context(), routingManager, peerID, req.NetworkType, toRemove, toAdd)
+		r.Context(), routingManager, clientType, peerID, req.NetworkType, toRemove, toAdd)
 
-	applyErr := g.applyPeerNetworkChange(r.Context(), peerID, req.NetworkType)
+	applyErr := g.applyPeerNetworkChange(r.Context(), clientType, peerID, req.NetworkType)
 	if applyErr != nil {
 		logger.Error("Peer %s networks updated for peer %d (+%d/-%d), but the agent did not apply them: %v",
 			req.NetworkType, peerID, len(added), len(removed), applyErr)
@@ -349,6 +359,7 @@ func (g *Gateway) HandleReplacePeerBypassNetworks(w http.ResponseWriter, r *http
 func (g *Gateway) applyBypassNetworkDiff(
 	ctx context.Context,
 	routingManager *OverlayClientRoutingManager,
+	clientType ClientType,
 	peerID int,
 	networkType string,
 	toRemove, toAdd []string,
@@ -358,7 +369,7 @@ func (g *Gateway) applyBypassNetworkDiff(
 	failed = make(map[string]string)
 
 	for _, network := range toRemove {
-		if err := routingManager.DeletePeerBypassNetwork(ctx, peerID, network, networkType); err != nil {
+		if err := routingManager.DeletePeerBypassNetwork(ctx, clientType, peerID, network, networkType); err != nil {
 			logger.Error("Failed to remove %s network %s from peer %d: %v", networkType, network, peerID, err)
 			failed[network] = "remove: " + err.Error()
 			continue
@@ -367,7 +378,7 @@ func (g *Gateway) applyBypassNetworkDiff(
 	}
 
 	for _, network := range toAdd {
-		if err := routingManager.AddPeerBypassNetwork(ctx, peerID, network, networkType); err != nil {
+		if err := routingManager.AddPeerBypassNetwork(ctx, clientType, peerID, network, networkType); err != nil {
 			logger.Error("Failed to add %s network %s to peer %d: %v", networkType, network, peerID, err)
 			failed[network] = "add: " + err.Error()
 			continue

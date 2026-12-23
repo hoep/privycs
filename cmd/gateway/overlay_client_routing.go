@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -95,7 +96,7 @@ func (m *OverlayClientRoutingManager) SelectExitForPeerWithPool(
 			// WireGuard exits; selectExitFromPool can only prefer WireGuard
 			// within the pool, so try the provider's WireGuard exits first.
 			if !poolHasWireGuard(poolExits) && providerInterfaceID > 0 && policy != RoutingPolicyManual {
-				if wgExit, wgErr := m.selectProviderExit(ctx, clientPeerID, policy, providerInterfaceID); wgErr == nil && wgExit != nil && wgExit.ExitPeerID > 0 {
+				if wgExit, wgErr := m.selectProviderExit(ctx, clientPeerID, policy, providerInterfaceID, clientVPNType); wgErr == nil && wgExit != nil && wgExit.ExitPeerID > 0 {
 					logger.Info("[RoutingManager] WireGuard preference: provider exit %s chosen over the interface's non-WireGuard pool exits",
 						wgExit.ExitPeerName)
 					return wgExit, nil
@@ -103,7 +104,7 @@ func (m *OverlayClientRoutingManager) SelectExitForPeerWithPool(
 			}
 
 			// Select from pool based on policy
-			return m.selectExitFromPool(ctx, clientPeerID, policy, poolExits)
+			return m.selectExitFromPool(ctx, clientPeerID, policy, poolExits, clientVPNType)
 		default:
 			logger.Debug("[RoutingManager] No exits found in pool for interface %d", clientInterfaceID)
 		}
@@ -112,7 +113,7 @@ func (m *OverlayClientRoutingManager) SelectExitForPeerWithPool(
 	}
 
 	// Fall back to standard provider interface selection
-	return m.selectProviderExit(ctx, clientPeerID, policy, providerInterfaceID)
+	return m.selectProviderExit(ctx, clientPeerID, policy, providerInterfaceID, clientVPNType)
 }
 
 // poolHasWireGuard reports whether a pool offers at least one WireGuard exit.
@@ -127,13 +128,13 @@ func poolHasWireGuard(poolExits []*PoolExitSelection) bool {
 
 // selectProviderExit selects a WireGuard exit of the provider interface by
 // policy (the non-pool path).
-func (m *OverlayClientRoutingManager) selectProviderExit(ctx context.Context, clientPeerID int, policy RoutingPolicy, providerInterfaceID int) (*ExitSelection, error) {
+func (m *OverlayClientRoutingManager) selectProviderExit(ctx context.Context, clientPeerID int, policy RoutingPolicy, providerInterfaceID int, clientVPNType string) (*ExitSelection, error) {
 	switch policy {
 	case RoutingPolicyManual:
 		return m.selectManualExit(ctx, clientPeerID)
 
 	case RoutingPolicyGeo:
-		return m.selectGeoExit(ctx, clientPeerID, providerInterfaceID)
+		return m.selectGeoExit(ctx, clientPeerID, providerInterfaceID, clientVPNType)
 
 	case RoutingPolicyLowestLatency:
 		return m.selectLowestLatencyExit(ctx, clientPeerID, providerInterfaceID)
@@ -157,6 +158,7 @@ func (m *OverlayClientRoutingManager) selectExitFromPool(
 	clientPeerID int,
 	policy RoutingPolicy,
 	poolExits []*PoolExitSelection,
+	clientVPNType string,
 ) (*ExitSelection, error) {
 	if len(poolExits) == 0 {
 		return nil, fmt.Errorf("no exits available in pool")
@@ -193,7 +195,7 @@ func (m *OverlayClientRoutingManager) selectExitFromPool(
 
 	case RoutingPolicyGeo:
 		// Get client's country and find matching exit
-		clientCountry := m.getClientCountry(ctx, clientPeerID)
+		clientCountry := m.getClientCountry(ctx, clientPeerID, clientVPNType)
 		if clientCountry != "" {
 			for _, exit := range poolExits {
 				if strings.EqualFold(exit.CountryCode, clientCountry) {
@@ -241,19 +243,34 @@ func (m *OverlayClientRoutingManager) selectExitFromPool(
 	}, nil
 }
 
-// getClientCountry retrieves the client's country code from geolocation
-func (m *OverlayClientRoutingManager) getClientCountry(ctx context.Context, clientPeerID int) string {
+// clientLastSeen returns the client's last public address and stored country
+// from the table of its own protocol; ids repeat across protocols. An empty
+// clientVPNType (callers that only know the id) searches all three.
+func (m *OverlayClientRoutingManager) clientLastSeen(ctx context.Context, clientID int, clientVPNType string) (lastSeenIP, storedCountry sql.NullString, err error) {
 	db := m.getDB()
-
-	// Try WireGuard peers first
-	lastSeenIP, storedCountry, err := repository.NewWireGuardSQL(db).GetPeerLastSeenAndCountry(ctx, clientPeerID)
-	if err != nil {
-		// Try OpenVPN clients
-		lastSeenIP, storedCountry, err = repository.NewOpenVPNSQL(db).GetClientLastSeenAndCountry(ctx, clientPeerID)
+	switch ClientType(clientVPNType) {
+	case ClientTypeWireGuard:
+		return repository.NewWireGuardSQL(db).GetPeerLastSeenAndCountry(ctx, clientID)
+	case ClientTypeOpenVPN:
+		return repository.NewOpenVPNSQL(db).GetClientLastSeenAndCountry(ctx, clientID)
+	case ClientTypeIPSec:
+		return repository.NewIPSecSQL(db).GetConnectionLastSeenAndCountry(ctx, clientID)
 	}
+	for _, t := range []ClientType{ClientTypeWireGuard, ClientTypeOpenVPN, ClientTypeIPSec} {
+		lastSeenIP, storedCountry, err = m.clientLastSeen(ctx, clientID, string(t))
+		if !errors.Is(err, sql.ErrNoRows) {
+			break
+		}
+	}
+	return lastSeenIP, storedCountry, err
+}
+
+// getClientCountry retrieves the client's country code from geolocation
+func (m *OverlayClientRoutingManager) getClientCountry(ctx context.Context, clientPeerID int, clientVPNType string) string {
+	lastSeenIP, storedCountry, err := m.clientLastSeen(ctx, clientPeerID, clientVPNType)
 	if err != nil {
-		// Try IPSec connections
-		lastSeenIP, storedCountry, _ = repository.NewIPSecSQL(db).GetConnectionLastSeenAndCountry(ctx, clientPeerID)
+		logger.Warning("[RoutingManager] location of %s client %d unknown: %v", clientVPNType, clientPeerID, err)
+		return ""
 	}
 
 	// Try fresh GeoIP lookup
@@ -301,35 +318,15 @@ func (m *OverlayClientRoutingManager) selectGeoExit(
 	ctx context.Context,
 	clientPeerID int,
 	providerInterfaceID int,
+	clientVPNType string,
 ) (*ExitSelection, error) {
 	db := m.getDB()
 
 	// Get client's last seen IP and stored country
-	// Try WireGuard peers first, then OpenVPN clients
-	var clientProtocol string
-
-	lastSeenIP, storedCountry, err := repository.NewWireGuardSQL(db).GetPeerLastSeenAndCountry(ctx, clientPeerID)
-	if err == sql.ErrNoRows {
-		// Try OpenVPN clients - use real_address for geolocation
-		lastSeenIP, storedCountry, err = repository.NewOpenVPNSQL(db).GetClientLastSeenAndCountry(ctx, clientPeerID)
-		if err == nil {
-			clientProtocol = "openvpn"
-		} else if err == sql.ErrNoRows {
-			// Try IPSec connections - use remote_address for geolocation
-			lastSeenIP, storedCountry, err = repository.NewIPSecSQL(db).GetConnectionLastSeenAndCountry(ctx, clientPeerID)
-			if err == nil {
-				clientProtocol = "ipsec"
-			}
-		}
-	} else if err == nil {
-		clientProtocol = "wireguard"
-	}
-
+	lastSeenIP, storedCountry, err := m.clientLastSeen(ctx, clientPeerID, clientVPNType)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get client info: %w", err)
 	}
-
-	_ = clientProtocol // Used for logging if needed
 
 	// ALWAYS perform fresh GeoIP lookup based on current IP
 	// This ensures correct routing when client reconnects from different country
@@ -339,7 +336,8 @@ func (m *OverlayClientRoutingManager) selectGeoExit(
 		if geoInfo != nil {
 			country = geoInfo.CountryCode
 			// Update geo info if country changed or was empty
-			if country != storedCountry.String {
+			// (stored for WireGuard peers only)
+			if country != storedCountry.String && (clientVPNType == "" || clientVPNType == string(ClientTypeWireGuard)) {
 				_ = repository.NewWireGuardSQL(db).SetPeerGeoInfoWithoutIP(
 					ctx, clientPeerID, geoInfo.CountryCode, geoInfo.City, geoInfo.Latitude, geoInfo.Longitude,
 				)

@@ -32,7 +32,7 @@ func TestD1OverClieRout_getClientCountry_DBError(t *testing.T) {
 	m, _ := d1OverClieRoutNewManager(t)
 	ctx := context.Background()
 
-	country := m.getClientCountry(ctx, 42)
+	country := m.getClientCountry(ctx, 42, "")
 	if country != "" {
 		t.Errorf("expected empty country on DB error, got %q", country)
 	}
@@ -42,7 +42,7 @@ func TestD1OverClieRout_selectGeoExit_DBError(t *testing.T) {
 	m, _ := d1OverClieRoutNewManager(t)
 	ctx := context.Background()
 
-	sel, err := m.selectGeoExit(ctx, 42, 1)
+	sel, err := m.selectGeoExit(ctx, 42, 1, "")
 	if err == nil {
 		t.Error("expected error on DB failure")
 	}

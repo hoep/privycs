@@ -377,6 +377,8 @@ import { apiRequest } from '@/config/api'
 const props = defineProps({
   isOpen: Boolean,
   peer: Object,
+  // wireguard, openvpn or ipsec: the client's id is only unique within it
+  clientProtocol: { type: String, required: true },
   providerInterfaceId: Number,
   serverInterfaceId: Number
 })
@@ -553,11 +555,11 @@ const loadData = async () => {
         console.error('Failed to load regions:', e)
         return { regions: [] }
       }),
-      getPeerRouting(peerId.value).catch(e => {
+      getPeerRouting(peerId.value, props.clientProtocol).catch(e => {
         console.error('Failed to load peer routing:', e)
         return { configured: false }
       }),
-      listPeerBypassNetworks(peerId.value).catch(e => {
+      listPeerBypassNetworks(peerId.value, props.clientProtocol).catch(e => {
         console.error('Failed to load bypass networks for peer ID:', peerId.value, 'Error:', e)
         console.error('Error status:', e?.status, 'Error message:', e?.message)
         return { networks: [] }
@@ -610,7 +612,7 @@ const addBypassNetwork = async () => {
   if (!newBypassNetwork.value || !peerId.value) return
 
   try {
-    await addPeerBypassNetwork(peerId.value, newBypassNetwork.value)
+    await addPeerBypassNetwork(peerId.value, props.clientProtocol, newBypassNetwork.value)
     bypassNetworks.value.push(newBypassNetwork.value)
     newBypassNetwork.value = ''
   } catch (err) {
@@ -622,7 +624,7 @@ const removeBypassNetwork = async (network) => {
   if (!peerId.value) return
 
   try {
-    await deletePeerBypassNetwork(peerId.value, network)
+    await deletePeerBypassNetwork(peerId.value, props.clientProtocol, network)
     // Filter out the removed network (compare CIDR strings, not object references)
     bypassNetworks.value = bypassNetworks.value.filter(n => getNetworkCidr(n) !== network)
   } catch (err) {
@@ -634,7 +636,7 @@ const addBypassNetworkFromPicker = async (network) => {
   if (!peerId.value) return
 
   try {
-    await addPeerBypassNetwork(peerId.value, network.network_cidr)
+    await addPeerBypassNetwork(peerId.value, props.clientProtocol, network.network_cidr)
     bypassNetworks.value.push(network.network_cidr)
   } catch (err) {
     error.value = err.message || 'Failed to add bypass network'
@@ -653,9 +655,9 @@ const saveRouting = async () => {
         error.value = 'Please select a VPN exit'
         return
       }
-      await setPeerExit(peerId.value, selectedExit.value.exit_peer_id, props.serverInterfaceId)
+      await setPeerExit(peerId.value, selectedExit.value.exit_peer_id, props.serverInterfaceId, props.clientProtocol)
     } else if (selectedPolicy.value === 'round_robin') {
-      await setRoundRobin(peerId.value, props.serverInterfaceId, roundRobinRegion.value, roundRobinInterval.value)
+      await setRoundRobin(peerId.value, props.serverInterfaceId, roundRobinRegion.value, roundRobinInterval.value, props.clientProtocol)
     } else {
       // For geo and lowest_latency, trigger exit selection and store policy
       const provId = props.providerInterfaceId || resolvedProviderInterfaceId.value
@@ -663,7 +665,7 @@ const saveRouting = async () => {
         error.value = 'Provider interface not found. Cannot save routing policy.'
         return
       }
-      await selectExit(peerId.value, selectedPolicy.value, provId, props.serverInterfaceId)
+      await selectExit(peerId.value, selectedPolicy.value, provId, props.serverInterfaceId, props.clientProtocol)
     }
 
     emit('saved', {
