@@ -6,8 +6,13 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
+
+	"github.com/gorilla/websocket"
 )
 
 // The copy steps run against the real schema. The target site is not
@@ -182,5 +187,174 @@ func TestInterfaceMove_Integration_FailedCopyLeavesNothing(t *testing.T) {
 	var n int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM openvpn_interfaces`).Scan(&n); err != nil || n != 1 {
 		t.Fatalf("%d interfaces left, want only the source (%v)", n, err)
+	}
+}
+
+// moveTestSite connects a simulated site that confirms every command except
+// the one named in refuse, and records what it was asked.
+type moveTestSite struct {
+	mu       sync.Mutex
+	commands []map[string]interface{}
+	refuse   string
+}
+
+func (s *moveTestSite) asked(command string) []map[string]interface{} {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []map[string]interface{}
+	for _, c := range s.commands {
+		if c["command"] == command {
+			args, ok := c["args"].(map[string]interface{})
+			if !ok {
+				args, _ = c["arguments"].(map[string]interface{})
+			}
+			out = append(out, args)
+		}
+	}
+	return out
+}
+
+func connectMoveTestSite(t *testing.T, g *Gateway, id string) *moveTestSite {
+	t.Helper()
+	site := &moveTestSite{}
+	upgrader := websocket.Upgrader{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer func() { _ = conn.Close() }()
+		for {
+			var msg struct {
+				RequestID string                 `json:"request_id"`
+				Data      map[string]interface{} `json:"data"`
+			}
+			if err := conn.ReadJSON(&msg); err != nil {
+				return
+			}
+			site.mu.Lock()
+			site.commands = append(site.commands, msg.Data)
+			ok := site.refuse == "" || msg.Data["command"] != site.refuse
+			site.mu.Unlock()
+			g.pendingCommandsMutex.RLock()
+			ch := g.pendingCommands[msg.RequestID]
+			g.pendingCommandsMutex.RUnlock()
+			if ch != nil {
+				ch <- &GatewayMessage{Type: "command_response", RequestID: msg.RequestID,
+					Data: map[string]interface{}{"success": ok, "error": "refused", "result": map[string]interface{}{}}}
+			}
+		}
+	}))
+	t.Cleanup(srv.Close)
+	conn, resp, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	t.Cleanup(func() { _ = conn.Close() })
+	g.agentsMutex.Lock()
+	g.agents[id] = &AgentConnection{ID: id, Conn: conn, Authenticated: true}
+	g.agentsMutex.Unlock()
+	return site
+}
+
+// A whole move, as the job runs it, against two simulated sites.
+func TestInterfaceMove_Integration_WholeJob(t *testing.T) {
+	g, db := newIntegrationGateway(t)
+	g.connectionPool = g.dbManager.connectionPool
+	g.agentKeyManager = NewAgentKeyManager(func() *sql.DB { return db }, "move-test")
+	g.agents = map[string]*AgentConnection{}
+	source, target := connectMoveTestSite(t, g, "site-a"), connectMoveTestSite(t, g, "site-b")
+	ms := NewMigrationService(g)
+	key, err := g.agentKeyManager.EncryptKey("wg-private")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO wireguard_interfaces (id, agent_id, interface_name, interface_type, interface_role, interface_mode, listen_port, public_key, private_key_encrypted, address, status) VALUES
+			(110,'site-a','wgMob','wireguard','server','server',51110,'pk1','` + key + `','10.110.0.1/24','active'),
+			(100,'site-a','wgProv','wireguard','overlay_providers','server',51100,'pk2','` + key + `','10.111.0.1/24','active')`,
+		`INSERT INTO wireguard_peers (id, interface_id, public_key, peer_name, peer_type, allowed_ips) VALUES
+			(510,110,'phone','phone','client','10.110.0.2/32'), (500,100,'exit1','DE-1','vpn_exit','0.0.0.0/0'), (501,100,'exit2','DE-2','vpn_exit','0.0.0.0/0')`,
+		`INSERT INTO openvpn_certificate_authorities (id, name, agent_id, ca_cert, ca_key_encrypted, common_name) VALUES (50,'ca','site-a','cert','key','ca')`,
+		`INSERT INTO openvpn_interfaces (id, agent_id, interface_name, interface_role, listen_port, server_network, ca_id) VALUES (200,'site-a','ovMob','server',1194,'10.200.0.0/24',50)`,
+		`INSERT INTO ipsec_interfaces (id, agent_id, interface_name, interface_role, ike_proposals, esp_proposals) VALUES (300,'site-a','ipMob','server',NULL,NULL)`,
+		`INSERT INTO ipsec_connections (id, interface_id, connection_name) VALUES (700,300,'mac')`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	run := func(protocol string, id int) (status, message, jobID string) {
+		t.Helper()
+		req := MigrationRequest{SourceAgentID: "site-a", TargetAgentID: "site-b", Protocol: protocol, InterfaceID: id, Mode: "move",
+			IncludeOverlayProviders: true, IncludeConnectClients: true, IncludeEnrollmentTokens: true}
+		if err := db.QueryRow(`INSERT INTO interface_migration_jobs (source_agent_id,target_agent_id,protocol,source_interface_id,migration_mode,status)
+			VALUES ('site-a','site-b',$1,$2,'move','in_progress') RETURNING id`, protocol, id).Scan(&jobID); err != nil {
+			t.Fatal(err)
+		}
+		ms.executeMigration(&MigrationJob{ID: jobID}, req)
+		if err := db.QueryRow(`SELECT status, COALESCE(error_message,'') FROM interface_migration_jobs WHERE id=$1`, jobID).Scan(&status, &message); err != nil {
+			t.Fatal(err)
+		}
+		return status, message, jobID
+	}
+
+	// The site refuses to remove an exit: the source stays, and a rollback
+	// removes the copy including its exits.
+	source.refuse = "delete_overlay_namespace"
+	status, message, jobID := run("wireguard", 100)
+	if exists, err := migrationInterfaceExists(context.Background(), db, "wireguard", 100); status != "failed" || !exists || err != nil {
+		t.Fatalf("status %s (%s), source exists %v (%v)", status, message, exists, err)
+	}
+	if err := ms.Rollback(context.Background(), jobID); err != nil {
+		t.Fatalf("rollback: %v", err)
+	}
+	if n := len(target.asked("delete_overlay_namespace")); n != 2 {
+		t.Errorf("rollback removed %d exits from the target site, want 2", n)
+	}
+
+	source.mu.Lock()
+	source.refuse, source.commands = "", nil
+	source.mu.Unlock()
+	for _, c := range []struct {
+		protocol, command, name string
+		id                      int
+	}{
+		{"wireguard", "delete_wireguard_interface", "wgProv", 100},
+		{"wireguard", "delete_wireguard_interface", "wgMob", 110},
+		{"openvpn", "openvpn_delete_interface", "ovMob", 200},
+		{"ipsec", "ipsec_delete_interface", "ipMob", 300},
+	} {
+		if status, message, _ := run(c.protocol, c.id); status != "completed" {
+			t.Fatalf("%s %s: %s: %s", c.protocol, c.name, status, message)
+		}
+		if exists, err := migrationInterfaceExists(context.Background(), db, c.protocol, c.id); err != nil || exists {
+			t.Errorf("%s: source still there (%v)", c.name, err)
+		}
+		asked := source.asked(c.command)
+		if len(asked) == 0 || asked[len(asked)-1]["interface_name"] != c.name {
+			t.Errorf("%s: the source site was asked %v", c.name, asked)
+		}
+	}
+	exits := source.asked("delete_overlay_namespace")
+	if len(exits) != 2 || exits[0]["peer_name"] != "DE-1" || exits[1]["namespace"] != "ns-DE-2" {
+		t.Errorf("exits removed from the source site: %v", exits)
+	}
+
+	// Exit rules of IPSec clients need a provider interface at the target.
+	if _, err := db.Exec(`INSERT INTO ipsec_interfaces (id, agent_id, interface_name, interface_role) VALUES (301,'site-b','ipBack','overlay_clients');
+		INSERT INTO ipsec_connections (id, interface_id, connection_name) VALUES (701,301,'pad');
+		INSERT INTO peer_routing_rules (server_interface_id, ipsec_connection_id, routing_policy, client_protocol, enabled)
+			SELECT id, 701, 'latency', 'ipsec', true FROM wireguard_interfaces WHERE interface_role='overlay_providers'`); err != nil {
+		t.Fatal(err)
+	}
+	req := MigrationRequest{SourceAgentID: "site-b", TargetAgentID: "site-a", Protocol: "ipsec", Mode: "move", InterfaceID: 301}
+	if err := checkMovable(context.Background(), db, req); err == nil {
+		t.Error("a move that drops exit rules must be refused")
+	}
+	req.TargetAgentID = "site-b"
+	if err := checkMovable(context.Background(), db, req); err != nil {
+		t.Errorf("target with a provider refused: %v", err)
 	}
 }

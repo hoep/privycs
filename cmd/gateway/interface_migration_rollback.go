@@ -104,10 +104,10 @@ func (ms *MigrationService) rollbackWireguard(ctx context.Context, db *sql.DB, r
 		return
 	}
 
-	var targetAgentID, ifaceName string
+	var targetAgentID, ifaceName, role string
 	err := db.QueryRowContext(ctx,
-		`SELECT agent_id, interface_name FROM wireguard_interfaces WHERE id = $1`,
-		rb.TargetInterfaceID).Scan(&targetAgentID, &ifaceName)
+		`SELECT agent_id, interface_name, COALESCE(interface_role, '') FROM wireguard_interfaces WHERE id = $1`,
+		rb.TargetInterfaceID).Scan(&targetAgentID, &ifaceName, &role)
 	if errors.Is(err, sql.ErrNoRows) {
 		logger.Info("[MigrationService] Rollback: WireGuard interface %d no longer exists - nothing to undo", rb.TargetInterfaceID)
 		return
@@ -121,8 +121,15 @@ func (ms *MigrationService) rollbackWireguard(ctx context.Context, db *sql.DB, r
 	}
 
 	if targetAgentID != "" && ifaceName != "" && !rb.notDeployed {
-		if teardownErr := ms.tearDownOnAgent(targetAgentID, ifaceName,
-			"stop_wireguard_interface", "delete_wireguard_config"); teardownErr != nil {
+		var teardownErr error
+		if role == "overlay_providers" {
+			// Runs as one namespace per exit; there is no interface to stop.
+			teardownErr = ms.removeProviderExits(ctx, db, targetAgentID, rb.TargetInterfaceID)
+		} else {
+			teardownErr = ms.tearDownOnAgent(targetAgentID, ifaceName,
+				"stop_wireguard_interface", "delete_wireguard_config")
+		}
+		if teardownErr != nil {
 			strandInterface(ctx, db,
 				`UPDATE wireguard_interfaces SET status = 'error', updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
 				rb.TargetInterfaceID, "WireGuard", ifaceName, targetAgentID, teardownErr)

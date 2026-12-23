@@ -77,8 +77,11 @@ var moveProtocols = map[string]moveProtocol{
 // its site. Deleting the source would silently cut a site-to-site link off its
 // interface or drop a TCP tunnel.
 func checkMovable(ctx context.Context, db *sql.DB, req MigrationRequest) error {
-	if req.Mode != "move" || req.Protocol != "wireguard" {
+	if req.Mode != "move" {
 		return nil
+	}
+	if req.Protocol != "wireguard" {
+		return checkRulesFindProvider(ctx, db, req)
 	}
 	var links, tunnels int
 	if err := db.QueryRowContext(ctx, `
@@ -91,6 +94,71 @@ func checkMovable(ctx context.Context, db *sql.DB, req MigrationRequest) error {
 	}
 	if tunnels > 0 {
 		return fmt.Errorf("a TCP tunnel uses the interface: delete the tunnel first and create it again at the target site")
+	}
+	return nil
+}
+
+// checkRulesFindProvider refuses a move that would drop the exit rules of
+// OpenVPN or IPSec clients: such a rule belongs to the overlay provider
+// interface of the client's site and cannot exist without one.
+func checkRulesFindProvider(ctx context.Context, db *sql.DB, req MigrationRequest) error {
+	query := `SELECT COUNT(*) FROM peer_routing_rules r JOIN openvpn_clients c ON c.id = r.openvpn_client_id
+		WHERE c.interface_id = $1 AND r.enabled = true`
+	if req.Protocol == "ipsec" {
+		query = `SELECT COUNT(*) FROM peer_routing_rules r JOIN ipsec_connections c ON c.id = r.ipsec_connection_id
+			WHERE c.interface_id = $1 AND r.enabled = true`
+	}
+	var rules, providers int
+	if err := db.QueryRowContext(ctx, query, req.InterfaceID).Scan(&rules); err != nil {
+		return fmt.Errorf("check exit rules: %w", err)
+	}
+	if rules == 0 {
+		return nil
+	}
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_interfaces
+		WHERE agent_id = $1 AND interface_role = 'overlay_providers'`, req.TargetAgentID).Scan(&providers); err != nil {
+		return fmt.Errorf("check overlay providers of the target site: %w", err)
+	}
+	if providers == 0 {
+		return fmt.Errorf("the target site has no overlay provider interface, so the exit rules of %d client(s) would be lost: create one there first", rules)
+	}
+	return nil
+}
+
+// removeProviderExits removes the exits of an overlay provider interface from
+// a site. Every exit runs in its own network namespace; the interface itself
+// does not exist on the site, so deleting it leaves them running.
+func (ms *MigrationService) removeProviderExits(ctx context.Context, db *sql.DB, agentID string, interfaceID int) error {
+	type exit struct {
+		id        int
+		name      string
+		namespace string
+	}
+	var exits []exit
+	rows, err := db.QueryContext(ctx, `
+		SELECT p.id, p.peer_name, COALESCE(NULLIF(p.network_namespace, ''), 'ns-' || p.peer_name)
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON i.id = p.interface_id
+		WHERE i.id = $1 AND i.interface_role = 'overlay_providers' AND COALESCE(p.peer_name, '') <> ''
+		ORDER BY p.id`, interfaceID)
+	if err := readRows(rows, err, func() error {
+		var e exit
+		if err := rows.Scan(&e.id, &e.name, &e.namespace); err != nil {
+			return err
+		}
+		exits = append(exits, e)
+		return nil
+	}); err != nil {
+		return fmt.Errorf("read exits: %w", err)
+	}
+	for _, e := range exits {
+		if _, err := ms.gateway.SendCommandAndWait(agentID, "delete_overlay_namespace", map[string]interface{}{
+			"peer_id":   e.id,
+			"peer_name": e.name,
+			"namespace": e.namespace,
+		}, moveTeardownTimeout); err != nil {
+			return fmt.Errorf("remove exit %s: %w", e.name, err)
+		}
 	}
 	return nil
 }
@@ -122,6 +190,11 @@ func (ms *MigrationService) finishMove(ctx context.Context, db *sql.DB, jobID st
 		return fmt.Errorf("read target interface: %w", err)
 	}
 
+	if req.Protocol == "wireguard" {
+		if err := ms.removeProviderExits(ctx, db, req.SourceAgentID, req.InterfaceID); err != nil {
+			return fmt.Errorf("the source site did not confirm the removal: %w", err)
+		}
+	}
 	if _, err := ms.gateway.SendCommandAndWait(req.SourceAgentID, p.deleteCommand, map[string]interface{}{
 		"interface":      name,
 		"interface_name": name,

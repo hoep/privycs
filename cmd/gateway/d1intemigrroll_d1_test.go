@@ -52,9 +52,9 @@ func TestD1InteMigrRollUnconfirmedTeardownKeepsRow(t *testing.T) {
 	gw := &Gateway{agents: map[string]*AgentConnection{}} // no agent connected
 	ms := NewMigrationService(gw)
 
-	mock.ExpectQuery("SELECT agent_id, interface_name FROM wireguard_interfaces").
+	mock.ExpectQuery("SELECT agent_id, interface_name, .* FROM wireguard_interfaces").
 		WithArgs(10).
-		WillReturnRows(sqlmock.NewRows([]string{"agent_id", "interface_name"}).AddRow("agent-1", "wg0"))
+		WillReturnRows(sqlmock.NewRows([]string{"agent_id", "interface_name", "role"}).AddRow("agent-1", "wg0", "server"))
 
 	// The ONLY write allowed on this path. Neither the pool-assignment DELETE nor
 	// the interface DELETE may run; sqlmock fails the test on any unexpected one.

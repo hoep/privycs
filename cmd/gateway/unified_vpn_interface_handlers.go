@@ -25,7 +25,7 @@ import (
 // ============================================================================
 
 // sendUnifiedVPNCommand sends a command to an agent by ID and returns an error if failed
-// This is a helper wrapper around GetAgentByID + sendCommandToAgent for unified VPN operations
+// This is a helper wrapper around GetAgentByID + sendCommandWithTimeout for unified VPN operations
 func (g *Gateway) sendUnifiedVPNCommand(agentID string, command string, data map[string]interface{}) error {
 	agent := g.GetAgentByID(agentID)
 	if agent == nil {
