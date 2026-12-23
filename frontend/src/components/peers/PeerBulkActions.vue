@@ -334,7 +334,7 @@
           <div class="p-4">
             <div class="flex items-start">
               <div class="flex-shrink-0">
-                <CheckCircleIcon v-if="bulkResults.success_count > 0" class="h-6 w-6 text-success-400" />
+                <CheckCircleIcon v-if="bulkResults.failure_count === 0" class="h-6 w-6 text-success-400" />
                 <XCircleIcon v-else class="h-6 w-6 text-error-400" />
               </div>
               <div class="ml-3 flex-1">
@@ -345,6 +345,9 @@
                   <p>Success: {{ bulkResults.success_count }} / {{ bulkResults.total_count }}</p>
                   <p v-if="bulkResults.failure_count > 0" class="text-primary-600 dark:text-primary-400">
                     Failed: {{ bulkResults.failure_count }}
+                  </p>
+                  <p v-for="f in failures" :key="f.peer_id" class="text-xs">
+                    {{ f.peer_name || `Peer ${f.peer_id}` }}: {{ f.error }}
                   </p>
                   <p class="text-xs">Duration: {{ bulkResults.duration_ms }}ms</p>
                 </div>
@@ -382,6 +385,7 @@ import NumberInput from '@/components/ui/NumberInput.vue'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
 import { useMassDeleteStore } from '@/stores/massDelete'
+import { downloadConfig, peerConfigText } from '@/utils/wireguardConfigGenerator'
 
 const { showToast } = useToast()
 const massDeleteStore = useMassDeleteStore()
@@ -416,6 +420,19 @@ const bulkResults = ref({
   duration_ms: 0
 })
 
+const failures = computed(() => (bulkResults.value.results || []).filter(r => !r.success))
+
+const showSummary = (response) => {
+  bulkResults.value = response
+  showResults.value = true
+  // Failures stay until they are closed: they name what is left to do.
+  if (!response.failure_count) {
+    setTimeout(() => {
+      showResults.value = false
+    }, 5000)
+  }
+}
+
 // Methods
 const clearSelection = () => {
   emit('clear-selection')
@@ -447,20 +464,15 @@ const executeBulkDelete = async () => {
     // Execute bulk delete
     const response = await apiRequest(`/api/v1/vpn/interfaces/${props.interfaceId}/peers/bulk`, {
       method: 'POST',
-      body: requestData
+      data: requestData
     })
 
-    // Store results
-    bulkResults.value = response
+    if (response.failure_count) massDeleteStore.reset()
+    else massDeleteStore.setProgress(props.selectedPeers.length)
 
     // Close confirmation modal
     showDeleteConfirmation.value = false
-
-    // Show results toast
-    showResults.value = true
-    setTimeout(() => {
-      showResults.value = false
-    }, 5000)
+    showSummary(response)
 
     // Emit completion event
     emit('bulk-operation-complete', response)
@@ -470,7 +482,7 @@ const executeBulkDelete = async () => {
 
   } catch (error) {
     console.error('Bulk delete failed:', error)
-    showToast(`Bulk delete failed: ${error.response?.data?.message || error.message}`, 'error')
+    showToast(`Bulk delete failed: ${error.message}`, 'error')
     // Reset global indicator on error
     massDeleteStore.reset()
   } finally {
@@ -488,16 +500,19 @@ const exportSelectedConfigs = async () => {
       processed: 0
     }
 
-    let configs = ''
     let exportedCount = 0
+    const names = new Set()
 
     for (const peer of props.selectedPeers) {
       try {
         const response = await apiRequest(`/api/v1/wireguard/peers/${peer.id}/client-config`)
 
-        if (response?.config) {
-          const peerLabel = peer.peer_name || `Peer ${peer.id}`
-          configs += `# --- ${peerLabel} ---\n${response.config}\n\n`
+        if (response?.config?.peer_private_key) {
+          // One file per peer: a client imports one tunnel per file.
+          let name = (peer.peer_name || `peer-${peer.id}`).replace(/[^\w.-]+/g, '_')
+          if (names.has(name)) name += `-${peer.id}`
+          names.add(name)
+          downloadConfig(peerConfigText(response.config, 'windows'), `${name}.conf`)
           exportedCount++
         }
       } catch (err) {
@@ -507,17 +522,12 @@ const exportSelectedConfigs = async () => {
       bulkProgress.value.processed++
     }
 
-    if (configs) {
-      const blob = new Blob([configs], { type: 'text/plain' })
-      const url = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = `peers-export-${exportedCount}.conf`
-      anchor.click()
-      URL.revokeObjectURL(url)
+    const missing = props.selectedPeers.length - exportedCount
+    if (exportedCount) {
       showToast(`Exported configurations for ${exportedCount} peer${exportedCount !== 1 ? 's' : ''}`, 'success')
-    } else {
-      showToast('No configurations available for the selected peers. Private keys may not be stored.', 'warning')
+    }
+    if (missing) {
+      showToast(`No configuration for ${missing} peer${missing !== 1 ? 's' : ''}: the private key is not stored`, 'warning')
     }
   } catch (err) {
     console.error('Export failed:', err)
@@ -553,34 +563,31 @@ const executeKeepAliveUpdate = async () => {
       })
     }
 
-    let totalSuccess = 0
-    let totalFailed = 0
+    const total = { total_count: 0, success_count: 0, failure_count: 0, duration_ms: 0, results: [] }
 
     for (const [interfaceId, peerList] of Object.entries(peersByInterface)) {
+      total.total_count += peerList.length
       try {
         const response = await apiRequest(`/api/v1/vpn/interfaces/${interfaceId}/peers/bulk`, {
           method: 'POST',
-          body: { type: 'update', peers: peerList }
+          data: { type: 'update', peers: peerList }
         })
-        totalSuccess += response?.success_count || peerList.length
-        totalFailed += response?.failure_count || 0
+        total.success_count += response.success_count
+        total.failure_count += response.failure_count
+        total.duration_ms += response.duration_ms
+        total.results.push(...(response.results || []))
       } catch (err) {
         console.error(`Bulk keep-alive update failed for interface ${interfaceId}:`, err)
-        totalFailed += peerList.length
+        total.failure_count += peerList.length
+        total.results.push(...peerList.map(p => ({ peer_id: p.id, success: false, error: err.message })))
       }
       bulkProgress.value.processed += peerList.length
     }
 
     showKeepAliveModal.value = false
+    showSummary(total)
 
-    if (totalSuccess > 0) {
-      showToast(`Updated keep-alive to ${keepAliveValue.value}s for ${totalSuccess} peer${totalSuccess !== 1 ? 's' : ''}`, 'success')
-    }
-    if (totalFailed > 0) {
-      showToast(`Failed to update ${totalFailed} peer${totalFailed !== 1 ? 's' : ''}`, 'error')
-    }
-
-    emit('bulk-operation-complete', { success_count: totalSuccess, failure_count: totalFailed })
+    emit('bulk-operation-complete', total)
     clearSelection()
   } catch (err) {
     console.error('Keep-alive update failed:', err)

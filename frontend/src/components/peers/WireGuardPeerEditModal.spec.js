@@ -193,4 +193,83 @@ describe('WireGuardPeerEditModal', () => {
 
     expect(apiRequest.mock.calls.some(([url]) => String(url).endsWith('/rename'))).toBe(false)
   })
+
+  // Opens the dialog for a peer; save() returns the body sent to the gateway.
+  async function openPeer(peer, role) {
+    apiRequest.mockImplementation(async (url, opts) => {
+      if (opts?.method === 'PUT') return { success: true, message: 'Peer updated' }
+      if (url === `/api/v1/peers/${peer.id}`) return peer
+      return url === '/api/v1/users' ? { users: [] } : { interface_role: role }
+    })
+    const wrapper = mountModal({ open: true, peer: { id: peer.id, peer_name: 'old list entry' }, interfaceRole: role })
+    await flushPromises()
+    const save = async () => {
+      await wrapper.vm.handleSubmit()
+      await flushPromises()
+      const put = apiRequest.mock.calls.find(([, o]) => o?.method === 'PUT')
+      return put && JSON.parse(put[1].body)
+    }
+    return { vm: wrapper.vm, save }
+  }
+
+  it('shows the stored values, also a keepalive of 0, and saves them unchanged', async () => {
+    const { vm, save } = await openPeer({
+      id: 1, peer_name: 'laptop', peer_type: 'client', interface_id: 3, allowed_ips: '10.0.0.5/32, fd00::5/128, 192.168.9.0/24',
+      peer_networks: '192.168.9.0/24', server_networks: '10.1.0.0/16', persistent_keepalive: 0,
+    }, 'server')
+    expect(vm.formData).toMatchObject({ peer_name: 'laptop', wg_interface_ip: '10.0.0.5/32', wg_interface_ipv6: 'fd00::5/128', tunnel_type: 'split', persistent_keepalive: 0 })
+    const body = await save()
+    expect(body).toMatchObject({ allowed_ips: ['10.0.0.5/32', 'fd00::5/128'], server_networks: '10.1.0.0/16', persistent_keepalive: 0 })
+    expect(body).not.toHaveProperty('peer_networks')
+  })
+
+  it('keeps tunnel type and Allowed IPs in step', async () => {
+    const { vm, save } = await openPeer({ id: 2, peer_type: 'client', allowed_ips: '10.0.0.6/32', server_networks: '10.1.0.0/16' }, 'overlay_clients')
+    vm.selectTunnelType('full')
+    expect(vm.formData.allowed_ips).toBe('0.0.0.0/0, ::/0')
+    vm.setAllowedIps('10.2.0.0/16')
+    expect(vm.formData.tunnel_type).toBe('split')
+    vm.selectTunnelType('full')
+    expect((await save()).server_networks).toBe('')
+  })
+
+  it('refuses a split tunnel without networks', async () => {
+    const { vm, save } = await openPeer({ id: 3, peer_type: 'client', allowed_ips: '10.0.0.7/32' }, 'server')
+    vm.selectTunnelType('split')
+    expect(await save()).toBeUndefined()
+    expect(vm.formError).toContain('at least one network')
+  })
+
+  it('leaves the networks of a router without an address alone', async () => {
+    const { vm, save } = await openPeer({ id: 4, peer_type: 'router', allowed_ips: '10.9.0.0/24' }, 'routing')
+    expect(vm.formData.wg_interface_ip).toBe('')
+    const body = await save()
+    expect(body.allowed_ips).toEqual([])
+    expect(body).not.toHaveProperty('server_networks')
+    expect(body).not.toHaveProperty('peer_networks')
+  })
+
+  it('sends cleared bypass networks and drops excluded ones in a split tunnel', async () => {
+    const api = await import('@/services/overlayClientRoutingApi')
+    api.listPeerBypassNetworks.mockResolvedValueOnce({ networks: [{ network: '10.5.0.0/16' }] })
+    api.listPeerExcludedNetworks.mockResolvedValueOnce({ networks: [{ network: '10.6.0.0/16' }] })
+    api.replacePeerBypassNetworks.mockResolvedValue({ success: true })
+    api.replacePeerExcludedNetworks.mockResolvedValue({ success: true })
+    const { vm, save } = await openPeer({ id: 5, peer_type: 'client', allowed_ips: '10.0.0.8/32' }, 'overlay_clients')
+    vm.formData.bypass_networks = ''
+    vm.setAllowedIps('10.7.0.0/16')
+    await save()
+    expect(api.replacePeerBypassNetworks).toHaveBeenLastCalledWith(5, 'wireguard', [])
+    expect(api.replacePeerExcludedNetworks).toHaveBeenLastCalledWith(5, 'wireguard', [])
+  })
+
+  it('does not save when the current values could not be loaded', async () => {
+    apiRequest.mockRejectedValue(new Error('offline'))
+    const wrapper = mountModal({ open: true, peer: { id: 6 }, interfaceRole: 'server' })
+    await flushPromises()
+    apiRequest.mockClear()
+    await wrapper.vm.handleSubmit()
+    expect(apiRequest).not.toHaveBeenCalled()
+    expect(wrapper.vm.formError).toContain('offline')
+  })
 })

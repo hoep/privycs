@@ -160,7 +160,7 @@
                         <div
                           :class="['ocard', formData.tunnel_type === 'full' ? 'sel' : '']"
                           style="flex:1"
-                          @click="formData.tunnel_type = 'full'"
+                          @click="selectTunnelType('full')"
                         >
                           <span class="radio"></span>
                           <h4>Full Tunnel</h4>
@@ -170,7 +170,7 @@
                         <div
                           :class="['ocard', formData.tunnel_type === 'split' ? 'sel' : '']"
                           style="flex:1"
-                          @click="formData.tunnel_type = 'split'"
+                          @click="selectTunnelType('split')"
                         >
                           <span class="radio"></span>
                           <h4>Split Tunnel</h4>
@@ -284,7 +284,8 @@
                         </button>
                       </div>
                       <textarea
-                        v-model="formData.allowed_ips"
+                        :value="formData.allowed_ips"
+                        @input="setAllowedIps($event.target.value)"
                         rows="3"
                         class="inp mono"
                         placeholder="0.0.0.0/0, ::/0"
@@ -407,9 +408,9 @@
                     <button
                       v-else
                       type="submit"
-                      :disabled="saving || !peerNameValidation.valid"
+                      :disabled="saving || loading || loadFailed || !peerNameValidation.valid"
                       class="btn btn-primary"
-                      :class="(saving || !peerNameValidation.valid) ? 'btn-disabled' : ''"
+                      :class="(saving || loading || loadFailed || !peerNameValidation.valid) ? 'btn-disabled' : ''"
                     >
                       <span v-if="saving" class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-solid border-current border-r-transparent"></span>
                       {{ saving ? 'Saving...' : 'Save Changes' }}
@@ -494,14 +495,34 @@ const { showToast } = useToast()
 // Name an exit was renamed to during this edit (see save)
 const renamedExitTo = ref('')
 const loading = ref(false)
+// Without the current values a save would overwrite what the dialog never saw.
+const loadFailed = ref(false)
+// The peer as the gateway has it, and the network lists loaded with it.
+const loadedPeer = ref(null)
+const loadedLists = ref({ tunnel_type: 'full', bypass_networks: '', excluded_networks: '' })
 const saving = ref(false)
 const formError = ref('')
 // Paged (.tabs2) layout: 0 = Identity, 1 = Keys, 2 = Network, 3 = Connectivity.
 const page = ref(0)
 const showAllowedIpsGenerator = ref(false)
 const handleAllowedIpsGenerated = (generatedIPs) => {
-  formData.value.allowed_ips = generatedIPs
+  setAllowedIps(generatedIPs)
   showAllowedIpsGenerator.value = false
+}
+
+const FULL_TUNNEL = '0.0.0.0/0, ::/0'
+const splitList = (value) => String(value || '').split(/[\n,]/).map(v => v.trim()).filter(Boolean)
+const isFullTunnel = (value) => splitList(value).every(c => c === '0.0.0.0/0' || c === '::/0')
+
+// Tunnel type and Allowed IPs are the same setting: keep them in step.
+const setAllowedIps = (value) => {
+  formData.value.allowed_ips = value
+  formData.value.tunnel_type = isFullTunnel(value) ? 'full' : 'split'
+}
+const selectTunnelType = (type) => {
+  formData.value.tunnel_type = type
+  if (type === 'full') formData.value.allowed_ips = FULL_TUNNEL
+  else if (isFullTunnel(formData.value.allowed_ips)) formData.value.allowed_ips = ''
 }
 const users = ref([])
 const interfaceData = ref(null)
@@ -607,136 +628,80 @@ watch(() => props.open, async (isOpen) => {
   if (isOpen && props.peer) {
     page.value = 0
     loading.value = true
+    loadFailed.value = false
     formError.value = ''
     renamedExitTo.value = ''
     try {
-      // Load users
-      const userData = await apiRequest('/api/v1/users')
-      users.value = userData.users || []
+      // The list the dialog was opened from may be old and lacks fields.
+      const peer = await apiRequest(`/api/v1/peers/${props.peer.id}`)
+      loadedPeer.value = peer
+
+      try {
+        const userData = await apiRequest('/api/v1/users')
+        users.value = userData.users || []
+      } catch (err) {
+        console.warn('Could not load users:', err)
+      }
 
       // Load interface data if we have interface_id
-      if (props.peer.interface_id) {
+      if (peer.interface_id) {
         try {
-          const interfaceResponse = await apiRequest(`/api/v1/interfaces/${props.peer.interface_id}`)
+          const interfaceResponse = await apiRequest(`/api/v1/interfaces/${peer.interface_id}`)
           interfaceData.value = interfaceResponse
         } catch (err) {
           console.warn('Could not load interface data:', err)
         }
       }
 
-      // Parse allowed_ips to extract IPv4 and IPv6
-      // Handle both native (allowed_ips) and unified (assigned_networks) field names
-      const rawAllowedIps = props.peer.allowed_ips || props.peer.assigned_networks || ''
-      let ipv4 = ''
-      let ipv6 = ''
-      if (rawAllowedIps && rawAllowedIps.length > 0) {
-        const allowedIpsArray = Array.isArray(rawAllowedIps)
-          ? rawAllowedIps
-          : rawAllowedIps.split(',').map(ip => ip.trim())
+      // The address fields hold the peer's own addresses only. A router may
+      // have none; the networks behind it are listed separately.
+      const hosts = splitList(Array.isArray(peer.allowed_ips) ? peer.allowed_ips.join(',') : peer.allowed_ips)
+        .concat(splitList(peer.wg_interface_ip))
+        .filter(ip => !ip.includes('/') || ip.endsWith(ip.includes(':') ? '/128' : '/32'))
+      const [ipv4 = ''] = hosts.filter(ip => !ip.includes(':'))
+      const [ipv6 = ''] = hosts.filter(ip => ip.includes(':'))
 
-        for (const ip of allowedIpsArray) {
-          const trimmedIp = ip.trim()
-          if (trimmedIp.includes(':') && !ipv6) {
-            ipv6 = trimmedIp
-          } else if (trimmedIp.includes('.') && !ipv4) {
-            ipv4 = trimmedIp
-          }
-        }
-      }
+      // server_networks is what the client routes through the VPN; empty or
+      // 0.0.0.0/0, ::/0 means everything.
+      const isRouting = interfaceData.value?.interface_role === 'routing' || props.interfaceRole === 'routing'
+      const isSplitTunnel = !isFullTunnel(peer.server_networks) || (isRouting && !!splitList(peer.peer_networks).length)
 
-      // Determine tunnel type — `server_networks` describes what the
-      // CLIENT routes through the VPN, BEFORE excluded-network subtraction.
-      //   - server_networks == "0.0.0.0/0[, ::/0]" → Full Tunnel intent
-      //     (route everything, optionally minus excluded networks)
-      //   - server_networks == specific subnets    → Split Tunnel intent
-      //     (route only those subnets through the VPN)
-      // The previous test treated any non-empty server_networks as split,
-      // which mis-classified Full-Tunnel-with-Excluded peers as split and
-      // suppressed the excluded-networks reload below (Z701). Now we
-      // parse the CIDRs and only call it split when at least one entry
-      // is NOT 0.0.0.0/0 and NOT ::/0. peer_networks (routing-peer
-      // networks behind the peer) keeps its old "non-empty = split"
-      // semantics — those really do imply a specific-subnets split.
-      const fullCatchAllCIDRs = new Set(['0.0.0.0/0', '::/0'])
-      const snRaw = (props.peer.server_networks || '').trim()
-      const snItems = snRaw ? snRaw.split(',').map(s => s.trim()).filter(Boolean) : []
-      const snImpliesSplit = snItems.length > 0 && snItems.some(c => !fullCatchAllCIDRs.has(c))
-      const pnNonEmpty = !!(props.peer.peer_networks && props.peer.peer_networks.trim().length > 0)
-      const isSplitTunnel = snImpliesSplit || pnNonEmpty
-
-      // Handle both native API field names (peer_name, allowed_ips) and unified API field names (connection_name, assigned_networks, identifier)
-      const peerName = props.peer.peer_name || props.peer.connection_name || ''
-      const allowedIps = props.peer.allowed_ips || props.peer.assigned_networks || ''
-      const publicKey = props.peer.public_key || props.peer.identifier || ''
-
-      // Populate form
-      // The Allowed IPs field shows the [Peer] AllowedIPs string the client
-      // would see in the downloaded .conf — NOT the server-side cryptokey
-      // routing IPs (peer's own host IPs, which duplicate the wg_interface_ip
-      // / wg_interface_ipv6 fields above and are not what the user expects).
-      // Use the new client_allowed_ips field that the API computes server-side
-      // via ComputeWGClientAllowedIPsBase. Falls back to the legacy logic only
-      // when the field is missing (older API or non-wireguard protocols).
-      const isOverlay = interfaceData.value?.interface_role === 'overlay_clients'
-      const clientAllowedIps = props.peer.client_allowed_ips ||
-        (isOverlay && props.peer.server_networks
-          ? props.peer.server_networks
-          : (allowedIps ? (Array.isArray(allowedIps) ? allowedIps.join(', ') : allowedIps) : ''))
-
-      formData.value = {
-        peer_name: peerName,
-        peer_type: props.peer.peer_type || 'client',
-        user_id: props.peer.user_id || '',
-        wg_interface_ip: ipv4 || props.peer.wg_interface_ip || '',
-        wg_interface_ipv6: ipv6 || '',
+      const next = {
+        peer_name: peer.peer_name || '',
+        peer_type: peer.peer_type || 'client',
+        user_id: peer.user_id || '',
+        wg_interface_ip: ipv4,
+        wg_interface_ipv6: ipv6,
         tunnel_type: isSplitTunnel ? 'split' : 'full',
-        server_networks: props.peer.server_networks || '',
-        peer_networks: props.peer.peer_networks || '',
-        allowed_ips: clientAllowedIps,
-        endpoint: props.peer.endpoint || '',
-        persistent_keepalive: props.peer.persistent_keepalive || 25,
+        server_networks: peer.server_networks || '',
+        peer_networks: peer.peer_networks || '',
+        allowed_ips: isSplitTunnel ? (peer.server_networks || '') : FULL_TUNNEL,
+        endpoint: peer.endpoint || '',
+        persistent_keepalive: peer.persistent_keepalive ?? 25,
         bypass_networks: '',
         excluded_networks: '',
-        dns_only: props.peer.dns_only === true,
+        dns_only: peer.dns_only === true,
         // AWG per-peer override Jc/Jmin/Jmax (null if peer inherits).
-        obfuscation_overrides: props.peer.obfuscation_overrides || null,
+        obfuscation_overrides: peer.obfuscation_overrides || null,
       }
 
-      // Load bypass networks for overlay_clients
       if (isOverlayClientInterface.value) {
-        try {
-          const bypassData = await listPeerBypassNetworks(props.peer.id, 'wireguard')
-          if (bypassData && bypassData.networks && bypassData.networks.length > 0) {
-            formData.value.bypass_networks = bypassData.networks.map(n => n.network).join(', ')
-          }
-        } catch (err) {
-          console.warn('Failed to load bypass networks:', err)
-        }
+        const bypassData = await listPeerBypassNetworks(peer.id, 'wireguard')
+        next.bypass_networks = (bypassData?.networks || []).map(n => n.network).join(', ')
       }
+      const excludedData = await listPeerExcludedNetworks(peer.id, 'wireguard')
+      next.excluded_networks = (excludedData?.networks || []).map(n => n.network).join(', ')
 
-      // Load excluded networks unconditionally. The previous gate on
-      // tunnel_type === 'full' was wrong in two ways: (a) the tunnel_type
-      // computation above can mis-classify Full-Tunnel-with-Excluded as
-      // split (now fixed), and (b) a peer that already has excluded
-      // networks in DB IS by definition a full-tunnel-with-exclusions
-      // peer — we want those rows to appear in the form regardless of
-      // what the heuristic above decided. If the API returns no rows
-      // (the common split-only case), the field stays empty and the
-      // UI renders the same as before. Defensive: also re-classify the
-      // tunnel as 'full' when we discover excluded rows — the heuristic
-      // never wins against a hard data signal.
-      try {
-        const excludedData = await listPeerExcludedNetworks(props.peer.id, 'wireguard')
-        if (excludedData && excludedData.networks && excludedData.networks.length > 0) {
-          formData.value.excluded_networks = excludedData.networks.map(n => n.network).join(', ')
-          formData.value.tunnel_type = 'full'
-        }
-      } catch (err) {
-        console.warn('Failed to load excluded networks:', err)
+      formData.value = next
+      loadedLists.value = {
+        tunnel_type: next.tunnel_type,
+        bypass_networks: next.bypass_networks,
+        excluded_networks: next.excluded_networks,
       }
     } catch (err) {
       console.error('Failed to load data:', err)
-      formError.value = 'Failed to load peer data'
+      loadFailed.value = true
+      formError.value = `The current settings could not be loaded, so nothing can be saved: ${err.message}`
     } finally {
       loading.value = false
     }
@@ -767,10 +732,16 @@ const handleClose = () => {
 }
 
 const handleSubmit = async () => {
-  if (!props.peer?.id) return
+  if (!props.peer?.id || loadFailed.value) return
 
   if (!peerNameValidation.value.valid) {
     formError.value = peerNameValidation.value.error
+    return
+  }
+
+  const split = formData.value.tunnel_type === 'split'
+  if (split && !isRoutingInterface.value && !isProviderInterface.value && !splitList(formData.value.allowed_ips).length) {
+    formError.value = 'Split tunnel needs at least one network in Allowed IPs'
     return
   }
 
@@ -787,27 +758,6 @@ const handleSubmit = async () => {
       allowedIps.push(...formData.value.wg_interface_ipv6.split(',').map(ip => ip.trim()).filter(ip => ip))
     }
 
-    // formData.allowed_ips contains the CLIENT-side [Peer] AllowedIPs (what
-    // the user sees in their downloaded .conf). It is NOT appended to the
-    // cryptokey allowed_ips array — that would corrupt server-side routing
-    // (entries like ::/0 or 10.0.0.0/24 would become additional cryptokey
-    // targets, breaking which packets get routed to which peer).
-    //
-    // Instead it is persisted to peer.server_networks, which the runtime
-    // wireguard_client_config.go generator reads to compute the .conf's
-    // [Peer] AllowedIPs at download time. This matches the existing
-    // behavior for routing-interface peers (NetworkSelector also writes to
-    // server_networks) and for overlay_clients (the server_networks field
-    // already drives their .conf AllowedIPs). The shared helper
-    // ComputeWGClientAllowedIPsBase confirms this mapping is canonical.
-    // Capture the user-edited Allowed IPs regardless of tunnel_type. The
-    // value is the client-side [Peer] AllowedIPs (what's in the .conf) and
-    // is persisted to server_networks. Empty / 0.0.0.0/0,::/0 → full-tunnel
-    // path in the runtime generator; specific networks → split-tunnel.
-    const serverNetworksFromAllowedIPs = formData.value.allowed_ips !== undefined
-      ? formData.value.allowed_ips
-      : undefined
-
     const updateData = {
       peer_name: formData.value.peer_name,
       peer_type: formData.value.peer_type,
@@ -822,33 +772,18 @@ const handleSubmit = async () => {
       updateData.endpoint = formData.value.endpoint
     }
 
-    // Tunnel type and networks (for routing interfaces)
+    // server_networks is the client-side [Peer] AllowedIPs. It is not part of
+    // allowed_ips, which the site uses to decide what belongs to this peer.
     if (isRoutingInterface.value) {
-      updateData.tunnel_type = formData.value.tunnel_type
-      if (formData.value.tunnel_type === 'split') {
+      if (split) {
         updateData.server_networks = formData.value.server_networks || ''
         updateData.peer_networks = formData.value.peer_networks || ''
-      } else {
-        updateData.server_networks = ''
+      } else if (loadedLists.value.tunnel_type === 'split') {
+        updateData.server_networks = FULL_TUNNEL
         updateData.peer_networks = ''
       }
-    }
-
-    // For server/standard interfaces
-    if (isServerOrStandardInterface.value && !isOverlayClientInterface.value) {
-      updateData.tunnel_type = formData.value.tunnel_type
-      if (formData.value.tunnel_type === 'full') {
-        updateData.server_networks = ''
-        updateData.peer_networks = ''
-      }
-    }
-
-    // Persist the user-edited Allowed IPs (.conf) value to server_networks
-    // for non-routing peers. Routing interfaces already wrote their
-    // server_networks above from the NetworkSelector's own field; we don't
-    // overwrite those here.
-    if (serverNetworksFromAllowedIPs !== undefined && !isRoutingInterface.value) {
-      updateData.server_networks = serverNetworksFromAllowedIPs
+    } else if (!isProviderInterface.value) {
+      updateData.server_networks = split ? splitList(formData.value.allowed_ips).join(', ') : ''
     }
 
     // AWG per-peer override Jc/Jmin/Jmax — sent only when non-null so
@@ -864,7 +799,7 @@ const handleSubmit = async () => {
     // An exit's name is its namespace and interface name on the site: the
     // general update refuses to change it, the rename endpoint renames both
     // on the agent first. An omitted name keeps the (renamed) stored one.
-    const originalName = props.peer.peer_name || props.peer.connection_name || ''
+    const originalName = loadedPeer.value?.peer_name || props.peer.peer_name || props.peer.connection_name || ''
     const newName = (formData.value.peer_name || '').trim()
     if (props.peer.peer_type === 'vpn_exit' && newName && newName !== originalName) {
       // A retry after a failed update must not rename to the same name again.
@@ -895,37 +830,32 @@ const handleSubmit = async () => {
     // delete-from-edit-modal silently no-op'd so the entries reappeared next time
     // the modal opened. Sending the desired set removes that class of mistake --
     // there is no per-row addressing left to get wrong.
-    if (isOverlayClientInterface.value && formData.value.bypass_networks) {
-      const newNetworks = formData.value.bypass_networks.split(',').map(n => n.trim()).filter(n => n)
+    if (isOverlayClientInterface.value && formData.value.bypass_networks !== loadedLists.value.bypass_networks) {
+      const newNetworks = splitList(formData.value.bypass_networks)
       const result = await replacePeerBypassNetworks(props.peer.id, 'wireguard', newNetworks)
       if (result?.success === false) {
         throw new Error(result?.message || 'Failed to update bypass networks')
       }
     }
 
-    // Handle excluded networks for full tunnel peers (all interface types).
+    // Excluded networks only exist in a full tunnel: a split tunnel drops them.
     // One PUT with the desired set -- see the bypass block above.
-    if (formData.value.tunnel_type === 'full') {
-      const newExclNetworks = formData.value.excluded_networks
-        ? formData.value.excluded_networks.split(',').map(n => n.trim()).filter(n => n)
-        : []
+    const excluded = split ? '' : formData.value.excluded_networks
+    if (excluded !== loadedLists.value.excluded_networks) {
+      const newExclNetworks = splitList(excluded)
       const result = await replacePeerExcludedNetworks(props.peer.id, 'wireguard', newExclNetworks)
       if (result?.success === false) {
         throw new Error(result?.message || 'Failed to update excluded networks')
       }
     }
 
-    // For an exit the gateway says whether the new endpoint/keepalive reached
-    // the running tunnel.
-    const exitMessage = isProviderInterface.value && updateResult?.message !== 'Peer metadata updated successfully'
-      ? updateResult?.message
-      : ''
-    showToast(exitMessage || `${formData.value.peer_name || 'Peer'} updated successfully`, 'success')
+    // The gateway says whether the change reached the site.
+    showToast(updateResult?.message || `${formData.value.peer_name || 'Peer'} updated`, 'success')
     emit('updated')
     emit('close')
   } catch (err) {
     console.error('Failed to update peer:', err)
-    formError.value = err.response?.data?.message || err.message || 'Failed to update peer'
+    formError.value = err.message || 'Failed to update peer'
     showToast(`Failed to update: ${formError.value}`, 'error')
   } finally {
     saving.value = false

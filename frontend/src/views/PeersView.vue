@@ -3558,11 +3558,8 @@ const handleGeoMapPeerClick = (geoNode: any, allPeersAtLocation?: any[]) => {
 
 
   // Find the full peer data from our peers array by matching ID or name
-  const fullPeer = peers.value.find(p =>
-    p.id === numericId ||
-    p.peer_name === nodeToUse.name ||
-    (nodeToUse.interface_id && p.interface_id === nodeToUse.interface_id && p.peer_name === nodeToUse.name)
-  )
+  // The name only counts without an id: it is not unique.
+  const fullPeer = peers.value.find(p => numericId !== null ? p.id === numericId : p.peer_name === nodeToUse.name)
 
   if (fullPeer) {
     openEditModal(fullPeer)
@@ -3587,8 +3584,7 @@ const handleGeoMapInterfaceClick = (geoNode: any, allInterfacesAtLocation?: any[
 
   // Find the interface from our interfaces array
   const iface = interfaces.value.find((i: any) =>
-    i.id === numericId ||
-    i.interface_name === geoNode.name
+    numericId !== null ? i.id === numericId : i.interface_name === geoNode.name
   )
 
   if (iface) {
@@ -3609,7 +3605,7 @@ const openCloneMoveDialog = (peersToClone: any[]) => {
 
 const onCloneMoveCompleted = () => {
   cloneMoveDialogOpen.value = false
-  fetchPeers()
+  loadPeers()
 }
 
 // Config download modal functions

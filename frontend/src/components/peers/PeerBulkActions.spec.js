@@ -31,6 +31,7 @@ vi.mock('@/composables/useToast', () => ({
   useToast: () => ({ showToast }),
 }))
 
+import { apiRequest } from '@/config/api'
 import PeerBulkActions from './PeerBulkActions.vue'
 
 const slotScopeStub = (name) => ({
@@ -120,5 +121,26 @@ describe('PeerBulkActions', () => {
     const wrapper = mountBar({ selectedPeers: [{ id: 1 }] })
     expect(wrapper.text()).toContain('Export Configurations')
     expect(wrapper.text()).toContain('Update Keep-Alive')
+  })
+
+  it('sends the deletion as JSON data and names the peers that failed', async () => {
+    apiRequest.mockResolvedValue({
+      total_count: 2, success_count: 1, failure_count: 1, duration_ms: 5,
+      results: [{ peer_id: 1, peer_name: 'a', success: true }, { peer_id: 2, peer_name: 'b', success: false, error: 'the site is offline' }],
+    })
+    const wrapper = mountBar({ selectedPeers: [{ id: 1 }, { id: 2 }] })
+    await wrapper.vm.executeBulkDelete()
+    expect(apiRequest.mock.calls[0][1]).toEqual({ method: 'POST', data: { type: 'remove', peers: [{ id: 1 }, { id: 2 }] } })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.text()).toContain('b: the site is offline')
+  })
+
+  it('reports a keep-alive update that failed for every peer as failed', async () => {
+    apiRequest.mockResolvedValue({ total_count: 1, success_count: 0, failure_count: 1, duration_ms: 1, results: [{ peer_id: 1, success: false, error: 'refused' }] })
+    const wrapper = mountBar({ selectedPeers: [{ id: 1, interface_id: 7 }] })
+    await wrapper.vm.executeKeepAliveUpdate()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.text()).toContain('Success: 0 / 1')
+    expect(wrapper.text()).toContain('refused')
   })
 })

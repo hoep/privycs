@@ -285,14 +285,14 @@
                     <ClipboardDocumentIcon class="h-4 w-4" />
                     Copy Config
                   </button>
-                  <AppTooltip text="Delete imported private and preshared keys">
+                  <AppTooltip text="Delete the stored private key">
                   <button
                     @click="deleteKeys"
                     type="button"
                     class="btn btn-danger"
                   >
                     <TrashIcon class="h-4 w-4" />
-                    Delete Keys
+                    Delete Key
                   </button>
                   </AppTooltip>
                   <button
@@ -346,11 +346,11 @@
                 </div>
                 <div class="flex-1">
                   <DialogTitle as="h3" class="text-[17px] font-semibold text-text">
-                    Delete Imported Keys
+                    Delete Private Key
                   </DialogTitle>
                   <div class="mt-2">
                     <p class="txt text-text-secondary">
-                      Are you sure you want to delete the imported private and preshared keys? This action cannot be undone.
+                      Are you sure you want to delete the stored private key? Without it the configuration cannot be downloaded again. The peer keeps working.
                     </p>
                     <p class="mt-2 txt font-medium text-text">
                       You will need to re-import the keys or create a new peer to download configurations again.
@@ -373,7 +373,7 @@
                   class="btn btn-danger btn-sm"
                   @click="confirmDeleteKeys"
                 >
-                  Delete Keys
+                  Delete Key
                 </button>
               </div>
             </DialogPanel>
@@ -403,7 +403,7 @@ import DOMPurify from 'dompurify'
 import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
-import { formatEndpoint, endpointRouteLines } from '@/utils/wireguardConfigGenerator'
+import { peerConfigText } from '@/utils/wireguardConfigGenerator'
 
 const props = defineProps({
   isOpen: {
@@ -446,7 +446,7 @@ const importPrivateKey = ref('')
 const importPresharedKey = ref('')
 
 // Clear sensitive data when modal closes
-watch(() => props.open, (isOpen) => {
+watch(() => props.isOpen, (isOpen) => {
   if (!isOpen) {
     importPrivateKey.value = ''
     importPresharedKey.value = ''
@@ -546,66 +546,9 @@ watch([selectedPlatform, configData], async ([platform, data]) => {
   }
 })
 
-// Generate config content based on platform
-const configContent = computed(() => {
-  if (!configData.value) return ''
-
-  const config = configData.value
-  const isLinux = selectedPlatform.value === 'linux'
-  const isMac = selectedPlatform.value === 'macos'
-  // Endpoint route protection: prevents routing loop when AllowedIPs cover the endpoint IP.
-  // Backend provides resolved endpoint IP. Safe to include always (host route never hurts).
-  // Works on Linux and macOS (both use wg-quick with PostUp support).
-  const needsEndpointRoute = (isLinux || isMac) && config.endpoint_route_ip
-
-  let content = '[Interface]\n'
-  content += `PrivateKey = ${config.peer_private_key}\n`
-
-  // Only include Address if peer has a tunnel IP (routers may not have one)
-  if (config.peer_address) {
-    content += `Address = ${config.peer_address}\n`
-  }
-
-  if (config.dns) {
-    content += `DNS = ${config.dns}\n`
-  }
-
-  if (config.mtu > 0) {
-    content += `MTU = ${config.mtu}\n`
-  }
-
-  // AmneziaWG obfuscation block — pre-rendered server-side from the
-  // merged interface defaults + per-peer Jc/Jmin/Jmax override. Each
-  // line is `Jc = 7\n` / `Jmin = 16\n` / etc. Empty string when the
-  // parent interface runs vanilla wg-quick (ObfuscationEnabled=false on
-  // the API response), so the [Interface] block stays byte-identical
-  // to pre-AWG output.
-  if (config.obfuscation_enabled && config.obfuscation_config_lines) {
-    content += config.obfuscation_config_lines
-  }
-
-  // For Linux split-tunnel configs with public IP ranges: add endpoint route
-  // to prevent routing loop (encrypted WG packets must bypass the tunnel)
-  if (needsEndpointRoute) {
-    content += endpointRouteLines(config.endpoint_route_ip)
-  }
-
-  content += '\n[Peer]\n'
-  content += `PublicKey = ${config.server_public_key}\n`
-
-  if (config.preshared_key) {
-    content += `PresharedKey = ${config.preshared_key}\n`
-  }
-
-  content += `AllowedIPs = ${config.allowed_ips}\n`
-  content += `Endpoint = ${formatEndpoint(config.server_endpoint, config.server_port)}\n`
-
-  if (config.persistent_keepalive > 0) {
-    content += `PersistentKeepalive = ${config.persistent_keepalive}\n`
-  }
-
-  return content
-})
+const configContent = computed(() =>
+  configData.value ? peerConfigText(configData.value, selectedPlatform.value) : ''
+)
 
 const platformInstructions = computed(() => {
   const instructions = {
@@ -733,7 +676,7 @@ async function importKey() {
       method: 'POST',
       data: {
         private_key: importPrivateKey.value,
-        preshared_key: importPresharedKey.value || null
+        ...(importPresharedKey.value ? { preshared_key: importPresharedKey.value } : {})
       }
     })
 
@@ -764,7 +707,7 @@ async function confirmDeleteKeys() {
       method: 'DELETE'
     })
 
-    showToast('Keys deleted successfully', 'success')
+    showToast('Private key deleted', 'success')
 
     // Clear config data and reload to show import options again
     configData.value = null

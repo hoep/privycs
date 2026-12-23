@@ -33,6 +33,43 @@ export function endpointRouteLines(ip) {
 }
 
 /**
+ * Config text of an existing peer
+ * @param {Object} config - "config" of GET /api/v1/wireguard/peers/{id}/client-config
+ * @param {string} platform - linux, macos, windows, android or ios
+ * @returns {string} Complete .conf file content
+ */
+export function peerConfigText(config, platform) {
+  let content = '[Interface]\n'
+  content += `PrivateKey = ${config.peer_private_key}\n`
+
+  // Only include Address if peer has a tunnel IP (routers may not have one)
+  if (config.peer_address) content += `Address = ${config.peer_address}\n`
+  if (config.dns) content += `DNS = ${config.dns}\n`
+  if (config.mtu > 0) content += `MTU = ${config.mtu}\n`
+
+  // AmneziaWG obfuscation block, pre-rendered server-side from the merged
+  // interface defaults + per-peer Jc/Jmin/Jmax override.
+  if (config.obfuscation_enabled && config.obfuscation_config_lines) {
+    content += config.obfuscation_config_lines
+  }
+
+  // Endpoint route protection: prevents a routing loop when AllowedIPs cover
+  // the endpoint IP. Linux and macOS use wg-quick, which supports PostUp.
+  if ((platform === 'linux' || platform === 'macos') && config.endpoint_route_ip) {
+    content += endpointRouteLines(config.endpoint_route_ip)
+  }
+
+  content += '\n[Peer]\n'
+  content += `PublicKey = ${config.server_public_key}\n`
+  if (config.preshared_key) content += `PresharedKey = ${config.preshared_key}\n`
+  content += `AllowedIPs = ${config.allowed_ips}\n`
+  content += `Endpoint = ${formatEndpoint(config.server_endpoint, config.server_port)}\n`
+  if (config.persistent_keepalive > 0) content += `PersistentKeepalive = ${config.persistent_keepalive}\n`
+
+  return content
+}
+
+/**
  * Generate WireGuard client configuration
  * @param {Object} params - Configuration parameters
  * @returns {string} Complete .conf file content

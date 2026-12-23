@@ -494,7 +494,7 @@
                   <!-- Allowed IPs - shown for standard and overlay_clients, NOT for overlay_providers -->
                   <div v-if="!isOverlayProviderInterface">
                     <div class="flex items-center justify-between">
-                      <AppTooltip text="Defines which traffic is routed through the VPN tunnel. Acts as both routing table and access control. Use 0.0.0.0/0 for full tunnel.">
+                      <AppTooltip text="Defines which traffic the client routes through the VPN tunnel. Use 0.0.0.0/0, ::/0 for full tunnel.">
                       <label class="flabel" style="margin-bottom:0">
                         Allowed IPs
                         <span class="opt">(Comma-separated)</span>
@@ -514,12 +514,10 @@
                       type="text"
                       class="inp mono"
                       style="margin-top:8px"
-                      :placeholder="isOverlayClientInterface && formData.tunnel_type === 'split' ? '10.0.0.0/8, 192.168.0.0/16' : '10.100.10.50/32, fd00::2/128'"
+                      :placeholder="formData.tunnel_type === 'split' ? '10.0.0.0/8, 192.168.0.0/16' : '0.0.0.0/0, ::/0'"
                     />
                     <div class="fhint">
-                      {{ isOverlayClientInterface && formData.tunnel_type === 'split'
-                        ? 'Only traffic to these networks goes through VPN exit (client-side AllowedIPs)'
-                        : 'IP ranges this peer can access through the tunnel' }}
+                      Networks the client routes through the tunnel (AllowedIPs in its configuration). Empty or 0.0.0.0/0, ::/0 = everything.
                     </div>
                   </div>
 
@@ -627,7 +625,7 @@ import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
 import PeerObfuscationOverrideSection from '@/components/peers/PeerObfuscationOverrideSection.vue'
 import { apiRequest } from '@/config/api.js'
-import { addPeerBypassNetworksBatch, addPeerExcludedNetworksBatch } from '@/services/overlayClientRoutingApi.js'
+import { clientNetworks, nextFreeAddresses, saveNewPeerNetworks } from '@/utils/newPeer.js'
 import { listPeerTemplates } from '@/services/peerTemplatesApi.js'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 
@@ -1040,6 +1038,15 @@ const resetForm = () => {
   pqSafeEnabled.value = true
 }
 
+// Tunnel type and Allowed IPs are the same setting: keep them in step.
+watch(() => formData.value.allowed_ips, (value) => {
+  if (clientNetworks(value, [formData.value.wg_interface_ip, formData.value.wg_interface_ipv6])) formData.value.tunnel_type = 'split'
+})
+watch(() => formData.value.tunnel_type, (type) => {
+  if (type === 'full') formData.value.allowed_ips = '0.0.0.0/0, ::/0'
+  else if (!clientNetworks(formData.value.allowed_ips)) formData.value.allowed_ips = ''
+})
+
 const selectInterface = (iface: WireguardInterface) => {
   formData.value.interface_id = iface.id.toString()
   // Auto-set defaults for overlay_providers
@@ -1093,75 +1100,14 @@ const clearTemplate = () => {
 }
 
 const suggestNextAvailableIP = async (interfaceId: number) => {
+  // An exit's address comes from the provider.
+  if (isOverlayProviderInterface.value) return
   try {
-    const iface = props.interfaces.find(i => i.id === interfaceId)
-    if (!iface) {
-      console.warn(`[AddSimplePeer] suggestNextAvailableIP: interface ${interfaceId} not found in props.interfaces`)
-      return
-    }
-
-    // address can be a string or array — normalize to find IPv4 and IPv6
-    const addresses = Array.isArray(iface.address) ? iface.address : [iface.address].filter(Boolean)
-    const ipv4Addr = addresses.find((a: string) => /^\d+\.\d+\.\d+\.\d+\//.test(a)) || ''
-    const ipv6Addr = (iface as any).address_ipv6 || addresses.find((a: string) => /^[a-fA-F0-9:]+\//.test(a) && a.includes(':')) || ''
-
-    if (!ipv4Addr && !ipv6Addr) {
-      // Interface has no Address line in DB — typically happens after a
-      // buggy partial PUT erased it. Without an interface address we have
-      // no subnet to allocate from. Tell the user instead of failing silent.
-      console.warn(`[AddSimplePeer] Interface ${iface.interface_name || interfaceId} has no Address — peer IP must be entered manually`)
-      return
-    }
-
-    const addressMatch = ipv4Addr.match(/^(\d+\.\d+\.\d+)\.(\d+)\/(\d+)$/)
-    if (!addressMatch) {
-      console.warn(`[AddSimplePeer] Interface address "${ipv4Addr}" did not match expected IPv4 CIDR format`)
-      return
-    }
-
-    const networkPrefix = addressMatch[1]
-    const interfaceHost = parseInt(addressMatch[2])
-
-    // Fetch peers for this interface
-    const allPeers = await apiRequest(`/api/v1/peers?interface_id=${interfaceId}`)
-    const peers = Array.isArray(allPeers) ? allPeers.filter((p: any) => p.interface_id === interfaceId) : []
-    const usedIPs = new Set<number>()
-    usedIPs.add(interfaceHost)
-
-    peers.forEach((peer: any) => {
-      // Check wg_interface_ip first
-      const wgIP = peer.wg_interface_ip || ''
-      const wgMatch = wgIP.match(new RegExp(`^${networkPrefix.replace(/\./g, '\\.')}\\.(\\d+)`))
-      if (wgMatch) {
-        usedIPs.add(parseInt(wgMatch[1]))
-      }
-      // Also check allowed_ips for peer IPs in same subnet
-      const allowedIPs = Array.isArray(peer.allowed_ips) ? peer.allowed_ips : (typeof peer.allowed_ips === 'string' ? peer.allowed_ips.split(',') : [])
-      allowedIPs.forEach((ip: string) => {
-        const m = ip.trim().match(new RegExp(`^${networkPrefix.replace(/\./g, '\\.')}\\.(\\d+)`))
-        if (m) usedIPs.add(parseInt(m[1]))
-      })
-    })
-
-    // Find next available IPv4
-    for (let i = 2; i <= 254; i++) {
-      if (!usedIPs.has(i)) {
-        formData.value.wg_interface_ip = `${networkPrefix}.${i}/32`
-        break
-      }
-    }
-
-    // Suggest IPv6 based on the IPv4 host number
-    if (ipv6Addr) {
-      const suggestedHost = formData.value.wg_interface_ip.match(/\.(\d+)\//)
-      if (suggestedHost) {
-        const hostHex = parseInt(suggestedHost[1]).toString(16)
-        const v6PrefixMatch = ipv6Addr.match(/^([a-fA-F0-9:]+::)/)
-        if (v6PrefixMatch) {
-          formData.value.wg_interface_ipv6 = `${v6PrefixMatch[1]}${hostHex}/128`
-        }
-      }
-    }
+    const { ipv4, ipv6 } = await nextFreeAddresses(interfaceId)
+    // Another interface may have been chosen in the meantime.
+    if (parseInt(formData.value.interface_id) !== interfaceId) return
+    formData.value.wg_interface_ip = ipv4
+    formData.value.wg_interface_ipv6 = ipv6
   } catch (error) {
     console.error('Failed to suggest IP:', error)
   }
@@ -1287,14 +1233,14 @@ const savePeer = async () => {
   formError.value = ''
 
   try {
-    // Parse allowed_ips string to array
-    const allowedIpsArray = formData.value.allowed_ips
-      ? formData.value.allowed_ips.split(',').map(ip => ip.trim()).filter(ip => ip)
-      : []
-
-    // For overlay_clients with split tunnel: allowed_ips becomes server_networks (client-side AllowedIPs)
-    // Server-side allowed_ips will be auto-generated from peer IP
-    const isSplitTunnelOverlayClient = isOverlayClientInterface.value && formData.value.tunnel_type === 'split'
+    // What the client routes through the tunnel. The addresses the site accepts
+    // from the peer are derived from its tunnel addresses by the gateway.
+    const networks = clientNetworks(formData.value.allowed_ips, [formData.value.wg_interface_ip, formData.value.wg_interface_ipv6]) ||
+      (formData.value.tunnel_type === 'split' && formData.value.server_networks) // from a template
+    if (isOverlayClientInterface.value && formData.value.tunnel_type === 'split' && !networks) {
+      formError.value = 'Split tunnel needs at least one network in Allowed IPs'
+      return
+    }
 
     const peerData: Record<string, any> = {
       peer_name: formData.value.peer_name || null,
@@ -1303,13 +1249,11 @@ const savePeer = async () => {
       preshared_key: formData.value.preshared_key || null,
       wg_interface_ip: formData.value.wg_interface_ip || null,
       wg_interface_ipv6: formData.value.wg_interface_ipv6 || null,
-      // For split tunnel overlay clients: use peer IP as server-side allowed_ips
-      allowed_ips: isSplitTunnelOverlayClient ? [formData.value.wg_interface_ip] : allowedIpsArray,
       user_id: formData.value.user_id || null,
       expires_at: formData.value.expires_in_hours > 0
         ? new Date(Date.now() + formData.value.expires_in_hours * 3600000).toISOString()
         : null,
-      tunnel_type: formData.value.tunnel_type,
+      tunnel_type: networks ? 'split' : 'full',
       persistent_keepalive: 25,
       // Send the plaintext private key under the JSON key the backend
       // expects (`private_key` — the backend encrypts with the agent key
@@ -1318,8 +1262,7 @@ const savePeer = async () => {
       // column empty and breaking config download for every peer created
       // through this modal.
       private_key: generatedPrivateKey.value || null,
-      // For overlay_clients split-tunnel: the "Allowed IPs" field value becomes server_networks
-      server_networks: isSplitTunnelOverlayClient ? formData.value.allowed_ips : null
+      server_networks: networks || null
     }
 
     // Add VPN Exit Point fields for overlay_providers interfaces
@@ -1356,43 +1299,8 @@ const savePeer = async () => {
     if (response && response.success !== false) {
       const peerId = response?.id || response?.peer_id || response?.peer?.id
 
-      // Save bypass networks for overlay_clients interfaces
-      if (isOverlayClientInterface.value && formData.value.bypass_networks) {
-        const bypassNetworks = formData.value.bypass_networks
-          .split(',')
-          .map((n: string) => n.trim())
-          .filter((n: string) => n)
-
-        // ONE request for the whole set -- see AddExtendedPeerModal for why.
-        if (peerId && bypassNetworks.length > 0) {
-          try {
-            const result = await addPeerBypassNetworksBatch(peerId, 'wireguard', bypassNetworks)
-            if (result?.success === false) {
-              console.error('Bypass networks not fully applied:', result?.message, result?.failed)
-            }
-          } catch (error) {
-            console.error('Failed to add bypass networks:', bypassNetworks, error)
-          }
-        }
-      }
-
-      // Save excluded networks for overlay_clients interfaces
-      if (isOverlayClientInterface.value && formData.value.excluded_networks && peerId) {
-        const excludedNetworks = formData.value.excluded_networks
-          .split(',')
-          .map((n: string) => n.trim())
-          .filter((n: string) => n)
-
-        if (excludedNetworks.length > 0) {
-          try {
-            const result = await addPeerExcludedNetworksBatch(peerId, 'wireguard', excludedNetworks)
-            if (result?.success === false) {
-              console.error('Excluded networks not fully applied:', result?.message, result?.failed)
-            }
-          } catch (error) {
-            console.error('Failed to add excluded networks:', excludedNetworks, error)
-          }
-        }
+      if (isOverlayClientInterface.value) {
+        await saveNewPeerNetworks(peerId, formData.value.bypass_networks, formData.value.tunnel_type === 'full' ? formData.value.excluded_networks : '')
       }
 
       warnIfPeerNotApplied(response)
@@ -1402,7 +1310,7 @@ const savePeer = async () => {
     }
   } catch (error) {
     console.error('Save peer failed:', error)
-    formError.value = 'Failed to create peer'
+    formError.value = error instanceof Error && error.message ? error.message : 'Failed to create peer'
   } finally {
     saving.value = false
   }

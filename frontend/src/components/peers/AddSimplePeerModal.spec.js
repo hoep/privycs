@@ -56,9 +56,7 @@ function routeApi() {
       return { private_key: 'AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=', public_key: 'ISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0A=' }
     }
     if (url === '/api/v1/wireguard/generate-psk') return { preshared_key: 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVpbXF1eX2A=' }
-    if (url.startsWith('/api/v1/peers?interface_id=1')) {
-      return [{ interface_id: 1, wg_interface_ip: '10.9.0.2/32', allowed_ips: ['10.9.0.2/32'] }]
-    }
+    if (url === '/api/v1/interfaces/1/next-free-ip') return { ipv4: '10.9.0.3/32', ipv6: 'fd09::3/128' }
     return []
   })
 }
@@ -111,5 +109,24 @@ describe('AddSimplePeerModal', () => {
     expect(hint.exists()).toBe(true)
     expect(hint.text()).toContain('tunnel IPv4 address')
     expect(hint.text()).not.toContain('public key')
+  })
+
+  it('sends the networks from Allowed IPs as the client networks', async () => {
+    const w = mountModal({ defaultInterfaceId: 1 })
+    await flushPromises()
+    w.vm.formData.allowed_ips = '10.1.0.0/16'
+    await flushPromises()
+    expect(w.vm.formData.tunnel_type).toBe('split')
+    await w.vm.savePeer()
+    const post = apiRequest.mock.calls.find(([u]) => u === '/api/interfaces/1/peers')
+    expect(JSON.parse(post[1].body)).toMatchObject({ tunnel_type: 'split', server_networks: '10.1.0.0/16', wg_interface_ip: '10.9.0.3/32' })
+  })
+
+  it('shows the reason the gateway gives', async () => {
+    const w = mountModal({ defaultInterfaceId: 1 })
+    await flushPromises()
+    apiRequest.mockRejectedValue(new Error('10.9.0.3 is already used by peer laptop'))
+    await w.vm.savePeer()
+    expect(w.vm.formError).toContain('already used by peer laptop')
   })
 })
