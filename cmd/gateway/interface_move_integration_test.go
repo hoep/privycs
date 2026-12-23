@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/gorilla/websocket"
 )
@@ -343,7 +344,8 @@ func TestInterfaceMove_Integration_WholeJob(t *testing.T) {
 	}
 
 	// Exit rules of IPSec clients need a provider interface at the target.
-	if _, err := db.Exec(`INSERT INTO ipsec_interfaces (id, agent_id, interface_name, interface_role) VALUES (301,'site-b','ipBack','overlay_clients');
+	if _, err := db.Exec(`INSERT INTO ipsec_interfaces (id, agent_id, interface_name, interface_role, ike_proposals, esp_proposals, overlay_provider_interface_id)
+			SELECT 301,'site-b','ipBack','overlay_clients',NULL,NULL,id FROM wireguard_interfaces WHERE interface_role='overlay_providers';
 		INSERT INTO ipsec_connections (id, interface_id, connection_name) VALUES (701,301,'pad');
 		INSERT INTO peer_routing_rules (server_interface_id, ipsec_connection_id, routing_policy, client_protocol, enabled)
 			SELECT id, 701, 'latency', 'ipsec', true FROM wireguard_interfaces WHERE interface_role='overlay_providers'`); err != nil {
@@ -356,5 +358,40 @@ func TestInterfaceMove_Integration_WholeJob(t *testing.T) {
 	req.TargetAgentID = "site-b"
 	if err := checkMovable(context.Background(), db, req); err != nil {
 		t.Errorf("target with a provider refused: %v", err)
+	}
+
+	// A clone loses nothing, but the operator is told what it lacks: in the
+	// preview, when it starts and on the finished job.
+	req.TargetAgentID, req.Mode = "site-a", "clone"
+	preview, err := ms.Preview(context.Background(), req)
+	if err != nil || len(preview.Warnings) == 0 || !strings.Contains(preview.Warnings[0], "exit rules of 1 client(s) are not copied") {
+		t.Fatalf("preview: %+v, %v", preview, err)
+	}
+	job, err := ms.Execute(context.Background(), req, "")
+	if err != nil || len(job.Warnings) != 1 {
+		t.Fatalf("execute: %+v, %v", job, err)
+	}
+	var detail string
+	status = ""
+	for i := 0; i < 100 && status != "completed" && status != "failed"; i++ {
+		time.Sleep(100 * time.Millisecond)
+		if err := db.QueryRow(`SELECT status, COALESCE(progress_detail,'') || COALESCE(error_message,'') FROM interface_migration_jobs WHERE id=$1`, job.ID).Scan(&status, &detail); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if status != "completed" || !strings.Contains(detail, preview.Warnings[0]) {
+		t.Errorf("job %s: %s", status, detail)
+	}
+
+	// With one provider at the target there is nothing to report, with two the
+	// operator has to choose.
+	for i, want := range []int{0, 1} {
+		if _, err := db.Exec(`INSERT INTO wireguard_interfaces (agent_id, interface_name, interface_type, interface_role, interface_mode, listen_port, public_key, private_key_encrypted, address, status)
+			VALUES ('site-a',$1,'wireguard','overlay_providers','server',$2,$1,'x','10.120.0.1/24','active')`, fmt.Sprintf("wgP%d", i), 51300+i); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := ms.exitWarnings(context.Background(), db, req); err != nil || len(got) != want {
+			t.Errorf("%d provider(s): %v, %v", i+1, got, err)
+		}
 	}
 }

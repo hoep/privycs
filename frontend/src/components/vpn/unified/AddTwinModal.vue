@@ -345,6 +345,7 @@ const submit = async () => {
       return
     }
     toast.success('Digital twin clone started — track progress in Migration Jobs')
+    for (const warning of (resp?.job || resp?.data?.job)?.warnings || []) toast.warning(warning, 15000)
     emit('created')
     emit('close')
   } catch (err) {

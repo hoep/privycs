@@ -134,7 +134,6 @@ func (ms *MigrationService) previewWireguard(ctx context.Context, db *sql.DB, re
 		if routingRulesCount > 0 {
 			warnings = append(warnings, fmt.Sprintf("%d client routing rules will be remapped", routingRulesCount))
 		}
-		warnings = append(warnings, fmt.Sprintf("Overlay provider link (ID %d) will be preserved", overlayProviderID.Int64))
 	}
 
 	steps := 3 + peersCount // create + start + autostart + peers

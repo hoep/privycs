@@ -99,30 +99,71 @@ func checkMovable(ctx context.Context, db *sql.DB, req MigrationRequest) error {
 }
 
 // checkRulesFindProvider refuses a move that would drop the exit rules of
-// OpenVPN or IPSec clients: such a rule belongs to the overlay provider
-// interface of the client's site and cannot exist without one.
+// OpenVPN or IPSec clients.
 func checkRulesFindProvider(ctx context.Context, db *sql.DB, req MigrationRequest) error {
-	query := `SELECT COUNT(*) FROM peer_routing_rules r JOIN openvpn_clients c ON c.id = r.openvpn_client_id
-		WHERE c.interface_id = $1 AND r.enabled = true`
-	if req.Protocol == "ipsec" {
-		query = `SELECT COUNT(*) FROM peer_routing_rules r JOIN ipsec_connections c ON c.id = r.ipsec_connection_id
-			WHERE c.interface_id = $1 AND r.enabled = true`
+	rules, err := lostExitRules(ctx, db, req)
+	if err != nil {
+		return err
 	}
-	var rules, providers int
-	if err := db.QueryRowContext(ctx, query, req.InterfaceID).Scan(&rules); err != nil {
-		return fmt.Errorf("check exit rules: %w", err)
-	}
-	if rules == 0 {
-		return nil
-	}
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_interfaces
-		WHERE agent_id = $1 AND interface_role = 'overlay_providers'`, req.TargetAgentID).Scan(&providers); err != nil {
-		return fmt.Errorf("check overlay providers of the target site: %w", err)
-	}
-	if providers == 0 {
+	if rules > 0 {
 		return fmt.Errorf("the target site has no overlay provider interface, so the exit rules of %d client(s) would be lost: create one there first", rules)
 	}
 	return nil
+}
+
+// lostExitRules counts the exit rules of OpenVPN or IPSec clients that cannot
+// exist on the target site: such a rule belongs to the overlay provider
+// interface of the client's site. WireGuard rules belong to the client's own
+// interface and are never lost.
+func lostExitRules(ctx context.Context, db *sql.DB, req MigrationRequest) (int, error) {
+	var query string
+	switch req.Protocol {
+	case "openvpn":
+		query = `SELECT COUNT(*) FROM peer_routing_rules r JOIN openvpn_clients c ON c.id = r.openvpn_client_id
+			WHERE c.interface_id = $1 AND r.enabled = true`
+	case "ipsec":
+		query = `SELECT COUNT(*) FROM peer_routing_rules r JOIN ipsec_connections c ON c.id = r.ipsec_connection_id
+			WHERE c.interface_id = $1 AND r.enabled = true`
+	default:
+		return 0, nil
+	}
+	var rules, providers int
+	if err := db.QueryRowContext(ctx, query, req.InterfaceID).Scan(&rules); err != nil {
+		return 0, fmt.Errorf("check exit rules: %w", err)
+	}
+	if rules == 0 {
+		return 0, nil
+	}
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_interfaces
+		WHERE agent_id = $1 AND interface_role = 'overlay_providers'`, req.TargetAgentID).Scan(&providers); err != nil {
+		return 0, fmt.Errorf("check overlay providers of the target site: %w", err)
+	}
+	if providers > 0 {
+		return 0, nil
+	}
+	return rules, nil
+}
+
+// exitWarnings tells what the copy lacks for its exits because of the overlay
+// providers of the target site. The operator sees it before starting, when a
+// twin is created, and on the finished job.
+func (ms *MigrationService) exitWarnings(ctx context.Context, db *sql.DB, req MigrationRequest) ([]string, error) {
+	rules, err := lostExitRules(ctx, db, req)
+	if err != nil {
+		return nil, err
+	}
+	_, decision := ms.resolveTwinOverlayProvider(ctx, db, req.Protocol+"_interfaces", req.InterfaceID, req.TargetAgentID, req.TargetOverlayProviderID)
+	switch {
+	case decision == "query-error":
+		return nil, fmt.Errorf("the overlay provider of the interface could not be read")
+	case rules > 0:
+		return []string{fmt.Sprintf("The target site has no overlay provider interface: the copy has no exits and the exit rules of %d client(s) are not copied. Create one there first.", rules)}, nil
+	case decision == "no-match":
+		return []string{"The target site has no overlay provider interface: the copy has no exits. Create one there first."}, nil
+	case decision == "ambiguous":
+		return []string{"The target site has several overlay provider interfaces: select one, otherwise the copy has no exits."}, nil
+	}
+	return nil, nil
 }
 
 // removeProviderExits removes the exits of an overlay provider interface from

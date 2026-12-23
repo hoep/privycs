@@ -23,12 +23,13 @@ import { flushPromises, mount } from '@vue/test-utils'
 
 const apiRequest = vi.fn()
 const toastSuccess = vi.fn()
+const toastWarning = vi.fn()
 
 vi.mock('@/config/api', () => ({
   apiRequest: (...a) => apiRequest(...a),
 }))
 vi.mock('@/composables/useToast', () => ({
-  useToast: () => ({ success: toastSuccess }),
+  useToast: () => ({ success: toastSuccess, warning: toastWarning }),
 }))
 
 import AddTwinModal from './AddTwinModal.vue'
@@ -94,6 +95,7 @@ async function mountOpen(props = {}, freshList = IFACES) {
 beforeEach(() => {
   apiRequest.mockReset()
   toastSuccess.mockReset()
+  toastWarning.mockReset()
 })
 afterEach(() => {
   vi.clearAllMocks()
@@ -160,6 +162,18 @@ describe('AddTwinModal', () => {
     expect(opts).toHaveLength(1)
     expect(opts[0].key).toBe('wireguard:9')
     expect(opts[0].label).toContain('wg-fresh')
+  })
+
+  it('shows what the clone lacks on the target site', async () => {
+    const wrapper = await mountOpen()
+    apiRequest.mockResolvedValue({ success: true, job: { warnings: ['no exits there'] } })
+    wrapper.vm.sourceId = 'ipsec:3'
+    await wrapper.vm.$nextTick()
+    wrapper.vm.targetAgentId = 'agent-B'
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.submit()
+    expect(toastSuccess).toHaveBeenCalled()
+    expect(toastWarning).toHaveBeenCalledWith('no exits there', 15000)
   })
 
   it('emits close when cancel is invoked and not busy', async () => {

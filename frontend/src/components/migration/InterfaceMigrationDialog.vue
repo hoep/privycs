@@ -369,7 +369,7 @@ const statusColor = computed(() => {
                 <div v-if="isOverlayClientRole" class="rounded-lg border border-info-500/30 bg-info-500/5 p-3 space-y-3">
                   <div>
                     <p class="text-sm font-medium text-info-600 dark:text-info-400">
-                      {{ mode === 'move' ? 'Overlay provider link will be preserved during move' : 'Cloned interface will reference the same overlay provider' }}
+                      The interface will use the overlay provider of the target agent
                     </p>
                     <p class="text-xs text-text-tertiary mt-1">
                       Bypass networks and routing rules will be copied automatically.

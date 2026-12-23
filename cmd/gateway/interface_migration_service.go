@@ -85,6 +85,10 @@ type MigrationJob struct {
 	CreatedAt         time.Time       `json:"created_at"`
 	StartedAt         *time.Time      `json:"started_at"`
 	CompletedAt       *time.Time      `json:"completed_at"`
+
+	// Warnings is set when the job is started; the finished job shows them in
+	// its progress detail.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // rollbackInfo tracks created records for potential rollback
@@ -130,16 +134,27 @@ func (ms *MigrationService) Preview(ctx context.Context, req MigrationRequest) (
 		return nil, err
 	}
 
+	var preview *MigrationPreview
+	var err error
 	switch req.Protocol {
 	case "wireguard":
-		return ms.previewWireguard(ctx, db, req)
+		preview, err = ms.previewWireguard(ctx, db, req)
 	case "openvpn":
-		return ms.previewOpenVPN(ctx, db, req)
+		preview, err = ms.previewOpenVPN(ctx, db, req)
 	case "ipsec":
-		return ms.previewIPSec(ctx, db, req)
+		preview, err = ms.previewIPSec(ctx, db, req)
 	default:
 		return nil, fmt.Errorf("unsupported protocol: %s", req.Protocol)
 	}
+	if err != nil {
+		return nil, err
+	}
+	warnings, err := ms.exitWarnings(ctx, db, req)
+	if err != nil {
+		return nil, err
+	}
+	preview.Warnings = append(warnings, preview.Warnings...)
+	return preview, nil
 }
 
 // Execute runs the migration in a background goroutine
@@ -166,10 +181,15 @@ func (ms *MigrationService) Execute(ctx context.Context, req MigrationRequest, u
 		}
 	}
 
+	warnings, err := ms.exitWarnings(ctx, db, req)
+	if err != nil {
+		return nil, err
+	}
+
 	// Create job record
 	optionsJSON, _ := json.Marshal(req)
 	var jobID string
-	err := db.QueryRowContext(ctx, `
+	err = db.QueryRowContext(ctx, `
 		INSERT INTO interface_migration_jobs
 			(source_agent_id, target_agent_id, protocol, source_interface_id, migration_mode, status, options, created_by, started_at)
 		VALUES ($1, $2, $3, $4, $5, 'in_progress', $6, $7, CURRENT_TIMESTAMP)
@@ -189,6 +209,7 @@ func (ms *MigrationService) Execute(ctx context.Context, req MigrationRequest, u
 		Mode:              req.Mode,
 		Status:            "in_progress",
 		CreatedBy:         userID,
+		Warnings:          warnings,
 	}
 
 	// Run migration in background
@@ -230,7 +251,7 @@ func (ms *MigrationService) executeMigration(job *MigrationJob, req MigrationReq
 		}
 	}
 
-	ms.updateJobProgress(job.ID, 100, "Migration completed")
+	ms.updateJobProgress(job.ID, 100, strings.Join(append([]string{"Migration completed."}, job.Warnings...), " "))
 	ms.updateJobStatus(job.ID, "completed", "")
 	logger.Info("[MigrationService] Migration %s COMPLETED: %s %s from %s to %s",
 		job.ID, req.Mode, req.Protocol, req.SourceAgentID, req.TargetAgentID)
