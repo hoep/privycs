@@ -82,6 +82,14 @@ func (g *Gateway) Stop() error {
 		logger.Info("Round-Robin rotation worker stopped")
 	}
 
+	// Take no new agent connections: agents reconnect as soon as they are
+	// closed below, and would otherwise be handled by the stopping process.
+	g.agentConns.stopAccepting()
+
+	// Stop the HTTP server alongside: requests waiting for an agent end when
+	// the agents are closed, and all of them still need the database.
+	httpDone := g.shutdownHTTPServer(10 * time.Second)
+
 	// Close all agent connections
 	g.agentsMutex.Lock()
 	for _, agent := range g.agents {
@@ -90,6 +98,9 @@ func (g *Gateway) Stop() error {
 		agent.Close()
 	}
 	g.agentsMutex.Unlock()
+	if left := g.agentConns.wait(agentTeardownTimeout); left > 0 {
+		logger.Warning("%d agent connection(s) did not finish their teardown within %v", left, agentTeardownTimeout)
+	}
 
 	// Signal shutdown to auth maintenance scheduler
 	close(g.shutdownCh)
@@ -121,19 +132,34 @@ func (g *Gateway) Stop() error {
 		logger.Info("PeerStatusManager stopped")
 	}
 
-	// Close database
+	// Close the database last: everything above may still write to it.
+	httpErr := <-httpDone
 	if g.dbManager != nil {
 		_ = g.dbManager.Close()
 	}
 
-	// Shutdown HTTP server
-	if g.httpServer != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		return g.httpServer.Shutdown(ctx)
-	}
+	return httpErr
+}
 
-	return nil
+// agentTeardownTimeout bounds how long Stop waits for closed agent connections
+// to record their disconnect. With the HTTP shutdown running in parallel, Stop
+// stays below the 30 s systemd allows.
+const agentTeardownTimeout = 10 * time.Second
+
+// shutdownHTTPServer stops the HTTP server in the background and delivers the
+// result on the returned channel.
+func (g *Gateway) shutdownHTTPServer(timeout time.Duration) <-chan error {
+	done := make(chan error, 1)
+	if g.httpServer == nil {
+		done <- nil
+		return done
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
+		defer cancel()
+		done <- g.httpServer.Shutdown(ctx)
+	}()
+	return done
 }
 
 // startHTTPServer configures and starts the HTTP/HTTPS server

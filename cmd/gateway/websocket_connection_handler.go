@@ -46,6 +46,14 @@ func (g *Gateway) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 
 // handleAgentConnection manages the lifecycle of an agent connection
 func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
+	if !g.agentConns.enter() {
+		agent.Close() // shutting down; the agent reconnects to the new process
+		return
+	}
+	// Deferred first, so it runs after the teardown below has unregistered the
+	// agent and written its disconnect to the database.
+	defer g.agentConns.leave()
+
 	// Explicit ping handler that responds with a pong AND serializes the write
 	// through the same writeMutex used by SendMessage.
 	//
