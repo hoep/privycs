@@ -400,107 +400,22 @@ func (w *CleanupWorker) runCleanup() {
 
 // callCleanupFunction calls a specific cleanup function and returns rows deleted
 func (w *CleanupWorker) callCleanupFunction(ctx context.Context, repo *repository.CleanupWorkerSQL, functionName string, dryRun bool) int {
-	// call runs the function and scans its row. In test mode it runs in a
-	// rolled-back transaction: many functions ignore dry_run and would
-	// otherwise delete for real.
-	call := func(dest ...interface{}) error {
-		if dryRun {
-			return repo.CallCleanupFunctionRolledBack(ctx, functionName, dest...)
-		}
-		return repo.CallCleanupFunctionRow(ctx, functionName).Scan(dest...)
+	// In test mode the function runs in a rolled-back transaction: many
+	// functions ignore dry_run and would otherwise delete for real.
+	call := repo.CallCleanupFunction
+	if dryRun {
+		call = repo.CallCleanupFunctionRolledBack
 	}
-
-	// Functions that return TABLE(rows_deleted integer, time_taken interval)
-	tableFunctions := map[string]bool{
-		// Added by migration 20260925060000. These follow the sibling pattern and
-		// return TABLE(rows_deleted, time_taken); the four never-called functions
-		// added alongside them return a plain integer and are deliberately absent.
-		"cleanup_security_metrics_common_1min":          true,
-		"cleanup_security_metrics_common_5min":          true,
-		"cleanup_security_metrics_source_specific_1min": true,
-		"cleanup_security_metrics_source_specific_5min": true,
-		"cleanup_server_metrics_1min":                   true,
-		"cleanup_server_metrics_5min":                   true,
-		// Added by migration 20260925140000.
-		"cleanup_expired_partitions": true,
-		// Added by migration 20260925220000.
-		"auto_resolve_old_alerts": true,
-		// Added by migration 20260926120000.
-		"cleanup_ssl_events":                             true,
-		"cleanup_ssl_deployment_logs":                    true,
-		"cleanup_ssl_health_metrics":                     true,
-		"cleanup_peer_traffic_raw":                       true,
-		"cleanup_peer_traffic_1min":                      true,
-		"cleanup_peer_traffic_5min":                      true,
-		"cleanup_peer_traffic_hourly":                    true,
-		"cleanup_wireguard_raw":                          true,
-		"cleanup_wireguard_1min":                         true,
-		"cleanup_wireguard_5min":                         true,
-		"cleanup_wireguard_hourly":                       true,
-		"cleanup_openvpn_traffic_timeseries":             true,
-		"cleanup_openvpn_traffic_1min":                   true,
-		"cleanup_openvpn_traffic_5min":                   true,
-		"cleanup_openvpn_traffic_hourly":                 true,
-		"cleanup_ipsec_traffic_timeseries":               true,
-		"cleanup_ipsec_traffic_1min":                     true,
-		"cleanup_ipsec_traffic_5min":                     true,
-		"cleanup_ipsec_traffic_hourly":                   true,
-		"cleanup_network_raw":                            true,
-		"cleanup_network_1min":                           true,
-		"cleanup_network_5min":                           true,
-		"cleanup_network_hourly":                         true,
-		"cleanup_system_raw":                             true,
-		"cleanup_system_1min":                            true,
-		"cleanup_system_5min":                            true,
-		"cleanup_system_hourly":                          true,
-		"cleanup_site_gateway_latency_raw":               true,
-		"cleanup_site_gateway_latency_1min":              true,
-		"cleanup_site_gateway_latency_5min":              true,
-		"cleanup_site_gateway_latency_hourly":            true,
-		"cleanup_site_gateway_latency_daily":             true,
-		"cleanup_old_security_metrics":                   true,
-		"cleanup_agent_logs":                             true,
-		"cleanup_suricata_alerts":                        true,
-		"cleanup_system_activity_events":                 true,
-		"cleanup_suricata_auto_bans":                     true,
-		"cleanup_crowdsec_decisions":                     true,
-		"cleanup_agent_health_status":                    true,
-		"cleanup_openvpn_interface_metrics_timeseries":   true,
-		"cleanup_ipsec_interface_metrics_timeseries":     true,
-		"cleanup_security_metrics_common_daily":          true,
-		"cleanup_security_metrics_source_specific_daily": true,
-		"cleanup_openvpn_client_events":                  true,
-		"cleanup_wireguard_peer_events":                  true,
-		"cleanup_ipsec_connection_events":                true,
-		"cleanup_empty_partitions":                       true,
+	rowsDeleted, timeTaken, err := call(ctx, functionName)
+	if err != nil {
+		logger.Error("Failed to call %s: %v", functionName, err)
+		return 0
 	}
-
-	var rowsDeleted int
-
-	if tableFunctions[functionName] {
-		// TABLE return type: (rows_deleted integer, time_taken interval)
-		var timeTaken string
-		err := call(&rowsDeleted, &timeTaken)
-		if err != nil {
-			logger.Error("Failed to call %s: %v", functionName, err)
-			return 0
-		}
-
-		if rowsDeleted > 0 {
-			logger.Info("[CleanupWorker] %s: deleted %d rows (took %s)\n",
-				functionName, rowsDeleted, timeTaken)
-		}
-	} else {
-		// INTEGER return type
-		err := call(&rowsDeleted)
-		if err != nil {
-			logger.Error("Failed to call %s: %v", functionName, err)
-			return 0
-		}
-
-		if rowsDeleted > 0 {
-			logger.Info("[CleanupWorker] %s: deleted %d rows\n",
-				functionName, rowsDeleted)
+	if rowsDeleted > 0 {
+		if timeTaken != "" {
+			logger.Info("[CleanupWorker] %s: deleted %d rows (took %s)\n", functionName, rowsDeleted, timeTaken)
+		} else {
+			logger.Info("[CleanupWorker] %s: deleted %d rows\n", functionName, rowsDeleted)
 		}
 	}
 

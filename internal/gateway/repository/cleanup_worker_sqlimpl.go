@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"fmt"
 )
 
 // CleanupWorkerSQL is the production *sql.DB-backed CleanupWorkerRepository.
@@ -73,12 +74,53 @@ func (r *CleanupWorkerSQL) UpdateCleanupJobLog(ctx context.Context, args ...inte
 	return err
 }
 
-// CallCleanupFunctionRow -- callCleanupFunction. SQL preserved verbatim.
-// functionName is concatenated from the worker's hardcoded cleanup-function
-// allowlist (never user input), so the dynamic SELECT is safe.
-func (r *CleanupWorkerSQL) CallCleanupFunctionRow(ctx context.Context, functionName string) *sql.Row {
-	query := "SELECT * FROM " + functionName + "()" // #nosec G201 -- functionName is from a hardcoded allowlist, not user input
-	return r.db.QueryRowContext(ctx, query)
+// CallCleanupFunction -- callCleanupFunction. functionName is concatenated
+// from the worker's hardcoded cleanup-function allowlist (never user input),
+// so the dynamic SELECT is safe.
+func (r *CleanupWorkerSQL) CallCleanupFunction(ctx context.Context, functionName string) (int, string, error) {
+	return queryCleanupFunction(ctx, r.db, functionName)
+}
+
+type cleanupQuerier interface {
+	QueryContext(ctx context.Context, query string, args ...interface{}) (*sql.Rows, error)
+}
+
+// queryCleanupFunction runs one cleanup function and reads its result by the
+// shape the database returns: (rows_deleted) or (rows_deleted, time_taken).
+// The worker used to keep its own list of which function returns which; 19
+// functions had drifted from it, so their result could not be read although
+// they had deleted their rows.
+func queryCleanupFunction(ctx context.Context, q cleanupQuerier, functionName string) (int, string, error) {
+	rows, err := q.QueryContext(ctx, "SELECT * FROM "+functionName+"()") // #nosec G202 -- functionName is from a hardcoded allowlist, not user input
+	if err != nil {
+		return 0, "", err
+	}
+	defer func() { _ = rows.Close() }()
+
+	columns, err := rows.Columns()
+	if err != nil {
+		return 0, "", err
+	}
+	if !rows.Next() {
+		if err := rows.Err(); err != nil {
+			return 0, "", err
+		}
+		return 0, "", sql.ErrNoRows
+	}
+	var deleted sql.NullInt64
+	var taken sql.NullString
+	switch len(columns) {
+	case 1:
+		err = rows.Scan(&deleted)
+	case 2:
+		err = rows.Scan(&deleted, &taken)
+	default:
+		err = fmt.Errorf("%s returned %d columns, expected 1 or 2", functionName, len(columns))
+	}
+	if err != nil {
+		return 0, "", err
+	}
+	return int(deleted.Int64), taken.String, rows.Err()
 }
 
 // FailInterruptedCleanupJobs -- CleanupWorker.Start. Closes job-log rows a
@@ -97,17 +139,15 @@ func (r *CleanupWorkerSQL) FailInterruptedCleanupJobs(ctx context.Context) (int6
 }
 
 // CallCleanupFunctionRolledBack runs one cleanup_* function inside a
-// transaction that is always rolled back and scans its result into dest.
-// Test mode (dry_run) uses it: about half the cleanup functions never read
-// dry_run and would delete for real, so the worker, not each function,
-// guarantees that a test run changes nothing. The counts are still the
-// rows the run would have removed.
-func (r *CleanupWorkerSQL) CallCleanupFunctionRolledBack(ctx context.Context, functionName string, dest ...interface{}) error {
+// transaction that is always rolled back. Test mode (dry_run) uses it: about
+// half the cleanup functions never read dry_run and would delete for real, so
+// the worker, not each function, guarantees that a test run changes nothing.
+// The counts are still the rows the run would have removed.
+func (r *CleanupWorkerSQL) CallCleanupFunctionRolledBack(ctx context.Context, functionName string) (int, string, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return 0, "", err
 	}
 	defer func() { _ = tx.Rollback() }()
-	query := "SELECT * FROM " + functionName + "()" // #nosec G201 -- functionName is from a hardcoded allowlist, not user input
-	return tx.QueryRowContext(ctx, query).Scan(dest...)
+	return queryCleanupFunction(ctx, tx, functionName)
 }

@@ -82,26 +82,38 @@ func TestCleanupWorkerSQL_UpdateCleanupJobLog(t *testing.T) {
 	}
 }
 
-// TestCleanupWorkerSQL_CallCleanupFunctionRow verifies the allowlisted
-// function call builds the expected dynamic SELECT.
-func TestCleanupWorkerSQL_CallCleanupFunctionRow(t *testing.T) {
+// TestCleanupWorkerSQL_CallCleanupFunction: both result shapes are read, and
+// anything else is an error instead of a silent zero.
+func TestCleanupWorkerSQL_CallCleanupFunction(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	if err != nil {
 		t.Fatalf("sqlmock.New: %v", err)
 	}
 	defer func() { _ = db.Close() }()
+	repo := NewCleanupWorkerSQL(db)
+	ctx := context.Background()
 
 	mock.ExpectQuery(`SELECT \* FROM cleanup_wireguard_raw\(\)`).
 		WillReturnRows(sqlmock.NewRows([]string{"rows_deleted", "time_taken"}).AddRow(10, "00:00:01"))
-
-	var rows int
-	var taken string
-	err = NewCleanupWorkerSQL(db).CallCleanupFunctionRow(context.Background(), "cleanup_wireguard_raw").Scan(&rows, &taken)
-	if err != nil {
-		t.Fatalf("scan: %v", err)
+	if n, took, err := repo.CallCleanupFunction(ctx, "cleanup_wireguard_raw"); err != nil || n != 10 || took != "00:00:01" {
+		t.Fatalf("two columns: %d %q %v", n, took, err)
 	}
-	if rows != 10 {
-		t.Errorf("got %d, want 10", rows)
+	mock.ExpectQuery(`SELECT \* FROM cleanup_old_dns_audit\(\)`).
+		WillReturnRows(sqlmock.NewRows([]string{"cleanup_old_dns_audit"}).AddRow(3))
+	if n, took, err := repo.CallCleanupFunction(ctx, "cleanup_old_dns_audit"); err != nil || n != 3 || took != "" {
+		t.Fatalf("one column: %d %q %v", n, took, err)
+	}
+	mock.ExpectQuery(`cleanup_x`).WillReturnRows(sqlmock.NewRows([]string{"a", "b", "c"}).AddRow(1, "x", "y"))
+	if _, _, err := repo.CallCleanupFunction(ctx, "cleanup_x"); err == nil {
+		t.Fatal("three columns: want error")
+	}
+	mock.ExpectQuery(`cleanup_x`).WillReturnRows(sqlmock.NewRows([]string{"a"}))
+	if _, _, err := repo.CallCleanupFunction(ctx, "cleanup_x"); err == nil {
+		t.Fatal("no row: want error")
+	}
+	mock.ExpectQuery(`cleanup_x`).WillReturnError(errors.New("boom"))
+	if _, _, err := repo.CallCleanupFunction(ctx, "cleanup_x"); err == nil {
+		t.Fatal("query error: want error")
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("expectations: %v", err)
@@ -146,9 +158,8 @@ func TestCleanupWorkerSQL_CallCleanupFunctionRolledBack(t *testing.T) {
 	mock.ExpectQuery(`SELECT \* FROM cleanup_traffic_flows_hourly\(\)`).
 		WillReturnRows(sqlmock.NewRows([]string{"rows_deleted", "time_taken"}).AddRow(42, "00:00:01"))
 	mock.ExpectRollback()
-	var n int
-	var took string
-	if err := repo.CallCleanupFunctionRolledBack(context.Background(), "cleanup_traffic_flows_hourly", &n, &took); err != nil {
+	n, _, err := repo.CallCleanupFunctionRolledBack(context.Background(), "cleanup_traffic_flows_hourly")
+	if err != nil {
 		t.Fatalf("call: %v", err)
 	}
 	if n != 42 {
@@ -156,14 +167,14 @@ func TestCleanupWorkerSQL_CallCleanupFunctionRolledBack(t *testing.T) {
 	}
 
 	mock.ExpectBegin().WillReturnError(errors.New("no conn"))
-	if err := repo.CallCleanupFunctionRolledBack(context.Background(), "cleanup_x", &n); err == nil {
+	if _, _, err := repo.CallCleanupFunctionRolledBack(context.Background(), "cleanup_x"); err == nil {
 		t.Fatal("begin error: want error")
 	}
 
 	mock.ExpectBegin()
 	mock.ExpectQuery(`SELECT \* FROM cleanup_y\(\)`).WillReturnError(errors.New("boom"))
 	mock.ExpectRollback()
-	if err := repo.CallCleanupFunctionRolledBack(context.Background(), "cleanup_y", &n); err == nil {
+	if _, _, err := repo.CallCleanupFunctionRolledBack(context.Background(), "cleanup_y"); err == nil {
 		t.Fatal("query error: want error")
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {

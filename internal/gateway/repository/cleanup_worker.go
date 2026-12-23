@@ -27,17 +27,14 @@ type CleanupWorkerRepository interface {
 	// UpdateCleanupJobLog finalizes a job-log entry (end_time, duration_ms,
 	// status, rows_deleted) by id.
 	UpdateCleanupJobLog(ctx context.Context, args ...interface{}) error
-	// CallCleanupFunctionRow invokes a single cleanup_* stored function and
-	// returns its result row (Pattern-D). The caller scans either
-	// (rows_deleted, time_taken) for TABLE-returning functions or
-	// (rows_deleted) for INTEGER-returning ones. functionName MUST come from
-	// the worker's hardcoded cleanup-function allowlist -- it is never user
-	// input.
-	CallCleanupFunctionRow(ctx context.Context, functionName string) *sql.Row
+	// CallCleanupFunction invokes a single cleanup_* stored function and
+	// returns the rows it deleted and, when the function reports it, the time
+	// taken. functionName MUST come from the worker's hardcoded
+	// cleanup-function allowlist -- it is never user input.
+	CallCleanupFunction(ctx context.Context, functionName string) (int, string, error)
 	// CallCleanupFunctionRolledBack runs a cleanup_* function in a
-	// transaction that is always rolled back (test mode) and scans the
-	// result row into dest.
-	CallCleanupFunctionRolledBack(ctx context.Context, functionName string, dest ...interface{}) error
+	// transaction that is always rolled back (test mode).
+	CallCleanupFunctionRolledBack(ctx context.Context, functionName string) (int, string, error)
 	// FailInterruptedCleanupJobs marks cleanup job-log rows still "running"
 	// as failed. Only one gateway runs the worker, so at its start no earlier
 	// run can still be in progress; such rows were cut off by a stop.

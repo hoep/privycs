@@ -143,57 +143,6 @@ func TestEveryCleanupFunctionIsCalled(t *testing.T) {
 	}
 }
 
-// TestTableReturningFunctionsAreRegistered guards the second list the worker keeps.
-// A function returning TABLE(rows_deleted, time_taken) that is absent from
-// tableFunctions is scanned as a plain integer and fails at runtime.
-func TestTableReturningFunctionsAreRegistered(t *testing.T) {
-	src, err := os.ReadFile("cleanup_worker.go")
-	if err != nil {
-		t.Fatalf("read cleanup_worker.go: %v", err)
-	}
-	text := string(src)
-
-	start := strings.Index(text, "tableFunctions := map[string]bool{")
-	if start < 0 {
-		t.Fatal("tableFunctions map not found")
-	}
-	end := strings.Index(text[start:], "\n\t}")
-	if end < 0 {
-		t.Fatal("tableFunctions map has no end")
-	}
-	mapBody := text[start : start+end]
-
-	// Every function added by migration 20260925060000 follows the sibling pattern
-	// and returns a table; the four picked up alongside them return an integer.
-	for _, name := range []string{
-		"cleanup_security_metrics_common_1min",
-		"cleanup_security_metrics_common_5min",
-		"cleanup_security_metrics_source_specific_1min",
-		"cleanup_security_metrics_source_specific_5min",
-		"cleanup_server_metrics_1min",
-		"cleanup_server_metrics_5min",
-	} {
-		if !strings.Contains(mapBody, `"`+name+`"`) {
-			t.Errorf("%s returns TABLE(rows_deleted, time_taken) but is not in "+
-				"tableFunctions; it would be scanned as an integer and fail", name)
-		}
-	}
-	for _, name := range []string{
-		"cleanup_notification_event_history",
-		"cleanup_old_dns_audit",
-		"cleanup_old_dns_metrics",
-		"cleanup_resolved_dlq_entries",
-	} {
-		if strings.Contains(mapBody, `"`+name+`"`) {
-			t.Errorf("%s returns a plain integer and must NOT be in tableFunctions", name)
-		}
-	}
-	if !strings.Contains(mapBody, `"cleanup_expired_partitions"`) {
-		t.Error("cleanup_expired_partitions returns TABLE(rows_deleted, time_taken) " +
-			"but is not in tableFunctions")
-	}
-}
-
 // TestExpiredPartitionsRunsBeforeEmptyPartitions pins the order of the two
 // partition functions.
 //
