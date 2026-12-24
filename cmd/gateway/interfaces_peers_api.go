@@ -1102,6 +1102,15 @@ func (g *Gateway) HandleGetNextFreeIP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	targets, err := portForwardTargets(r.Context(), g.dbManager.GetDB())
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
+		return
+	}
+	for ip := range targets {
+		usedIPs[ip], usedIPv6s[ip] = true, true
+	}
+
 	nextIPv4 := findNextFreeIPv4(interfaceIP, usedIPs)
 	nextIPv6 := findNextFreeIPv6(interfaceIPv6, usedIPv6s)
 

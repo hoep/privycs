@@ -50,6 +50,15 @@ func (g *Gateway) validatePortAvailable(ctx context.Context, agentID, protocol s
 		return fmt.Errorf("port %d is already in use by an OpenVPN interface on this agent", listenPort)
 	}
 
+	// Check published services: their redirect takes the packets before the
+	// interface sees them.
+	var published int
+	err = portRepo.CountPublishedPortConflictRow(ctx, agentID, protocol, listenPort).Scan(&published)
+	if err == nil && published > 0 {
+		logger.Warning("Port %d already used by a published service on agent %s", listenPort, agentID)
+		return fmt.Errorf("port %d is already in use by a published service on this site", listenPort)
+	}
+
 	// Check IPSec interfaces, unless the interface being checked is one.
 	if protocol == "ipsec" {
 		return nil

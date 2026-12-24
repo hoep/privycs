@@ -119,13 +119,16 @@ func TestGw3AllocateNextPeerIP_Happy_NoPeersYet(t *testing.T) {
 	g, mock := newConnectEnrollGateway(t)
 	mock.ExpectQuery(`SELECT allowed_ips FROM wireguard_peers`).
 		WillReturnRows(sqlmock.NewRows([]string{"allowed_ips"}))
+	mock.ExpectQuery(`FROM agent_port_forwards`).
+		WillReturnRows(sqlmock.NewRows([]string{"host"}).AddRow("10.100.10.2"))
 
 	ip, err := g.allocateNextPeerIP(context.Background(), 7, "10.100.10.1/24")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if ip != "10.100.10.2/32" {
-		t.Errorf("ip = %q, want 10.100.10.2/32", ip)
+	// .2 is free, but a published service leads there.
+	if ip != "10.100.10.3/32" {
+		t.Errorf("ip = %q, want 10.100.10.3/32", ip)
 	}
 }
 
@@ -134,6 +137,8 @@ func TestGw3AllocateNextPeerIP_Happy_SkipsUsedIPv4AndAllocatesIPv6(t *testing.T)
 	mock.ExpectQuery(`SELECT allowed_ips FROM wireguard_peers`).
 		WillReturnRows(sqlmock.NewRows([]string{"allowed_ips"}).
 			AddRow("10.100.10.2/32, fd00:10:100::2/128"))
+	mock.ExpectQuery(`FROM agent_port_forwards`).
+		WillReturnRows(sqlmock.NewRows([]string{"host"}))
 
 	ip, err := g.allocateNextPeerIP(context.Background(), 7, "10.100.10.1/24,fd00:10:100::1/64")
 	if err != nil {

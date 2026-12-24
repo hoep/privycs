@@ -290,6 +290,29 @@ func (r *AgentPortForwardsRepository) Delete(ctx context.Context, id int) error 
 	return nil
 }
 
+// portForwardTargets returns the addresses that services are published to. They
+// are not handed out to a new client: it would be reachable from outside through
+// a service that was meant for its predecessor.
+func portForwardTargets(ctx context.Context, db *sql.DB) (map[string]bool, error) {
+	rows, err := db.QueryContext(ctx, `
+		SELECT host(dest_ip) FROM agent_port_forwards
+		UNION
+		SELECT host(dest_ipv6) FROM agent_port_forwards WHERE dest_ipv6 IS NOT NULL`)
+	if err != nil {
+		return nil, fmt.Errorf("query port forward targets: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	targets := map[string]bool{}
+	for rows.Next() {
+		var ip string
+		if err := rows.Scan(&ip); err != nil {
+			return nil, fmt.Errorf("scan port forward target: %w", err)
+		}
+		targets[ip] = true
+	}
+	return targets, rows.Err()
+}
+
 // ListenPortInUse reports whether a (protocol, listen_port) is already claimed
 // on the agent by a DIFFERENT forward. excludeID lets an Update skip its own
 // row (pass 0 for Create). Backs the H9 uniqueness check in the API layer with

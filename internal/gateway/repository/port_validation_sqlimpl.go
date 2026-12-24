@@ -41,3 +41,13 @@ func (r *PortValidationSQL) CountIPSecPortConflictRow(ctx context.Context, agent
 		WHERE agent_id = $1 AND listen_port = $2 AND id != $3
 	`, agentID, listenPort, excludeID)
 }
+
+// CountPublishedPortConflictRow -- validatePortAvailable check of published
+// services. WireGuard and IPSec only use UDP; OpenVPN can use either.
+func (r *PortValidationSQL) CountPublishedPortConflictRow(ctx context.Context, agentID, protocol string, listenPort int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM agent_port_forwards
+		WHERE agent_id = $1 AND listen_port = $3
+		  AND (protocol = 'udp' OR $2 NOT IN ('wireguard', 'ipsec'))
+	`, agentID, protocol, listenPort)
+}

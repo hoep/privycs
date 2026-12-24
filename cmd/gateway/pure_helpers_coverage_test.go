@@ -58,8 +58,8 @@ func TestPHC_ValidatePortForward_AcceptsMinimalForward(t *testing.T) {
 	}
 	// The validator doubles as a normaliser; the handler relies on the defaults
 	// it fills in rather than setting them itself.
-	if fwd.ListenFamily != "both" {
-		t.Errorf("listen_family default = %q, want \"both\"", fwd.ListenFamily)
+	if fwd.ListenFamily != "v4" { // the family of the only target
+		t.Errorf("listen_family default = %q, want \"v4\"", fwd.ListenFamily)
 	}
 	if fwd.TargetKind != "ip" {
 		t.Errorf("target_kind default = %q, want \"ip\"", fwd.TargetKind)

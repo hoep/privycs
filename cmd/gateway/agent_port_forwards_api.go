@@ -62,7 +62,7 @@ func RegisterAgentPortForwardsAPIRoutes(
 	base := "/agents/{agentId}/port-forwards"
 
 	routingRouter.HandleFunc(base, authMiddleware(func(w http.ResponseWriter, r *http.Request) {
-		handleListAgentPortForwards(w, r, repo)
+		handleListAgentPortForwards(w, r, repo, gateway)
 	})).Methods("GET")
 
 	routingRouter.HandleFunc(base, authMiddleware(func(w http.ResponseWriter, r *http.Request) {
@@ -96,7 +96,7 @@ func RegisterAgentPortForwardsAPIRoutes(
 // Handlers
 // ----------------------------------------------------------------------------
 
-func handleListAgentPortForwards(w http.ResponseWriter, r *http.Request, repo *AgentPortForwardsRepository) {
+func handleListAgentPortForwards(w http.ResponseWriter, r *http.Request, repo *AgentPortForwardsRepository, gw *Gateway) {
 	agentID := strings.TrimSpace(mux.Vars(r)["agentId"])
 	if agentID == "" {
 		respondWithError(w, http.StatusBadRequest, "Agent ID is required", nil)
@@ -116,7 +116,7 @@ func handleListAgentPortForwards(w http.ResponseWriter, r *http.Request, repo *A
 	w.Header().Set("Content-Type", "application/json")
 	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
-		"data":    forwards,
+		"data":    gw.portForwardViews(forwards),
 		"count":   len(forwards),
 	})
 }
@@ -197,14 +197,14 @@ func handleCreateAgentPortForward(w http.ResponseWriter, r *http.Request, repo *
 		return
 	}
 
-	// Best-effort sync push; if agent is offline we'll catch up on reconnect.
-	triggerPortForwardResyncAsync(gw, agentID)
+	connected := pushPortForwards(gw, agentID)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	respondRoutingJSON(w, map[string]interface{}{
-		"success": true,
-		"data":    fwd,
+		"success":      true,
+		"data":         fwd,
+		"site_offline": !connected,
 	})
 }
 
@@ -265,12 +265,13 @@ func handleUpdateAgentPortForward(w http.ResponseWriter, r *http.Request, repo *
 		return
 	}
 
-	triggerPortForwardResyncAsync(gw, agentID)
+	connected := pushPortForwards(gw, agentID)
 
 	w.Header().Set("Content-Type", "application/json")
 	respondRoutingJSON(w, map[string]interface{}{
-		"success": true,
-		"data":    fwd,
+		"success":      true,
+		"data":         fwd,
+		"site_offline": !connected,
 	})
 }
 
@@ -305,12 +306,13 @@ func handleDeleteAgentPortForward(w http.ResponseWriter, r *http.Request, repo *
 		return
 	}
 
-	triggerPortForwardResyncAsync(gw, agentID)
+	connected := pushPortForwards(gw, agentID)
 
 	w.Header().Set("Content-Type", "application/json")
 	respondRoutingJSON(w, map[string]interface{}{
-		"success": true,
-		"deleted": id,
+		"success":      true,
+		"deleted":      id,
+		"site_offline": !connected,
 	})
 }
 
@@ -356,12 +358,13 @@ func handleSetAgentPortForwardEnabled(
 		return
 	}
 
-	triggerPortForwardResyncAsync(gw, agentID)
+	connected := pushPortForwards(gw, agentID)
 
 	w.Header().Set("Content-Type", "application/json")
 	respondRoutingJSON(w, map[string]interface{}{
-		"success": true,
-		"enabled": body.Enabled,
+		"success":      true,
+		"enabled":      body.Enabled,
+		"site_offline": !connected,
 	})
 }
 
@@ -419,16 +422,6 @@ func validatePortForward(fwd *AgentPortForward) error {
 		return fmt.Errorf("dest_port must be between 1 and 65535")
 	}
 
-	fwd.ListenFamily = strings.TrimSpace(fwd.ListenFamily)
-	if fwd.ListenFamily == "" {
-		fwd.ListenFamily = "both"
-	}
-	switch fwd.ListenFamily {
-	case "v4", "v6", "both":
-	default:
-		return fmt.Errorf("listen_family must be one of: v4, v6, both")
-	}
-
 	// target_kind defaults to "ip" (a raw dest_ip target).
 	fwd.TargetKind = strings.TrimSpace(fwd.TargetKind)
 	if fwd.TargetKind == "" {
@@ -480,18 +473,8 @@ func validatePortForward(fwd *AgentPortForward) error {
 		return fmt.Errorf("wg_interface invalid: %w", err)
 	}
 
-	// H10: optional source_cidr allowlist -- shape-validate so a bad value can
-	// never reach the agent's iptables `-s <cidr>` clause.
-	if fwd.SourceCIDR != nil {
-		trimmed := strings.TrimSpace(*fwd.SourceCIDR)
-		if trimmed == "" {
-			fwd.SourceCIDR = nil
-		} else {
-			if _, _, err := security.ValidateIPOrCIDR(trimmed); err != nil {
-				return fmt.Errorf("source_cidr invalid: %w", err)
-			}
-			fwd.SourceCIDR = &trimmed
-		}
+	if err := validatePortForwardFamilies(fwd); err != nil {
+		return err
 	}
 
 	if fwd.Description != nil {
@@ -508,6 +491,72 @@ func validatePortForward(fwd *AgentPortForward) error {
 		}
 	}
 
+	return nil
+}
+
+// validatePortForwardFamilies checks that every address family a service is
+// published on has a target and, if there is an allowlist, an entry in it.
+func validatePortForwardFamilies(fwd *AgentPortForward) error {
+	destIsV6 := strings.Contains(fwd.DestIP, ":")
+	has := map[string]bool{"v4": !destIsV6, "v6": destIsV6 || fwd.DestIPv6 != nil}
+
+	fwd.ListenFamily = strings.TrimSpace(fwd.ListenFamily)
+	var families []string
+	switch fwd.ListenFamily {
+	case "": // whatever the targets offer
+		for _, family := range []string{"v4", "v6"} {
+			if has[family] {
+				families = append(families, family)
+			}
+		}
+		fwd.ListenFamily = "both"
+		if len(families) == 1 {
+			fwd.ListenFamily = families[0]
+		}
+	case "v4", "v6":
+		families = []string{fwd.ListenFamily}
+	case "both":
+		families = []string{"v4", "v6"}
+	default:
+		return fmt.Errorf("listen_family must be one of: v4, v6, both")
+	}
+	for _, family := range families {
+		if !has[family] {
+			return fmt.Errorf("a service published on IP%s needs a target with an IP%s address", family, family)
+		}
+	}
+
+	// The allowlist ends up in the "-s" of the site's iptables rules.
+	if fwd.SourceCIDR == nil || strings.Trim(*fwd.SourceCIDR, " ,") == "" {
+		fwd.SourceCIDR = nil
+		return nil
+	}
+	var sources []string
+	allows := map[string]bool{}
+	for _, source := range strings.Split(*fwd.SourceCIDR, ",") {
+		if source = strings.TrimSpace(source); source == "" {
+			continue
+		}
+		if _, _, err := security.ValidateIPOrCIDR(source); err != nil {
+			return fmt.Errorf("source_cidr invalid: %w", err)
+		}
+		if strings.HasSuffix(source, "/0") {
+			return fmt.Errorf("%s allows every source; leave the allowlist empty for that", source)
+		}
+		family := "v4"
+		if strings.Contains(source, ":") {
+			family = "v6"
+		}
+		allows[family] = true
+		sources = append(sources, source)
+	}
+	for _, family := range families {
+		if !allows[family] {
+			return fmt.Errorf("the service is published on IP%s too, but the source allowlist has no IP%s entry, so nobody could reach it there", family, family)
+		}
+	}
+	list := strings.Join(sources, ", ")
+	fwd.SourceCIDR = &list
 	return nil
 }
 

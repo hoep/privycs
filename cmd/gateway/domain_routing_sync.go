@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sync"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -50,46 +49,6 @@ type domainRoutingState struct {
 	Success bool      `json:"success"`
 	Error   string    `json:"error,omitempty"`
 	At      time.Time `json:"at"`
-}
-
-// domainRoutingStates holds the state per site and rule. It is kept in memory:
-// every site reports again when it connects.
-type domainRoutingStates struct {
-	mu      sync.Mutex
-	sites   map[string]map[int]domainRoutingState
-	pushing map[string]*sync.Mutex
-}
-
-// pushLock returns the lock that lets one sync of a site at a time through.
-func (s *domainRoutingStates) pushLock(agentID string) *sync.Mutex {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.pushing == nil {
-		s.pushing = map[string]*sync.Mutex{}
-	}
-	if s.pushing[agentID] == nil {
-		s.pushing[agentID] = &sync.Mutex{}
-	}
-	return s.pushing[agentID]
-}
-
-func (s *domainRoutingStates) set(agentID string, states map[int]domainRoutingState) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.sites == nil {
-		s.sites = map[string]map[int]domainRoutingState{}
-	}
-	s.sites[agentID] = states
-}
-
-// get returns nil as long as the site has not answered.
-func (s *domainRoutingStates) get(agentID string, groupID int) *domainRoutingState {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if state, ok := s.sites[agentID][groupID]; ok {
-		return &state
-	}
-	return nil
 }
 
 // handleDomainRoutingAck keeps what the site made of its rules. A site also

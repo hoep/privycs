@@ -453,6 +453,8 @@ func TestConnectV2OVPNCert_EnrollmentFailsWhenCertGenerationFails(t *testing.T) 
 	mock.ExpectQuery(`SELECT allowed_ips FROM wireguard_peers`).
 		WithArgs(7).
 		WillReturnRows(sqlmock.NewRows([]string{"allowed_ips"}))
+	mock.ExpectQuery(`FROM agent_port_forwards`).
+		WillReturnRows(sqlmock.NewRows([]string{"host"}))
 	mock.ExpectQuery(`SELECT EXISTS`).
 		WillReturnRows(sqlmock.NewRows([]string{"taken"}).AddRow(false))
 	mock.ExpectQuery(`INSERT INTO wireguard_peers`).

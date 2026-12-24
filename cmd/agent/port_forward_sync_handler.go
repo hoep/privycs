@@ -100,6 +100,7 @@ type portForwardApplyReport struct {
 	applied []int
 	failed  []map[string]interface{}
 	skipped []map[string]interface{}
+	notes   []map[string]interface{} // applied, but something about it needs a look
 }
 
 func newPortForwardApplyReport() *portForwardApplyReport {
@@ -107,6 +108,7 @@ func newPortForwardApplyReport() *portForwardApplyReport {
 		applied: []int{},
 		failed:  []map[string]interface{}{},
 		skipped: []map[string]interface{}{},
+		notes:   []map[string]interface{}{},
 	}
 }
 
@@ -218,32 +220,39 @@ func (w *WebSocketAgent) handlePortForwardSync(msg GatewayMessage) {
 	}
 	logger.Info("Parsed %d desired port forwards from Gateway", len(desired))
 
-	report := newPortForwardApplyReport()
+	pfRuntime.mu.Lock()
+	defer pfRuntime.mu.Unlock()
+	if revision, _ := msg.Data["revision"].(float64); revision != 0 {
+		if int64(revision) < pfRuntime.revision {
+			logger.Info("Ignoring a port-forward sync that a newer one has overtaken")
+			return
+		}
+		pfRuntime.revision = int64(revision)
+	}
 
-	// Teardown pass (H6): remove OUR tagged rules whose forward id is absent from
-	// the desired set. Safe -- keyed strictly on our comment tag / own chains.
+	// Remove the forwards that are no longer wanted before the others are set.
+	// Disabled ones are not sent, so they are removed as well.
 	desiredIDs := make(map[int]bool, len(desired))
 	for _, fw := range desired {
 		desiredIDs[fw.ID] = true
 	}
-	w.teardownAbsentPortForwards(desiredIDs)
+	changed := w.teardownAbsentPortForwards(desiredIDs)
 
-	// Apply pass: reconcile each desired forward. Per forward we first delete any
-	// prior tagged version of THAT id (replace-by-exact-selector for drift), then
-	// (re)add the current rule set, then verify presence in the kernel.
-	changed := false
+	report := newPortForwardApplyReport()
 	for _, fw := range desired {
-		if applied := w.applyPortForward(fw, report); applied {
+		if w.applyPortForward(fw, report) {
 			changed = true
 		}
 	}
 
-	// Persist so the iptables rules survive reboot (H5). ip rule / ip route are
-	// re-applied on the next on-connect sync push (H5a); the routing table name is
-	// registered in rt_tables so a reboot-restored route still resolves it.
+	// Without this a reboot would bring back a forward that was just removed.
 	if changed {
 		w.persistIPTablesRules()
 	}
+
+	w.addPortForwardNotes(desired, report)
+	pfRuntime.desired, pfRuntime.report = desired, report
+	w.startPortForwardRecheck()
 
 	logger.Info("Port-forward sync done -- applied=%d failed=%d skipped=%d",
 		len(report.applied), len(report.failed), len(report.skipped))
@@ -260,6 +269,7 @@ func (w *WebSocketAgent) sendPortForwardSyncResponse(report *portForwardApplyRep
 			"applied": report.applied,
 			"failed":  report.failed,
 			"skipped": report.skipped,
+			"notes":   report.notes,
 		},
 	}
 	if err := w.sendMessage(response); err != nil {
@@ -286,16 +296,23 @@ func (w *WebSocketAgent) applyPortForward(fw portForwardSpec, report *portForwar
 		return false
 	}
 
+	// Publishing the SSH port would lock the admins out of the host.
+	if name, ssh := pfLocalListener(fw.Protocol, fw.ListenPort); ssh {
+		w.removePortForwardRulesByID(fw.ID)
+		report.markFailed(fw.ID, fmt.Sprintf("port %d is the SSH port of this host (%s)", fw.ListenPort, name))
+		return false
+	}
+
 	// Replace-by-exact-selector: drop any prior tagged version of this id (ALL
 	// families) before re-adding, so a drifted forward (changed dest/port/family) is
 	// rewritten cleanly. Only our own tagged rules are touched.
+	before := w.pfPublished(fw.ID)
 	w.removePortForwardRulesByID(fw.ID)
+	defer func() { w.pfEndConnections(before, w.pfPublished(fw.ID)) }()
 
-	// Family legs. A forward is IPv4-only, IPv6-only, or BOTH depending purely on which
-	// dest addresses are set: dest_ip carries the primary target (any family) and the
-	// optional dest_ipv6 adds the IPv6 leg for a dual-stack service. Each leg reuses the
-	// unchanged single-family apply path via a per-leg copy whose DestIP is that leg's
-	// address (and ListenFamily widened so the family gate never skips a real leg).
+	// Family legs. dest_ip carries the primary target (any family) and the optional
+	// dest_ipv6 adds the IPv6 leg of a dual-stack service. listen_family can leave
+	// one of them out.
 	legs := []string{fw.DestIP}
 	if fw.DestIPv6 != "" && !isIPv6(fw.DestIP) {
 		legs = append(legs, fw.DestIPv6)
@@ -305,15 +322,14 @@ func (w *WebSocketAgent) applyPortForward(fw portForwardSpec, report *portForwar
 	for _, dest := range legs {
 		leg := fw
 		leg.DestIP = dest
-		leg.ListenFamily = "both"
-		destLocal := isLocalIP(dest)
 		var ok bool
-		if leg.PreserveSource && destLocal {
+		if leg.PreserveSource && leg.RelayWGIP != "" && isLocalIP(dest) {
 			// TARGET role: return-path only, no DNAT/MASQUERADE here.
 			ok = w.applyPortForwardTargetSide(leg, report)
 		} else {
-			// RELAY role (Phase 1 always; Phase 2 with a remote target).
-			ok = w.applyPortForwardRelaySide(leg, destLocal, report)
+			// RELAY role. Without the address of a relay in the payload this site
+			// is the relay itself, also when the target is one of its own addresses.
+			ok = w.applyPortForwardRelaySide(leg, report)
 		}
 		if !ok {
 			failed = true
@@ -324,7 +340,7 @@ func (w *WebSocketAgent) applyPortForward(fw portForwardSpec, report *portForwar
 
 // applyPortForwardRelaySide installs the DNAT + FORWARD-accept rules and, for
 // Phase 1, the MASQUERADE return; for Phase 2 the CONNMARK ingress mark.
-func (w *WebSocketAgent) applyPortForwardRelaySide(fw portForwardSpec, destLocal bool, report *portForwardApplyReport) bool {
+func (w *WebSocketAgent) applyPortForwardRelaySide(fw portForwardSpec, report *portForwardApplyReport) bool {
 	v6 := isIPv6(fw.DestIP)
 
 	// listen_family / dest_ip family sanity: a forward whose listen family does
@@ -332,8 +348,14 @@ func (w *WebSocketAgent) applyPortForwardRelaySide(fw portForwardSpec, destLocal
 	// (H11). Report it as skipped rather than writing a broken rule.
 	if !listenFamilyIncludes(fw.ListenFamily, v6) {
 		report.markSkipped(fw.ID, fmt.Sprintf(
-			"listen_family=%q excludes dest_ip family v%s (NAT64 out of scope, H11)",
-			fw.ListenFamily, familyDigit(v6)))
+			"it is published on IP%s only, but the target %s is an IPv%s address",
+			fw.ListenFamily, fw.DestIP, familyDigit(v6)))
+		return true
+	}
+	sources, allowed := pfSourcesFor(fw.SourceCIDR, v6)
+	if !allowed {
+		report.markFailed(fw.ID, fmt.Sprintf(
+			"the source allowlist has no IPv%s entry, so nobody could reach the target %s", familyDigit(v6), fw.DestIP))
 		return false
 	}
 
@@ -351,20 +373,29 @@ func (w *WebSocketAgent) applyPortForwardRelaySide(fw portForwardSpec, destLocal
 		return false
 	}
 
-	dnatArgs := []string{"-t", "nat", "-A", portForwardNatChain}
-	if wan := w.detectWANInterface(v6); wan != "" {
-		dnatArgs = append(dnatArgs, "-i", wan)
+	// Only what is addressed to this host itself: without "--dst-type LOCAL" the
+	// rule also took connections that merely pass through to the same port elsewhere.
+	for _, source := range sources {
+		dnatArgs := []string{"-t", "nat", "-A", portForwardNatChain}
+		if wan := w.detectWANInterface(v6); wan != "" {
+			dnatArgs = append(dnatArgs, "-i", wan)
+		}
+		dnatArgs = append(dnatArgs, "-p", fw.Protocol, "--dport", strconv.Itoa(fw.ListenPort),
+			"-m", "addrtype", "--dst-type", "LOCAL")
+		if source != "" {
+			dnatArgs = append(dnatArgs, "-s", source)
+		}
+		dnatArgs = append(dnatArgs, "-m", "comment", "--comment", tag,
+			"-j", "DNAT", "--to-destination", pfHostPort(fw.DestIP, fw.DestPort, v6))
+		if err := w.pfEnsureRule(ipt, dnatArgs); err != nil {
+			report.markFailed(fw.ID, fmt.Sprintf("DNAT: %v", err))
+			return false
+		}
 	}
-	dnatArgs = append(dnatArgs, "-p", fw.Protocol, "--dport", strconv.Itoa(fw.ListenPort))
-	if fw.SourceCIDR != "" {
-		dnatArgs = append(dnatArgs, "-s", fw.SourceCIDR)
-	}
-	dnatArgs = append(dnatArgs, "-m", "comment", "--comment", tag,
-		"-j", "DNAT", "--to-destination", pfHostPort(fw.DestIP, fw.DestPort, v6))
-	if err := w.pfEnsureRule(ipt, dnatArgs); err != nil {
-		report.markFailed(fw.ID, fmt.Sprintf("DNAT: %v", err))
-		return false
-	}
+
+	// The connections this forward made, and no others: whoever reaches the target
+	// directly, such as a VPN client, stays subject to the network access rules.
+	published := []string{"-m", "conntrack", "--ctstate", "DNAT", "--ctorigdstport", strconv.Itoa(fw.ListenPort)}
 
 	// 3b. FORWARD accept -- own filter chain, jump placed BEFORE PRIVYCS-ACCESS
 	// (H2: its default DROP would otherwise shadow the forwarded flow).
@@ -382,8 +413,9 @@ func (w *WebSocketAgent) applyPortForwardRelaySide(fw portForwardSpec, destLocal
 		w.pfEnsureCrowdSecDrop(ipt, v6, fw, tag)
 	}
 	fwdArgs := []string{"-t", "filter", "-A", portForwardFilterChain,
-		"-p", fw.Protocol, "-d", fw.DestIP, "--dport", strconv.Itoa(fw.DestPort),
-		"-m", "comment", "--comment", tag, "-j", "ACCEPT"}
+		"-p", fw.Protocol, "-d", fw.DestIP, "--dport", strconv.Itoa(fw.DestPort)}
+	fwdArgs = append(fwdArgs, published...)
+	fwdArgs = append(fwdArgs, "-m", "comment", "--comment", tag, "-j", "ACCEPT")
 	if err := w.pfEnsureRule(ipt, fwdArgs); err != nil {
 		report.markFailed(fw.ID, fmt.Sprintf("FORWARD accept: %v", err))
 		return false
@@ -418,6 +450,7 @@ func (w *WebSocketAgent) applyPortForwardRelaySide(fw portForwardSpec, destLocal
 			markArgs = append(markArgs, "-i", wan)
 		}
 		markArgs = append(markArgs, "-p", fw.Protocol, "--dport", strconv.Itoa(fw.ListenPort),
+			"-m", "addrtype", "--dst-type", "LOCAL",
 			"-m", "conntrack", "--ctstate", "NEW",
 			"-m", "comment", "--comment", tag,
 			"-j", "CONNMARK", "--set-xmark", portForwardConnmark)
@@ -431,8 +464,9 @@ func (w *WebSocketAgent) applyPortForwardRelaySide(fw portForwardSpec, destLocal
 		// still unambiguously ours.
 		masqArgs := []string{"-t", "nat", "-A", "POSTROUTING",
 			"-o", fw.WGInterface, "-p", fw.Protocol,
-			"-d", fw.DestIP, "--dport", strconv.Itoa(fw.DestPort),
-			"-m", "comment", "--comment", tag, "-j", "MASQUERADE"}
+			"-d", fw.DestIP, "--dport", strconv.Itoa(fw.DestPort)}
+		masqArgs = append(masqArgs, published...)
+		masqArgs = append(masqArgs, "-m", "comment", "--comment", tag, "-j", "MASQUERADE")
 		if err := w.pfEnsureRule(ipt, masqArgs); err != nil {
 			report.markFailed(fw.ID, fmt.Sprintf("MASQUERADE: %v", err))
 			return false
@@ -511,15 +545,20 @@ func (w *WebSocketAgent) applyPortForwardTargetSide(fw portForwardSpec, report *
 
 // teardownAbsentPortForwards removes every rule we own whose forward id is NOT
 // in desiredIDs. Ids are discovered by scanning our tagged rules, so we never
-// enumerate or touch a foreign rule.
-func (w *WebSocketAgent) teardownAbsentPortForwards(desiredIDs map[int]bool) {
+// enumerate or touch a foreign rule. Returns whether there was one.
+func (w *WebSocketAgent) teardownAbsentPortForwards(desiredIDs map[int]bool) bool {
+	removed := false
 	for id := range w.discoverOwnedForwardIDs() {
 		if desiredIDs[id] {
 			continue
 		}
 		logger.Info("Port-forward %d absent from desired set -- tearing down owned rules", id)
+		before := w.pfPublished(id)
 		w.removePortForwardRulesByID(id)
+		w.pfEndConnections(before, nil)
+		removed = true
 	}
+	return removed
 }
 
 // discoverOwnedForwardIDs returns the set of forward ids currently present in
@@ -983,8 +1022,10 @@ func validatePortForwardSpec(fw portForwardSpec) error {
 		}
 	}
 	if fw.SourceCIDR != "" {
-		if _, _, err := security.ValidateIPOrCIDR(fw.SourceCIDR); err != nil {
-			return fmt.Errorf("source_cidr: %w", err)
+		for _, source := range strings.Split(fw.SourceCIDR, ",") {
+			if _, _, err := security.ValidateIPOrCIDR(strings.TrimSpace(source)); err != nil {
+				return fmt.Errorf("source_cidr: %w", err)
+			}
 		}
 	}
 	if err := validateShellIdentifier(fw.WGInterface); err != nil {

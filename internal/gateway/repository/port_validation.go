@@ -20,4 +20,7 @@ type PortValidationRepository interface {
 	// CountIPSecPortConflictRow counts IPSec interfaces using a listen port,
 	// excluding one id (Pattern-D).
 	CountIPSecPortConflictRow(ctx context.Context, agentID string, listenPort, excludeID int) *sql.Row
+	// CountPublishedPortConflictRow counts published services (port forwards) on
+	// an agent that take a port away from an interface of the given protocol.
+	CountPublishedPortConflictRow(ctx context.Context, agentID, protocol string, listenPort int) *sql.Row
 }

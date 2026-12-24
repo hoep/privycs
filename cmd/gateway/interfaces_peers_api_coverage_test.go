@@ -291,6 +291,8 @@ func TestIpCovHandleGetNextFreeIPSuccess(t *testing.T) {
 	mock.ExpectQuery("SELECT allowed_ips FROM wireguard_peers").
 		WithArgs(9).
 		WillReturnRows(sqlmock.NewRows([]string{"allowed_ips"}).AddRow("10.100.110.2/32, fd42:42:42::2/128"))
+	mock.ExpectQuery(`FROM agent_port_forwards`).
+		WillReturnRows(sqlmock.NewRows([]string{"host"}))
 
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/interfaces/9/next-free-ip", nil)
 	r = mux.SetURLVars(r, map[string]string{"id": "9"})

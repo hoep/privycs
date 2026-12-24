@@ -78,3 +78,19 @@ func TestPortValidationSQL_CountIPSecPortConflictRow(t *testing.T) {
 		t.Errorf("expectations: %v", err)
 	}
 }
+
+// TestPortValidationSQL_CountPublishedPortConflictRow verifies that the check of
+// published services binds agent, protocol and port.
+func TestPortValidationSQL_CountPublishedPortConflictRow(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	mock.ExpectQuery("FROM agent_port_forwards").WithArgs("agent-1", "wireguard", 51820).
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
+	var n int
+	if err := NewPortValidationSQL(db).CountPublishedPortConflictRow(context.Background(), "agent-1", "wireguard", 51820).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("n = %d, err = %v", n, err)
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"strconv"
 	"strings"
@@ -270,7 +271,11 @@ func (g *Gateway) allocateNextPeerIP(ctx context.Context, interfaceID int, addre
 		return "", err
 	}
 
-	usedIPs := make(map[string]bool)
+	targets, err := portForwardTargets(ctx, db)
+	if err != nil {
+		return "", err
+	}
+	usedIPs := maps.Clone(targets)
 	for _, allowedIPs := range allAllowedIPs {
 		for _, ip := range strings.Split(allowedIPs, ",") {
 			ip = strings.TrimSpace(ip)
@@ -298,7 +303,7 @@ func (g *Gateway) allocateNextPeerIP(ctx context.Context, interfaceID int, addre
 		}
 	}
 	if interfaceIPv6 != "" {
-		usedIPv6 := make(map[string]bool)
+		usedIPv6 := maps.Clone(targets)
 		for _, allowedIPs := range allAllowedIPs {
 			for _, ip := range strings.Split(allowedIPs, ",") {
 				ip = strings.TrimSpace(ip)

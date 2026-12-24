@@ -46,6 +46,33 @@ type portForwardSyncItem struct {
 	Enabled        bool   `json:"enabled"`
 }
 
+// portForwardState is what a site last said about a published service.
+type portForwardState struct {
+	Success bool      `json:"success"`
+	Error   string    `json:"error,omitempty"`
+	Note    string    `json:"note,omitempty"` // in place, but likely not to work
+	At      time.Time `json:"at"`
+}
+
+// portForwardView is a published service with what its site made of it.
+type portForwardView struct {
+	AgentPortForward
+	// ApplyState is null until the site has answered, and for a service that is off.
+	ApplyState *portForwardState `json:"apply_state"`
+}
+
+func (g *Gateway) portForwardViews(forwards []AgentPortForward) []portForwardView {
+	views := make([]portForwardView, 0, len(forwards))
+	for _, fwd := range forwards {
+		view := portForwardView{AgentPortForward: fwd}
+		if g != nil && fwd.Enabled {
+			view.ApplyState = g.portForwards.get(fwd.AgentID, fwd.ID)
+		}
+		views = append(views, view)
+	}
+	return views
+}
+
 // sendPortForwardSyncToAgent queries ENABLED forwards for an agent and pushes
 // them over the WebSocket. Not a no-op on zero forwards -- the agent still gets
 // the (empty) sync so it can reconcile away stale kernel state it owns.
@@ -58,6 +85,13 @@ func (g *Gateway) sendPortForwardSyncToAgent(agent *AgentConnection) {
 		logger.Warning("Cannot send port-forward sync to agent %s -- connection pool not initialised", agent.ID)
 		return
 	}
+
+	// The forwards are read and numbered one sync after the other, so the site can
+	// tell which of two messages is the newer one.
+	lock := g.portForwards.pushLock(agent.ID)
+	lock.Lock()
+	defer lock.Unlock()
+	revision := time.Now().UnixMicro()
 
 	repo, err := NewAgentPortForwardsRepository(g.connectionPool)
 	if err != nil {
@@ -109,8 +143,10 @@ func (g *Gateway) sendPortForwardSyncToAgent(agent *AgentConnection) {
 			"forwards":  items,
 			"count":     len(items),
 			"sync_time": time.Now().Unix(),
+			"revision":  revision,
 		},
 	}
+	g.portForwards.set(agent.ID, nil) // until the site answers
 	if err := agent.SendMessage(msg); err != nil {
 		logger.Error("Failed to send port-forward sync to agent %s: %v", agent.ID, err)
 		return
@@ -127,6 +163,21 @@ func (g *Gateway) handlePortForwardSyncResponse(agent *AgentConnection, msg Gate
 	applied := coerceIntList(msg.Data["applied"])
 	failed := coerceItemReasonList(msg.Data["failed"])
 	skipped := coerceItemReasonList(msg.Data["skipped"])
+
+	states := map[int]portForwardState{}
+	now := time.Now()
+	for _, id := range applied {
+		states[id] = portForwardState{Success: true, At: now}
+	}
+	for _, item := range append(append([]portForwardItemReason{}, failed...), skipped...) {
+		states[item.ID] = portForwardState{Error: item.Reason, At: now}
+	}
+	for _, item := range coerceItemReasonList(msg.Data["notes"]) {
+		state := states[item.ID]
+		state.Note = item.Reason
+		states[item.ID] = state
+	}
+	g.portForwards.set(agent.ID, states)
 
 	logger.Info("Agent %s applied port-forward sync: %d applied, %d failed, %d skipped",
 		agent.ID, len(applied), len(failed), len(skipped))
@@ -154,18 +205,10 @@ func (g *Gateway) triggerPortForwardResync(agentID string) error {
 	return nil
 }
 
-// triggerPortForwardResyncAsync fires-and-forgets a push so HTTP latency
-// doesn't depend on the agent's response. nil-safe: a nil gateway pointer
-// (test/CI) is silently skipped.
-func triggerPortForwardResyncAsync(gw *Gateway, agentID string) {
-	if gw == nil {
-		return
-	}
-	go func() {
-		if err := gw.triggerPortForwardResync(agentID); err != nil && err != ErrAgentNotFound {
-			logger.Warning("[AgentPortForwardsAPI] Async resync for %s failed: %v", agentID, err)
-		}
-	}()
+// pushPortForwards sends the forwards to a site in the background. It returns
+// false if the site is offline; it gets them when it connects.
+func pushPortForwards(gw *Gateway, agentID string) bool {
+	return gw != nil && gw.triggerPortForwardResync(agentID) == nil
 }
 
 // syncPortForwardsToAgent is the thin on-connect wrapper wired into the
