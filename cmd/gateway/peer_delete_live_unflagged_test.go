@@ -27,6 +27,7 @@ func pdluExpectPeerLookup(mock sqlmock.Sqlmock, publicKey string, inConfig bool)
 		"public_key", "in_config_file", "pending_deletion", "id", "interface_name", "agent_id",
 		"interface_role", "network_namespace", "peer_name",
 	}).AddRow(publicKey, inConfig, false, 7, "wg0", "agent-1", "clients", nil, "connect-dev"))
+	mock.ExpectQuery(`FROM openvpn_clients WHERE connect_peer_id`).WillReturnRows(sqlmock.NewRows([]string{"protocol", "id"}))
 	mock.ExpectExec(`SET pending_deletion = true, in_config_file = false`).WillReturnResult(sqlmock.NewResult(0, 1))
 }
 

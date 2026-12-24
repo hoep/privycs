@@ -647,7 +647,7 @@
                     leave-to-class="opacity-0 -translate-y-1"
                   >
                     <div v-if="newToken.tunnel_type === 'split'">
-                      <label class="flabel">Server Networks</label>
+                      <label class="flabel">Server Networks <span class="req">*</span></label>
                       <input v-model="newToken.server_networks" type="text" class="inp" placeholder="10.0.0.0/8, 192.168.0.0/16" />
                       <p class="fhint">Comma-separated networks to route through VPN</p>
                     </div>
@@ -818,8 +818,8 @@
                   <button @click="showCreateTokenModal = false; createdToken = null" class="btn btn-ghost">
                     {{ createdToken ? 'Close' : 'Cancel' }}
                   </button>
-                  <button v-if="!createdToken" @click="createToken" :disabled="!newToken.label || !newToken.interface_id"
-                    class="btn btn-primary" :class="{ 'btn-disabled': !newToken.label || !newToken.interface_id }">
+                  <button v-if="!createdToken" @click="createToken" :disabled="!canCreateToken"
+                    class="btn btn-primary" :class="{ 'btn-disabled': !canCreateToken }">
                     Create Token
                   </button>
                 </div>
@@ -1167,6 +1167,7 @@ interface InterfaceInfo {
   id: number
   interface_name: string
   interface_role?: string
+  obfuscation_enabled?: boolean
 }
 
 const props = defineProps<{
@@ -1313,7 +1314,8 @@ const availableInterfaces = computed(() => {
 
 // Computed: all interfaces (for token creation)
 const allInterfaces = computed(() => {
-  return props.interfaces.filter(i => (i as any).interface_role !== 'overlay_providers')
+  // privycs-connect cannot connect to AmneziaWG interfaces
+  return props.interfaces.filter(i => i.interface_role !== 'overlay_providers' && !i.obfuscation_enabled)
 })
 
 // Alphabetically sorted interface list for the token-creation Listbox (A->Z, case-insensitive).
@@ -1598,6 +1600,11 @@ const loadTokens = async () => {
     console.error('Failed to load tokens:', e)
   }
 }
+
+const canCreateToken = computed(() =>
+  Boolean(newToken.value.label && newToken.value.interface_id &&
+    (newToken.value.tunnel_type !== 'split' || newToken.value.server_networks.trim()))
+)
 
 const createToken = async () => {
   try {

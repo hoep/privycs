@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -75,6 +74,16 @@ func (g *Gateway) HandleCreateConnectEnrollmentToken(w http.ResponseWriter, r *h
 
 	req.PeerType, req.TunnelType, req.ExpiresInHours, req.MaxUses =
 		services.DefaultConnectEnrollmentTokenFields(req.PeerType, req.TunnelType, req.ExpiresInHours, req.MaxUses)
+
+	req.ServerNetworks = normalizeCIDRList(req.ServerNetworks)
+	req.DNSOverride = normalizeCIDRList(req.DNSOverride)
+	if msg := validateConnectTokenTunnel(req.TunnelType, req.ServerNetworks, req.DNSOverride, req.RouterMode); msg != "" {
+		respondWithError(w, http.StatusBadRequest, msg, nil)
+		return
+	}
+	if !g.requireConnectTokenInterface(ctx, w, req.InterfaceID) {
+		return
+	}
 
 	// Get user ID from context
 	var createdBy *string
@@ -165,240 +174,36 @@ func (g *Gateway) HandleRevokeConnectEnrollmentToken(w http.ResponseWriter, r *h
 // HandleConnectEnroll processes enrollment from privycs-connect client
 // POST /api/v1/connect/enroll (NO AUTH REQUIRED - token-based)
 func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
-	defer cancel()
-
 	var req ConnectEnrollmentRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"invalid request body"}`, nil)
+		respondConnectError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-
 	if req.Token == "" {
-		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"token is required"}`, nil)
+		respondConnectError(w, http.StatusBadRequest, "token is required")
 		return
 	}
 
-	// 1. Validate and consume token
-	token, err := g.ValidateAndConsumeConnectToken(ctx, req.Token)
+	d, err := g.enrollConnectDevice(r, req.Token, req.Hostname, req.OS, req.Arch, nil)
 	if err != nil {
-		logger.Warning("Connect enrollment failed: %v", err)
-		respondWithError(w, http.StatusForbidden, fmt.Sprintf(`{"success":false,"error":"%s"}`, err.Error()), nil)
+		respondConnectEnrollFailure(w, err)
 		return
-	}
-
-	logger.Info("Connect enrollment: token valid for interface %d (%s), hostname=%s", token.InterfaceID, token.InterfaceName, req.Hostname)
-
-	// 2. Get interface details (agent_id, address, listen_port, server public key)
-	db := g.dbManager.GetDB()
-	enrollRepo := repository.NewConnectEnrollmentSQL(db)
-	var agentID, ifaceName, address, serverPublicKey string
-	var listenPort int
-	err = enrollRepo.GetInterfaceForEnrollmentRow(ctx, token.InterfaceID).
-		Scan(&agentID, &ifaceName, &address, &listenPort, &serverPublicKey)
-	if err != nil {
-		logger.Error("Connect enrollment: interface %d not found: %v", token.InterfaceID, err)
-		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"interface not found"}`, nil)
-		return
-	}
-
-	// 3. Allocate next free IP
-	nextIP, err := g.allocateNextPeerIP(ctx, token.InterfaceID, address)
-	if err != nil {
-		logger.Error("Connect enrollment: IP allocation failed: %v", err)
-		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to allocate IP address"}`, nil)
-		return
-	}
-
-	// 4. Generate WireGuard keypair via agent
-	privateKey, publicKey, presharedKey, err := g.GenerateWireGuardKeypair(agentID)
-	if err != nil {
-		// Fallback: generate locally on gateway
-		logger.Warning("Connect enrollment: agent keygen failed, generating locally: %v", err)
-		privateKey, err = generateWireGuardPrivateKey()
-		if err != nil {
-			respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to generate keys"}`, nil)
-			return
-		}
-		publicKey, err = deriveWireGuardPublicKey(privateKey)
-		if err != nil {
-			respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to derive public key"}`, nil)
-			return
-		}
-		presharedKey, err = generateWireGuardPresharedKey()
-		if err != nil {
-			respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to generate preshared key"}`, nil)
-			return
-		}
-	}
-
-	// 5. Encrypt keys for storage
-	privateKeyEncrypted, err := encryptWithAgentKey(g.agentKeyManager, agentID, privateKey)
-	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to encrypt keys"}`, nil)
-		return
-	}
-	presharedKeyEncrypted, err := encryptWithAgentKey(g.agentKeyManager, agentID, presharedKey)
-	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to encrypt keys"}`, nil)
-		return
-	}
-
-	// 6. Determine peer name and allowed IPs
-	peerName := fmt.Sprintf("connect-%s", services.SanitizeAgentID(req.Hostname))
-	allowedIPs := nextIP // e.g. "10.100.110.5/32"
-	// Router mode: append the advertised downstream subnet(s) so WireGuard
-	// crypto-routing sends that LAN's traffic to this peer (route-only).
-	serverAllowedIPs := routerModeServerAllowedIPs(allowedIPs, token)
-
-	// 7. Insert peer into database
-	var peerID int
-	err = enrollRepo.InsertEnrollmentPeerRow(ctx,
-		token.InterfaceID, publicKey, peerName, presharedKeyEncrypted,
-		serverAllowedIPs, 25, token.PeerType,
-		privateKeyEncrypted, "aes-256-gcm").Scan(&peerID)
-	if err != nil {
-		logger.Error("Connect enrollment: failed to create peer: %v", err)
-		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to create peer"}`, nil)
-		return
-	}
-
-	logger.Info("Connect enrollment: peer %d created (name=%s, ip=%s, interface=%s)", peerID, peerName, allowedIPs, ifaceName)
-
-	// 7b. Set server_networks, country_code, connected_ip from enrollment context
-	clientIP := getClientIP(r)
-	// Strip port from IP if present (e.g., "1.2.3.4:12345" -> "1.2.3.4")
-	if host, _, err := net.SplitHostPort(clientIP); err == nil {
-		clientIP = host
-	}
-	if clientIP != "" || token.ServerNetworks != "" {
-		_ = enrollRepo.SetPeerEnrollmentContext(ctx, clientIP, token.ServerNetworks, peerID)
-
-		// GeoIP lookup for country flag (v1)
-		if clientIP != "" {
-			go func(ip string, pid int) {
-				geo := NewGeoIPLookup()
-				info := geo.Lookup(ip)
-				if info != nil && info.CountryCode != "" {
-					_ = repository.NewWireGuardSQL(db).SetPeerCountryCode(r.Context(), pid, info.CountryCode)
-					logger.Info("Connect enrollment: peer %d geo: %s (%s)", pid, info.CountryCode, ip)
-				}
-			}(clientIP, peerID)
-		}
-	}
-
-	// 8. Add peer to running WireGuard interface via agent.
-	// Use peer.add (not add_wireguard_peer) so the peer is written to the
-	// config file on disk and survives agent restarts. add_wireguard_peer only
-	// calls "wg set" which is runtime-only and doesn't persist.
-	// obfuscation_enabled tells the agent whether to use /etc/amnezia/
-	// amneziawg/ + awg syncconf or /etc/wireguard/ + wg syncconf.
-	// Router mode: mark the peer as infrastructure (user_id='system') and record
-	// the advertised subnets in peer_networks so the ACL grants the LAN.
-	g.finalizeRouterModePeer(ctx, peerID, token)
-	g.applyConnectTokenOwner(ctx, peerID, token)
-
-	parentObfEnabled, _ := repository.NewWireGuardSQL(g.dbManager.GetDB()).IsInterfaceObfuscationEnabled(ctx, token.InterfaceID)
-	addPeerArgs := map[string]interface{}{
-		"interface_name":       ifaceName,
-		"public_key":           publicKey,
-		"wg_interface_ip":      bareTunnelIPs(allowedIPs),
-		"allowed_ips":          []string{serverAllowedIPs},
-		"preshared_key":        presharedKey,
-		"persistent_keepalive": 25,
-		"obfuscation_enabled":  parentObfEnabled,
-	}
-	// Mark the row as on the interface BEFORE dispatching: a delete reads the
-	// flag, and a row left at the INSERT default false was treated as orphaned
-	// and dropped without removing the device from the interface.
-	if flagErr := repository.NewWireGuardSQL(g.dbManager.GetDB()).SetPeerInConfigFile(ctx, peerID, true); flagErr != nil {
-		logger.Error("Connect enrollment: peer %d in_config_file=true failed: %v - the next WireGuard sync corrects it", peerID, flagErr)
-	}
-	_, err = g.SendCommandAndWait(agentID, "peer.add", addPeerArgs, 30*time.Second)
-	if err != nil {
-		logger.Warning("Connect enrollment: failed to add peer to running interface (peer saved in DB): %v", err)
-	}
-
-	// 8b. Auto-create overlay routing if interface is overlay_clients (Shield).
-	// This triggers the same auto-routing that peer_connected would, but at
-	// enrollment time so routing is active before the client even connects.
-	// Use background context: the HTTP request context gets cancelled after response,
-	// which would abort the DB queries in the goroutine.
-	bgCtx := r.Context()
-	go g.autoCreateWireGuardRoutingRule(bgCtx, agentID, peerID, peerName, token.InterfaceID, "")
-
-	// 9. Create client JWT credentials for reconnect/refresh
-	jwtSecret, err := g.CreateConnectClientCredential(ctx, peerID, req.Hostname, req.OS, req.Arch, &token.ID)
-	if err != nil {
-		logger.Error("Connect enrollment: failed to create client credentials: %v", err)
-		// Non-fatal: enrollment succeeded, client just can't auto-refresh
-	}
-
-	// 10. Issue JWT for this client
-	connectJWT := ""
-	if jwtSecret != "" {
-		connectJWT, _ = services.IssueConnectJWT(peerID, agentID, jwtSecret)
-	}
-
-	// 11. Determine server endpoint and DNS
-	serverEndpoint := g.resolveServerEndpoint(ctx, agentID, r)
-	dns := g.resolveDNS(ctx, agentID, token.DNSOverride)
-
-	// 12. Determine AllowedIPs for client config
-	clientAllowedIPs := "0.0.0.0/0, ::/0" // Full tunnel default
-	if token.TunnelType == "split" && token.ServerNetworks != "" {
-		clientAllowedIPs = token.ServerNetworks
-	}
-	// Router mode overrides this: the router routes only the VPN subnet(s) into
-	// the tunnel (return path), never a default route.
-	clientAllowedIPs, routerCfg := routerModeClientConfig(token, address, clientAllowedIPs)
-	// Subtract excluded networks so enrolled clients match the download paths.
-	clientAllowedIPs, err = g.computeWGAllowedIPsWithExclusions(ctx, strconv.Itoa(peerID), "", clientAllowedIPs)
-	if err != nil {
-		logger.Error("Connect enrollment: %v (enrollment aborted)", err)
-		respondWithError(w, http.StatusInternalServerError, "Cannot read the excluded networks", nil)
-		return
-	}
-
-	// 13. Build NAT traversal info
-	natInfo := g.buildNATTraversalInfo(ctx, agentID, strconv.Itoa(peerID), serverEndpoint)
-
-	// AmneziaWG: resolve merged Jc/Jmin/Jmax/S/H/I lines (per-peer override
-	// on top of interface defaults). Empty for vanilla-WG interfaces so the
-	// generated .conf stays byte-identical to pre-AWG output.
-	awgLines := g.resolveAWGObfuscationLines(ctx, token.InterfaceID, peerID)
-
-	// 14. Build response
-	resp := ConnectEnrollmentResponse{
-		Success: true,
-		PeerID:  peerID,
-		AgentID: agentID,
-		Config: ConnectWireGuardConfig{
-			Interface: ConnectInterfaceConfig{
-				PrivateKey:  privateKey,
-				Address:     nextIP, // dual-stack-safe: nextIP already carries /32 (v4) and /128 (v6) per part
-				DNS:         dns,
-				Obfuscation: awgLines,
-			},
-			Peer: ConnectPeerConfig{
-				PublicKey:           serverPublicKey,
-				PresharedKey:        presharedKey,
-				Endpoint:            fmt.Sprintf("%s:%d", serverEndpoint, listenPort),
-				AllowedIPs:          clientAllowedIPs,
-				PersistentKeepalive: 25,
-			},
-		},
-		NATInfo:  natInfo,
-		JWTToken: connectJWT,
-		Router:   routerCfg,
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	// #nosec G117 -- enrollment intentionally returns the connect token to the enrolling client
-	_ = json.NewEncoder(w).Encode(resp)
+	_ = json.NewEncoder(w).Encode(ConnectEnrollmentResponse{
+		Success:  true,
+		PeerID:   d.peerID,
+		AgentID:  d.agentID,
+		Config:   *d.wireguard,
+		NATInfo:  d.natInfo,
+		JWTToken: d.jwt,
+		Router:   d.router,
+	})
 
-	logger.Info("Connect enrollment complete: peer=%d hostname=%s endpoint=%s:%d", peerID, req.Hostname, serverEndpoint, listenPort)
+	logger.Info("Connect enrollment complete: peer=%d hostname=%s endpoint=%s", d.peerID, req.Hostname, d.wireguard.Peer.Endpoint)
 }
 
 // HandleConnectRefresh refreshes NAT traversal credentials for an enrolled client
@@ -416,7 +221,7 @@ func (g *Gateway) HandleConnectRefresh(w http.ResponseWriter, r *http.Request) {
 
 	peerID, err := g.ValidateConnectClientJWT(ctx, tokenStr)
 	if err != nil {
-		respondWithError(w, http.StatusUnauthorized, fmt.Sprintf(`{"error":"%s"}`, err.Error()), nil)
+		respondConnectError(w, http.StatusUnauthorized, err.Error())
 		return
 	}
 
@@ -458,12 +263,11 @@ func (g *Gateway) allocateNextPeerIP(ctx context.Context, interfaceID int, addre
 		return "", fmt.Errorf("no IPv4 address configured on interface")
 	}
 
-	// Get all used IPs. The repo distinguishes query-failure (nil slice +
-	// err) from partial-read (non-nil slice + err) so the WOULD-500[P1-5]
-	// marker below can fire only on partial-read.
-	allAllowedIPs, allowedErr := repository.NewWireGuardSQL(db).ListInterfaceAllowedIPs(ctx, interfaceID)
-	if allowedErr != nil && allAllowedIPs == nil {
-		return "", allowedErr
+	// Get all used IPs. An incomplete list is an error too: it would hand out
+	// an address that is in use.
+	allAllowedIPs, err := repository.NewWireGuardSQL(db).ListInterfaceAllowedIPs(ctx, interfaceID)
+	if err != nil {
+		return "", err
 	}
 
 	usedIPs := make(map[string]bool)
@@ -474,17 +278,6 @@ func (g *Gateway) allocateNextPeerIP(ctx context.Context, interfaceID int, addre
 				usedIPs[strings.Split(ip, "/")[0]] = true
 			}
 		}
-	}
-
-	// Production-readiness finding P1-5 (Iteration 3 Phase A, log-only):
-	// A partial-read error during iteration would cause findNextFreeIPv4
-	// to pick an address that is actually in use by a peer we failed to
-	// enumerate, producing a subtle IP collision during enrollment. The
-	// WOULD-500 marker observes whether the repo's rows.Err() ever fires;
-	// Phase B will promote to a hard error return.
-	if allowedErr != nil {
-		logger.Warning("WOULD-500[P1-5]: enrollment IP scan rows.Err()=%v after scanning %d used IPs — Phase A observation",
-			allowedErr, len(usedIPs))
 	}
 
 	nextIP := findNextFreeIPv4(interfaceIP, usedIPs)

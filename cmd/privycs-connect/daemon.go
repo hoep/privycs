@@ -213,13 +213,12 @@ func (d *DaemonState) handleConnection(ctx context.Context, conn net.Conn) {
 		}
 
 		resp := d.handleCommand(ctx, &req)
+		// An enrollment takes longer than the deadline set for the request.
+		_ = conn.SetDeadline(time.Now().Add(30 * time.Second))
 		if err := encoder.Encode(resp); err != nil {
 			d.log.Warning("IPC encode error: %v", err)
 			return
 		}
-
-		// Reset deadline for next command
-		_ = conn.SetDeadline(time.Now().Add(30 * time.Second))
 	}
 }
 

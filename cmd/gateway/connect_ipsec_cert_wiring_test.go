@@ -22,6 +22,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"database/sql/driver"
 	"strings"
 	"testing"
@@ -182,8 +183,10 @@ func TestProvisionConnectIPSecIssuesCertBeforeDispatch(t *testing.T) {
 	expectAutoIssueClientCert(mock, caCertPEM, caKeyPEM, 99, 55)
 	// 6. SendCommandAndWait -> no agent connected
 
-	token := &ConnectEnrollmentToken{InterfaceID: 1}
-	cfg, err := g.provisionConnectIPSec(context.Background(), "agent-1", connName, token, "vpn.example.com", "ios")
+	// 7. Nothing may stay behind: the connection is removed again. Its lookup
+	// fails here, which is only logged.
+	mock.ExpectQuery(`FROM ipsec_connections`).WillReturnError(sql.ErrNoRows)
+	cfg, err := g.provisionConnectIPSec(context.Background(), testConnectDevice("agent-1", connName))
 	if err == nil {
 		t.Fatalf("expected agent-not-connected error, got cfg=%+v", cfg)
 	}
@@ -209,8 +212,7 @@ func TestProvisionConnectIPSecRejectsNonPubkeyInterface(t *testing.T) {
 	mock.ExpectQuery(`FROM ipsec_interfaces i`).
 		WillReturnRows(connIPSecIfaceRow(7, "agent-1", "ipsec0", "eap", nil, ""))
 
-	token := &ConnectEnrollmentToken{InterfaceID: 1}
-	cfg, err := g.provisionConnectIPSec(context.Background(), "agent-1", "test-client", token, "vpn.example.com", "ios")
+	cfg, err := g.provisionConnectIPSec(context.Background(), testConnectDevice("agent-1", "test-client"))
 	if err == nil {
 		t.Fatalf("expected pubkey-required error, got cfg=%+v", cfg)
 	}

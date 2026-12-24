@@ -41,4 +41,18 @@ type ConnectEnrollmentRepository interface {
 	// unconditional ACCEPT, no per-client default-deny). Empty peerNetworks/userID
 	// leave the respective column unchanged.
 	SetPeerRouterMode(ctx context.Context, peerID int, peerNetworks, userID string) error
+	// DeviceNameTaken reports whether a client of the site has the name.
+	DeviceNameTaken(ctx context.Context, agentID, name string) (bool, error)
+	// ReleaseTokenUse gives back the use of a token whose enrollment failed.
+	ReleaseTokenUse(ctx context.Context, tokenID int) error
+	// LinkOpenVPNClient assigns an OpenVPN client to an enrolled device.
+	LinkOpenVPNClient(ctx context.Context, clientID, peerID int) error
+	// ListDeviceClientsRows returns (protocol, id) of a device's other clients.
+	ListDeviceClientsRows(ctx context.Context, peerID int) (*sql.Rows, error)
+	// SyncDeviceClients copies owner and end of access from the peer.
+	SyncDeviceClients(ctx context.Context, peerID int) error
+	// MoveDeviceClients assigns a device's clients to its peer's new row.
+	MoveDeviceClients(ctx context.Context, oldPeerID, newPeerID int) error
+	// GetDeviceTokenRow returns the token settings of an enrolled device.
+	GetDeviceTokenRow(ctx context.Context, peerID int) *sql.Row
 }

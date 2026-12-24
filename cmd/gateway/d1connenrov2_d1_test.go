@@ -32,8 +32,7 @@ func TestD1ConnEnroV2ProvisionConnectOpenVPN(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	token := &ConnectEnrollmentToken{InterfaceID: 1}
-	cfg, err := g.provisionConnectOpenVPN(ctx, "agent-1", "test-client", token, "vpn.example.com")
+	cfg, err := g.provisionConnectOpenVPN(ctx, testConnectDevice("agent-1", "test-client"))
 	if err == nil {
 		t.Error("expected error when no OpenVPN interface is found (mock DB)")
 	}
@@ -47,8 +46,7 @@ func TestD1ConnEnroV2ProvisionConnectIPSec(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	token := &ConnectEnrollmentToken{InterfaceID: 1}
-	cfg, err := g.provisionConnectIPSec(ctx, "agent-1", "test-client", token, "vpn.example.com", "ios")
+	cfg, err := g.provisionConnectIPSec(ctx, testConnectDevice("agent-1", "test-client"))
 	if err == nil {
 		t.Error("expected error when no IPSec interface is found (mock DB)")
 	}
@@ -62,7 +60,7 @@ func TestD1ConnEnroV2GetConnectWireGuardConfig(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	cfg, err := g.getConnectWireGuardConfig(ctx, 1, "agent-1", 1, "vpn.example.com")
+	cfg, _, err := g.getConnectWireGuardConfig(ctx, 1, "agent-1", 1, "vpn.example.com")
 	if err == nil {
 		t.Error("expected error when peer not found (mock DB)")
 	}

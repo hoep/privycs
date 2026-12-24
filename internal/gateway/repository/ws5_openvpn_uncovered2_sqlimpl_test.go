@@ -121,7 +121,7 @@ func TestWS5OpenVPNSQL_FirstEnabledInterfaceByAgentRow(t *testing.T) {
 func TestWS5OpenVPNSQL_GetConnectClientByPeerRow(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 
-	mock.ExpectQuery(`SELECT c\.id, COALESCE\(i\.listen_port, 1194\), COALESCE\(i\.protocol, 'udp'\),.*WHERE c\.client_name = \(SELECT peer_name FROM wireguard_peers WHERE id = \$1\)\s+AND i\.agent_id = \$2\s+LIMIT 1`).
+	mock.ExpectQuery(`SELECT c\.id, COALESCE\(i\.listen_port, 1194\), COALESCE\(i\.protocol, 'udp'\),.*WHERE c\.connect_peer_id = \$1\s+AND i\.agent_id = \$2\s+LIMIT 1`).
 		WithArgs(5, "agent1").
 		WillReturnRows(sqlmock.NewRows([]string{"id", "listen_port", "protocol", "fqdn"}).
 			AddRow(1, 1194, "udp", "vpn.example"))

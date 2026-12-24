@@ -27,6 +27,7 @@ type IPSecConfig struct {
 	LocalID        string `json:"local_id"`
 	IKEProposals   string `json:"ike_proposals"`
 	ESPProposals   string `json:"esp_proposals"`
+	RemoteTS       string `json:"remote_ts"` // split tunnel networks, empty = everything
 	CACertPEM      string `json:"ca_cert_pem"`
 	ClientCertPEM  string `json:"client_cert_pem"`
 	ClientKeyPEM   string `json:"client_key_pem"`
@@ -176,6 +177,11 @@ func (i *IPSecProtocol) configureLinux(cfg *IPSecConfig) error {
 		_ = os.WriteFile(certDir+"/private/privycs-client.pem", []byte(cfg.ClientKeyPEM), 0600)
 	}
 
+	remoteTS := cfg.RemoteTS
+	if remoteTS == "" {
+		remoteTS = "0.0.0.0/0"
+	}
+
 	// Write swanctl.conf
 	swanctlConf := fmt.Sprintf(`connections {
     %s {
@@ -183,6 +189,7 @@ func (i *IPSecProtocol) configureLinux(cfg *IPSecConfig) error {
         remote_addrs = %s
         encap = yes
         mobike = yes
+        vips = 0.0.0.0
         dpd_delay = 60s
 
         local {
@@ -196,8 +203,7 @@ func (i *IPSecProtocol) configureLinux(cfg *IPSecConfig) error {
         }
         children {
             %s {
-                remote_ts = 0.0.0.0/0
-                start_action = trap
+                remote_ts = %s
                 dpd_action = restart
                 esp_proposals = %s
             }
@@ -205,8 +211,8 @@ func (i *IPSecProtocol) configureLinux(cfg *IPSecConfig) error {
         proposals = %s
     }
 }
-`, cfg.ConnectionName, cfg.RemoteAddress, cfg.LocalID, cfg.RemoteID,
-		cfg.ConnectionName, cfg.ESPProposals, cfg.IKEProposals)
+`, i.connName, cfg.RemoteAddress, cfg.LocalID, cfg.RemoteID,
+		i.connName, remoteTS, cfg.ESPProposals, cfg.IKEProposals)
 
 	confPath := certDir + "/conf.d/privycs-connect.conf"
 	_ = os.MkdirAll(certDir+"/conf.d", 0750)
@@ -221,6 +227,12 @@ func (i *IPSecProtocol) configureLinux(cfg *IPSecConfig) error {
 }
 
 func (i *IPSecProtocol) upLinux(ctx context.Context) error {
+	// The enrollment stores the configuration; strongSwan gets it here.
+	if saved, err := os.ReadFile(statePath("ipsec-config.json")); err == nil {
+		if err := i.Configure(saved); err != nil {
+			return err
+		}
+	}
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	out, err := execCommandContext(ctx, "swanctl", "--initiate", "--ike", i.connName, "--child", i.connName).CombinedOutput()
 	if err != nil {

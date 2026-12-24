@@ -234,10 +234,10 @@ func TestGw1EnrollV2_HandleConnectEnrollQR_MissingInterface_400(t *testing.T) {
 	}
 }
 
-func TestGw1EnrollV2_HandleConnectEnrollQR_TokenCreateDBError_500(t *testing.T) {
+func TestGw1EnrollV2_HandleConnectEnrollQR_DBError_500(t *testing.T) {
 	g := gw1EnrollV2NewGateway(t)
-	// Valid label + interface_id -> defaults applied -> CreateConnectEnrollmentToken
-	// hits the no-expectations sqlmock and errors -> handler responds 500.
+	// Valid label + interface_id -> the interface lookup hits the
+	// no-expectations sqlmock and errors -> handler responds 500.
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/connect/enroll/qr",
 		bytes.NewBufferString(`{"label":"office","interface_id":1}`))
 	w := httptest.NewRecorder()
@@ -246,8 +246,8 @@ func TestGw1EnrollV2_HandleConnectEnrollQR_TokenCreateDBError_500(t *testing.T) 
 	if w.Code != http.StatusInternalServerError {
 		t.Fatalf("want 500, got %d (%s)", w.Code, w.Body.String())
 	}
-	if !strings.Contains(w.Body.String(), "failed to create enrollment token") {
-		t.Errorf("expected token-create-failure message: %s", w.Body.String())
+	if !strings.Contains(w.Body.String(), "Failed to look up the interface") {
+		t.Errorf("expected lookup-failure message: %s", w.Body.String())
 	}
 }
 
@@ -271,18 +271,13 @@ func TestGw1EnrollV2_HandleConnectGetGateways_InvalidBearerNoUser_401(t *testing
 	}
 }
 
-func TestGw1EnrollV2_HandleConnectGetGateways_NoAuthDBError_500(t *testing.T) {
+func TestGw1EnrollV2_HandleConnectGetGateways_NoAuth_401(t *testing.T) {
 	g := gw1EnrollV2NewGateway(t)
-	// No Authorization header: Phase-A fall-through (unchanged behaviour), then
-	// ListActive on the no-expectations sqlmock returns (nil, err) -> 500.
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/connect/gateways", nil)
 	w := httptest.NewRecorder()
 	g.HandleConnectGetGateways(w, req)
 
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("want 500, got %d (%s)", w.Code, w.Body.String())
-	}
-	if !strings.Contains(w.Body.String(), "failed to query gateways") {
-		t.Errorf("expected query-gateways-failure message: %s", w.Body.String())
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("want 401, got %d (%s)", w.Code, w.Body.String())
 	}
 }

@@ -398,8 +398,7 @@ type OpenVPNRepository interface {
 	// COALESCE(iface.protocol,'udp'),
 	// COALESCE(ac.public_fqdn, COALESCE(ac.public_ipv4,''))) for the
 	// OpenVPN client linked to a wireguard_peers row via
-	// client_name = (SELECT peer_name FROM wireguard_peers WHERE
-	// id=$1). Used by getConnectOpenVPNConfig. Pattern-D row-handoff.
+	// connect_peer_id = $1 (the enrolled device). Used by getConnectOpenVPNConfig. Pattern-D row-handoff.
 	GetConnectClientByPeerRow(ctx context.Context, peerID int, agentID string) *sql.Row
 
 	// GetAgentIDByClientID returns the agent_id of the interface

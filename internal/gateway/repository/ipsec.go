@@ -653,7 +653,7 @@ type IPSecRepository interface {
 	// distinguishes Connect-enrollment connections from regular
 	// per-user connections, so the agent-side cleanup logic can
 	// recognize them.
-	InsertConnectConnectionRow(ctx context.Context, interfaceID int, connectionName string) *sql.Row
+	InsertConnectConnectionRow(ctx context.Context, interfaceID int, connectionName string, connectPeerID int, serverNetworks []string) *sql.Row
 
 	// GetConnectionCertBlobRow returns *sql.Row with the 3-column
 	// cert blob projection (COALESCE(ca.ca_cert_pem,''),
@@ -666,12 +666,11 @@ type IPSecRepository interface {
 	// config.
 	GetConnectionCertBlobRow(ctx context.Context, connectionID int) *sql.Row
 
-	// GetConnectConnectionByPeerRow returns *sql.Row with the 9-column
+	// GetConnectConnectionByPeerRow returns *sql.Row with the 10-column
 	// projection (conn.id, agent endpoint, remote_id, local_id, ike,
-	// esp, ca_cert, conn cert, conn private key) for the IPSec
+	// esp, ca_cert, conn cert, conn private key, networks) for the IPSec
 	// connection linked to a wireguard_peers row via
-	// connection_name = (SELECT peer_name FROM wireguard_peers
-	// WHERE id=$1). Used by getConnectIPSecConfig. Pattern-D
+	// connect_peer_id = $1 (the enrolled device). Used by getConnectIPSecConfig. Pattern-D
 	// row-handoff.
 	GetConnectConnectionByPeerRow(ctx context.Context, peerID int, agentID string) *sql.Row
 

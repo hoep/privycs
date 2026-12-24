@@ -217,6 +217,7 @@ func TestConnectEnrollAPI_CreateToken_201_ReturnsToken(t *testing.T) {
 	now := time.Now().Truncate(time.Second)
 
 	var storedTok captureArgCov
+	mock.ExpectQuery(`FROM wireguard_interfaces`).WithArgs(7).WillReturnRows(sqlmock.NewRows([]string{"obfuscated"}).AddRow(false))
 	mock.ExpectQuery(`INSERT INTO connect_enrollment_tokens`).
 		WithArgs(
 			&storedTok, // token digest (of the random hex token)
@@ -599,6 +600,7 @@ func TestConnectEnrollAPI_CreateToken_WithUser_201(t *testing.T) {
 	mock.ExpectQuery(`SELECT EXISTS\(SELECT 1 FROM users WHERE id = \$1\)`).
 		WithArgs("u1").
 		WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
+	mock.ExpectQuery(`FROM wireguard_interfaces`).WithArgs(7).WillReturnRows(sqlmock.NewRows([]string{"obfuscated"}).AddRow(false))
 	mock.ExpectQuery(`INSERT INTO connect_enrollment_tokens`).
 		WithArgs(
 			sqlmock.AnyArg(), "laptop", 7,

@@ -296,6 +296,10 @@ func (g *Gateway) deployClonedPeer(
 
 	// 8. If mode == "move": remove from source
 	if mode == "move" {
+		// The device's OpenVPN and IPSec clients stay with it.
+		if err := repository.NewConnectEnrollmentSQL(db).MoveDeviceClients(ctx, peerID, newPeerID); err != nil {
+			logger.Error("[PeerCloneMove] Clients of the device of peer %d were not reassigned to %d: %v", peerID, newPeerID, err)
+		}
 		if err := g.removePeerFromSource(ctx, db, peerID, src); err != nil {
 			result.Status = "error"
 			result.Error = fmt.Sprintf("copied to %s, but still on %s as well: %v. Delete it there once the site is reachable.",

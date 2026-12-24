@@ -1595,9 +1595,8 @@ func (r *OpenVPNSQL) FirstEnabledInterfaceByAgentRow(ctx context.Context, agentI
 
 // GetConnectClientByPeerRow migrated from
 // cmd/gateway/connect_enrollment_v2_api.go's
-// getConnectOpenVPNConfig per-peer client lookup. SQL preserved
-// verbatim including the (SELECT peer_name FROM wireguard_peers
-// WHERE id=$1) subquery that joins cross-protocol.
+// getConnectOpenVPNConfig per-peer client lookup. The client is found by the
+// device's peer id: the name is chosen by the device and proves nothing.
 func (r *OpenVPNSQL) GetConnectClientByPeerRow(ctx context.Context, peerID int, agentID string) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		SELECT c.id, COALESCE(i.listen_port, 1194), COALESCE(i.protocol, 'udp'),
@@ -1605,7 +1604,7 @@ func (r *OpenVPNSQL) GetConnectClientByPeerRow(ctx context.Context, peerID int, 
 		FROM openvpn_clients c
 		JOIN openvpn_interfaces i ON i.id = c.interface_id
 		LEFT JOIN agent_configurations ac ON ac.agent_id = i.agent_id
-		WHERE c.client_name = (SELECT peer_name FROM wireguard_peers WHERE id = $1)
+		WHERE c.connect_peer_id = $1
 		  AND i.agent_id = $2
 		LIMIT 1
 	`, peerID, agentID)

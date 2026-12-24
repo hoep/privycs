@@ -82,7 +82,7 @@ func RunEnroll(gatewayURL, token string, log *Logger) error {
 
 	// Call enrollment API
 	client := &http.Client{
-		Timeout: 30 * time.Second,
+		Timeout: enrollTimeout,
 		Transport: &http.Transport{
 			// #nosec G402 -- insecureTLS is false by default; verification is skipped only when the user passes the explicit --insecure/-k flag (curl-style opt-out for self-signed gateways)
 			TLSClientConfig: &tls.Config{InsecureSkipVerify: insecureTLS},

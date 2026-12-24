@@ -12,6 +12,11 @@ import (
 	"time"
 )
 
+// enrollTimeout: the gateway sets the device up on its site before it answers,
+// with a certificate for every protocol, and undoes everything when the device
+// does not wait.
+const enrollTimeout = 3 * time.Minute
+
 // RunEnrollV2 performs multi-protocol enrollment with the v2 API
 func RunEnrollV2(gatewayURL, token string, log *Logger) error {
 	hostname, _ := os.Hostname()
@@ -30,7 +35,7 @@ func RunEnrollV2(gatewayURL, token string, log *Logger) error {
 	log.Info("Enrolling via v2 API: %s", url)
 
 	client := &http.Client{
-		Timeout: 60 * time.Second,
+		Timeout: enrollTimeout,
 		Transport: &http.Transport{
 			// #nosec G402 -- insecureTLS is false by default; verification is skipped only when the user passes the explicit --insecure/-k flag (curl-style opt-out for self-signed gateways)
 			TLSClientConfig: &tls.Config{InsecureSkipVerify: insecureTLS},
@@ -46,6 +51,12 @@ func RunEnrollV2(gatewayURL, token string, log *Logger) error {
 	body, _ := io.ReadAll(resp.Body)
 
 	if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
+		var answer struct {
+			Error string `json:"error"`
+		}
+		if json.Unmarshal(body, &answer) == nil && answer.Error != "" {
+			return fmt.Errorf("enrollment failed: %s", answer.Error)
+		}
 		return fmt.Errorf("enrollment failed (HTTP %d): %s", resp.StatusCode, string(body))
 	}
 
@@ -83,6 +94,7 @@ func RunEnrollV2(gatewayURL, token string, log *Logger) error {
 			LocalID       string `json:"local_id"`
 			IKEProposals  string `json:"ike_proposals"`
 			ESPProposals  string `json:"esp_proposals"`
+			RemoteTS      string `json:"remote_ts"`
 			CACertPEM     string `json:"ca_cert_pem"`
 			ClientCertPEM string `json:"client_cert_pem"`
 			ClientKeyPEM  string `json:"client_key_pem"`

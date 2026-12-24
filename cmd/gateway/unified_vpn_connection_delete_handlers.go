@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -48,6 +49,11 @@ func (g *Gateway) HandleDeleteUnifiedConnection(w http.ResponseWriter, r *http.R
 	// Dispatch to protocol-specific delete
 	switch protocol {
 	case "wireguard":
+		if err := g.endConnectDeviceClients(context.WithoutCancel(ctx), id, conn.AgentID); err != nil {
+			logger.Error("HandleDeleteUnifiedConnection: peer %d not deleted: %v", id, err)
+			respondWithError(w, http.StatusBadGateway, "The client was not deleted: "+err.Error(), nil)
+			return
+		}
 		// obfuscation_enabled selects the AWG conf dir + tool on the agent
 		// (issue #10) so the peer is removed from the obfuscated interface's
 		// real config, not the vanilla /etc/wireguard/ path.
@@ -179,6 +185,13 @@ func (g *Gateway) HandleBulkDeleteUnifiedConnections(w http.ResponseWriter, r *h
 				Error: "managed digital-twin clone is read-only — unlink the twin or edit the source interface",
 			})
 			continue
+		}
+
+		if connRef.Protocol == "wireguard" {
+			if err := g.endConnectDeviceClients(context.WithoutCancel(ctx), connRef.ID, conn.AgentID); err != nil {
+				results = append(results, result{Protocol: connRef.Protocol, ID: connRef.ID, Success: false, Error: err.Error(), Method: "agent"})
+				continue
+			}
 		}
 
 		// Check if connection is an orphan (not in config file on agent).

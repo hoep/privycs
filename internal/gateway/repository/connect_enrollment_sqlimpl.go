@@ -117,3 +117,86 @@ func (r *ConnectEnrollmentSQL) UserExists(ctx context.Context, userID string) (b
 	err := r.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE id = $1)`, userID).Scan(&exists)
 	return exists, err
 }
+
+// DeviceNameTaken reports whether a peer or client of the site already has the
+// name. The clients of one device are named alike on all protocols.
+func (r *ConnectEnrollmentSQL) DeviceNameTaken(ctx context.Context, agentID, name string) (bool, error) {
+	var taken bool
+	err := r.db.QueryRowContext(ctx, `
+		SELECT EXISTS (SELECT 1 FROM wireguard_peers p JOIN wireguard_interfaces i ON i.id = p.interface_id
+		               WHERE i.agent_id = $1 AND LOWER(p.peer_name) = LOWER($2))
+		    OR EXISTS (SELECT 1 FROM openvpn_clients c JOIN openvpn_interfaces i ON i.id = c.interface_id
+		               WHERE i.agent_id = $1 AND LOWER(c.client_name) = LOWER($2))
+		    OR EXISTS (SELECT 1 FROM ipsec_connections c JOIN ipsec_interfaces i ON i.id = c.interface_id
+		               WHERE i.agent_id = $1 AND LOWER(c.connection_name) = LOWER($2))
+	`, agentID, name).Scan(&taken)
+	return taken, err
+}
+
+// ReleaseTokenUse gives back the use of a token whose enrollment failed.
+func (r *ConnectEnrollmentSQL) ReleaseTokenUse(ctx context.Context, tokenID int) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE connect_enrollment_tokens SET use_count = GREATEST(use_count - 1, 0), updated_at = NOW() WHERE id = $1
+	`, tokenID)
+	return err
+}
+
+// LinkOpenVPNClient records that an OpenVPN client belongs to an enrolled device.
+func (r *ConnectEnrollmentSQL) LinkOpenVPNClient(ctx context.Context, clientID, peerID int) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE openvpn_clients SET connect_peer_id = $1 WHERE id = $2`, peerID, clientID)
+	return err
+}
+
+// ListDeviceClientsRows returns (protocol, id) of the OpenVPN and IPSec clients
+// that belong to an enrolled device.
+func (r *ConnectEnrollmentSQL) ListDeviceClientsRows(ctx context.Context, peerID int) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT 'openvpn', id FROM openvpn_clients WHERE connect_peer_id = $1
+		UNION ALL
+		SELECT 'ipsec', id FROM ipsec_connections WHERE connect_peer_id = $1
+	`, peerID)
+}
+
+// SyncDeviceClients gives the OpenVPN and IPSec clients of a device the owner
+// and the end of access of its WireGuard peer.
+func (r *ConnectEnrollmentSQL) SyncDeviceClients(ctx context.Context, peerID int) error {
+	for _, q := range []string{`
+		UPDATE openvpn_clients c SET user_id = p.user_id, expires_at = p.expires_at, updated_at = NOW()
+		FROM wireguard_peers p WHERE p.id = $1 AND c.connect_peer_id = p.id
+		  AND (c.user_id IS DISTINCT FROM p.user_id OR c.expires_at IS DISTINCT FROM p.expires_at)`, `
+		UPDATE ipsec_connections c SET user_id = p.user_id, expires_at = p.expires_at, updated_at = NOW()
+		FROM wireguard_peers p WHERE p.id = $1 AND c.connect_peer_id = p.id
+		  AND (c.user_id IS DISTINCT FROM p.user_id OR c.expires_at IS DISTINCT FROM p.expires_at)`,
+	} {
+		if _, err := r.db.ExecContext(ctx, q, peerID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// MoveDeviceClients points a device's clients at the new row of its moved peer.
+func (r *ConnectEnrollmentSQL) MoveDeviceClients(ctx context.Context, oldPeerID, newPeerID int) error {
+	for _, q := range []string{
+		`UPDATE openvpn_clients SET connect_peer_id = $2 WHERE connect_peer_id = $1`,
+		`UPDATE ipsec_connections SET connect_peer_id = $2 WHERE connect_peer_id = $1`,
+	} {
+		if _, err := r.db.ExecContext(ctx, q, oldPeerID, newPeerID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// GetDeviceTokenRow returns what the token of an enrolled device says about its
+// configuration (tunnel_type, dns_override, router_mode, advertised_routes,
+// router_nat); no row once the token is deleted.
+func (r *ConnectEnrollmentSQL) GetDeviceTokenRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT t.tunnel_type, COALESCE(t.dns_override, ''), COALESCE(t.router_mode, false),
+		       COALESCE(t.advertised_routes, ''), COALESCE(t.router_nat, false)
+		FROM connect_client_credentials c
+		JOIN connect_enrollment_tokens t ON t.id = c.enrolled_via
+		WHERE c.peer_id = $1
+	`, peerID)
+}

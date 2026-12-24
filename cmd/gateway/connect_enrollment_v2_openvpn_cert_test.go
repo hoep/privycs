@@ -26,6 +26,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -136,6 +137,9 @@ func cv2CertExpectProvisionUpTo(mock sqlmock.Sqlmock, tlsMode string, withCA boo
 	mock.ExpectQuery(`FROM openvpn_clients oc`).
 		WithArgs(cv2CertClientID).
 		WillReturnRows(openvpnClientFullRow(cv2CertClientID))
+	mock.ExpectExec(`UPDATE openvpn_clients SET connect_peer_id`).
+		WithArgs(99, cv2CertClientID).
+		WillReturnResult(sqlmock.NewResult(0, 1))
 	// The CA is only loaded once the agent is known to be connected: a
 	// disconnected agent short-circuits before the CA key is ever decrypted.
 	if withCA {
@@ -215,7 +219,7 @@ func TestConnectV2OVPNCert_SendsOpenVPNCreateClientWithCAMaterial(t *testing.T) 
 		"error":   "openssl not available",
 	})
 
-	_, err := g.provisionConnectOpenVPN(context.Background(), cv2CertAgentID, "connect-laptop", &ConnectEnrollmentToken{}, "vpn.example.com")
+	_, err := g.provisionConnectOpenVPN(context.Background(), testConnectDevice(cv2CertAgentID, "connect-laptop"))
 	if err == nil {
 		t.Fatal("provisioning must fail when the agent could not issue the certificate")
 	}
@@ -270,7 +274,7 @@ func TestConnectV2OVPNCert_AgentRejects_FailsAndRemovesClient(t *testing.T) {
 		"error":   "Unknown command: openvpn_client_sync",
 	})
 
-	cfg, err := g.provisionConnectOpenVPN(context.Background(), cv2CertAgentID, "connect-laptop", &ConnectEnrollmentToken{}, "vpn.example.com")
+	cfg, err := g.provisionConnectOpenVPN(context.Background(), testConnectDevice(cv2CertAgentID, "connect-laptop"))
 	if err == nil {
 		t.Fatal("a rejected certificate request must fail the provisioning, not be swallowed")
 	}
@@ -303,7 +307,7 @@ func TestConnectV2OVPNCert_EmptyCertificate_FailsAndRemovesClient(t *testing.T) 
 		},
 	})
 
-	cfg, err := g.provisionConnectOpenVPN(context.Background(), cv2CertAgentID, "connect-laptop", &ConnectEnrollmentToken{}, "vpn.example.com")
+	cfg, err := g.provisionConnectOpenVPN(context.Background(), testConnectDevice(cv2CertAgentID, "connect-laptop"))
 	if err == nil || cfg != nil {
 		t.Fatalf("an empty certificate must fail provisioning, got cfg=%+v err=%v", cfg, err)
 	}
@@ -322,7 +326,7 @@ func TestConnectV2OVPNCert_AgentNotConnected_FailsAndRemovesClient(t *testing.T)
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	// No agent registered on the gateway.
 
-	cfg, err := g.provisionConnectOpenVPN(context.Background(), cv2CertAgentID, "connect-laptop", &ConnectEnrollmentToken{}, "vpn.example.com")
+	cfg, err := g.provisionConnectOpenVPN(context.Background(), testConnectDevice(cv2CertAgentID, "connect-laptop"))
 	if err == nil || cfg != nil {
 		t.Fatalf("a disconnected agent must fail provisioning, got cfg=%+v err=%v", cfg, err)
 	}
@@ -444,6 +448,8 @@ func TestConnectV2OVPNCert_EnrollmentFailsWhenCertGenerationFails(t *testing.T) 
 	mock.ExpectQuery(`SELECT allowed_ips FROM wireguard_peers`).
 		WithArgs(7).
 		WillReturnRows(sqlmock.NewRows([]string{"allowed_ips"}))
+	mock.ExpectQuery(`SELECT EXISTS`).
+		WillReturnRows(sqlmock.NewRows([]string{"taken"}).AddRow(false))
 	mock.ExpectQuery(`INSERT INTO wireguard_peers`).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(99))
 	mock.ExpectExec(`UPDATE wireguard_peers`).WillReturnResult(sqlmock.NewResult(0, 1))
@@ -452,6 +458,13 @@ func TestConnectV2OVPNCert_EnrollmentFailsWhenCertGenerationFails(t *testing.T) 
 		WillReturnRows(sqlmock.NewRows([]string{"obfuscation_enabled"}).AddRow(false))
 	mock.ExpectExec(`INSERT INTO connect_client_credentials`).
 		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery(`SELECT p.private_key_encrypted`).
+		WithArgs(99).
+		WillReturnRows(sqlmock.NewRows([]string{"key", "psk", "ips", "pub", "port", "networks", "address"}).
+			AddRow("PRIV", "", "10.8.0.2/32", "SERVER-PUB", 51820, "", "10.8.0.1/24"))
+	mock.ExpectQuery(`SELECT t.tunnel_type`).
+		WithArgs(99).
+		WillReturnError(sql.ErrNoRows)
 	mock.ExpectQuery(`network_type = 'excluded'`).
 		WillReturnRows(sqlmock.NewRows([]string{"network"}))
 
@@ -516,7 +529,7 @@ func TestConnectV2OVPNCert_TLSCryptV2WithoutClientKey_Fails(t *testing.T) {
 		},
 	})
 
-	cfg, err := g.provisionConnectOpenVPN(context.Background(), cv2CertAgentID, "connect-laptop", &ConnectEnrollmentToken{}, "vpn.example.com")
+	cfg, err := g.provisionConnectOpenVPN(context.Background(), testConnectDevice(cv2CertAgentID, "connect-laptop"))
 	if err == nil || cfg != nil {
 		t.Fatalf("a tls-crypt-v2 client without its per-client key must fail, got cfg=%+v err=%v", cfg, err)
 	}

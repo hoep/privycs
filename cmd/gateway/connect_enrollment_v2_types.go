@@ -54,6 +54,8 @@ type ConnectIPSecConfig struct {
 	LocalID       string `json:"local_id"`
 	IKEProposals  string `json:"ike_proposals"`
 	ESPProposals  string `json:"esp_proposals"`
+	// RemoteTS lists the networks a split tunnel reaches; empty: everything.
+	RemoteTS      string `json:"remote_ts,omitempty"`
 	CACertPEM     string `json:"ca_cert_pem,omitempty"`
 	ClientCertPEM string `json:"client_cert_pem,omitempty"`
 	ClientKeyPEM  string `json:"client_key_pem,omitempty"`

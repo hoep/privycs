@@ -561,6 +561,7 @@ func TestConnectEnrollV2API_EnrollQR_Happy_201_NoSecretLeak(t *testing.T) {
 	g, mock := newConnectEnrollGateway(t)
 	now := time.Now().Truncate(time.Second)
 
+	mock.ExpectQuery(`FROM wireguard_interfaces`).WithArgs(7).WillReturnRows(sqlmock.NewRows([]string{"obfuscated"}).AddRow(false))
 	mock.ExpectQuery(`INSERT INTO connect_enrollment_tokens`).
 		WithArgs(
 			sqlmock.AnyArg(), // token (random hex)
@@ -612,6 +613,7 @@ func TestConnectEnrollV2API_EnrollQR_Happy_201_NoSecretLeak(t *testing.T) {
 func TestConnectEnrollV2API_EnrollQR_DBError_500(t *testing.T) {
 	t.Parallel()
 	g, mock := newConnectEnrollGateway(t)
+	mock.ExpectQuery(`FROM wireguard_interfaces`).WithArgs(7).WillReturnRows(sqlmock.NewRows([]string{"obfuscated"}).AddRow(false))
 	mock.ExpectQuery(`INSERT INTO connect_enrollment_tokens`).
 		WillReturnError(errors.New("boom"))
 
@@ -633,47 +635,19 @@ func TestConnectEnrollV2API_EnrollQR_DBError_500(t *testing.T) {
 // HandleConnectGetGateways -- multi-gateway list
 // ===========================================================================
 
-// SECURITY FLAG (P0-1, severity HIGH -- documented, NOT masked): a request with
-// NO Authorization header still receives the full gateway list. The handler logs
-// a "WOULD-REJECT[P0-1]" Phase-A marker and FALLS THROUGH unauthenticated. This
-// test pins the CURRENT (intentionally-unenforced) behaviour so that when Phase
-// B flips to enforcement (must become 401), this test FAILS and forces a review.
-// It does NOT assert that unauthenticated access is correct -- the doc comment
-// and the explicit flag are the record.
-func TestConnectEnrollV2API_GetGateways_NoAuth_StillReturnsList_P0Flag(t *testing.T) {
+// The list names every site with its address: nothing without authorization,
+// and the database is not even asked.
+func TestConnectEnrollV2API_GetGateways_NoAuth_401(t *testing.T) {
 	t.Parallel()
 	g, mock := newConnectEnrollGateway(t)
-	// ListActive returns an empty set -> no per-agent protocol queries fire.
-	//
-	// This expectation used to pin `FROM agents a LEFT JOIN agent_configurations
-	// ac ... WHERE a.is_active = true`. There is no `agents` table, so ListActive
-	// failed on every call and this endpoint could never have returned a gateway.
-	// Re-pointed at the corrected query (agent_configurations, status = 'active').
-	// The P0-1 security assertion below is unchanged -- it is what this test is for.
-	mock.ExpectQuery(`FROM agent_configurations\s+WHERE status = 'active'`).
-		WillReturnRows(sqlmock.NewRows([]string{
-			"agent_id", "display_name", "public_fqdn", "public_ipv4", "country_code",
-		}))
-
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/connect/gateways", nil)
-	// Deliberately NO Authorization header.
 	w := httptest.NewRecorder()
-
-	g.HandleConnectGetGateways(w, req)
-
-	// CURRENT behaviour: 200 with an (empty) JSON array. Phase B should make
-	// this 401 -- when it does, update this expectation.
-	if w.Code != http.StatusOK {
-		// If this becomes 401, the P0-1 gap was closed (good) -- flip the test.
-		t.Fatalf("P0-1: current behaviour is 200 for unauth; got %d (body=%s) -- if now 401, enforcement landed, update test", w.Code, w.Body.String())
-	}
-	if got := bytes.TrimSpace(w.Body.Bytes()); string(got) != "[]" {
-		t.Errorf("empty gateway list must serialize as [], got %q", got)
+	g.HandleConnectGetGateways(w, httptest.NewRequest(http.MethodGet, "/api/v1/connect/gateways", nil))
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("want 401, got %d (body=%s)", w.Code, w.Body.String())
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Error(err)
 	}
-	t.Logf("SECURITY[P0-1, HIGH]: GET /connect/gateways serves the full list with NO Authorization header (Phase-A log-only WOULD-REJECT). Unauthenticated enumeration of every active gateway (agent_id/FQDN/IPv4/country/protocols). Enforcement deferred to Phase B.")
 }
 
 // A garbage Bearer token (no valid connect JWT AND no user_id in ctx) is rejected
@@ -701,10 +675,17 @@ func TestConnectEnrollV2API_GetGateways_BadBearer_NoUserCtx_401(t *testing.T) {
 func TestConnectEnrollV2API_GetGateways_DBError_500(t *testing.T) {
 	t.Parallel()
 	g, mock := newConnectEnrollGateway(t)
+	const secret = "0123456789abcdef0123456789abcdef"
+	tok, err := services.IssueConnectJWT(5, "agent-1", secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expectValidConnectJWT(mock, 5, secret)
 	mock.ExpectQuery(`FROM agent_configurations`).
 		WillReturnError(errors.New("boom"))
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/connect/gateways", nil)
+	req.Header.Set("Authorization", "Bearer "+tok)
 	w := httptest.NewRecorder()
 
 	g.HandleConnectGetGateways(w, req)

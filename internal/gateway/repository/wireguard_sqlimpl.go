@@ -1833,7 +1833,7 @@ func (r *WireGuardSQL) GetPeerForConnectWGConfigRow(ctx context.Context, peerID 
 	return r.db.QueryRowContext(ctx, `
 		SELECT p.private_key_encrypted, COALESCE(p.preshared_key_encrypted, ''),
 		       p.allowed_ips, COALESCE(i.public_key, ''), i.listen_port,
-		       COALESCE(p.server_networks, '')
+		       COALESCE(p.server_networks, ''), COALESCE(i.address, '')
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON i.id = p.interface_id
 		WHERE p.id = $1

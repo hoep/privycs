@@ -394,11 +394,11 @@ func TestShieldConnectionSQL_GetPeerIDByNameRow(t *testing.T) {
 
 func TestShieldConnectionSQL_GetPeerIDByPublicKeyRow(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
-	mock.ExpectQuery(`SELECT p.id, p.interface_id\s+FROM wireguard_peers p\s+WHERE p.public_key = \$1`).
-		WithArgs("PUBKEY").
+	mock.ExpectQuery(`SELECT p.id, p.interface_id\s+FROM wireguard_peers p\s+JOIN wireguard_interfaces i .*WHERE p.public_key = \$1`).
+		WithArgs("PUBKEY", "agent-1", "wgShield1").
 		WillReturnRows(sqlmock.NewRows([]string{"id", "interface_id"}).AddRow(11, 7))
 	var id, ifaceID int
-	if err := NewShieldConnectionSQL(db).GetPeerIDByPublicKeyRow(context.Background(), "PUBKEY").Scan(&id, &ifaceID); err != nil {
+	if err := NewShieldConnectionSQL(db).GetPeerIDByPublicKeyRow(context.Background(), "PUBKEY", "agent-1", "wgShield1").Scan(&id, &ifaceID); err != nil {
 		t.Fatalf("scan: %v", err)
 	}
 	if id != 11 {

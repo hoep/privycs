@@ -399,10 +399,10 @@ func TestIPSecSQL_InsertConnectConnectionRow(t *testing.T) {
 	db, mock := newIPSecMock(t)
 	defer func() { _ = db.Close() }()
 	mock.ExpectQuery(`INSERT INTO ipsec_connections`).
-		WithArgs(1, "conn-1").
+		WithArgs(1, "conn-1", 9, sqlmock.AnyArg()).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(42))
 	var id int
-	if err := NewIPSecSQL(db).InsertConnectConnectionRow(context.Background(), 1, "conn-1").Scan(&id); err != nil {
+	if err := NewIPSecSQL(db).InsertConnectConnectionRow(context.Background(), 1, "conn-1", 9, []string{"10.1.0.0/16"}).Scan(&id); err != nil {
 		t.Fatalf("scan: %v", err)
 	}
 	if id != 42 {

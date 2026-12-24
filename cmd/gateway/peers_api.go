@@ -447,6 +447,15 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The other clients of an enrolled device share its owner and end of access.
+	if userID != cur.userID || updateData.ClearExpiry || updateData.ExpiresAt != nil {
+		if err := g.syncConnectDeviceClients(context.WithoutCancel(r.Context()), peerID); err != nil {
+			logger.Error("Peer %d: its OpenVPN and IPSec clients were not updated: %v", peerID, err)
+			respondWithError(w, http.StatusBadGateway, "Saved, but the device's OpenVPN and IPSec clients were not updated: "+err.Error(), nil)
+			return
+		}
+	}
+
 	if onSite && !cur.inConfig {
 		if flagErr := wgRepo.SetPeerInConfigFile(r.Context(), peerID, true); flagErr != nil {
 			logger.Warning("in_config_file of peer %d not set: %v - the next WireGuard sync corrects it", peerID, flagErr)
@@ -600,6 +609,14 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		logger.Info("Error fetching peer details: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
+		return
+	}
+
+	// A device enrolled with privycs-connect has OpenVPN and IPSec clients of
+	// its own. They go first: deleting the peer alone left them working.
+	if err := g.endConnectDeviceClients(context.WithoutCancel(r.Context()), peerID, agentID); err != nil {
+		logger.Error("Peer %d not deleted: %v", peerID, err)
+		respondWithError(w, http.StatusBadGateway, "The peer was not deleted: "+err.Error(), nil)
 		return
 	}
 

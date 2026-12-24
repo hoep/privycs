@@ -2002,13 +2002,16 @@ func (r *IPSecSQL) FirstEnabledInterfaceByAgentRow(ctx context.Context, agentID 
 // connection-insert. SQL preserved verbatim including the literal
 // device_type='connect' that flags this as a Connect-enrollment
 // connection for downstream cleanup.
-func (r *IPSecSQL) InsertConnectConnectionRow(ctx context.Context, interfaceID int, connectionName string) *sql.Row {
+//
+// connectPeerID is the WireGuard peer of the enrolled device, serverNetworks
+// what it reaches through a split tunnel (empty for a full tunnel).
+func (r *IPSecSQL) InsertConnectConnectionRow(ctx context.Context, interfaceID int, connectionName string, connectPeerID int, serverNetworks []string) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		INSERT INTO ipsec_connections (
-			interface_id, connection_name, device_type, created_at, updated_at
-		) VALUES ($1, $2, 'connect', NOW(), NOW())
+			interface_id, connection_name, device_type, connect_peer_id, server_networks, created_at, updated_at
+		) VALUES ($1, $2, 'connect', $3, $4, NOW(), NOW())
 		RETURNING id
-	`, interfaceID, connectionName)
+	`, interfaceID, connectionName, connectPeerID, pq.Array(serverNetworks))
 }
 
 // GetConnectionCertBlobRow migrated from
@@ -2047,8 +2050,8 @@ func (r *IPSecSQL) GetConnectionCertBlobRow(ctx context.Context, connectionID in
 
 // GetConnectConnectionByPeerRow migrated from
 // cmd/gateway/connect_enrollment_v2_api.go's getConnectIPSecConfig
-// per-peer connection lookup. The (SELECT peer_name FROM wireguard_peers
-// WHERE id=$1) subquery that joins cross-protocol is preserved.
+// per-peer connection lookup. The connection is found by the device's peer id:
+// the name is chosen by the device and proves nothing.
 //
 // The projection is a CLIENT-side config (ConnectIPSecConfig: RemoteID is
 // the SERVER's IKE identity, LocalID the client's own), so the identities
@@ -2081,17 +2084,18 @@ func (r *IPSecSQL) GetConnectConnectionByPeerRow(ctx context.Context, peerID int
 		SELECT conn.id, COALESCE(ac.public_fqdn, COALESCE(ac.public_ipv4, '')),
 		       COALESCE(NULLIF(i.public_cert_domain, ''), NULLIF(i.local_id, ''), ''),
 		       COALESCE(NULLIF(conn.remote_id, ''), conn.connection_name),
-		       COALESCE(i.ike_proposals, 'aes256gcm16-sha384-ecp384'),
-		       COALESCE(i.esp_proposals, 'aes256gcm16-sha384'),
+		       COALESCE(NULLIF(NULLIF(i.ike_proposals, ''), '{}'), 'aes256gcm16-sha384-ecp384'),
+		       COALESCE(NULLIF(NULLIF(i.esp_proposals, ''), '{}'), 'aes256gcm16-sha384'),
 		       COALESCE(ca.ca_certificate, ca.ca_cert, ''),
 		       COALESCE(cert.certificate_pem, ''),
-		       COALESCE(cert.private_key_encrypted, '')
+		       COALESCE(cert.private_key_encrypted, ''),
+		       COALESCE(array_to_string(conn.server_networks, ', '), '')
 		FROM ipsec_connections conn
 		JOIN ipsec_interfaces i ON i.id = conn.interface_id
 		LEFT JOIN ipsec_certificate_authorities ca ON ca.id = i.ca_id
 		LEFT JOIN ipsec_certificates cert ON cert.id = conn.remote_cert_id
 		LEFT JOIN agent_configurations ac ON ac.agent_id = i.agent_id
-		WHERE conn.connection_name = (SELECT peer_name FROM wireguard_peers WHERE id = $1)
+		WHERE conn.connect_peer_id = $1
 		  AND i.agent_id = $2
 		LIMIT 1
 	`, peerID, agentID)

@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -167,5 +168,39 @@ func TestCN2IPSecUpDown(t *testing.T) {
 	// Down: mocked terminate -> no error.
 	if err := p.Down(context.Background()); err != nil {
 		t.Errorf("Down() = %v, want nil", err)
+	}
+}
+
+// The enrollment only stores the configuration: connecting has to hand it to
+// strongSwan, with the split tunnel networks and a request for an address.
+func TestIPSecUpUsesTheEnrolledConfig(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("linux-only")
+	}
+	cn2WithFakeSwanctlOnPath(t)
+	cn2SwapExec(t, func(string, ...string) *exec.Cmd { return exec.Command("true") })
+	cn2SwapExecCtx(t, func(context.Context, string, ...string) *exec.Cmd { return exec.Command("true") })
+	saved := statePath("ipsec-config.json")
+	if err := os.MkdirAll(filepath.Dir(saved), 0750); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Remove(saved) })
+	for ts, want := range map[string]string{"10.1.0.0/16, 10.2.0.0/16": "remote_ts = 10.1.0.0/16, 10.2.0.0/16", "": "remote_ts = 0.0.0.0/0"} {
+		raw, _ := json.Marshal(IPSecConfig{RemoteAddress: "vpn.example.com", LocalID: "dev@example.com", RemoteID: "vpn.example.com", RemoteTS: ts})
+		if err := os.WriteFile(saved, raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := NewIPSecProtocol(NewLogger(false)).Up(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		conf, err := os.ReadFile(filepath.Join(ipsecCertDir(), "conf.d", "privycs-connect.conf"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, part := range []string{want, "vips = 0.0.0.0", "    privycs-connect {", "id = dev@example.com"} {
+			if !strings.Contains(string(conf), part) {
+				t.Errorf("%q missing in:\n%s", part, conf)
+			}
+		}
 	}
 }

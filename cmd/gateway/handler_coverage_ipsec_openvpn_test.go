@@ -49,11 +49,11 @@ func covWithClaims(r *http.Request) *http.Request {
 // HandleListOpenVPNClientTemplates -- GET list, full round-trip
 // ===========================================================================
 
-// openvpnClientTemplateColumns mirrors the 22-column SELECT in
+// openvpnClientTemplateColumns mirrors the 23-column SELECT in
 // OpenVPNClientTemplateOperationsUseCase.ListTemplates.
 var openvpnClientTemplateColumns = []string{
 	"id", "template_name", "interface_id", "interface_name", "interface_role",
-	"tunnel_type", "redirect_gateway", "push_routes", "iroute", "bypass_networks",
+	"tunnel_type", "redirect_gateway", "push_routes", "iroute", "bypass_networks", "excluded_networks",
 	"push_dns", "push_options", "client_type", "keepalive_ping", "keepalive_timeout",
 	"push_reset", "description", "created_by", "default_username", "default_password",
 	"created_at", "updated_at",
@@ -66,7 +66,7 @@ func TestHandleListOpenVPNClientTemplates_RoundTrip(t *testing.T) {
 	mock.ExpectQuery(`FROM openvpn_client_templates`).
 		WillReturnRows(sqlmock.NewRows(openvpnClientTemplateColumns).AddRow(
 			5, "tmpl-full", 3, "tun0", "server",
-			"full", true, "{10.0.0.0/24}", "{}", "{}",
+			"full", true, "{10.0.0.0/24}", "{}", "{}", "{}",
 			"{1.1.1.1}", "{}", "user", 10, 60,
 			false, "desc", "admin", "alice", "secret",
 			now, now,

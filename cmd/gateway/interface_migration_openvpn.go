@@ -443,12 +443,12 @@ func (ms *MigrationService) copyOpenVPNClientTemplates(ctx context.Context, db *
 			(template_name, interface_id, tunnel_type, redirect_gateway,
 			 push_routes, iroute, push_dns, push_options, client_type,
 			 keepalive_ping, keepalive_timeout, push_reset, description,
-			 bypass_networks, default_username, default_password,
+			 bypass_networks, excluded_networks, default_username, default_password,
 			 created_by, created_at, updated_at)
 		SELECT template_name, $1, tunnel_type, redirect_gateway,
 			push_routes, iroute, push_dns, push_options, client_type,
 			keepalive_ping, keepalive_timeout, push_reset, description,
-			bypass_networks, default_username, default_password,
+			bypass_networks, excluded_networks, default_username, default_password,
 			created_by, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM openvpn_client_templates WHERE interface_id = $2
 		ON CONFLICT (interface_id, template_name) DO NOTHING`,
