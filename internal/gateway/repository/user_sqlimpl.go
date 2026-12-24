@@ -76,6 +76,9 @@ func (r *UserSQL) ListTOTPBackupCodes(ctx context.Context, userID string) ([]str
 		}
 		codes = append(codes, code)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return codes, nil
 }
 

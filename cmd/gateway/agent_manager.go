@@ -227,6 +227,10 @@ func (g *Gateway) sendInterfaceInventoryToAgent(agent *AgentConnection) {
 			"mtu":            mtu,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		logger.Warning("[InterfaceInventory] query failed for agent %s: %v", agent.ID, err)
+		return
+	}
 	if len(interfaces) == 0 {
 		return
 	}
@@ -293,6 +297,10 @@ func (g *Gateway) sendConfigBaselinesToAgent(agent *AgentConnection) {
 
 		baselinesSent++
 		logger.Info("Sent config baseline for module '%s' to agent %s", moduleName, agent.ID)
+	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to load config baselines for agent %s: %v", agent.ID, err)
+		return
 	}
 
 	if baselinesSent > 0 {
@@ -449,6 +457,10 @@ func (g *Gateway) markAgentInterfacesStale(agentID string) {
 		if scanErr := rows.Scan(&name); scanErr == nil {
 			names = append(names, name)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		logger.Error("gateway: failed to query interfaces for stale-marking on agent %s disconnect: %v", agentID, err)
+		return
 	}
 	_ = rows.Close()
 

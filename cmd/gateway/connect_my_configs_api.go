@@ -74,9 +74,6 @@ func (g *Gateway) handleListMyConfigs(w http.ResponseWriter, r *http.Request) {
 
 	// WireGuard peers
 	wgRows, err := repository.NewConnectMyConfigsSQL(db).ListWireGuardConfigsByUserRows(ctx, userID)
-	if err != nil && err != sql.ErrNoRows {
-		logger.Error("Failed to query WireGuard configs for user %s: %v", userID, err)
-	}
 	if wgRows != nil {
 		defer wgRows.Close()
 		for wgRows.Next() {
@@ -89,12 +86,18 @@ func (g *Gateway) handleListMyConfigs(w http.ResponseWriter, r *http.Request) {
 			configs = append(configs, c)
 		}
 	}
+	if err == nil {
+		err = wgRows.Err()
+	}
+	if err != nil && err != sql.ErrNoRows {
+		// A device takes this list for its complete set of configurations.
+		logger.Error("Failed to read WireGuard configs for user %s: %v", userID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load your configurations", nil)
+		return
+	}
 
 	// OpenVPN clients
 	ovpnRows, err := repository.NewConnectMyConfigsSQL(db).ListOpenVPNConfigsByUserRows(ctx, userID)
-	if err != nil && err != sql.ErrNoRows {
-		logger.Error("Failed to query OpenVPN configs for user %s: %v", userID, err)
-	}
 	if ovpnRows != nil {
 		defer ovpnRows.Close()
 		for ovpnRows.Next() {
@@ -107,12 +110,18 @@ func (g *Gateway) handleListMyConfigs(w http.ResponseWriter, r *http.Request) {
 			configs = append(configs, c)
 		}
 	}
+	if err == nil {
+		err = ovpnRows.Err()
+	}
+	if err != nil && err != sql.ErrNoRows {
+		// A device takes this list for its complete set of configurations.
+		logger.Error("Failed to read OpenVPN configs for user %s: %v", userID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load your configurations", nil)
+		return
+	}
 
 	// IPSec connections
 	ipsecRows, err := repository.NewConnectMyConfigsSQL(db).ListIPSecConfigsByUserRows(ctx, userID)
-	if err != nil && err != sql.ErrNoRows {
-		logger.Error("Failed to query IPSec configs for user %s: %v", userID, err)
-	}
 	if ipsecRows != nil {
 		defer ipsecRows.Close()
 		for ipsecRows.Next() {
@@ -124,6 +133,15 @@ func (g *Gateway) handleListMyConfigs(w http.ResponseWriter, r *http.Request) {
 			}
 			configs = append(configs, c)
 		}
+	}
+	if err == nil {
+		err = ipsecRows.Err()
+	}
+	if err != nil && err != sql.ErrNoRows {
+		// A device takes this list for its complete set of configurations.
+		logger.Error("Failed to read IPSec configs for user %s: %v", userID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load your configurations", nil)
+		return
 	}
 
 	response := map[string]interface{}{

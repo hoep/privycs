@@ -467,6 +467,9 @@ func (ms *MigrationService) ListJobs(ctx context.Context) ([]MigrationJob, error
 			&job.CreatedAt, &job.StartedAt, &job.CompletedAt)
 		jobs = append(jobs, job)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return jobs, nil
 }
 

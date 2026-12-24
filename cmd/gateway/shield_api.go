@@ -273,6 +273,11 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 		shields = append(shields, shield)
 		logger.Debug("Scanned shield: peer=%s, interface=%s, latency=%.1fms", shield.PeerName, shield.InterfaceName, shield.LatencyMs)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to query active shields: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Database query failed", nil)
+		return
+	}
 
 	logger.Info("Processed %d rows, successfully scanned %d shields", rowCount, len(shields))
 
@@ -665,6 +670,11 @@ func (g *Gateway) HandleGetExitPoints(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		exitPoints = append(exitPoints, ep)
+	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to query exit points: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Database query failed", nil)
+		return
 	}
 
 	response := map[string]interface{}{

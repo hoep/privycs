@@ -234,6 +234,11 @@ func (g *Gateway) HandleListShieldProviderLinks(w http.ResponseWriter, r *http.R
 
 		links = append(links, link)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to list shield-provider links: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list links", nil)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
@@ -295,6 +300,11 @@ func (g *Gateway) HandleListAvailableProviders(w http.ResponseWriter, r *http.Re
 		}
 
 		providers = append(providers, p)
+	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to list available providers: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list providers", nil)
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")

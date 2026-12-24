@@ -100,6 +100,11 @@ func (h *SSLAPIHandler) GetEvents(w http.ResponseWriter, r *http.Request) {
 			"timestamp":        event.CreatedAt,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		logger.Info("Error fetching events: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	h.respondJSON(w, events)

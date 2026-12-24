@@ -59,6 +59,10 @@ func (g *Gateway) HandleDashboardGeo(w http.ResponseWriter, r *http.Request) {
 			agentIPs[id] = ipv4
 		}
 	}
+	if err := rows.Err(); err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to query agents", err)
+		return
+	}
 
 	// Get connected status from live agents
 	g.agentsMutex.RLock()

@@ -227,6 +227,10 @@ func (w *OverlayCleanupWorker) pruneOrphanBypassRules(ctx context.Context, agent
 		add(wgIP)
 		add(allowed)
 	}
+	if err := wgRows.Err(); err != nil {
+		logger.Warning("[OverlayCleanupWorker] agent=%s bypass-prune skipped (wg query: %v)", agentID, err)
+		return
+	}
 	_ = wgRows.Close()
 
 	// OpenVPN client addresses. Over-include every address-bearing
@@ -257,6 +261,10 @@ func (w *OverlayCleanupWorker) pruneOrphanBypassRules(ctx context.Context, agent
 		add(e)
 		add(f)
 	}
+	if err := ovpnRows.Err(); err != nil {
+		logger.Warning("[OverlayCleanupWorker] agent=%s bypass-prune skipped (ovpn query: %v)", agentID, err)
+		return
+	}
 	_ = ovpnRows.Close()
 
 	// IPSec connection VIPs. Previously omitted from the valid set, which
@@ -281,6 +289,10 @@ func (w *OverlayCleanupWorker) pruneOrphanBypassRules(ctx context.Context, agent
 		}
 		add(v4)
 		add(v6)
+	}
+	if err := ipsRows.Err(); err != nil {
+		logger.Warning("[OverlayCleanupWorker] agent=%s bypass-prune skipped (ipsec query: %v)", agentID, err)
+		return
 	}
 	_ = ipsRows.Close()
 

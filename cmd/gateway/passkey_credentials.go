@@ -82,6 +82,9 @@ func (ps *PasskeyService) GetUserCredentials(ctx context.Context, userID string)
 
 		credentials = append(credentials, credential)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to query user passkeys: %w", err)
+	}
 
 	return credentials, nil
 }

@@ -420,6 +420,7 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 				logger.Info("[MigrationService] Triggered overlay-routing/CCD update for %d cloned OpenVPN clients", len(clonedIDs))
 			}
 		}
+		logIncompleteRead("the cloned OpenVPN clients", rows, err)
 	}
 
 	ms.updateJobProgress(job.ID, 85, "OpenVPN deployed successfully")
@@ -860,6 +861,10 @@ func (ms *MigrationService) deployOpenVPNClientCCDs(ctx context.Context, db *sql
 		if rows.Scan(&c.id, &c.name, &c.ip, &c.routes, &c.iroute) == nil {
 			list = append(list, c)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		logger.Warning("[MigrationService] OVPN CCD client query for interface %s failed: %v", interfaceName, err)
+		return
 	}
 	_ = rows.Close()
 

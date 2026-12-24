@@ -98,6 +98,11 @@ func (g *Gateway) HandleListIPSecEAPUsers(w http.ResponseWriter, r *http.Request
 		}
 		users = append(users, u)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to list EAP users: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list EAP users", nil)
+		return
+	}
 
 	if users == nil {
 		users = []eapUserResponse{}

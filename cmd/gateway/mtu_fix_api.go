@@ -47,6 +47,14 @@ func (g *Gateway) HandleMTURecommendations(w http.ResponseWriter, r *http.Reques
 		}
 		_ = wgRows.Close()
 	}
+	if err == nil {
+		err = wgRows.Err()
+	}
+	if err != nil {
+		logger.Error("Failed to load the WireGuard interfaces: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load the WireGuard interfaces", nil)
+		return
+	}
 
 	// OpenVPN interfaces
 	ovpnRows, err := mtuRepo.ListAgentOpenVPNInterfacesForMTURows(r.Context(), agentID)
@@ -63,6 +71,14 @@ func (g *Gateway) HandleMTURecommendations(w http.ResponseWriter, r *http.Reques
 		}
 		_ = ovpnRows.Close()
 	}
+	if err == nil {
+		err = ovpnRows.Err()
+	}
+	if err != nil {
+		logger.Error("Failed to load the OpenVPN interfaces: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load the OpenVPN interfaces", nil)
+		return
+	}
 
 	// IPSec interfaces
 	ipsecRows, err := mtuRepo.ListAgentIPSecInterfacesForMTURows(r.Context(), agentID)
@@ -78,6 +94,14 @@ func (g *Gateway) HandleMTURecommendations(w http.ResponseWriter, r *http.Reques
 			recs = append(recs, rec)
 		}
 		_ = ipsecRows.Close()
+	}
+	if err == nil {
+		err = ipsecRows.Err()
+	}
+	if err != nil {
+		logger.Error("Failed to load the IPSec interfaces: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load the IPSec interfaces", nil)
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")

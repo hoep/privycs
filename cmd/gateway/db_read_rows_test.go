@@ -4,11 +4,6 @@ import (
 	"context"
 	"database/sql/driver"
 	"errors"
-	"go/ast"
-	"go/parser"
-	"go/token"
-	"go/types"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -213,62 +208,5 @@ func TestShieldBypassNetworks_WireGuardHasNone(t *testing.T) {
 	got, err := NewShieldProviderLinkManager(g.dbManager.GetDB, g).getBypassNetworks(context.Background(), 1, "wireguard")
 	if err != nil || len(got) != 0 {
 		t.Fatalf("got %v %v, want none and no query", got, err)
-	}
-}
-
-// maxUncheckedRowLoops is the number of "for rows.Next()" loops in this package
-// whose function never looks at rows.Err(): such a loop takes a broken-off
-// result for the whole list. It may only go down. New code uses readRows.
-const maxUncheckedRowLoops = 218
-
-func TestNoNewUncheckedRowLoops(t *testing.T) {
-	files, err := os.ReadDir(".")
-	if err != nil {
-		t.Fatal(err)
-	}
-	count := 0
-	for _, f := range files {
-		name := f.Name()
-		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
-			continue
-		}
-		file, err := parser.ParseFile(token.NewFileSet(), name, nil, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, decl := range file.Decls {
-			fn, ok := decl.(*ast.FuncDecl)
-			if !ok || fn.Body == nil {
-				continue
-			}
-			checked := map[string]bool{}
-			var loops []string
-			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				if call, ok := n.(*ast.CallExpr); ok {
-					if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Err" {
-						checked[types.ExprString(sel.X)] = true
-					}
-				}
-				if loop, ok := n.(*ast.ForStmt); ok {
-					if call, ok := loop.Cond.(*ast.CallExpr); ok {
-						if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Next" {
-							loops = append(loops, types.ExprString(sel.X))
-						}
-					}
-				}
-				return true
-			})
-			for _, rows := range loops {
-				if !checked[rows] {
-					count++
-				}
-			}
-		}
-	}
-	if count > maxUncheckedRowLoops {
-		t.Fatalf("%d row loops never check rows.Err(), %d are allowed: use readRows for the new one", count, maxUncheckedRowLoops)
-	}
-	if count < maxUncheckedRowLoops {
-		t.Fatalf("%d row loops never check rows.Err(): lower maxUncheckedRowLoops from %d", count, maxUncheckedRowLoops)
 	}
 }

@@ -142,6 +142,10 @@ func (s *ThreatIntelService) loadRateLimits() {
 
 		s.rateLimits[rl.ServiceName] = &rl
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("[ThreatIntel] Failed to load rate limits: %v", err)
+		return
+	}
 }
 
 // Lookup performs threat intelligence lookup for an IP
@@ -1067,6 +1071,10 @@ func (s *ThreatIntelService) LoadCacheFromDatabase() int {
 		result.Cached = true
 		s.cache[result.IP] = &result
 		count++
+	}
+	if err := rows.Err(); err != nil {
+		logger.Error("[ThreatIntel] Failed to load cache from database: %v", err)
+		return 0
 	}
 
 	logger.Info("[ThreatIntel] Loaded %d cached entries from database", count)

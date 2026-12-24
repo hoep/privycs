@@ -549,6 +549,10 @@ func (g *Gateway) detectGaps(ctx context.Context, db *sql.DB, tableName string, 
 
 		gaps = append(gaps, gap)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Info("[Maintenance] Error detecting gaps in %s: %v", tableName, err)
+		return []DataGap{}
+	}
 
 	return gaps
 }

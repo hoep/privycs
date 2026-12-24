@@ -196,6 +196,11 @@ func (g *Gateway) HandleBackfillRoleMode(w http.ResponseWriter, r *http.Request)
 		updatedCount++
 		logger.Info("Backfilled interface %d with role=%s, mode=%s", interfaceID, role, mode)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to query interfaces: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interfaces for backfill", nil)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{

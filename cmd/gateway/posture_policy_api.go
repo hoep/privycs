@@ -113,6 +113,10 @@ func (h *PosturePolicyAPIHandler) handleListPolicies(w http.ResponseWriter, r *h
 			"updated_at":  updatedAt,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to list policies: "+err.Error())
+		return
+	}
 
 	if policies == nil {
 		policies = []map[string]interface{}{}
@@ -223,6 +227,10 @@ func (h *PosturePolicyAPIHandler) handleGetPolicy(w http.ResponseWriter, r *http
 			"expected_value": expectedValue,
 			"created_at":     ruleCreatedAt,
 		})
+	}
+	if err := ruleRows.Err(); err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to get rules: "+err.Error())
+		return
 	}
 	if rules == nil {
 		rules = []map[string]interface{}{}
@@ -340,6 +348,10 @@ func (h *PosturePolicyAPIHandler) handleListPolicyRules(w http.ResponseWriter, r
 			"expected_value": expectedValue,
 			"created_at":     createdAt,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to list rules: "+err.Error())
+		return
 	}
 	if rules == nil {
 		rules = []map[string]interface{}{}
@@ -496,6 +508,10 @@ func (h *PosturePolicyAPIHandler) handleListReports(w http.ResponseWriter, r *ht
 			"last_checked":      lastChecked,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to list reports: "+err.Error())
+		return
+	}
 	if reports == nil {
 		reports = []map[string]interface{}{}
 	}
@@ -530,7 +546,7 @@ func (h *PosturePolicyAPIHandler) handleGetAgentReport(w http.ResponseWriter, r 
 	_ = json.Unmarshal(violationsJSON, &violations)
 
 	// Get history
-	histRows, _ := postureRepo.ListPostureHistoryByAgentRows(r.Context(), agentID)
+	histRows, histErr := postureRepo.ListPostureHistoryByAgentRows(r.Context(), agentID)
 	var history []map[string]interface{}
 	if histRows != nil {
 		defer histRows.Close()
@@ -549,6 +565,7 @@ func (h *PosturePolicyAPIHandler) handleGetAgentReport(w http.ResponseWriter, r 
 			})
 		}
 	}
+	logIncompleteRead("the posture history", histRows, histErr)
 	if history == nil {
 		history = []map[string]interface{}{}
 	}

@@ -98,6 +98,11 @@ func (h *SSLAPIHandler) GetDeploymentLogs(w http.ResponseWriter, r *http.Request
 			"timestamp": log.CreatedAt,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		logger.Info("Error fetching deployment logs: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	h.respondJSON(w, logs)
@@ -208,6 +213,7 @@ func (h *SSLAPIHandler) StreamDeploymentLogs(w http.ResponseWriter, r *http.Requ
 				fmt.Fprintf(w, "data: %s\n\n", data)
 				flusher.Flush()
 			}
+			logIncompleteRead("the certificate log", rows, nil)
 			_ = rows.Close()
 		}
 	}

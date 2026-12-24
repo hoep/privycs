@@ -199,6 +199,7 @@ func (h *PrometheusMetricsHandler) writeExitHealthMetrics(b *strings.Builder) {
 			}
 		}
 	}
+	logIncompleteRead("the WireGuard exit health", rows, err)
 
 	// OpenVPN exits
 	ovpnRows, err := promRepo.ListOpenVPNExitHealthRows(context.Background())
@@ -221,6 +222,7 @@ func (h *PrometheusMetricsHandler) writeExitHealthMetrics(b *strings.Builder) {
 			}
 		}
 	}
+	logIncompleteRead("the OpenVPN exit health", ovpnRows, err)
 }
 
 // writeSystemMetrics writes CPU, memory, disk metrics from the latest system snapshot

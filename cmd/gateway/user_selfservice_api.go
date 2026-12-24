@@ -468,6 +468,10 @@ func (g *Gateway) HandleSelfActivity(w http.ResponseWriter, r *http.Request) {
 			"created_at": createdAt,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to load activity", nil)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{

@@ -477,6 +477,9 @@ func (m *OverlayNamespaceManager) getRoutingInterfaces(ctx context.Context, peer
 		}
 		interfaces = append(interfaces, ifaceName)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("query failed: %w", err)
+	}
 
 	return interfaces, nil
 }
@@ -539,6 +542,9 @@ func (m *OverlayNamespaceManager) ListActiveNamespacesFromDB(ctx context.Context
 		}
 		namespaces = append(namespaces, ns)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to query namespaces: %w", err)
+	}
 
 	return namespaces, nil
 }
@@ -582,6 +588,9 @@ func (m *OverlayNamespaceManager) SyncOverlayPeerStatus(ctx context.Context, age
 			continue
 		}
 		peers = append(peers, p)
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("failed to query overlay peers: %w", err)
 	}
 
 	if len(peers) == 0 {

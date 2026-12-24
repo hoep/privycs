@@ -1004,6 +1004,10 @@ func (g *Gateway) HandleReReadKeysFromAgents(w http.ResponseWriter, r *http.Requ
 		_ = rows.Scan(&info.Name, &info.AgentID)
 		ifaces = append(ifaces, info)
 	}
+	if err := rows.Err(); err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to query interfaces", nil)
+		return
+	}
 	_ = rows.Close()
 
 	updated := 0

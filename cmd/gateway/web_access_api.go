@@ -533,6 +533,10 @@ func (h *WebAccessAPIHandler) HandleGetHealthHistory(w http.ResponseWriter, r *h
 		e.CheckedAt = checkedAt.Format(time.RFC3339)
 		entries = append(entries, e)
 	}
+	if err := rows.Err(); err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to query health history")
+		return
+	}
 	if entries == nil {
 		entries = []HealthEntry{}
 	}

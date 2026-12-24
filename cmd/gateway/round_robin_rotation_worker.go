@@ -146,6 +146,10 @@ func (w *RoundRobinRotationWorker) processRoundRobinRotations(ctx context.Contex
 
 		peers = append(peers, peer)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("[ROUND-ROBIN] Failed to query peers needing rotation: %v", err)
+		return
+	}
 
 	if len(peers) == 0 {
 		return // No rotations needed
@@ -194,6 +198,10 @@ func (w *RoundRobinRotationWorker) processLowestLatencyOptimizations(ctx context
 			peer.ProviderInterfaceID = int(providerInterfaceIDNull.Int64)
 		}
 		peers = append(peers, peer)
+	}
+	if err := rows.Err(); err != nil {
+		logger.Error("[LOWEST-LATENCY] Failed to query peers: %v", err)
+		return
 	}
 
 	if len(peers) == 0 {
@@ -471,6 +479,9 @@ func (w *RoundRobinRotationWorker) getHealthyExitsInRegion(
 			ExitLatencyMs:   exitLatencyMs,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 
 	return exits, nil
 }
@@ -555,6 +566,10 @@ func (w *RoundRobinRotationWorker) processGeoOptimizations(ctx context.Context) 
 		}
 
 		peers = append(peers, peer)
+	}
+	if err := rows.Err(); err != nil {
+		logger.Error("[GEO] Failed to query peers needing optimization: %v", err)
+		return
 	}
 
 	if len(peers) == 0 {
@@ -762,6 +777,10 @@ func (w *RoundRobinRotationWorker) processOpenVPNClientRotations(ctx context.Con
 			continue
 		}
 		clients = append(clients, client)
+	}
+	if err := rows.Err(); err != nil {
+		logger.Error("[OVPN-ROTATION] Failed to query OpenVPN clients needing rotation: %v", err)
+		return
 	}
 
 	if len(clients) == 0 {

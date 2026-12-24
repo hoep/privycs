@@ -626,7 +626,7 @@ const loadData = async () => {
   try {
     const [agentsList, suggestedSubnet] = await Promise.all([
       getAvailableAgents(),
-      suggestSubnet()
+      suggestSubnet().catch(() => '') // the agent list must not depend on it
     ])
     agents.value = agentsList
 

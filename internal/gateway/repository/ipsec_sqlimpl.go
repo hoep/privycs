@@ -111,6 +111,9 @@ func (r *IPSecSQL) ListConnectionRemoteCertRefs(ctx context.Context, ifaceID int
 			refs = append(refs, c)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return refs, nil
 }
 

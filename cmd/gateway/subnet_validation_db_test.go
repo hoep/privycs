@@ -153,15 +153,15 @@ func TestCheckSubnetAgainstWireguard_ExcludeIDOnlyForWireguardProto(t *testing.T
 	}
 }
 
-func TestCheckSubnetAgainstWireguard_DBErrorIsSwallowed(t *testing.T) {
+func TestCheckSubnetAgainstWireguard_DBErrorIsReported(t *testing.T) {
 	t.Parallel()
 	gw, mock := gwWithMockDB(t)
 	mock.ExpectQuery("SELECT address FROM wireguard_interfaces").
 		WithArgs("agent-1", 0).
 		WillReturnError(sqlmock.ErrCancelled)
 
-	if err := gw.checkSubnetAgainstWireguard(context.Background(), "agent-1", "openvpn", 0, "10.0.0.0/24"); err != nil {
-		t.Fatalf("DB error must be swallowed (best-effort), got %v", err)
+	if err := gw.checkSubnetAgainstWireguard(context.Background(), "agent-1", "openvpn", 0, "10.0.0.0/24"); err == nil {
+		t.Fatal("an unreadable list must not count as no overlap")
 	}
 }
 
@@ -201,15 +201,15 @@ func TestCheckSubnetAgainstOpenvpn_IPv6ColumnSwitch(t *testing.T) {
 	}
 }
 
-func TestCheckSubnetAgainstOpenvpn_DBErrorIsSwallowed(t *testing.T) {
+func TestCheckSubnetAgainstOpenvpn_DBErrorIsReported(t *testing.T) {
 	t.Parallel()
 	gw, mock := gwWithMockDB(t)
 	mock.ExpectQuery("SELECT id, server_network FROM openvpn_interfaces").
 		WithArgs("agent-1", 0).
 		WillReturnError(sqlmock.ErrCancelled)
 
-	if err := gw.checkSubnetAgainstOpenvpn(context.Background(), "agent-1", "wireguard", 0, "10.0.0.0/24", false); err != nil {
-		t.Fatalf("DB error must be swallowed, got %v", err)
+	if err := gw.checkSubnetAgainstOpenvpn(context.Background(), "agent-1", "wireguard", 0, "10.0.0.0/24", false); err == nil {
+		t.Fatal("an unreadable list must not count as no overlap")
 	}
 }
 
@@ -245,15 +245,15 @@ func TestCheckSubnetAgainstIpsec_IPv6ColumnSwitch(t *testing.T) {
 	}
 }
 
-func TestCheckSubnetAgainstIpsec_DBErrorIsSwallowed(t *testing.T) {
+func TestCheckSubnetAgainstIpsec_DBErrorIsReported(t *testing.T) {
 	t.Parallel()
 	gw, mock := gwWithMockDB(t)
 	mock.ExpectQuery("SELECT id, virtual_ip_pool FROM ipsec_interfaces").
 		WithArgs("agent-1", 0).
 		WillReturnError(sqlmock.ErrCancelled)
 
-	if err := gw.checkSubnetAgainstIpsec(context.Background(), "agent-1", "wireguard", 0, "10.0.0.0/24", false); err != nil {
-		t.Fatalf("DB error must be swallowed, got %v", err)
+	if err := gw.checkSubnetAgainstIpsec(context.Background(), "agent-1", "wireguard", 0, "10.0.0.0/24", false); err == nil {
+		t.Fatal("an unreadable list must not count as no overlap")
 	}
 }
 

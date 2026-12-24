@@ -140,6 +140,10 @@ func resolveAgentPublicEndpoints(ctx context.Context, db *sql.DB, agentIDs []str
 			result[agentID] = endpoint
 		}
 	}
+	if err := rows.Err(); err != nil {
+		logger.Warning("Failed to batch resolve agent endpoints: %v", err)
+		return result
+	}
 
 	return result
 }

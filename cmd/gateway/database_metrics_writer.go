@@ -135,6 +135,10 @@ func (dmw *DatabaseMetricsWriter) loadOverlayInterfaceNames() {
 			dmw.overlayInterfaceNames[name] = true
 		}
 	}
+	if err := rows.Err(); err != nil {
+		logger.Info("[DatabaseMetricsWriter] Failed to load overlay interface names: %v", err)
+		return
+	}
 
 	logger.Info("[DatabaseMetricsWriter] Loaded %d overlay provider interface names", len(dmw.overlayInterfaceNames))
 }

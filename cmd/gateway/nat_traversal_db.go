@@ -412,6 +412,9 @@ func (g *Gateway) GetActiveNATTraversalSessions(ctx context.Context, agentID str
 		}
 		sessions = append(sessions, s)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to query active sessions: %w", err)
+	}
 	return sessions, nil
 }
 

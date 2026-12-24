@@ -750,31 +750,21 @@ func TestHandleGetInterfacesForExit_DBErrorReturns500(t *testing.T) {
 // HandleGetAvailableExits
 // ============================================================================
 
-func TestHandleGetAvailableExits_DefaultAll_ErrorsSwallowedReturns200(t *testing.T) {
+func TestHandleGetAvailableExits_FailedReadIsReported(t *testing.T) {
 	gw, _ := newUnifRoutCovGateway(t)
-	// Both the WG and OpenVPN queries fail against the empty sqlmock
-	// connection; both errors are logged/swallowed by the handler, which
-	// always returns 200 with whatever it collected (empty list here).
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/overlay/available-exits", nil)
 	w := httptest.NewRecorder()
 
 	gw.HandleGetAvailableExits(w, r)
 
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d body=%s", w.Code, w.Body.String())
-	}
-
-	var resp map[string]interface{}
-	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-	if resp["total"] != float64(0) {
-		t.Errorf("expected total=0, got %v", resp["total"])
+	if w.Code != http.StatusInternalServerError || contains(w.Body.String(), `"success":true`) {
+		t.Fatalf("a failed read must not look like an empty list: %d %s", w.Code, w.Body.String())
 	}
 }
 
 func TestHandleGetAvailableExits_WireGuardOnly(t *testing.T) {
-	gw, _ := newUnifRoutCovGateway(t)
+	gw, mock := newUnifRoutCovGateway(t)
+	mock.ExpectQuery("FROM wireguard_peers p").WillReturnRows(sqlmock.NewRows([]string{"id"}))
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/overlay/available-exits?vpn_type=wireguard&agent_id=agent-1", nil)
 	w := httptest.NewRecorder()
 

@@ -224,6 +224,11 @@ func (gw *Gateway) GetAggregationConfigHistory(w http.ResponseWriter, r *http.Re
 		}
 		configs = append(configs, config)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to get aggregation config history: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get configuration history", nil)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{

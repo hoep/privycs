@@ -246,6 +246,9 @@ func (sam *SystemAgentManager) handleLocalWhitelistConfig(agentID string, config
 
 		entries = append(entries, entry)
 	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("failed to query whitelist entries: %w", err)
+	}
 
 	logger.Info("Found %d whitelist entries for local system agent", len(entries))
 

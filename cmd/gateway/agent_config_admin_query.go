@@ -145,6 +145,12 @@ func (g *Gateway) handleListAgents(w http.ResponseWriter, r *http.Request) {
 
 			agents = append(agents, agentMap)
 		}
+		logIncompleteRead("the configuration modules of a site", moduleRows, err)
+	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to query agents: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query agents", nil)
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -285,6 +291,11 @@ func (g *Gateway) handleGetAgentConfig(w http.ResponseWriter, r *http.Request) {
 		}
 
 		modules = append(modules, m)
+	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to query modules: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query modules", nil)
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")

@@ -329,6 +329,11 @@ func (g *Gateway) handleGetLatencySummary(w http.ResponseWriter, r *http.Request
 		}
 		dataPoints = append(dataPoints, point)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to get latency summary: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve latency summary", nil)
+		return
+	}
 
 	// Handle context cancellation
 	select {
@@ -454,6 +459,9 @@ func (g *Gateway) getLatencyHistoryFromTable(
 		if point.LatencyMS > response.MaxLatency {
 			response.MaxLatency = point.LatencyMS
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	if count > 0 {

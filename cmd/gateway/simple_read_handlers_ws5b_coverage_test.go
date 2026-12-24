@@ -433,9 +433,8 @@ func TestHandleListMyConfigs_Happy_AggregatesProtocols(t *testing.T) {
 	}
 }
 
-// Every protocol query failing is swallowed: the handler still returns 200 with
-// an empty configs list (count 0).
-func TestHandleListMyConfigs_AllQueriesFail_OKEmpty(t *testing.T) {
+// A device takes the list for its complete set of configurations.
+func TestHandleListMyConfigs_FailedReadIsReported(t *testing.T) {
 	g, mock := newReadHandlerGateway(t)
 	mock.ExpectQuery("FROM wireguard_peers wp").WillReturnError(sql.ErrConnDone)
 	mock.ExpectQuery("FROM openvpn_clients oc").WillReturnError(sql.ErrConnDone)
@@ -446,10 +445,7 @@ func TestHandleListMyConfigs_AllQueriesFail_OKEmpty(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.handleListMyConfigs(w, req)
 
-	if w.Code != http.StatusOK {
-		t.Fatalf("want 200 even when queries fail, got %d", w.Code)
-	}
-	if body := w.Body.String(); !contains(body, `"count":0`) || !contains(body, `"success":true`) {
-		t.Errorf("expected empty configs with success:true, got %s", body)
+	if w.Code != http.StatusInternalServerError || contains(w.Body.String(), `"success":true`) {
+		t.Fatalf("a failed read must not look like an empty list: %d %s", w.Code, w.Body.String())
 	}
 }

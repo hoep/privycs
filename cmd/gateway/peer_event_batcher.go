@@ -312,5 +312,9 @@ func (b *PeerEventBatcher) batchResolvePeerIDs(ctx context.Context, db *sql.DB, 
 		}
 		result[peerTupleKey(key, iface, agent)] = id
 	}
+	if err := rows.Err(); err != nil {
+		logger.Warning("PeerEventBatcher: batch peer-id lookup failed, using fallback IDs: %v", err)
+		return result
+	}
 	return result
 }

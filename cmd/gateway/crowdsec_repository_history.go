@@ -196,6 +196,9 @@ func (r *CrowdSecRepository) GetDecisionsHistoryByOrigin(ctx context.Context, fr
 			"expired_policy_reputation":      expiredPolicyReputation,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to query decisions history: %w", err)
+	}
 
 	logger.Debug("GetDecisionsHistoryByOrigin: Returning %d data points", len(history))
 	if len(history) > 0 {

@@ -69,6 +69,11 @@ func (h *SSLAPIHandler) GetHealthDashboard(w http.ResponseWriter, r *http.Reques
 			"lastValidated":      item.LastValidated,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		logger.Info("Error fetching SSL dashboard: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	h.respondJSON(w, dashboard)
@@ -130,6 +135,11 @@ func (h *SSLAPIHandler) GetHealthMetrics(w http.ResponseWriter, r *http.Request)
 			"status":    metric.Status,
 			"timestamp": metric.Timestamp,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		logger.Info("Error fetching health metrics: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")

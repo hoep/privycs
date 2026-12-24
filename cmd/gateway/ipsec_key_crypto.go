@@ -100,6 +100,7 @@ func (g *Gateway) migrateIPSecKeysToEncrypted(ctx context.Context, db *sql.DB) {
 				list = append(list, x)
 			}
 		}
+		logIncompleteRead("the IPSec authorities to encrypt", rows, nil)
 		_ = rows.Close()
 		for _, x := range list {
 			if x.key == "" || !services.LooksLikePEM(x.key) {
@@ -125,6 +126,7 @@ func (g *Gateway) migrateIPSecKeysToEncrypted(ctx context.Context, db *sql.DB) {
 				list = append(list, x)
 			}
 		}
+		logIncompleteRead("the IPSec certificates to encrypt", rows, nil)
 		_ = rows.Close()
 		for _, x := range list {
 			if x.key == "" || !services.LooksLikePEM(x.key) {

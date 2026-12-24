@@ -151,6 +151,11 @@ func (g *Gateway) handleGetSystemActivity(w http.ResponseWriter, r *http.Request
 
 		events = append(events, event)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to query system activity events: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Database query failed", nil)
+		return
+	}
 
 	// Send response
 	response := map[string]interface{}{

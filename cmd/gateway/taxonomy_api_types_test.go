@@ -30,6 +30,8 @@ type taxFakeRows struct {
 	scanErr error // injectable error on a specific row
 }
 
+func (f *taxFakeRows) Err() error { return nil }
+
 func (f *taxFakeRows) Next() bool {
 	return f.idx < len(f.rows)
 }

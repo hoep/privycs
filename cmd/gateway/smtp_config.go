@@ -63,6 +63,9 @@ func (s *EmailService) GetSMTPConfigurations(ctx context.Context) ([]*SMTPConfig
 
 		configs = append(configs, &config)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to query SMTP configurations: %w", err)
+	}
 
 	return configs, nil
 }

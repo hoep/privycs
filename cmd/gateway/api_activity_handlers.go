@@ -149,6 +149,7 @@ func buildActivityQuery(timeFilter string) string {
 func scanActivityEvents(rows interface {
 	Next() bool
 	Scan(...interface{}) error
+	Err() error
 }) ([]ActivityEvent, error) {
 	events := []ActivityEvent{}
 	for rows.Next() {
@@ -158,7 +159,7 @@ func scanActivityEvents(rows interface {
 		}
 		events = append(events, evt)
 	}
-	return events, nil
+	return events, rows.Err()
 }
 
 // activityRowFields holds scanned database fields for activity event

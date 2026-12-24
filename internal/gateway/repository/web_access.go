@@ -184,6 +184,10 @@ func (r *WebAccessRepository) RefreshCache() {
 		key := res.Subdomain + "." + res.BaseDomain
 		newCache[key] = res
 	}
+	if err := rows.Err(); err != nil {
+		logger.Info("[WebAccess] Failed to refresh cache: %v", err)
+		return
+	}
 
 	r.mu.Lock()
 	r.cache = newCache
@@ -268,6 +272,9 @@ func (r *WebAccessRepository) ListDomains(ctx context.Context) ([]WebAccessDomai
 			d.CertExpiry = &certExpiry.Time
 		}
 		domains = append(domains, d)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return domains, nil
 }
@@ -573,7 +580,7 @@ func (r *WebAccessRepository) scanResources(rows *sql.Rows) ([]WebAccessResource
 		}
 		resources = append(resources, res)
 	}
-	return resources, nil
+	return resources, rows.Err()
 }
 
 // scanResourceRow scans a single resource row in webResourceSelectColumns order

@@ -161,6 +161,7 @@ func (g *Gateway) HandleDashboardUpdates(w http.ResponseWriter, r *http.Request)
 			}
 		}
 	}
+	logIncompleteRead("the site versions", rows, err)
 
 	// Any remaining agents not in DB
 	for _, s := range agentSummaries {

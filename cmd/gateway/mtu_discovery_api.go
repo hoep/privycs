@@ -208,6 +208,11 @@ func (g *Gateway) HandleMTUDiscoveryInterfaces(w http.ResponseWriter, r *http.Re
 			currentGroup["peers"] = append(peers, peer)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		logger.Info("[MTU Discovery] Failed to query interfaces: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load interfaces", nil)
+		return
+	}
 	if currentGroup != nil {
 		interfaces = append(interfaces, currentGroup)
 	}
@@ -273,6 +278,14 @@ func (g *Gateway) HandleMTUDiscoveryInterfaces(w http.ResponseWriter, r *http.Re
 		if currentGroup != nil {
 			interfaces = append(interfaces, currentGroup)
 		}
+	}
+	if err == nil {
+		err = ovpnRows.Err()
+	}
+	if err != nil {
+		logger.Error("Failed to load the OpenVPN interfaces: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load the OpenVPN interfaces", nil)
+		return
 	}
 
 	// IPSec interfaces + connections
@@ -346,6 +359,14 @@ func (g *Gateway) HandleMTUDiscoveryInterfaces(w http.ResponseWriter, r *http.Re
 		if currentGroup != nil {
 			interfaces = append(interfaces, currentGroup)
 		}
+	}
+	if err == nil {
+		err = ipsecRows.Err()
+	}
+	if err != nil {
+		logger.Error("Failed to load the IPSec interfaces: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load the IPSec interfaces", nil)
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")

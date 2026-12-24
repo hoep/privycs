@@ -192,6 +192,9 @@ func (s *AuthSeeder) GetUserStats() (map[string]interface{}, error) {
 		}
 		roleStats[role] = count
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to get users by role: %w", err)
+	}
 	stats["users_by_role"] = roleStats
 
 	// MFA enabled users

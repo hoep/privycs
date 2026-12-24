@@ -146,6 +146,9 @@ func listAPIKeysByUser(ctx context.Context, db *sql.DB, userID string) ([]*APIKe
 		}
 		keys = append(keys, k)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to list API keys: %w", err)
+	}
 
 	return keys, nil
 }
@@ -168,6 +171,9 @@ func listAllAPIKeys(ctx context.Context, db *sql.DB) ([]*APIKey, error) {
 			return nil, fmt.Errorf("failed to scan API key row: %w", err)
 		}
 		keys = append(keys, k)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to list all API keys: %w", err)
 	}
 
 	return keys, nil

@@ -122,6 +122,7 @@ func (g *Gateway) sealLegacyCredentialSecrets(ctx context.Context) {
 				list = append(list, r)
 			}
 		}
+		logIncompleteRead("stored secrets in "+c.table, rows, nil)
 		_ = rows.Close()
 
 		sealed := 0

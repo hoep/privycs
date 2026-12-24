@@ -328,6 +328,9 @@ func (dm *DatabaseManager) cleanupOrphanedPeers(interfaceID int, currentPeerKeys
 		deletedCount++
 		logger.Info("Removed orphaned peer: %s", deletedKey)
 	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("failed to cleanup orphaned peers: %w", err)
+	}
 
 	if deletedCount > 0 {
 		logger.Info("Cleaned up %d orphaned peers for interface %d", deletedCount, interfaceID)
@@ -411,6 +414,9 @@ func (dm *DatabaseManager) GetWireGuardPeers(interfaceID int) ([]WireGuardPeer, 
 			return nil, fmt.Errorf("failed to scan WireGuard peer: %w", err)
 		}
 		peers = append(peers, peer)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to query WireGuard peers: %w", err)
 	}
 
 	return peers, nil

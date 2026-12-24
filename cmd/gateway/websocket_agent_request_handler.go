@@ -131,6 +131,7 @@ func (g *Gateway) handleSyncOverlayClientRouting(agent *AgentConnection) {
 			logger.Info("Triggered auto-routing for %d WireGuard peers with unassigned exits on agent %s", nullCount, agent.ID)
 		}
 	}
+	logIncompleteRead("the peers without an exit", nullRows, nil)
 
 	// ============================================================================
 	// PART 2: Sync OpenVPN overlay clients with existing routing rules

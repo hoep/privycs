@@ -162,6 +162,11 @@ func (g *Gateway) HandleGetShieldStats(w http.ResponseWriter, r *http.Request) {
 		}
 		shields = append(shields, shield)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to query shield stats: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Database query failed", nil)
+		return
+	}
 
 	stats := g.calculateShieldStats(shields)
 

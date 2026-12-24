@@ -259,6 +259,11 @@ func (h *OverlayNamespaceAPIHandler) HandleListNamespaces(w http.ResponseWriter,
 
 		namespaces = append(namespaces, info)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to query peer namespaces: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Database query failed", nil)
+		return
+	}
 
 	response := ListNamespacesResponse{
 		Namespaces: namespaces,
@@ -370,6 +375,11 @@ func (h *OverlayNamespaceAPIHandler) HandleSyncNamespaces(w http.ResponseWriter,
 			validPeerNames = append(validPeerNames, name)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to query valid peers: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
+		return
+	}
 
 	response := map[string]interface{}{
 		"success":          true,
@@ -433,6 +443,11 @@ func (h *OverlayNamespaceAPIHandler) HandleGetAutostartPeers(w http.ResponseWrit
 		p.MTU = int(mtu.Int64)
 		p.ConfigHash = configHash.String
 		peers = append(peers, p)
+	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to query autostart peers: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
+		return
 	}
 
 	response := map[string]interface{}{

@@ -76,6 +76,9 @@ func (g *Gateway) GetConnectEnrollmentTokens(ctx context.Context, interfaceID in
 		t.Token = ""
 		tokens = append(tokens, t)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return tokens, nil
 }
 

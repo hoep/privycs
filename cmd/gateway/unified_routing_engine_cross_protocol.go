@@ -452,6 +452,9 @@ func (e *UnifiedRoutingEngine) FindClientsOnUnhealthyExits(ctx context.Context) 
 
 		clients = append(clients, c)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to find clients on unhealthy exits: %w", err)
+	}
 
 	return clients, nil
 }
@@ -485,6 +488,9 @@ func (e *UnifiedRoutingEngine) findClientsOnUnhealthyExitsInline(ctx context.Con
 		c.ProtocolPreference = protocolPref
 
 		clients = append(clients, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to find clients on unhealthy exits: %w", err)
 	}
 
 	return clients, nil

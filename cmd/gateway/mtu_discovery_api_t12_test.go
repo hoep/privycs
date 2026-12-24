@@ -120,9 +120,8 @@ func TestT12MTUDiscoveryInterfaces_AllEmpty_200(t *testing.T) {
 // interface/peer grouping loop across several branches: a host-IP peer, a
 // subnet peer (gateway-candidate derivation), an overlay_providers peer
 // (forced ping to 1.1.1.1 + namespace), and an overlay_clients peer relying
-// on the endpoint fallback (client_mtu 1280). OpenVPN/IPSec queries are left
-// unmocked -- since order-mode sqlmock has no expectations left for them,
-// they fail and are silently skipped by the handler (err != nil branch).
+// on the endpoint fallback (client_mtu 1280). OpenVPN and IPSec have no
+// interfaces here.
 func TestT12MTUDiscoveryInterfaces_WGRowsWithPeers_200(t *testing.T) {
 	t.Parallel()
 	g, mock := t12MTUNewGateway(t)
@@ -136,6 +135,8 @@ func TestT12MTUDiscoveryInterfaces_WGRowsWithPeers_200(t *testing.T) {
 		AddRow(2, "wg1", "10.0.2.1", 1420, "overlay_providers", 3, "peer3", nil, true, "1.2.3.4:51820", nil).
 		AddRow(3, "wg2", "10.0.3.1", 1420, "overlay_clients", 4, "peer4", nil, false, "5.6.7.8:51820", nil)
 	mock.ExpectQuery(`FROM wireguard_interfaces`).WillReturnRows(rows)
+	mock.ExpectQuery(`FROM openvpn_interfaces`).WillReturnRows(sqlmock.NewRows([]string{"id"}))
+	mock.ExpectQuery(`FROM ipsec_interfaces`).WillReturnRows(sqlmock.NewRows([]string{"id"}))
 
 	req := httptest.NewRequest(http.MethodGet, "/x", nil)
 	req = mux.SetURLVars(req, map[string]string{"agent_id": "agent-1"})

@@ -202,9 +202,7 @@ func TestWS5G_HandleMTURecommendations_Empty(t *testing.T) {
 	}
 }
 
-// A total DB failure still degrades gracefully to 200 (all per-protocol errors
-// are swallowed); recommendations is null/empty.
-func TestWS5G_HandleMTURecommendations_AllDBError_StillOK(t *testing.T) {
+func TestWS5G_HandleMTURecommendations_DBErrorIsReported(t *testing.T) {
 	g, mock := newReadHandlerGateway(t)
 	mock.ExpectQuery("FROM wireguard_interfaces WHERE agent_id").WillReturnError(sql.ErrConnDone)
 	mock.ExpectQuery("FROM openvpn_interfaces WHERE agent_id").WillReturnError(sql.ErrConnDone)
@@ -215,11 +213,8 @@ func TestWS5G_HandleMTURecommendations_AllDBError_StillOK(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleMTURecommendations(w, req)
 
-	if w.Code != http.StatusOK {
-		t.Errorf("want 200 even on DB error, got %d", w.Code)
-	}
-	if body := w.Body.String(); !contains(body, `"success":true`) {
-		t.Errorf("expected success:true, got %s", body)
+	if w.Code != http.StatusInternalServerError || contains(w.Body.String(), `"success":true`) {
+		t.Fatalf("a failed read must not look like an empty list: %d %s", w.Code, w.Body.String())
 	}
 }
 

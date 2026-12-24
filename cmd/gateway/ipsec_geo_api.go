@@ -84,6 +84,7 @@ func (g *Gateway) buildIPSecClientsGeoGraph(ctx context.Context) (*GeoGraphRespo
 			}
 		}
 	}
+	logIncompleteRead("the site addresses", ipRows, nil)
 
 	// Query IPSec interfaces and their connections
 	rows, err := repository.NewGeoGraphSQL(db).ListIPSecGeoGraphRows(ctx)
@@ -216,6 +217,9 @@ func (g *Gateway) buildIPSecClientsGeoGraph(ctx context.Context) (*GeoGraphRespo
 				Target: "ipsec-conn-" + strconv.Itoa(*connectionID),
 			})
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	// Build categories (matching IPSec theme - blue/indigo)

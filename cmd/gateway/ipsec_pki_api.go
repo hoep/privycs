@@ -299,6 +299,9 @@ func (g *Gateway) getIPSecCAs(ctx context.Context, agentID string, limit, offset
 		ca.ExpiresAt = expiresAt.Time
 		cas = append(cas, ca)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
 
 	return cas, total, nil
 }

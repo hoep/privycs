@@ -124,6 +124,9 @@ func (e *UnifiedRoutingEngine) getHealthyWireGuardExits(ctx context.Context, age
 
 		exits = append(exits, &exit)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 
 	return exits, nil
 }
@@ -175,6 +178,9 @@ func (e *UnifiedRoutingEngine) getAllWireGuardExitsForUI(ctx context.Context, ag
 
 		exits = append(exits, &exit)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 
 	return exits, nil
 }
@@ -220,6 +226,9 @@ func (e *UnifiedRoutingEngine) getHealthyOpenVPNExits(ctx context.Context, agent
 		exit.TunnelIP = tunnelIP.String
 
 		exits = append(exits, &exit)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	return exits, nil
@@ -274,6 +283,9 @@ func (e *UnifiedRoutingEngine) getAllOpenVPNExitsForUI(ctx context.Context, agen
 		exit.TunnelIP = tunnelIP.String
 
 		exits = append(exits, &exit)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	return exits, nil

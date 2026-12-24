@@ -132,6 +132,9 @@ func (g *Gateway) getIPSecInterfaces(ctx context.Context, filter *IPSecInterface
 		}
 		interfaces = append(interfaces, iface)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
 
 	return interfaces, total, nil
 }

@@ -1517,6 +1517,9 @@ func (r *DomainRoutingRepository) ListTemplates(ctx context.Context) ([]DomainSe
 		}
 		templates = append(templates, t)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to list templates: %w", err)
+	}
 
 	for i := range templates {
 		domains, err := r.ListTemplateDomains(ctx, templates[i].ID)
@@ -1659,6 +1662,9 @@ func (r *DomainRoutingRepository) ListTemplateDomains(ctx context.Context, templ
 			return nil, fmt.Errorf("failed to scan template domain: %w", err)
 		}
 		domains = append(domains, d)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to list template domains: %w", err)
 	}
 
 	return domains, nil

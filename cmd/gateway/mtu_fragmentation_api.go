@@ -180,6 +180,11 @@ func (h *MTUFragmentationHandler) HandleGetMTUWarnings(w http.ResponseWriter, r 
 			warnings = append(warnings, warning)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		logger.Info("[MTUWarning] Query failed: %v", err)
+		respondError(w, http.StatusInternalServerError, "Failed to query connections")
+		return
+	}
 
 	if warnings == nil {
 		warnings = []PeerMTUWarning{}
@@ -279,6 +284,9 @@ func (g *Gateway) enrichOpenVPNMtuWarnings(ctx context.Context, clients []OpenVP
 		_ = rows.Scan(&id, &role, &agentID)
 		overlayIfaces[id] = ifInfo{role, agentID}
 	}
+	if err := rows.Err(); err != nil {
+		return
+	}
 
 	for i := range clients {
 		info, ok := overlayIfaces[clients[i].InterfaceID]
@@ -329,6 +337,9 @@ func (g *Gateway) enrichIPSecConnectionMtuWarnings(ctx context.Context, connecti
 		var role, agentID string
 		_ = rows.Scan(&id, &role, &agentID)
 		overlayIfaces[id] = ifInfo{role, agentID}
+	}
+	if err := rows.Err(); err != nil {
+		return
 	}
 
 	for i := range connections {
@@ -416,6 +427,11 @@ func (g *Gateway) handleGetFragmentationAnalytics(w http.ResponseWriter, r *http
 		}
 		dataPoints = append(dataPoints, dp)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Info("[FragAnalytics] Query failed: %v", err)
+		respondError(w, http.StatusInternalServerError, "Failed to query fragmentation data")
+		return
+	}
 	if dataPoints == nil {
 		dataPoints = []DataPoint{}
 	}
@@ -491,6 +507,9 @@ func (g *Gateway) buildTunDeviceNameMap(ctx context.Context, db *sql.DB, agentID
 		tunName := "tun" + strconv.Itoa(idx)
 		result[tunName] = name
 		idx++
+	}
+	if err := rows.Err(); err != nil {
+		return result
 	}
 
 	if len(result) > 0 {

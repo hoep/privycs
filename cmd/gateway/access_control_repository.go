@@ -180,6 +180,9 @@ func (r *AccessControlRepository) ListNetworkGroups(ctx context.Context) ([]Netw
 		}
 		groups = append(groups, group)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to list network groups: %w", err)
+	}
 
 	return groups, nil
 }
@@ -334,6 +337,9 @@ func (r *AccessControlRepository) GetNetworkGroupMembers(ctx context.Context, ne
 		}
 
 		networks = append(networks, network)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to get network group members: %w", err)
 	}
 
 	return networks, nil
@@ -564,6 +570,9 @@ func (r *AccessControlRepository) ListAllAccessGrants(ctx context.Context) ([]Ac
 
 		grants = append(grants, grant)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to list access grants: %w", err)
+	}
 
 	return grants, nil
 }
@@ -608,6 +617,9 @@ func (r *AccessControlRepository) ResolveUserAccess(ctx context.Context, userID 
 		access.DeniedPorts = repository.StringArrayToIntArray(deniedPorts)
 
 		accesses = append(accesses, access)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to resolve user access: %w", err)
 	}
 
 	return accesses, nil
@@ -671,6 +683,9 @@ func (r *AccessControlRepository) ListNetworks(ctx context.Context) ([]map[strin
 		}
 
 		networks = append(networks, network)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to list networks: %w", err)
 	}
 
 	return networks, nil

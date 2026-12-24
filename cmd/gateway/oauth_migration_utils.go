@@ -56,6 +56,9 @@ func (s *OAuthProviderService) MigrateBrandCompliantProviders() error {
 			currentColor string
 		}{id, providerType, iconURL, buttonColor})
 	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("failed to query providers: %w", err)
+	}
 
 	// Update providers with brand-compliant data
 	updateCount := 0

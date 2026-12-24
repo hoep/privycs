@@ -522,6 +522,7 @@ func (m *OverlayClientRoutingManager) findExitByCountry(
 				}
 			}
 		}
+		logIncompleteRead("the available exits", rows, debugErr)
 
 		return nil, nil // No exit in this country
 	}
@@ -603,6 +604,9 @@ func (m *OverlayClientRoutingManager) getExitsInRegion(
 			ExitLatencyMs:   exitLatencyMs.Float64,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 
 	return exits, nil
 }
@@ -675,6 +679,9 @@ func (m *OverlayClientRoutingManager) getExitsFromInterfacePool(
 		exit.TunnelIP = tunnelIP.String
 
 		exits = append(exits, &exit)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to query interface exit pool: %w", err)
 	}
 
 	logger.Debug("[ExitPool] Found %d exits in pool for interface %d (%s)", len(exits), clientInterfaceID, clientVPNType)
@@ -753,6 +760,9 @@ func (m *OverlayClientRoutingManager) GetAvailableExits(
 			Region:          region.String,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 
 	return exits, nil
 }
@@ -785,6 +795,9 @@ func (m *OverlayClientRoutingManager) GetAvailableRegions(
 			"region_name": regionName,
 			"exit_count":  exitCount,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	return regions, nil

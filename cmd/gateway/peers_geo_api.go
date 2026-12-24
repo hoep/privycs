@@ -166,6 +166,7 @@ func (g *Gateway) buildPeersGeoGraph(ctx context.Context) (*GeoGraphResponse, er
 			}
 		}
 	}
+	logIncompleteRead("the site addresses", ipRows, nil)
 
 	// Process rows
 	for rows.Next() {
@@ -332,6 +333,9 @@ func (g *Gateway) buildPeersGeoGraph(ctx context.Context) (*GeoGraphResponse, er
 				Target: "peer-" + strconv.Itoa(*peerID),
 			})
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	// Build categories

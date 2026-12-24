@@ -201,6 +201,9 @@ func (g *Gateway) getIPSecCertificates(ctx context.Context, caID int, certType s
 		c.UpdatedAt = c.CreatedAt
 		certs = append(certs, c)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
 
 	return certs, total, nil
 }

@@ -180,6 +180,11 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 
 		interfaces = append(interfaces, iface)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to query interfaces: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interfaces", nil)
+		return
+	}
 
 	// Return array directly for frontend compatibility (v0.7.2.118 format)
 	w.Header().Set("Content-Type", "application/json")
@@ -369,6 +374,14 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 			peers = append(peers, peer)
 		}
 		iface.Peers = peers
+	}
+	if err == nil {
+		err = peerRows.Err()
+	}
+	if err != nil {
+		logger.Error("Failed to load the peers: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load the peers", nil)
+		return
 	}
 
 	// Get statistics from metrics table

@@ -140,6 +140,9 @@ func twinInfoFor(ctx context.Context, db *sql.DB, protocol string, interfaceID i
 			only, onlyTid, onlyAuto = c, id, a
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return "", 0, false, 0
+	}
 	if n == 1 {
 		return "source", only, onlyAuto, onlyTid
 	}

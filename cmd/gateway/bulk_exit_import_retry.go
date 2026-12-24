@@ -79,6 +79,11 @@ func (g *Gateway) processBulkRetry(jobID int64) {
 		}
 		items = append(items, it)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("[BulkImport] retry job %d: load items: %v", jobID, err)
+		g.finishBulkJob(jobID, "done", "")
+		return
+	}
 	_ = rows.Close()
 
 	for _, it := range items {

@@ -104,6 +104,11 @@ func (h *RetentionPolicyAPIHandler) HandleGetRetentionPolicies(w http.ResponseWr
 		}
 		policies = append(policies, policy)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to query retention policies: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve retention policies", nil)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(policies); err != nil {
@@ -186,6 +191,11 @@ func (h *RetentionPolicyAPIHandler) HandleGetStorageUsage(w http.ResponseWriter,
 		}
 		usage = append(usage, u)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to query storage usage: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve storage usage", nil)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(usage); err != nil {
@@ -228,6 +238,7 @@ func (h *RetentionPolicyAPIHandler) HandleGetStorageOverview(w http.ResponseWrit
 			overview.TopTablesBySize = append(overview.TopTablesBySize, u)
 		}
 	}
+	logIncompleteRead("the largest tables", rows, nil)
 
 	// Get retention compliance
 	logger.Debug("Querying v_retention_policy_compliance view...")
@@ -263,6 +274,7 @@ func (h *RetentionPolicyAPIHandler) HandleGetStorageOverview(w http.ResponseWrit
 		}
 		logger.Debug("Total retention compliance rows processed: %d", rowCount)
 	}
+	logIncompleteRead("the retention compliance", complianceRows, nil)
 
 	// Estimate cleanup size (rough calculation based on average row size)
 	if overview.CleanupOpportunityRows > 0 {

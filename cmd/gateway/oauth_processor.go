@@ -325,6 +325,9 @@ func (g *Gateway) getUserOAuthAccounts(userID string) ([]map[string]interface{},
 
 		accounts = append(accounts, accountMap)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to query OAuth accounts: %w", err)
+	}
 
 	return accounts, nil
 }

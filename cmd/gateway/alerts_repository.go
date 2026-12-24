@@ -224,6 +224,9 @@ func (r *AlertsRepository) GetActiveAlerts(ctx context.Context) ([]*SystemAlert,
 		}
 		alerts = append(alerts, alert)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to get active alerts: %w", err)
+	}
 
 	return alerts, nil
 }
@@ -301,6 +304,9 @@ func (r *AlertsRepository) GetAlertHistory(ctx context.Context, hours int, categ
 			return nil, fmt.Errorf("failed to scan alert: %w", err)
 		}
 		alerts = append(alerts, alert)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to get alert history: %w", err)
 	}
 
 	return alerts, nil

@@ -554,6 +554,7 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 				logger.Info("[MigrationService] Triggered overlay-routing update for %d cloned WG peer/exit pairs", len(pairs))
 			}
 		}
+		logIncompleteRead("the routing of the cloned peers", rows, err)
 	}
 
 	ms.updateJobProgress(job.ID, 85, "Interface deployed and running on target agent")

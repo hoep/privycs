@@ -280,6 +280,11 @@ func (h *DBMaintenanceAPIHandler) HandleGetDBHealth(w http.ResponseWriter, r *ht
 
 		overview.Tables = append(overview.Tables, table)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to get table stats: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get table statistics", nil)
+		return
+	}
 
 	overview.TotalTables = len(overview.Tables)
 	overview.TotalDeadTuples = totalDeadTuples
@@ -362,6 +367,11 @@ func (h *DBMaintenanceAPIHandler) HandleGetAutovacuumConfig(w http.ResponseWrite
 		case "maintenance_work_mem":
 			config.MaintenanceWorkMem = setting
 		}
+	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to get autovacuum config: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get autovacuum configuration", nil)
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")

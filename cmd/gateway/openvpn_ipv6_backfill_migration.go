@@ -66,6 +66,10 @@ func ensureOpenVPNClientIPv6Backfill(db *sql.DB) {
 		}
 		pending = append(pending, r)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Info("[openvpn_ipv6_backfill] WARNING: scan failed: %v", err)
+		return
+	}
 	_ = rows.Close()
 
 	if len(pending) == 0 {

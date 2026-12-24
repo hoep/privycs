@@ -174,6 +174,11 @@ func (g *Gateway) HandleGetAutostartInterfaces(w http.ResponseWriter, r *http.Re
 		}
 		interfaces = append(interfaces, iface)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to query autostart interfaces: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query interfaces", nil)
+		return
+	}
 
 	// Get overlay peers with autostart
 	peerRows, err := autostartRepo.ListAutostartOverlayPeersRows(r.Context(), agentID)
@@ -200,6 +205,7 @@ func (g *Gateway) HandleGetAutostartInterfaces(w http.ResponseWriter, r *http.Re
 			peers = append(peers, peer)
 		}
 	}
+	logIncompleteRead("the autostart peers", peerRows, nil)
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
@@ -285,6 +291,9 @@ func (g *Gateway) GetAutostartOverlayPeersForAgent(agentID string) ([]map[string
 		}
 
 		peers = append(peers, peer)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to query autostart peers: %w", err)
 	}
 
 	logger.Info("Found %d autostart overlay peers for agent %s", len(peers), agentID)

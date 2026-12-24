@@ -147,6 +147,11 @@ func (g *Gateway) HandleGetExitAssignments(w http.ResponseWriter, r *http.Reques
 
 		assignments = append(assignments, a)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to get exit assignments: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve exit assignments", nil)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
@@ -410,6 +415,11 @@ func (g *Gateway) HandleGetInterfacesForExit(w http.ResponseWriter, r *http.Requ
 
 		interfaces = append(interfaces, i)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to get interfaces for exit: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interfaces", nil)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
@@ -486,6 +496,14 @@ func (g *Gateway) HandleGetAvailableExits(w http.ResponseWriter, r *http.Request
 				exits = append(exits, e)
 			}
 		}
+		if err == nil {
+			err = rows.Err()
+		}
+		if err != nil {
+			logger.Error("Failed to load the WireGuard exits: %v", err)
+			respondWithError(w, http.StatusInternalServerError, "Failed to load the WireGuard exits", nil)
+			return
+		}
 	}
 
 	// Query OpenVPN exits
@@ -529,6 +547,14 @@ func (g *Gateway) HandleGetAvailableExits(w http.ResponseWriter, r *http.Request
 
 				exits = append(exits, e)
 			}
+		}
+		if err == nil {
+			err = rows.Err()
+		}
+		if err != nil {
+			logger.Error("Failed to load the OpenVPN exits: %v", err)
+			respondWithError(w, http.StatusInternalServerError, "Failed to load the OpenVPN exits", nil)
+			return
 		}
 	}
 

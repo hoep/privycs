@@ -333,6 +333,9 @@ func (km *AgentKeyManager) DecryptWithAnyAgentKey(agentID string, encryptedData 
 		}
 		return string(plaintext), nil
 	}
+	if err := rows.Err(); err != nil {
+		return "", fmt.Errorf("failed to query agent keys: %w", err)
+	}
 
 	return "", fmt.Errorf("failed to decrypt with any agent key for %s", agentID)
 }

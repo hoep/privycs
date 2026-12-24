@@ -63,6 +63,9 @@ func (dmr *DatabaseMetricsReader) GetLatestMetrics(ctx context.Context, agentID 
 			"uptime_seconds": uptimeSeconds,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 
 	return metrics, nil
 }
@@ -213,6 +216,9 @@ func (dmr *DatabaseMetricsReader) GetAgentStatusBreakdown(ctx context.Context) (
 		// Format traffic bytes in human-readable format
 		agent.TrafficFormatted = services.FormatBytes(trafficBytes)
 		agents = append(agents, agent)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to get agent status breakdown: %w", err)
 	}
 
 	return agents, nil

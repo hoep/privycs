@@ -211,6 +211,9 @@ func (r *SiteGatewayLatencyRepository) GetLatestByAgent(ctx context.Context, age
 
 		summaries = append(summaries, &summary)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("query failed: %w", err)
+	}
 
 	return summaries, nil
 }
@@ -266,6 +269,9 @@ func (r *SiteGatewayLatencyRepository) GetLatencyHistory(ctx context.Context, ag
 		if point.LatencyMS > history.MaxLatency {
 			history.MaxLatency = point.LatencyMS
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("query failed: %w", err)
 	}
 
 	if count > 0 {
@@ -344,6 +350,9 @@ func (r *SiteGatewayLatencyRepository) GetServerHealthRanking(ctx context.Contex
 
 		rankings = append(rankings, &score)
 		rank++
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("query failed: %w", err)
 	}
 
 	return rankings, nil
@@ -471,6 +480,9 @@ func (r *SiteGatewayLatencyRepository) GetAllAgentsHealthRanking(ctx context.Con
 		rank++
 
 		rankings = append(rankings, &score)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("query failed: %w", err)
 	}
 
 	return rankings, nil

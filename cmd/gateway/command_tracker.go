@@ -604,6 +604,9 @@ func (ct *CommandTracker) LoadCommandsFromDB(ctx context.Context, limit int) err
 		ct.addToCache(cmd)
 		count++
 	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("failed to query commands: %w", err)
+	}
 
 	logger.Info("[CommandTracker] Loaded %d active commands from database", count)
 	return nil

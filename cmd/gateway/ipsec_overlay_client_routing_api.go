@@ -224,6 +224,11 @@ func (g *Gateway) HandleListIPSecBypassNetworks(w http.ResponseWriter, r *http.R
 		}
 		networks = append(networks, entry)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to list bypass networks: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
+		return
+	}
 
 	g.respondJSON(w, map[string]interface{}{
 		"success":       true,

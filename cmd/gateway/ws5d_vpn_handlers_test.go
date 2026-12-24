@@ -258,21 +258,16 @@ func TestWS5DVpn_HandleGetAvailableExits_WireGuardEmpty(t *testing.T) {
 	}
 }
 
-func TestWS5DVpn_HandleGetAvailableExits_DBErrorStill200(t *testing.T) {
+func TestWS5DVpn_HandleGetAvailableExits_DBErrorIsReported(t *testing.T) {
 	g, mock := newReadHandlerGateway(t)
-	// A query error on the WireGuard branch is logged but not fatal; the
-	// handler still responds 200 with an empty exits list.
 	mock.ExpectQuery("FROM wireguard_peers p").WillReturnError(sql.ErrConnDone)
 
 	req := httptest.NewRequest(http.MethodGet, "/x?vpn_type=wireguard", nil)
 	w := httptest.NewRecorder()
 	g.HandleGetAvailableExits(w, req)
 
-	if w.Code != http.StatusOK {
-		t.Fatalf("query error should still be 200, got %d (%s)", w.Code, w.Body.String())
-	}
-	if body := w.Body.String(); !contains(body, `"total":0`) {
-		t.Errorf("expected total 0 on query error, got %s", body)
+	if w.Code != http.StatusInternalServerError || contains(w.Body.String(), `"success":true`) {
+		t.Fatalf("a failed read must not look like an empty list: %d %s", w.Code, w.Body.String())
 	}
 }
 

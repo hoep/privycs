@@ -35,9 +35,8 @@ func TestD1SiteToSite_findAvailablePort_dbError(t *testing.T) {
 	gw := &Gateway{connectionPool: d1SiteToSiteMockPool(t)}
 	h := &SiteToSiteWizardHandler{gateway: gw}
 
-	got := h.findAvailablePort("agent-x")
-	if got != 51830 {
-		t.Fatalf("expected fallback port 51830 on DB error, got %d", got)
+	if got, err := h.findAvailablePort("agent-x"); err == nil {
+		t.Fatalf("a port must not be called free when the used ones are unknown, got %d", got)
 	}
 }
 

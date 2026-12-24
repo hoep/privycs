@@ -145,6 +145,7 @@ func (g *Gateway) reconcileWGClientWhitelists(ctx context.Context) {
 			}
 			changed[agentID] = true
 		}
+		logIncompleteRead("removed whitelist entries", delRows, nil)
 	}
 
 	for agentID := range changed {

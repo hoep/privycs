@@ -217,6 +217,8 @@ func (f *fakeRows) Next() bool {
 	return f.idx < len(f.scenarios)
 }
 
+func (f *fakeRows) Err() error { return nil }
+
 func (f *fakeRows) Scan(dst ...interface{}) error {
 	scenario := f.scenarios[f.idx]
 	f.idx++

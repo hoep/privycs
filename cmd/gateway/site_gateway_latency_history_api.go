@@ -208,6 +208,9 @@ func (h *SiteLatencyHistoryAPIHandler) getLatencyHistory(
 			response.MaxLatency = point.LatencyMS
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("query failed: %w", err)
+	}
 
 	if count > 0 {
 		response.AvgLatency = totalLatency / float64(count)

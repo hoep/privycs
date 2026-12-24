@@ -194,6 +194,9 @@ func (s *EnrollmentService) ListEnrollmentTokens(ctx context.Context) ([]Enrollm
 
 		tokens = append(tokens, t)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to list enrollment tokens: %w", err)
+	}
 
 	if tokens == nil {
 		tokens = []EnrollmentToken{}

@@ -60,6 +60,11 @@ func (h *SSLAPIHandler) GetServiceStatus(w http.ResponseWriter, r *http.Request)
 			"healthCheckedAt":  service.HealthCheckedAt,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		logger.Info("Error fetching service status: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	h.respondJSON(w, services)

@@ -83,6 +83,7 @@ func (g *Gateway) buildOpenVPNClientsGeoGraph(ctx context.Context) (*GeoGraphRes
 			}
 		}
 	}
+	logIncompleteRead("the site addresses", ipRows, nil)
 
 	// Query OpenVPN interfaces and their clients
 	rows, err := repository.NewGeoGraphSQL(db).ListOpenVPNGeoGraphRows(ctx)
@@ -212,6 +213,9 @@ func (g *Gateway) buildOpenVPNClientsGeoGraph(ctx context.Context) (*GeoGraphRes
 				Target: "client-" + strconv.Itoa(*clientID),
 			})
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	// Build categories (matching OpenVPN theme - orange)

@@ -363,6 +363,9 @@ func (uc *PeerTemplateOperationsUseCase) ListTemplates(ctx context.Context) ([]*
 
 		templates = append(templates, &template)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to list templates: %w", err)
+	}
 
 	return templates, nil
 }
@@ -456,6 +459,9 @@ func (uc *PeerTemplateOperationsUseCase) ListTemplatesByInterface(ctx context.Co
 		}
 
 		templates = append(templates, &template)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to list templates: %w", err)
 	}
 
 	return templates, nil

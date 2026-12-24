@@ -157,4 +157,8 @@ func (g *Gateway) resyncAfterWireGuardRename(agentID string, id int) {
 			g.activateShieldProviderLinkAsync(linkID)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		logger.Warning("WireGuard rename: Shield links not re-activated: %v", err)
+		return
+	}
 }

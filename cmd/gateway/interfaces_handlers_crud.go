@@ -761,6 +761,7 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 				}
 			}
 		}
+		logIncompleteRead("the peer namespaces to clean up", rows, err)
 
 		// Also try to stop and remove main overlay interface config if it exists.
 		// Check vanilla WireGuard, AmneziaWG, and the legacy overlay

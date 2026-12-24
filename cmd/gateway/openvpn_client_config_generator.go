@@ -318,6 +318,9 @@ func (g *OpenVPNConfigGenerator) RegenerateAllClientConfigs(ctx context.Context,
 		}
 		clientIDs = append(clientIDs, id)
 	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("failed to query clients: %w", err)
+	}
 
 	logger.Info("Regenerating configs for %d clients of interface %d", len(clientIDs), interfaceID)
 

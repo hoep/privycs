@@ -66,6 +66,10 @@ func (g *Gateway) HandleBandwidthHistory(w http.ResponseWriter, r *http.Request)
 		bp.Time = t.Format(time.RFC3339)
 		data = append(data, bp)
 	}
+	if err := rows.Err(); err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to query bandwidth data", err)
+		return
+	}
 
 	if data == nil {
 		data = []BandwidthPoint{}

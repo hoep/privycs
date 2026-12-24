@@ -337,6 +337,11 @@ func (api *PushoverAPI) GetNotificationHistory(w http.ResponseWriter, r *http.Re
 
 		notifications = append(notifications, notif)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to get notification history for user %s: %v", userID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve history", nil)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{

@@ -128,6 +128,10 @@ func (h *AgentMetricsAPIHandler) handleAgentSystemHistory(w http.ResponseWriter,
 
 		metrics = append(metrics, m)
 	}
+	if err := rows.Err(); err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to query system metrics", err)
+		return
+	}
 
 	// Reverse to get chronological order (oldest first)
 	for i, j := 0, len(metrics)-1; i < j; i, j = i+1, j-1 {
@@ -199,6 +203,10 @@ func (h *AgentMetricsAPIHandler) handleAgentNetworkHistory(w http.ResponseWriter
 			continue
 		}
 		metrics = append(metrics, m)
+	}
+	if err := rows.Err(); err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to query network metrics", err)
+		return
 	}
 
 	response := map[string]interface{}{
@@ -292,6 +300,11 @@ func (h *AgentMetricsAPIHandler) handleAgentClientHistory(w http.ResponseWriter,
 			continue
 		}
 		dataPoints = append(dataPoints, point)
+	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to query WG client history for agent %s: %v", agentID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query client history", nil)
+		return
 	}
 
 	// OpenVPN current count for this agent (no time-series available)

@@ -229,6 +229,10 @@ func (g *Gateway) HandleListIPSecTemplates(w http.ResponseWriter, r *http.Reques
 
 		templates = append(templates, t)
 	}
+	if err := rows.Err(); err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to fetch templates", nil)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
@@ -826,6 +830,10 @@ func (g *Gateway) HandleListIPSecTemplatesByInterface(w http.ResponseWriter, r *
 		}
 
 		templates = append(templates, t)
+	}
+	if err := rows.Err(); err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to fetch templates", nil)
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")

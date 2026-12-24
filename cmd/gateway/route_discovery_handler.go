@@ -300,6 +300,10 @@ func (g *Gateway) removeStaleAgentRoutes(agentID string, currentCIDRs map[string
 			staleCIDRs = append(staleCIDRs, cidr)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to query agent routes for cleanup: %v", err)
+		return 0
+	}
 
 	if len(staleCIDRs) == 0 {
 		return 0

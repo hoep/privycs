@@ -95,6 +95,10 @@ func (g *Gateway) scheduleShieldProviderLinkReplay(agentID string) {
 			ids = append(ids, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		logger.Warning("Shield-provider links for agent %s not replayed: %v", agentID, err)
+		return
+	}
 	_ = rows.Close()
 	if len(ids) == 0 {
 		return

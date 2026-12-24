@@ -222,6 +222,9 @@ func (r *OverlayExitHealthRerouter) findClientsOnSpecificExit(ctx context.Contex
 		}
 		clients = append(clients, c)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 
 	return clients, nil
 }
@@ -387,6 +390,9 @@ func (r *OverlayExitHealthRerouter) findClientsOnUnhealthyExits(ctx context.Cont
 			continue
 		}
 		clients = append(clients, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	return clients, nil

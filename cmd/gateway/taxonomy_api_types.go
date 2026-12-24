@@ -104,6 +104,7 @@ func getSeverityColor(severity string) string {
 func scanCategoryStats(rows interface {
 	Next() bool
 	Scan(...interface{}) error
+	Err() error
 }) ([]CategoryStats, error) {
 	var stats []CategoryStats
 
@@ -128,7 +129,7 @@ func scanCategoryStats(rows interface {
 		stats = append(stats, s)
 	}
 
-	return stats, nil
+	return stats, rows.Err()
 }
 
 // closeRows safely closes database rows with error logging

@@ -67,6 +67,9 @@ func (ps *PasskeyService) ListUserPasskeys(ctx context.Context, userID string) (
 
 		passkeys = append(passkeys, passkey)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to query user passkeys: %w", err)
+	}
 
 	return passkeys, nil
 }

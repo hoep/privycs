@@ -385,7 +385,7 @@ func TestS2SCov_ParseExternalWGConfig_NoPeerKey(t *testing.T) {
 // handleSuggestSubnet (httptest + sqlmock)
 // ===========================================================================
 
-func TestS2SCov_HandleSuggestSubnet_QueryError_FallbackDefault(t *testing.T) {
+func TestS2SCov_HandleSuggestSubnet_QueryError_IsReported(t *testing.T) {
 	h, mock := s2sCovNewHandler(t)
 	mock.ExpectQuery(`FROM wireguard_interfaces`).WillReturnError(errors.New("boom"))
 
@@ -393,11 +393,8 @@ func TestS2SCov_HandleSuggestSubnet_QueryError_FallbackDefault(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.handleSuggestSubnet(w, req)
 
-	if w.Code != http.StatusOK {
-		t.Fatalf("want 200, got %d (%s)", w.Code, w.Body.String())
-	}
-	if !strings.Contains(w.Body.String(), `"subnet":"10.100.50.0/24"`) {
-		t.Errorf("expected default subnet fallback: %s", w.Body.String())
+	if w.Code != http.StatusInternalServerError || strings.Contains(w.Body.String(), "subnet\":") {
+		t.Fatalf("a network must not be suggested when the used ones are unknown: %d %s", w.Code, w.Body.String())
 	}
 }
 

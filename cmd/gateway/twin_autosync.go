@@ -1785,6 +1785,8 @@ func (g *Gateway) propagateOpenVPNCRLToTwins(ctx context.Context, srcCAID int) {
 			targets = append(targets, c)
 		}
 	}
+	// A revocation still goes to every authority that was read.
+	logIncompleteRead("the clone authorities for an OpenVPN revocation", rows, nil)
 	if len(targets) == 0 {
 		return
 	}
@@ -1847,6 +1849,8 @@ func (g *Gateway) propagateIPSecCertRevocationToTwins(ctx context.Context, srcCe
 			cloneCAIDs = append(cloneCAIDs, caID)
 		}
 	}
+	// A revocation still goes to every authority that was read.
+	logIncompleteRead("the clone authorities for an IPSec revocation", rows, nil)
 	if len(cloneCAIDs) == 0 {
 		return
 	}
@@ -1941,6 +1945,10 @@ func (g *Gateway) propagateIPSecCertRegenToTwins(ctx context.Context, srcOldCert
 		if rows.Scan(&t.caID, &t.agentID) == nil {
 			targets = append(targets, t)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		logger.Warning("[TwinCertPropagation] IPSec regen: clone-CA enumeration failed: %v", err)
+		return
 	}
 	if err := rows.Close(); err != nil {
 		logger.Warning("[TwinCertPropagation] IPSec regen: rows.Close failed: %v", err)

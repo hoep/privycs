@@ -224,6 +224,9 @@ func (g *WireGuardConfigGenerator) GenerateAllConfigs(ctx context.Context) ([]st
 
 		configs = append(configs, configPath)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to query peers: %w", err)
+	}
 
 	if len(errors) > 0 {
 		logger.Error("Generated %d configs with %d errors", len(configs), len(errors))

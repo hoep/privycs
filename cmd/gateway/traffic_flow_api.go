@@ -328,6 +328,10 @@ func (h *TrafficFlowAPIHandler) handleListFlows(w http.ResponseWriter, r *http.R
 			"connection_count": connCount,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to query flows: "+err.Error())
+		return
+	}
 	if flows == nil {
 		flows = []map[string]interface{}{}
 	}
@@ -436,6 +440,10 @@ func (h *TrafficFlowAPIHandler) handleTopDestinations(w http.ResponseWriter, r *
 			"tx_bytes":         totalTx,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to query top destinations: "+err.Error())
+		return
+	}
 	if destinations == nil {
 		destinations = []map[string]interface{}{}
 	}
@@ -482,6 +490,10 @@ func (h *TrafficFlowAPIHandler) handleTopSources(w http.ResponseWriter, r *http.
 			"rx_bytes": totalRx,
 			"tx_bytes": totalTx,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to query top sources: "+err.Error())
+		return
 	}
 	if sources == nil {
 		sources = []map[string]interface{}{}
@@ -535,6 +547,10 @@ func (h *TrafficFlowAPIHandler) handleFlowsByAgent(w http.ResponseWriter, r *htt
 			"tx_bytes":         txBytes,
 			"connection_count": connCount,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to query agent flows: "+err.Error())
+		return
 	}
 	if flows == nil {
 		flows = []map[string]interface{}{}
@@ -610,6 +626,7 @@ func (h *TrafficFlowAPIHandler) handleFlowSummary(w http.ResponseWriter, r *http
 			}
 		}
 	}
+	logIncompleteRead("the protocol breakdown", protoRows, err)
 
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,

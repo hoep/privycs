@@ -92,6 +92,9 @@ func (e *UnifiedRoutingEngine) getExitsFromInterfacePool(
 
 		exits = append(exits, &exit)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to query interface exit pool: %w", err)
+	}
 
 	logger.Debug("[UnifiedRouting] Found %d exits in pool for interface %d (%s) (explicit + implicit)",
 		len(exits), clientInterfaceID, clientVPNType)
@@ -279,6 +282,9 @@ func (e *UnifiedRoutingEngine) getWireGuardExitsInRegion(ctx context.Context, ag
 
 		exits = append(exits, &exit)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 
 	return exits, nil
 }
@@ -322,6 +328,9 @@ func (e *UnifiedRoutingEngine) getOpenVPNExitsInRegion(ctx context.Context, agen
 		exit.TunnelIP = tunnelIP.String
 
 		exits = append(exits, &exit)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	return exits, nil

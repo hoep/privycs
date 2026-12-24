@@ -41,6 +41,9 @@ func (h *SiteToSiteWizardHandler) allocateTransitSubnet(ctx context.Context) (st
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return "", fmt.Errorf("failed to read used transit subnets: %w", err)
+	}
 
 	pool, err := netip.ParsePrefix(s2sTransitPool)
 	if err != nil {

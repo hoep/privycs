@@ -291,6 +291,7 @@ func (h *SiteToSiteWizardHandler) handleListLinks(w http.ResponseWriter, r *http
 				statsByLink[lid] = st
 			}
 		}
+		logIncompleteRead("the traffic of the links", statRows, nil)
 	}
 
 	var links []map[string]interface{}
@@ -329,6 +330,10 @@ func (h *SiteToSiteWizardHandler) handleListLinks(w http.ResponseWriter, r *http
 			linkMap["peer_connected"] = st.peerConnected
 		}
 		links = append(links, linkMap)
+	}
+	if err := rows.Err(); err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to query links: "+err.Error())
+		return
 	}
 	if links == nil {
 		links = []map[string]interface{}{}
@@ -903,7 +908,7 @@ func (h *SiteToSiteWizardHandler) handleSuggestSubnet(w http.ResponseWriter, r *
 
 	rows, err := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB()).ListInterfaceAddressesRows(r.Context())
 	if err != nil {
-		h.sendJSON(w, http.StatusOK, map[string]interface{}{"success": true, "subnet": firstSubnet})
+		h.sendError(w, http.StatusInternalServerError, "Failed to read the used networks")
 		return
 	}
 	defer rows.Close()
@@ -920,6 +925,10 @@ func (h *SiteToSiteWizardHandler) handleSuggestSubnet(w http.ResponseWriter, r *
 				}
 			}
 		}
+	}
+	if err := rows.Err(); err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to read the used networks")
+		return
 	}
 
 	// Find the next free /24 within the configured /16.

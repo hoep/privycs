@@ -126,6 +126,11 @@ func (api *SimplifiedOverlayProviderAPI) HandleListProviderPeers(w http.Response
 
 		peers = append(peers, p)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to list provider peers: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list provider peers", nil)
+		return
+	}
 
 	response := map[string]interface{}{
 		"providers": peers,
@@ -584,6 +589,11 @@ func (api *SimplifiedOverlayProviderAPI) HandleGetRoutingRules(w http.ResponseWr
 
 		rules = append(rules, rule)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to get routing rules: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get routing rules", nil)
+		return
+	}
 
 	response := map[string]interface{}{
 		"rules": rules,
@@ -750,6 +760,11 @@ func (api *SimplifiedOverlayProviderAPI) HandleListProviderInterfaces(w http.Res
 
 		interfaces = append(interfaces, iface)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to list provider interfaces: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list provider interfaces", nil)
+		return
+	}
 
 	response := map[string]interface{}{
 		"interfaces": interfaces,
@@ -781,6 +796,11 @@ func (api *SimplifiedOverlayProviderAPI) HandleSyncOverlayStatus(w http.Response
 			continue
 		}
 		agentIDs = append(agentIDs, agentID)
+	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to get overlay agents: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get overlay interfaces", nil)
+		return
 	}
 
 	if len(agentIDs) == 0 {

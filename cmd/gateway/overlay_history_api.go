@@ -324,6 +324,11 @@ func (h *OverlayHistoryAPIHandler) HandleGetOverlayEndpointHistory(w http.Respon
 
 		entries = append(entries, entry)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Query overlay endpoint history failed: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query history", nil)
+		return
+	}
 
 	// Query stats for all event types within the time range (not filtered by eventType)
 	statsWhereClause := "WHERE created_at > NOW() - INTERVAL '" + strconv.Itoa(hours) + " hours'"

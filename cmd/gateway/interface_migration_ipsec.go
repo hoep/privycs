@@ -319,6 +319,7 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 				logger.Info("[MigrationService] Triggered overlay-routing/bypass sync for %d cloned IPSec connections", len(clonedIDs))
 			}
 		}
+		logIncompleteRead("the cloned IPSec connections", rows, err)
 	}
 
 	// Give the clone its OWN publicly-trusted IKE identity.

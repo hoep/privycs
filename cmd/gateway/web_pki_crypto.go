@@ -304,5 +304,8 @@ func GetAllWebCertificates(ctx context.Context, db *sql.DB) ([]WebCertificate, e
 		}
 		certs = append(certs, c)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to query web certs: %w", err)
+	}
 	return certs, nil
 }

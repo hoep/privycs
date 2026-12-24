@@ -185,6 +185,7 @@ func (w *PeerExpiryWorker) expireOpenVPNClients() {
 		w.sendExpiryNotification("openvpn", clientID, clientName, interfaceName)
 		w.broadcastPeerExpired("openvpn", clientID, clientName, interfaceName)
 	}
+	logIncompleteRead("expired OpenVPN clients", rows, nil)
 }
 
 // expireIPSecConnections deactivates expired IPSec connections

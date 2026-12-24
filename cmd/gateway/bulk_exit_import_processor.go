@@ -118,6 +118,10 @@ func (g *Gateway) processBulkExitImportJob(jobID int64, zipBytes []byte) {
 		}
 		items = append(items, it)
 	}
+	if err := rows.Err(); err != nil {
+		g.finishBulkJob(jobID, "error", err.Error())
+		return
+	}
 	_ = rows.Close()
 
 	succeeded, failed := 0, 0

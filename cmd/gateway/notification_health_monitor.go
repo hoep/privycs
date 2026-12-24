@@ -411,6 +411,10 @@ func (h *HealthMonitor) checkCertificates() {
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to query SSL certificates: %v", err)
+		return
+	}
 }
 
 // certificateExpiryStage names the alert stage of a certificate: "expired",

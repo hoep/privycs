@@ -387,6 +387,9 @@ func (erw *ExitRecoveryWorker) getOfflineWireGuardExits(ctx context.Context) ([]
 		}
 		exits = append(exits, e)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 
 	return exits, nil
 }
@@ -407,6 +410,9 @@ func (erw *ExitRecoveryWorker) getOfflineOpenVPNExits(ctx context.Context) ([]Ex
 			continue
 		}
 		exits = append(exits, e)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	return exits, nil

@@ -288,6 +288,10 @@ func (g *Gateway) HandleGetBulkExitImportJob(w http.ResponseWriter, r *http.Requ
 		}
 		job.Items = append(job.Items, it)
 	}
+	if err := rows.Err(); err != nil {
+		respondError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	writeBulkJSON(w, http.StatusOK, job)
 }
 

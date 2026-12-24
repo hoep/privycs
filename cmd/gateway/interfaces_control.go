@@ -329,6 +329,11 @@ func (g *Gateway) handleStartOverlayProviders(w http.ResponseWriter, r *http.Req
 		}
 		peers = append(peers, p)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to get peers for overlay interface %d: %v", interfaceID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get peers", nil)
+		return
+	}
 
 	if len(peers) == 0 {
 		logger.Info("No peers to activate for overlay interface %s", interfaceName)
@@ -535,6 +540,11 @@ func (g *Gateway) handleStopOverlayProviders(w http.ResponseWriter, r *http.Requ
 			continue
 		}
 		peers = append(peers, p)
+	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to get peers for overlay interface %d: %v", interfaceID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get peers", nil)
+		return
 	}
 
 	if len(peers) == 0 {
@@ -745,6 +755,11 @@ func (g *Gateway) handleRestartOverlayProviders(w http.ResponseWriter, r *http.R
 			continue
 		}
 		peers = append(peers, p)
+	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to get peers for overlay interface %d: %v", interfaceID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get peers", nil)
+		return
 	}
 
 	if len(peers) == 0 {

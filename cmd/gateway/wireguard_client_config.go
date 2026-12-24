@@ -322,6 +322,7 @@ func (g *Gateway) buildPeerClientConfig(ctx context.Context, peerIDStr, requestH
 				}
 				networks = append(networks, network)
 			}
+			logIncompleteRead("the bypass networks of a peer", rows, nil)
 			if len(networks) > 0 {
 				bypassNetworksFromTable = strings.Join(networks, ", ")
 				logger.Info("[ClientConfig] Overlay client %s has bypass networks: %s", config.PeerName, bypassNetworksFromTable)

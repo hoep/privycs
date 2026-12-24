@@ -508,6 +508,9 @@ func (g *Gateway) queryCommands(
 		}
 		commands = append(commands, cmd)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
 
 	return commands, total, nil
 }

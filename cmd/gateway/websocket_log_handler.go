@@ -520,6 +520,9 @@ func (g *Gateway) getLogStats(agentID string, hours int) ([]LogStatsResult, erro
 
 		results = append(results, result)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 
 	return results, nil
 }

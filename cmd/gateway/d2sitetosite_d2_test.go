@@ -85,9 +85,8 @@ func TestD2SiteToSite_ApplyMixedSide_DBError(t *testing.T) {
 func TestD2SiteToSite_FindAvailablePort_DBError(t *testing.T) {
 	h := D2SiteToSite_newHandler(t)
 
-	port := h.findAvailablePort("agent-a")
-	if port != 51830 {
-		t.Fatalf("expected fallback port 51830 on DB error, got %d", port)
+	if port, err := h.findAvailablePort("agent-a"); err == nil {
+		t.Fatalf("a port must not be called free when the used ones are unknown, got %d", port)
 	}
 }
 

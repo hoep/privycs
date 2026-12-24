@@ -547,6 +547,10 @@ func (g *Gateway) sendOverlayPeersToAgent(agent *AgentConnection) {
 
 		peers = append(peers, peer)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to query overlay config for agent %s: %v", agent.ID, err)
+		return
+	}
 
 	logger.Info("Sending overlay config to agent %s: %d VPN exit points", agent.ID, len(peers))
 
@@ -632,6 +636,10 @@ func (g *Gateway) sendOpenVPNOverlayExitsToAgent(agent *AgentConnection) {
 		}
 
 		exits = append(exits, exit)
+	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to query OpenVPN overlay exits for agent %s: %v", agent.ID, err)
+		return
 	}
 
 	if len(exits) == 0 {

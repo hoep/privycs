@@ -57,6 +57,12 @@ func (g *Gateway) validateSubnetAvailable(ctx context.Context, agentID, protocol
 	return nil
 }
 
+// subnetCheckError: a list that could not be read says nothing about the
+// subnet, so it must not count as "no overlap".
+func subnetCheckError(subnet string, err error) error {
+	return fmt.Errorf("cannot check subnet %s against the existing interfaces: %w", subnet, err)
+}
+
 // checkSubnetAgainstWireguard looks for CIDR overlap against existing
 // wireguard_interfaces rows for the same agent. The address column
 // may contain a comma-separated list of CIDRs (dual-stack).
@@ -70,7 +76,7 @@ func (g *Gateway) checkSubnetAgainstWireguard(ctx context.Context, agentID, prot
 		WHERE agent_id = $1 AND id != $2 AND address IS NOT NULL AND address != ''
 	`, agentID, excludeIDVal)
 	if qErr != nil {
-		return nil
+		return subnetCheckError(subnet, qErr)
 	}
 	defer rows.Close()
 
@@ -85,6 +91,9 @@ func (g *Gateway) checkSubnetAgainstWireguard(ctx context.Context, agentID, prot
 				return fmt.Errorf("subnet %s overlaps with an existing WireGuard interface (%s) on this agent", subnet, a)
 			}
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return subnetCheckError(subnet, err)
 	}
 	return nil
 }
@@ -106,7 +115,7 @@ func (g *Gateway) checkSubnetAgainstOpenvpn(ctx context.Context, agentID, protoc
 		WHERE agent_id = $1 AND %s IS NOT NULL AND %s != '' AND id != $2
 	`, column, column, column), agentID, excludeIDVal)
 	if qErr != nil {
-		return nil
+		return subnetCheckError(subnet, qErr)
 	}
 	defer rows.Close()
 
@@ -120,6 +129,9 @@ func (g *Gateway) checkSubnetAgainstOpenvpn(ctx context.Context, agentID, protoc
 			logger.Warning("Subnet %s overlaps with OpenVPN interface %d (%s) on agent %s", subnet, otherID, other, agentID)
 			return fmt.Errorf("subnet %s overlaps with an existing OpenVPN interface (%s) on this agent", subnet, other)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return subnetCheckError(subnet, err)
 	}
 	return nil
 }
@@ -141,7 +153,7 @@ func (g *Gateway) checkSubnetAgainstIpsec(ctx context.Context, agentID, protocol
 		WHERE agent_id = $1 AND %s IS NOT NULL AND %s::text != '' AND id != $2
 	`, column, column, column), agentID, excludeIDVal)
 	if qErr != nil {
-		return nil
+		return subnetCheckError(subnet, qErr)
 	}
 	defer rows.Close()
 
@@ -155,6 +167,9 @@ func (g *Gateway) checkSubnetAgainstIpsec(ctx context.Context, agentID, protocol
 			logger.Warning("Subnet %s overlaps with IPSec interface %d (%s) on agent %s", subnet, otherID, other, agentID)
 			return fmt.Errorf("subnet %s overlaps with an existing IPSec interface (%s) on this agent", subnet, other)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return subnetCheckError(subnet, err)
 	}
 	return nil
 }

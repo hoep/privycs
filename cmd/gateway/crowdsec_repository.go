@@ -329,6 +329,9 @@ func (r *CrowdSecRepository) GetExpiredDecisions(ctx context.Context) ([]CrowdSe
 
 		decisions = append(decisions, d)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to query expired decisions: %w", err)
+	}
 
 	return decisions, nil
 }
@@ -633,6 +636,9 @@ func (r *CrowdSecRepository) GetAlerts(ctx context.Context, agentID string, limi
 
 		alerts = append(alerts, a)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to query alerts: %w", err)
+	}
 
 	return alerts, nil
 }
@@ -761,6 +767,9 @@ func (r *CrowdSecRepository) GetStatistics(ctx context.Context, agentID string) 
 		}
 		stats.MostBlockedIPs = append(stats.MostBlockedIPs, ip)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to get most blocked IPs: %w", err)
+	}
 
 	// Get top scenarios
 	scenarioQuery := `
@@ -785,6 +794,9 @@ func (r *CrowdSecRepository) GetStatistics(ctx context.Context, agentID string) 
 			continue
 		}
 		stats.TopScenarios = append(stats.TopScenarios, scenario)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to get top scenarios: %w", err)
 	}
 
 	// Get latest metrics

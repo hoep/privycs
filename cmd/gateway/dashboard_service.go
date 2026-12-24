@@ -81,6 +81,10 @@ func (g *Gateway) getConfiguredAgentsFromDB(ctx context.Context) []map[string]in
 			agents = append(agents, agent)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Failed to query configured agents: %v", err)
+		return g.GetConnectedAgents()
+	}
 	_ = rows.Close() // free the connection before the per-agent capability lookups
 
 	// Enrich each agent with awg_capable so /api/servers matches /api/v1/agents.
@@ -294,6 +298,10 @@ func (g *Gateway) GetNetworkInterfaces(ctx context.Context) []map[string]interfa
 		}
 
 		interfaces = append(interfaces, iface)
+	}
+	if err := rows.Err(); err != nil {
+		logger.Info("Failed to query interfaces: %v", err)
+		return []map[string]interface{}{}
 	}
 
 	return interfaces

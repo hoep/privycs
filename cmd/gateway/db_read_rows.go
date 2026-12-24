@@ -1,6 +1,11 @@
 package main
 
-import "database/sql"
+import (
+	"database/sql"
+	"errors"
+
+	"github.com/hoep/privycs/pkg/logger"
+)
 
 // readRows runs scan for every row and closes the result. It fails if the
 // query failed, a row could not be read or the result ended early, so a caller
@@ -19,4 +24,15 @@ func readRows(rows *sql.Rows, err error, scan func() error) error {
 		}
 	}
 	return rows.Err()
+}
+
+// logIncompleteRead reports a list that is missing or ended early where the
+// caller goes on without it. rows may be nil when the query itself failed.
+func logIncompleteRead(what string, rows *sql.Rows, err error) {
+	if err == nil && rows != nil {
+		err = rows.Err()
+	}
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		logger.Warning("Incomplete read of %s: %v", what, err)
+	}
 }

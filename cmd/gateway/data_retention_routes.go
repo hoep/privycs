@@ -228,6 +228,10 @@ func (h *DataRetentionAPIHandler) handleGetJobHistory(w http.ResponseWriter, r *
 		}
 		jobs = append(jobs, job)
 	}
+	if err := rows.Err(); err != nil {
+		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
+		return
+	}
 
 	// Return JSON response
 	w.Header().Set("Content-Type", "application/json")

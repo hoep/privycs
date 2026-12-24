@@ -113,6 +113,11 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 
 		peers = append(peers, peer)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Info("Failed to query peers: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query peers", nil)
+		return
+	}
 
 	if peers == nil {
 		peers = []map[string]interface{}{}

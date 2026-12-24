@@ -115,6 +115,7 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 			}
 		}
 	}
+	logIncompleteRead("the network names", rows, err)
 
 	var networks []PeerBypassNetworkEntry
 	readEntry := func(rows *sql.Rows) func() error {

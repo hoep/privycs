@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"net"
 	"net/netip"
@@ -35,8 +36,16 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 	}
 
 	// Step 2: Find available ports
-	portA := h.findAvailablePort(req.SiteA.AgentID)
-	portB := h.findAvailablePort(req.SiteB.AgentID)
+	portA, err := h.findAvailablePort(req.SiteA.AgentID)
+	if err != nil {
+		updateStatus("error", fmt.Sprintf("Failed to find a free port on Site A: %v", err))
+		return
+	}
+	portB, err := h.findAvailablePort(req.SiteB.AgentID)
+	if err != nil {
+		updateStatus("error", fmt.Sprintf("Failed to find a free port on Site B: %v", err))
+		return
+	}
 
 	// Step 3: Generate WireGuard keys on both agents
 	privKeyA, pubKeyA, err := h.generateKeysOnAgent(agentA)
@@ -191,7 +200,10 @@ func (h *SiteToSiteWizardHandler) resolveMixedSide(side quickLinkSide, letter st
 		if ms.endpoint == "" {
 			return ms, fmt.Errorf("failed to detect public IP for agent %s", side.AgentID)
 		}
-		port := h.findAvailablePort(side.AgentID)
+		port, err := h.findAvailablePort(side.AgentID)
+		if err != nil {
+			return ms, fmt.Errorf("find a free port on agent %s: %w", side.AgentID, err)
+		}
 		ms.listenPort = port
 		ms.endpoint = s2sEndpoint(ms.endpoint, port)
 		if strings.TrimSpace(side.PrivateKey) != "" {
@@ -675,22 +687,25 @@ func s2sEndpoint(host string, port int) string {
 
 // existingOrAvailablePort returns the stored listen port of a link end, or a
 // free one when the end has no interface yet.
-func (h *SiteToSiteWizardHandler) existingOrAvailablePort(ctx context.Context, ifaceID int, agentID string) int {
+func (h *SiteToSiteWizardHandler) existingOrAvailablePort(ctx context.Context, ifaceID int, agentID string) (int, error) {
 	if ifaceID > 0 {
 		var port sql.NullInt64
 		if err := h.gateway.connectionPool.GetDB().QueryRowContext(ctx,
-			`SELECT listen_port FROM wireguard_interfaces WHERE id = $1`, ifaceID).Scan(&port); err == nil && port.Valid && port.Int64 > 0 {
-			return int(port.Int64)
+			`SELECT listen_port FROM wireguard_interfaces WHERE id = $1`, ifaceID).Scan(&port); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return 0, fmt.Errorf("read the stored port: %w", err)
+		}
+		if port.Valid && port.Int64 > 0 {
+			return int(port.Int64), nil
 		}
 	}
 	return h.findAvailablePort(agentID)
 }
 
-func (h *SiteToSiteWizardHandler) findAvailablePort(agentID string) int {
+func (h *SiteToSiteWizardHandler) findAvailablePort(agentID string) (int, error) {
 	// Find ports already used by this agent
 	rows, err := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB()).ListUsedPortsRows(context.Background(), agentID)
 	if err != nil {
-		return 51830
+		return 0, fmt.Errorf("read the used ports: %w", err)
 	}
 	defer rows.Close()
 
@@ -701,14 +716,17 @@ func (h *SiteToSiteWizardHandler) findAvailablePort(agentID string) int {
 			usedPorts[port] = true
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return 0, fmt.Errorf("read the used ports: %w", err)
+	}
 
 	// Find first available port starting from 51830
 	for port := 51830; port < 52000; port++ {
 		if !usedPorts[port] {
-			return port
+			return port, nil
 		}
 	}
-	return 51830
+	return 0, errors.New("no free port between 51830 and 51999")
 }
 
 func (h *SiteToSiteWizardHandler) generateKeysOnAgent(agent *AgentConnection) (string, string, error) {
@@ -933,8 +951,16 @@ func (h *SiteToSiteWizardHandler) redeployLink(linkID, ifaceNameA, ifaceNameB, a
 	// Keep each end's listen port: findAvailablePort counts the link's own
 	// port as taken, so every edit moved both ends to a new port and broke
 	// sites behind a NAT port forward or a cloud security group.
-	portA := h.existingOrAvailablePort(ctx, ifaceIDA, aAgentID)
-	portB := h.existingOrAvailablePort(ctx, ifaceIDB, bAgentID)
+	portA, err := h.existingOrAvailablePort(ctx, ifaceIDA, aAgentID)
+	if err != nil {
+		failBeforeDeploy(fmt.Sprintf("Failed to find the port on Site A: %v", err))
+		return
+	}
+	portB, err := h.existingOrAvailablePort(ctx, ifaceIDB, bAgentID)
+	if err != nil {
+		failBeforeDeploy(fmt.Sprintf("Failed to find the port on Site B: %v", err))
+		return
+	}
 
 	// Keep the keys when both can be read back; otherwise mint new ones on
 	// the agents (a brief re-handshake).

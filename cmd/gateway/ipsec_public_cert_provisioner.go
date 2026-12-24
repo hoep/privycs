@@ -111,6 +111,10 @@ func (g *Gateway) reconcileIPSecPublicCerts(ctx context.Context) {
 			jobs = append(jobs, j)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		logger.Warning("IPSec public-cert reconcile: query failed: %v", err)
+		return
+	}
 	_ = rows.Close()
 
 	for _, j := range jobs {

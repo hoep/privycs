@@ -233,6 +233,10 @@ func (g *Gateway) handleInterfaceSnapshot(agent *AgentConnection, msg GatewayMes
 		}
 		candidates = append(candidates, row)
 	}
+	if err := rows.Err(); err != nil {
+		logger.Error("gateway: interface snapshot query failed for agent %s: %v", agent.ID, err)
+		return
+	}
 	_ = rows.Close()
 
 	for _, row := range candidates {
