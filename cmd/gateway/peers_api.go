@@ -584,6 +584,9 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	if !g.enforceNotManagedTwinClone(r.Context(), w, "wireguard", resolveWGPeerInterface(r.Context(), db, peerID)) {
 		return
 	}
+	if g.deleteBlockedByDomainRouting(w, r, repository.WireGuardExit, peerID, "This exit") {
+		return
+	}
 
 	// Get user info from context
 	userEmail := r.Context().Value(ctxKeyUserEmail)

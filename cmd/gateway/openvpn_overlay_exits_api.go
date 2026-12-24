@@ -678,6 +678,10 @@ func (g *Gateway) HandleDeleteOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 		return
 	}
 
+	if g.deleteBlockedByDomainRouting(w, r, repository.OpenVPNExit, exitID, "This exit") {
+		return
+	}
+
 	// If exit is active, deactivate it first via agent
 	if exit.IsActive {
 		provider, err := providerRepo.GetByID(ctx, exit.ProviderID)
@@ -823,6 +827,14 @@ func (g *Gateway) HandleMultiDeleteOpenVPNOverlayExits(w http.ResponseWriter, r 
 					"reason":  err.Error(),
 				})
 			}
+			continue
+		}
+		if err := exitsInUse(ctx, db, repository.OpenVPNExit, exitID); err != nil {
+			failed = append(failed, map[string]interface{}{
+				"exit_id":   exitID,
+				"exit_name": exit.ExitName,
+				"reason":    err.Error(),
+			})
 			continue
 		}
 

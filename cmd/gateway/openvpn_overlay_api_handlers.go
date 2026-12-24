@@ -11,6 +11,7 @@ import (
 	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/internal/overlay-service/application/services"
 	"github.com/hoep/privycs/internal/overlay-service/domain/entities"
 	"github.com/hoep/privycs/internal/overlay-service/domain/value_objects"
@@ -390,6 +391,9 @@ func (g *Gateway) HandleDeleteOpenVPNOverlayProvider(w http.ResponseWriter, r *h
 	providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(g.dbManager.GetDB())
 	exitRepo := persistence.NewPostgresOpenVPNOverlayExitRepository(g.dbManager.GetDB())
 	manager := services.NewOpenVPNOverlayManager(providerRepo, exitRepo)
+	if g.deleteBlockedByDomainRouting(w, r, repository.OpenVPNProvider, providerID, "An exit of this provider") {
+		return
+	}
 
 	if err := manager.DeleteProvider(ctx, providerID); err != nil {
 		logger.Error("Failed to delete OpenVPN overlay provider: %v", err)

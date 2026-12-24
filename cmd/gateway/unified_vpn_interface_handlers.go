@@ -412,6 +412,9 @@ func (g *Gateway) HandleDeleteUnifiedInterface(w http.ResponseWriter, r *http.Re
 	if g.interfaceDeleteBlockedOffline(w, r, iface.AgentID, iface.InterfaceName) {
 		return
 	}
+	if protocol == "wireguard" && g.deleteBlockedByDomainRouting(w, r, repository.WireGuardInterface, id, "An exit of this interface") {
+		return
+	}
 
 	// Send delete command to agent (non-blocking, agent will handle stop and file deletion)
 	switch protocol {

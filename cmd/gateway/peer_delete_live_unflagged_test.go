@@ -23,6 +23,7 @@ func pdluExpectPeerLookup(mock sqlmock.Sqlmock, publicKey string, inConfig bool)
 	// enforceNotManagedTwinClone looks the interface up first; an error there
 	// is treated as "not a managed clone".
 	mock.ExpectQuery(`.`).WillReturnError(sqlmock.ErrCancelled)
+	mock.ExpectQuery(`FROM domain_routing_groups`).WillReturnRows(sqlmock.NewRows([]string{"group_name"}))
 	mock.ExpectQuery(`FROM wireguard_peers p`).WillReturnRows(sqlmock.NewRows([]string{
 		"public_key", "in_config_file", "pending_deletion", "id", "interface_name", "agent_id",
 		"interface_role", "network_namespace", "peer_name",

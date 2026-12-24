@@ -216,6 +216,35 @@ func (r *DomainRoutingRepository) UpdateGroup(ctx context.Context, id int, group
 	return nil
 }
 
+// ExitScope says which exits an id stands for.
+type ExitScope string
+
+const (
+	WireGuardExit      ExitScope = `exit_protocol = 'wireguard' AND exit_id = $1`
+	WireGuardInterface ExitScope = `exit_protocol = 'wireguard' AND exit_id IN (SELECT id FROM wireguard_peers WHERE interface_id = $1)`
+	OpenVPNExit        ExitScope = `exit_protocol = 'openvpn' AND exit_id = $1`
+	OpenVPNProvider    ExitScope = `exit_protocol = 'openvpn' AND exit_id IN (SELECT id FROM openvpn_overlay_exits WHERE provider_id = $1)`
+)
+
+// GroupNamesUsingExits returns the names of the groups that lead to the given exits.
+func (r *DomainRoutingRepository) GroupNamesUsingExits(ctx context.Context, scope ExitScope, id int) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT group_name FROM domain_routing_groups WHERE `+string(scope)+` ORDER BY group_name`, id) // #nosec G202 -- scope is one of the constants above
+	if err != nil {
+		return nil, fmt.Errorf("failed to look up the rules of an exit: %w", err)
+	}
+	defer rows.Close()
+	names := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, fmt.Errorf("failed to read the rules of an exit: %w", err)
+		}
+		names = append(names, name)
+	}
+	return names, rows.Err()
+}
+
 // DeleteGroup removes a domain routing group (cascade deletes rules)
 func (r *DomainRoutingRepository) DeleteGroup(ctx context.Context, id int) error {
 	result, err := r.db.ExecContext(ctx, "DELETE FROM domain_routing_groups WHERE id = $1", id)

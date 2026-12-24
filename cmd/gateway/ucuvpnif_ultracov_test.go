@@ -475,6 +475,7 @@ func TestUcUvpnIfDelete_WireGuardSuccess_200(t *testing.T) {
 	mock.ExpectQuery(`FROM unified_vpn_interfaces`).
 		WithArgs("wireguard", 3).
 		WillReturnRows(UcUvpnIfIfaceRow("wireguard", 3))
+	mock.ExpectQuery(`FROM domain_routing_groups`).WillReturnRows(sqlmock.NewRows([]string{"group_name"}))
 	mock.ExpectExec(`DELETE FROM wireguard_peers`).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(`DELETE FROM wireguard_interfaces`).
@@ -496,6 +497,7 @@ func TestUcUvpnIfDelete_WireGuardDBError_500(t *testing.T) {
 	mock.ExpectQuery(`FROM unified_vpn_interfaces`).
 		WithArgs("wireguard", 3).
 		WillReturnRows(UcUvpnIfIfaceRow("wireguard", 3))
+	mock.ExpectQuery(`FROM domain_routing_groups`).WillReturnRows(sqlmock.NewRows([]string{"group_name"}))
 	mock.ExpectExec(`DELETE FROM wireguard_peers`).
 		WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectExec(`DELETE FROM wireguard_interfaces`).

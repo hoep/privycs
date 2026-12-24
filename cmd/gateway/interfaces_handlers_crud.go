@@ -687,7 +687,8 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 	vars := mux.Vars(r)
 	interfaceID := vars["id"]
 
-	if ifID, _ := strconv.Atoi(interfaceID); !g.enforceNotManagedTwinClone(r.Context(), w, "wireguard", ifID) {
+	ifID, _ := strconv.Atoi(interfaceID)
+	if !g.enforceNotManagedTwinClone(r.Context(), w, "wireguard", ifID) {
 		return
 	}
 
@@ -704,6 +705,10 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
+		return
+	}
+
+	if g.deleteBlockedByDomainRouting(w, r, repository.WireGuardInterface, ifID, "An exit of this interface") {
 		return
 	}
 

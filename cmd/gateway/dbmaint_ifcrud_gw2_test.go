@@ -640,6 +640,7 @@ func TestGw2IfDelete_OverlayCleanup_Success200(t *testing.T) {
 	mock.ExpectQuery(`COALESCE\(interface_role, interface_type\)`).
 		WillReturnRows(sqlmock.NewRows([]string{"agent_id", "interface_name", "role"}).
 			AddRow("agent-1", "ovpeer1-host", "overlay"))
+	mock.ExpectQuery(`FROM domain_routing_groups`).WillReturnRows(sqlmock.NewRows([]string{"group_name"}))
 	mock.ExpectQuery(`peer_type = 'overlay'`).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "network_namespace"}).AddRow(1, "ns1"))
 	mock.ExpectExec(`DELETE FROM wireguard_peers WHERE interface_id`).
@@ -673,6 +674,7 @@ func TestGw2IfDelete_AgentNotConnectedNoForce_409(t *testing.T) {
 	mock.ExpectQuery(`COALESCE\(interface_role, interface_type\)`).
 		WillReturnRows(sqlmock.NewRows([]string{"agent_id", "interface_name", "role"}).
 			AddRow("agent-missing", "wg0", "server"))
+	mock.ExpectQuery(`FROM domain_routing_groups`).WillReturnRows(sqlmock.NewRows([]string{"group_name"}))
 
 	req := httptest.NewRequest(http.MethodDelete, "/api/v1/interfaces/9", nil)
 	req = mux.SetURLVars(req, map[string]string{"id": "9"})
@@ -694,6 +696,7 @@ func TestGw2IfDelete_AgentNotConnectedForce_Success200(t *testing.T) {
 	mock.ExpectQuery(`COALESCE\(interface_role, interface_type\)`).
 		WillReturnRows(sqlmock.NewRows([]string{"agent_id", "interface_name", "role"}).
 			AddRow("agent-missing", "wg0", "server"))
+	mock.ExpectQuery(`FROM domain_routing_groups`).WillReturnRows(sqlmock.NewRows([]string{"group_name"}))
 	mock.ExpectExec(`DELETE FROM wireguard_peers WHERE interface_id`).
 		WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectExec(`DELETE FROM wireguard_interfaces WHERE id`).
@@ -719,6 +722,7 @@ func TestGw2IfDelete_DeleteInterfaceDBError_500(t *testing.T) {
 	mock.ExpectQuery(`COALESCE\(interface_role, interface_type\)`).
 		WillReturnRows(sqlmock.NewRows([]string{"agent_id", "interface_name", "role"}).
 			AddRow("agent-missing", "wg0", "server"))
+	mock.ExpectQuery(`FROM domain_routing_groups`).WillReturnRows(sqlmock.NewRows([]string{"group_name"}))
 	mock.ExpectExec(`DELETE FROM wireguard_peers WHERE interface_id`).
 		WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectExec(`DELETE FROM wireguard_interfaces WHERE id`).

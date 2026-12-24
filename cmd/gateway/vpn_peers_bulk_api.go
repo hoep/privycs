@@ -309,6 +309,9 @@ func (g *Gateway) bulkDeletePeer(ctx context.Context, db *sql.DB, peerID int) (s
 	if err != nil {
 		return name, err
 	}
+	if err := exitsInUse(ctx, db, repository.WireGuardExit, peerID); err != nil {
+		return name, err
+	}
 	if err := g.endConnectDeviceClients(ctx, peerID, t.agentID); err != nil {
 		return name, err
 	}
