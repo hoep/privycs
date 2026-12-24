@@ -7,7 +7,7 @@ package main
 //
 // Covered: NewAggregationWorker, Stop, runWithPanicRecovery (panic
 // recovery contract), calculateNextAlignedTick (4 cases),
-// calculateNextMidnight.
+// calculateNextDailyRun.
 
 import (
 	"testing"
@@ -142,20 +142,18 @@ func TestCalculateNextAlignedTick_HasBuffer(t *testing.T) {
 }
 
 // ============================================================================
-// calculateNextMidnight -- delay until next 00:00 local time
+// calculateNextDailyRun -- delay until the next 01:30 local time
 // ============================================================================
 
-// CONTRACT PIN: the result is in (0, 24h]. Worst case: called exactly
-// at midnight -- returns ~24h. Best case: called at 23:59:59 -- returns
-// ~1s. Negative result would mean we'd fire instantly and re-fire on
-// every iteration.
-func TestCalculateNextMidnight(t *testing.T) {
+// CONTRACT PIN: a delay of zero or less would fire at once and again on every
+// iteration; the run must hit 01:30, when the last hours of the day are stored.
+func TestCalculateNextDailyRun(t *testing.T) {
 	t.Parallel()
-	got := calculateNextMidnight()
-	if got <= 0 {
-		t.Errorf("delay must be positive, got %v", got)
+	got := calculateNextDailyRun()
+	if got <= 0 || got > 25*time.Hour {
+		t.Errorf("delay %v", got)
 	}
-	if got > 24*time.Hour {
-		t.Errorf("delay must be <= 24h, got %v", got)
+	if at := time.Now().Add(got).Round(time.Minute); at.Hour() != 1 || at.Minute() != 30 {
+		t.Errorf("next run at %v, want 01:30", at)
 	}
 }

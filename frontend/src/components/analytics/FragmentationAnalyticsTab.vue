@@ -184,6 +184,8 @@ import AppTooltip from '@/components/ui/AppTooltip.vue'
 use([CanvasRenderer, LineChart, BarChart, TitleComponent, TooltipComponent, LegendComponent, GridComponent])
 
 const props = defineProps({
+  // Changes when the page is refreshed.
+  refreshToken: { type: Number, default: 0 },
   agentId: { type: String, default: null },
   agents: { type: Array, default: () => [] },
   selectedAgent: { type: String, default: null }
@@ -401,6 +403,7 @@ watch(() => props.agentId, () => {
   loadData()
 })
 watch(timeRange, loadData)
+watch(() => props.refreshToken, loadData)
 onMounted(async () => {
   await loadData()
 })

@@ -86,7 +86,7 @@
         <button
           v-for="option in timeRangeOptions"
           :key="option.value"
-          @click="timeRange = option.value; loadMetrics()"
+          @click="timeRange = option.value"
           :class="timeRange === option.value ? 'on' : ''"
         >{{ option.label }}</button>
       </div>
@@ -105,6 +105,8 @@
         {{ isRawData ? 'Raw Data' : 'Aggregated Data' }}
       </span>
     </div>
+
+    <p v-if="loadError" class="mb-3 text-sm" style="color:var(--danger-fg)">The data could not be loaded: {{ loadError }}</p>
 
     <!-- KPI row 1: 4 cards -->
     <div class="dx-kpis">
@@ -153,7 +155,7 @@
           </span>
         </div>
         <div class="v" style="color:var(--teal)">{{ aggregatedMetrics.connection_stability.toFixed(1) }}%</div>
-        <div class="d">Uptime percentage</div>
+        <div class="d">Share of time connected</div>
       </div>
     </div>
 
@@ -207,7 +209,7 @@
           <div class="animate-spin rounded-full h-10 w-10 border-b-2" style="border-color:var(--teal)"></div>
         </div>
         <div v-else-if="trafficData && trafficData.length > 0" class="echart">
-          <PeerBandwidthChart :data="trafficData" :time-range="timeRange" style="width:100%;height:100%" />
+          <PeerBandwidthChart :data="trafficData" :time-range="timeRange" :bucket-seconds="bucketSeconds(dataSource?.type)" style="width:100%;height:100%" />
         </div>
         <div v-else class="echart flex items-center justify-center" style="font-size:13px;color:var(--fg-4)">
           No bandwidth data available
@@ -255,12 +257,19 @@ import {
   ChevronUpIcon,
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
+import { apiErrorText } from '@/utils/apiErrorText'
+import { bucketSeconds } from '@/utils/trafficRate'
 import PeerTrafficChart from './PeerTrafficChart.vue'
 import PeerBandwidthChart from './PeerBandwidthChart.vue'
 import PeerUptimeHeatmap from './PeerUptimeHeatmap.vue'
 import PeerHandshakeDistribution from './PeerHandshakeDistribution.vue'
 
 const props = defineProps({
+  // Changes when the page is refreshed.
+  refreshToken: {
+    type: Number,
+    default: 0
+  },
   agentId: {
     type: String,
     required: false,
@@ -453,7 +462,7 @@ const filteredPeerOptions = computed(() => {
   }
   if (peerSearchQuery.value) {
     const q = peerSearchQuery.value.toLowerCase()
-    filtered = filtered.filter(p => (p.peer_name || '').toLowerCase().includes(q) || (p.id || '').toLowerCase().includes(q))
+    filtered = filtered.filter(p => (p.peer_name || '').toLowerCase().includes(q) || String(p.id ?? '').includes(q))
   }
   return [...filtered].sort((a, b) =>
     String(a.peer_name || '').localeCompare(String(b.peer_name || ''), undefined, { sensitivity: 'base', numeric: true })
@@ -522,7 +531,10 @@ function handlePeerChange(peerId) {
 }
 
 // Load metrics data
+let latestRequest = 0
+const loadError = ref('')
 async function loadMetrics() {
+  const request = ++latestRequest
   isLoading.value = true
   try {
     // Build query params with filter support
@@ -542,6 +554,8 @@ async function loadMetrics() {
     // Fetch peer analytics data
     const response = await apiRequest(`/api/v1/analytics/peer-metrics?${params}`)
 
+    if (request !== latestRequest) return
+    loadError.value = ''
     metricsData.value = response?.metrics || null
     trafficData.value = response?.traffic || []
     peersData.value = response?.peers || []
@@ -565,18 +579,25 @@ async function loadMetrics() {
       }
     }
   } catch (error) {
-    console.error('Failed to load peer analytics:', error)
+    if (request !== latestRequest) return
+    loadError.value = apiErrorText(error)
+    connectionHistory.value = []
     metricsData.value = null
     trafficData.value = []
     peersData.value = []
   } finally {
-    isLoading.value = false
+    if (request === latestRequest) isLoading.value = false
   }
 }
 
 // Watch time range changes
 // Re-sync the dropdown whenever the parent's filtered agents prop changes/populates.
 watch(() => props.agents, loadAgents)
+
+watch(() => props.refreshToken, () => {
+  loadPeers()
+  loadMetrics()
+})
 
 watch(timeRange, () => {
   loadMetrics()

@@ -60,6 +60,7 @@
           <SecurityAnalyticsTab
             :agents="agents"
             :selected-agent="selectedAgent"
+            :refresh-token="refreshToken"
             @agent-changed="handleAgentChange"
           />
         </div>
@@ -71,6 +72,7 @@
             :agent-id="selectedAgent"
             :agents="agents"
             :selected-agent="selectedAgent"
+            :refresh-token="refreshToken"
             @agent-changed="handleAgentChange"
           />
           <div v-else class="bg-surface rounded-xl shadow-sm border border-border p-8">
@@ -89,6 +91,7 @@
             :agent-id="selectedAgent"
             :agents="agents"
             :selected-agent="selectedAgent"
+            :refresh-token="refreshToken"
             @agent-changed="handleAgentChange"
           />
           <div v-else class="bg-surface rounded-xl shadow-sm border border-border p-8">
@@ -107,6 +110,7 @@
             :agent-id="selectedAgent"
             :agents="agents"
             :selected-agent="selectedAgent"
+            :refresh-token="refreshToken"
             @agent-changed="handleAgentChange"
           />
           <div v-else class="bg-surface rounded-xl shadow-sm border border-border p-8">
@@ -125,6 +129,7 @@
             :agent-id="selectedAgent"
             :agents="agents"
             :selected-agent="selectedAgent"
+            :refresh-token="refreshToken"
             @agent-changed="handleAgentChange"
           />
           <div v-else class="bg-surface rounded-xl shadow-sm border border-border p-8">
@@ -177,6 +182,8 @@ watch(() => route.path, () => {
 })
 const isLoading = ref(true)
 const isRefreshing = ref(false)
+// Changes with every refresh; the tabs load again.
+const refreshToken = ref(0)
 const agents = ref([])
 const selectedAgent = ref(null)
 
@@ -226,9 +233,9 @@ async function loadAgents() {
     agents.value = (response || []).filter(a =>
       a.id !== 'privycs-system' && a.id !== 'system-agent')
 
-    // Select first agent by default
-    if (agents.value.length > 0) {
-      selectedAgent.value = agents.value[0].id
+    // Keep the selected site; select the first one if there is none.
+    if (!agents.value.some(a => a.id === selectedAgent.value)) {
+      selectedAgent.value = agents.value[0]?.id ?? null
     }
   } catch (error) {
     console.error('Failed to load agents:', error)
@@ -241,6 +248,7 @@ async function refreshData() {
   isRefreshing.value = true
   try {
     await loadAgents()
+    refreshToken.value++
   } finally {
     isRefreshing.value = false
   }

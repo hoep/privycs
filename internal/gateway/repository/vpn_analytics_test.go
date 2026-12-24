@@ -68,7 +68,7 @@ func TestVPNAnalytics_GetVPNMetrics_Happy(t *testing.T) {
 	from := time.Now().Add(-1 * time.Hour)
 	to := time.Now()
 
-	mock.ExpectQuery(`WITH peer_deltas AS`).
+	mock.ExpectQuery(`WITH peers AS`).
 		WithArgs("agent-1", from, to).
 		WillReturnRows(sqlmock.NewRows([]string{
 			"total_traffic", "total_rx", "total_tx", "avg_connected",
@@ -76,8 +76,8 @@ func TestVPNAnalytics_GetVPNMetrics_Happy(t *testing.T) {
 		}).AddRow(int64(1000), int64(600), int64(400), 0.8, 5, 0.0, 0.0, int64(5)))
 	mock.ExpectQuery(`SELECT.*COALESCE\(AVG\(latency_ms\), 0\)`).
 		WithArgs("agent-1", from, to).
-		WillReturnRows(sqlmock.NewRows([]string{"avg_latency", "avg_packet_loss"}).
-			AddRow(25.5, 0.5))
+		WillReturnRows(sqlmock.NewRows([]string{"avg_latency", "avg_packet_loss", "measured"}).
+			AddRow(25.5, 0.5, true))
 
 	got, err := r.GetVPNMetrics(context.Background(), "agent-1", from, to)
 	if err != nil {
@@ -97,7 +97,7 @@ func TestVPNAnalytics_GetVPNMetrics_Happy(t *testing.T) {
 func TestVPNAnalytics_GetVPNMetrics_PrimaryQueryError(t *testing.T) {
 	t.Parallel()
 	r, mock := newVPNAnalyticsRepoForTest(t)
-	mock.ExpectQuery(`WITH peer_deltas AS`).
+	mock.ExpectQuery(`WITH peers AS`).
 		WillReturnError(errors.New("boom"))
 	if _, err := r.GetVPNMetrics(context.Background(), "a", time.Now(), time.Now()); err == nil {
 		t.Fatal("expected error")
@@ -107,7 +107,7 @@ func TestVPNAnalytics_GetVPNMetrics_PrimaryQueryError(t *testing.T) {
 func TestVPNAnalytics_GetVPNMetrics_EnrichmentErrorIgnored(t *testing.T) {
 	t.Parallel()
 	r, mock := newVPNAnalyticsRepoForTest(t)
-	mock.ExpectQuery(`WITH peer_deltas AS`).
+	mock.ExpectQuery(`WITH peers AS`).
 		WillReturnRows(sqlmock.NewRows([]string{
 			"total_traffic", "total_rx", "total_tx", "avg_connected",
 			"max_total_peers", "avg_latency", "avg_packet_loss", "row_count",
@@ -168,23 +168,23 @@ func TestVPNAnalytics_GetPeerStats_Happy(t *testing.T) {
 	r, mock := newVPNAnalyticsRepoForTest(t)
 	now := time.Now().Truncate(time.Second)
 	cols := []string{
-		"peer_public_key", "peer_name", "peer_type", "endpoint",
-		"connected_ip", "total_rx", "total_tx", "last_handshake", "is_connected",
+		"protocol", "interface_name", "peer_public_key", "peer_name", "peer_type", "endpoint",
+		"connected_ip", "total_rx", "total_tx", "last_handshake", "is_connected", "latency", "loss",
 	}
 	rows := sqlmock.NewRows(cols).
-		AddRow("peer-key-1", "Alice", "client", "1.2.3.4:51820", "10.0.0.2",
-			int64(1000), int64(500), now, true).
-		AddRow("peer-key-2", "Bob", "client", "5.6.7.8:51820", "10.0.0.3",
-			int64(200), int64(100), now.Add(-time.Hour), false)
-	mock.ExpectQuery(`FROM peer_traffic_metrics_1min m`).
+		AddRow("wireguard", "wg0", "peer-key-1", "Alice", "client", "1.2.3.4:51820", "10.0.0.2",
+			int64(1000), int64(500), now, true, 0.0, 0.0).
+		AddRow("wireguard", "wg1", "peer-key-1", "Bob", "client", "5.6.7.8:51820", "10.0.0.3",
+			int64(200), int64(100), now.Add(-time.Hour), false, 0.0, 0.0)
+	mock.ExpectQuery(`FROM peer_traffic_metrics_1min`).
 		WithArgs("agent-1", sqlmock.AnyArg(), sqlmock.AnyArg()).
 		WillReturnRows(rows)
 	// Enrichment query
-	mock.ExpectQuery(`peer_public_key,\s+COALESCE\(AVG\(latency_ms\), 0\)`).
+	mock.ExpectQuery(`interface_name, peer_public_key,\s+COALESCE\(AVG\(latency_ms\), 0\)`).
 		WithArgs("agent-1", sqlmock.AnyArg(), sqlmock.AnyArg()).
-		WillReturnRows(sqlmock.NewRows([]string{"peer_public_key", "avg_latency", "avg_packet_loss"}).
-			AddRow("peer-key-1", 25.0, 0.0).
-			AddRow("peer-key-2", 30.0, 0.1))
+		WillReturnRows(sqlmock.NewRows([]string{"interface_name", "peer_public_key", "avg_latency", "avg_packet_loss"}).
+			AddRow("wg0", "peer-key-1", 25.0, 0.0).
+			AddRow("wg1", "peer-key-1", 30.0, 0.1))
 
 	got, err := r.GetPeerStats(context.Background(), "agent-1", time.Now().Add(-1*time.Hour), time.Now())
 	if err != nil {
@@ -199,7 +199,8 @@ func TestVPNAnalytics_GetPeerStats_Happy(t *testing.T) {
 	if got[0].TotalTrafficBytes != 1500 {
 		t.Errorf("traffic sum wrong: %d", got[0].TotalTrafficBytes)
 	}
-	if got[0].AvgLatencyMs != 25.0 {
+	// Both use the same key on different interfaces.
+	if got[0].AvgLatencyMs != 25.0 || got[1].AvgLatencyMs != 30.0 {
 		t.Errorf("enrichment didn't apply: %g", got[0].AvgLatencyMs)
 	}
 }
@@ -218,13 +219,13 @@ func TestVPNAnalytics_GetPeerStats_EnrichmentErrorIgnored(t *testing.T) {
 	t.Parallel()
 	r, mock := newVPNAnalyticsRepoForTest(t)
 	cols := []string{
-		"peer_public_key", "peer_name", "peer_type", "endpoint",
-		"connected_ip", "total_rx", "total_tx", "last_handshake", "is_connected",
+		"protocol", "interface_name", "peer_public_key", "peer_name", "peer_type", "endpoint",
+		"connected_ip", "total_rx", "total_tx", "last_handshake", "is_connected", "latency", "loss",
 	}
 	mock.ExpectQuery(`FROM peer_traffic_metrics_`).
 		WillReturnRows(sqlmock.NewRows(cols).
-			AddRow("k", "n", "client", "", "", int64(0), int64(0), time.Now(), false))
-	mock.ExpectQuery(`peer_public_key,\s+COALESCE\(AVG\(latency_ms\), 0\)`).
+			AddRow("wireguard", "wg0", "k", "n", "client", "", "", int64(0), int64(0), time.Now(), false, 0.0, 0.0))
+	mock.ExpectQuery(`interface_name, peer_public_key,\s+COALESCE\(AVG\(latency_ms\), 0\)`).
 		WillReturnError(errors.New("enrichment failed"))
 	got, err := r.GetPeerStats(context.Background(), "a", time.Now(), time.Now())
 	if err != nil {
@@ -243,14 +244,14 @@ func TestVPNAnalytics_GetVPNMetrics_SumsRollupDeltas(t *testing.T) {
 	r, mock := newVPNAnalyticsRepoForTest(t)
 	from := time.Now().Add(-1 * time.Hour)
 	to := time.Now()
-	mock.ExpectQuery(`SUM\(rx_bytes\) as rx_delta,\s+SUM\(tx_bytes\) as tx_delta`).
+	mock.ExpectQuery(`SUM\(rx_bytes\) AS rx, SUM\(tx_bytes\) AS tx`).
 		WithArgs("agent-1", from, to).
 		WillReturnRows(sqlmock.NewRows([]string{
 			"total_traffic", "total_rx", "total_tx", "avg_connected",
 			"max_total_peers", "avg_latency", "avg_packet_loss", "row_count",
 		}).AddRow(int64(0), int64(0), int64(0), 0.0, 0, 0.0, 0.0, int64(0)))
 	mock.ExpectQuery(`COALESCE\(AVG\(latency_ms\), 0\)`).
-		WillReturnRows(sqlmock.NewRows([]string{"avg_latency", "avg_packet_loss"}).AddRow(0.0, 0.0))
+		WillReturnRows(sqlmock.NewRows([]string{"avg_latency", "avg_packet_loss", "measured"}).AddRow(0.0, 0.0, false))
 	if _, err := r.GetVPNMetrics(context.Background(), "agent-1", from, to); err != nil {
 		t.Fatalf("summary must sum the rollup deltas: %v", err)
 	}

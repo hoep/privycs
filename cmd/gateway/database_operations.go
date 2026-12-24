@@ -22,6 +22,7 @@ type DatabaseManager struct {
 type AgentSummary struct {
 	TotalAgents               int
 	VPNEndpoints              int
+	RunningEndpoints          int // of VPNEndpoints
 	ConnectedClients          int
 	ConnectedPeers            int
 	TotalPeers                int

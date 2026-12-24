@@ -46,24 +46,24 @@ func TestMetricsSQL_GetLatestSystemMetricsRows(t *testing.T) {
 	}
 }
 
-// TestMetricsSQL_CountActiveOpenVPNInterfacesRow verifies the active
-// interface count projection.
-func TestMetricsSQL_CountActiveOpenVPNInterfacesRow(t *testing.T) {
+// TestMetricsSQL_GetInterfaceCountsRow verifies the counts per protocol and
+// of the running interfaces.
+func TestMetricsSQL_GetInterfaceCountsRow(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	if err != nil {
 		t.Fatalf("sqlmock.New: %v", err)
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM openvpn_interfaces WHERE status = 'active'`).
-		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(3))
+	mock.ExpectQuery(`FROM openvpn_interfaces WHERE interface_role <> 'overlay_providers'`).
+		WillReturnRows(sqlmock.NewRows([]string{"openvpn", "ipsec", "running"}).AddRow(3, 2, 7))
 
-	var n int
-	if err := NewMetricsSQL(db).CountActiveOpenVPNInterfacesRow(context.Background()).Scan(&n); err != nil {
+	var openvpn, ipsec, running int
+	if err := NewMetricsSQL(db).GetInterfaceCountsRow(context.Background()).Scan(&openvpn, &ipsec, &running); err != nil {
 		t.Fatalf("scan: %v", err)
 	}
-	if n != 3 {
-		t.Errorf("got %d, want 3", n)
+	if openvpn != 3 || ipsec != 2 || running != 7 {
+		t.Errorf("got %d %d %d", openvpn, ipsec, running)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("expectations: %v", err)

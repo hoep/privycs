@@ -150,7 +150,7 @@ ips AS (
 		FROM ipsec_connections
 		WHERE remote_id IS NOT NULL AND remote_id <> ''
 		GROUP BY 1
-	) ic ON ic.cn_key = lower(substring(itt.remote_id from 'CN=([^,]+)'))
+	) ic ON ic.cn_key = lower(COALESCE(substring(itt.remote_id from 'CN=([^,]+)'), split_part(itt.remote_id, '@', 1)))
 	GROUP BY 1, 2, 3
 ),
 allc AS (SELECT * FROM wg UNION ALL SELECT * FROM ovpn UNION ALL SELECT * FROM ips)

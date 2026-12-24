@@ -248,6 +248,11 @@ use([
 const { currentTheme, themeColors, isDarkMode, tooltipColors } = useChartTheme()
 
 const props = defineProps({
+  // Changes when the page is refreshed.
+  refreshToken: {
+    type: Number,
+    default: 0
+  },
   agents: {
     type: Array,
     required: true
@@ -294,7 +299,8 @@ const timeRangeOptions = [
 // Handle agent change
 function handleAgentChange(newAgentId) {
   localSelectedAgent.value = newAgentId
-  emit('agent-changed', newAgentId)
+  // The other tabs show one site: they keep theirs.
+  if (newAgentId !== ALL_SITES) emit('agent-changed', newAgentId)
   loadMetrics()
 }
 
@@ -1223,6 +1229,8 @@ watch(() => props.selectedAgent, (newVal) => {
 })
 
 // Initialize on mount
+watch(() => props.refreshToken, loadMetrics)
+
 onMounted(() => {
   if (localSelectedAgent.value) {
     loadMetrics()

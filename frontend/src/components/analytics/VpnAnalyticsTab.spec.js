@@ -78,6 +78,9 @@ describe('VpnAnalyticsTab', () => {
     const wrapper = await mountTab()
     expect(wrapper.vm.getTimeRangeSeconds('1h')).toBe(3600)
     expect(wrapper.vm.getTimeRangeSeconds('7d')).toBe(7 * 24 * 3600)
+    // The buttons of the page use these names.
+    expect(wrapper.vm.getTimeRangeSeconds('1d')).toBe(24 * 3600)
+    expect(wrapper.vm.getTimeRangeSeconds('1w')).toBe(7 * 24 * 3600)
     expect(wrapper.vm.getTimeRangeSeconds('1y')).toBe(365 * 24 * 3600)
     // Unknown range falls back to one hour.
     expect(wrapper.vm.getTimeRangeSeconds('nonsense')).toBe(3600)
@@ -89,6 +92,7 @@ describe('VpnAnalyticsTab', () => {
       total_vpn_traffic_bytes: 0,
       avg_bandwidth_bytes_per_sec: 0,
       avg_latency_ms: 0,
+      latency_measured: false,
       connection_stability: 0,
     })
   })

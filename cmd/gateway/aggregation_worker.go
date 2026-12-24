@@ -46,7 +46,7 @@ func (w *AggregationWorker) Start() {
 	delay1min := calculateNextAlignedTick(intervals[0])
 	delay5min := calculateNextAlignedTick(intervals[1])
 	delayHourly := calculateNextAlignedTick(intervals[2])
-	delayDaily := calculateNextMidnight()
+	delayDaily := calculateNextDailyRun()
 
 	logger.Info("[AggregationWorker] Initial delays - 1min: %v, 5min: %v, hourly: %v, daily: %v",
 		delay1min.Round(time.Second), delay5min.Round(time.Second),
@@ -94,8 +94,7 @@ func (w *AggregationWorker) Start() {
 			if enabled, _ = w.loadConfigFromDatabase(); enabled {
 				w.runWithPanicRecovery("hourly→daily", w.runHourlyDailyAggregations)
 			}
-			// Reset to next midnight
-			tickerDaily.Reset(24 * time.Hour)
+			tickerDaily.Reset(calculateNextDailyRun())
 
 		case <-configCheckTicker.C:
 			newEnabled, newIntervals := w.loadConfigFromDatabase()
@@ -170,12 +169,15 @@ func calculateNextAlignedTick(intervalMinutes int) time.Duration {
 	return delay
 }
 
-// calculateNextMidnight calculates delay until next midnight.
-func calculateNextMidnight() time.Duration {
+// calculateNextDailyRun returns the delay until the next 01:30. At midnight the
+// last two hours of the day are not in the hourly tables yet.
+func calculateNextDailyRun() time.Duration {
 	now := time.Now()
-	tomorrow := now.Add(24 * time.Hour)
-	nextMidnight := time.Date(tomorrow.Year(), tomorrow.Month(), tomorrow.Day(), 0, 0, 0, 0, now.Location())
-	return time.Until(nextMidnight)
+	next := time.Date(now.Year(), now.Month(), now.Day(), 1, 30, 0, 0, now.Location())
+	if !next.After(now) {
+		next = next.AddDate(0, 0, 1)
+	}
+	return next.Sub(now)
 }
 
 // runStartupCatchUp runs all aggregation levels on startup to fill any gaps.

@@ -93,6 +93,16 @@ describe('AnalyticsView.vue', () => {
     expect(wrapper.vm.selectedAgent).toBe('agent-b')
   })
 
+  it('a refresh keeps the selected site and tells the tabs to load', async () => {
+    const { wrapper } = await mountView()
+    const other = wrapper.vm.agents[wrapper.vm.agents.length - 1].id
+    wrapper.vm.handleAgentChange(other)
+    const before = wrapper.vm.refreshToken
+    await wrapper.vm.refreshData()
+    expect(wrapper.vm.selectedAgent).toBe(other)
+    expect(wrapper.vm.refreshToken).toBe(before + 1)
+  })
+
   it('refreshData reloads agents and clears the refreshing flag', async () => {
     const { wrapper } = await mountView()
     apiRequest.mockClear()

@@ -116,7 +116,13 @@ func buildActivityQuery(timeFilter string) string {
 			pae.peer_endpoint, '' as triggered_by, true as success,
 			'' as actor_username, '' as target_name, 'info' as severity,
 			'' as signature, '' as old_status, '' as new_status
-		FROM peer_activity_events pae LEFT JOIN wireguard_peers wp ON pae.peer_public_key = wp.public_key
+		FROM peer_activity_events pae
+		LEFT JOIN LATERAL (
+			-- a key alone may belong to several peers (twins)
+			SELECT p.peer_name, p.peer_type FROM wireguard_peers p JOIN wireguard_interfaces i ON i.id = p.interface_id
+			WHERE p.public_key = pae.peer_public_key
+			ORDER BY (i.agent_id = pae.server_id AND i.interface_name = pae.interface_name) DESC, i.agent_id = pae.server_id DESC LIMIT 1
+		) wp ON TRUE
 		WHERE pae.event_timestamp >= ` + timeFilter + `
 		UNION ALL
 		SELECT 'system' as type, event_id, event_type, COALESCE(target_name, '') as interface_name,

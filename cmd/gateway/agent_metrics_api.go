@@ -26,6 +26,7 @@ type AgentSummaryResponse struct {
 	Timestamp                 time.Time `json:"timestamp"`
 	TotalAgents               int       `json:"total_agents"`
 	VPNEndpoints              int       `json:"vpn_endpoints"`
+	RunningEndpoints          int       `json:"running_endpoints"`
 	ConnectedClients          int       `json:"connected_clients"`
 	ConnectedPeers            int       `json:"connected_peers"`
 	TotalPeers                int       `json:"total_peers"`
@@ -127,6 +128,7 @@ func (h *AgentMetricsAPIHandler) HandleAgentSummary(w http.ResponseWriter, r *ht
 		Timestamp:                 time.Now(),
 		TotalAgents:               summary.TotalAgents,
 		VPNEndpoints:              summary.VPNEndpoints,
+		RunningEndpoints:          summary.RunningEndpoints,
 		ConnectedClients:          summary.ConnectedClients,
 		ConnectedPeers:            summary.ConnectedPeers,
 		TotalPeers:                summary.TotalPeers,

@@ -127,6 +127,10 @@ func (h *AgentMetricsAPIHandler) handleServerMetricsHistory(w http.ResponseWrite
 	h.sendJSON(w, response)
 }
 
+// vpnHistoryStep is the length of a period in seconds. Agents report about
+// every 12 seconds.
+const vpnHistoryStep = 15
+
 // handleVPNMetricsHistory returns historical VPN metrics (Latency, Bandwidth)
 func (h *AgentMetricsAPIHandler) handleVPNMetricsHistory(w http.ResponseWriter, r *http.Request) {
 	// Get limit from query parameter (default 30)
@@ -149,29 +153,20 @@ func (h *AgentMetricsAPIHandler) handleVPNMetricsHistory(w http.ResponseWriter, 
 		return
 	}
 
-	// Get historical VPN metrics from wireguard_metrics_timeseries table
-	// Aggregate by time bucket to get average latency (excluding zeros) and total throughput
-	query := `
-		SELECT
-			time,
-			AVG(CASE WHEN latency_ms > 0 THEN latency_ms ELSE NULL END) as avg_latency,
-			SUM(rx_rate_bytes_per_sec + tx_rate_bytes_per_sec) as total_throughput_bytes
-		FROM wireguard_metrics_timeseries
-		WHERE agent_id = $1
-		GROUP BY time
-		ORDER BY time DESC
-		LIMIT $2`
-
-	// Optional ?agent_id= selects a specific agent. With no param (the dashboard
-	// call) default to the agent with the most recent VPN metrics rather than a
-	// hardcoded one, so the view shows live data instead of one fixed agent.
-	agentID := r.URL.Query().Get("agent_id")
-	if agentID == "" {
-		_ = h.gateway.dbManager.GetDB().QueryRowContext(r.Context(),
-			`SELECT agent_id FROM wireguard_metrics_timeseries ORDER BY time DESC LIMIT 1`,
-		).Scan(&agentID)
-	}
-	rows, err := h.gateway.dbManager.GetDB().QueryContext(r.Context(), query, agentID, limit)
+	// The sum of all sites, or of ?agent_id. Sites report at different moments,
+	// so their samples are brought together in periods.
+	rows, err := h.gateway.dbManager.GetDB().QueryContext(r.Context(), `
+		SELECT time, AVG(latency), SUM(rate) FROM (
+			SELECT date_bin($3 * INTERVAL '1 second', time, 'epoch'::timestamptz) AS time,
+				AVG(NULLIF(latency_ms, 0)) AS latency,
+				AVG(rx_rate_bytes_per_sec + tx_rate_bytes_per_sec) AS rate
+			FROM wireguard_metrics_timeseries
+			WHERE ($1 = '' OR agent_id = $1) AND peer_public_key IS NULL
+			  AND time >= NOW() - ($2 + 1) * $3 * INTERVAL '1 second'
+			GROUP BY 1, agent_id, interface_name
+		) per_interface
+		GROUP BY time ORDER BY time DESC LIMIT $2`,
+		r.URL.Query().Get("agent_id"), limit, vpnHistoryStep)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to query VPN metrics history", err)
 		return
@@ -222,7 +217,7 @@ func (h *AgentMetricsAPIHandler) handleVPNMetricsHistory(w http.ResponseWriter, 
 		Timestamp:       time.Now(),
 		Data:            metrics,
 		Count:           len(metrics),
-		IntervalSeconds: 2, // Agent writes every 2 seconds
+		IntervalSeconds: vpnHistoryStep,
 		Source:          "database_historical",
 	}
 

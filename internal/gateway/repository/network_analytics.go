@@ -106,53 +106,27 @@ type InterfaceStats struct {
 	UptimePercent     float64 `json:"uptime_percent"`
 }
 
-// GetNetworkMetrics returns aggregated network metrics for a time range
-// IMPORTANT: Network metrics are COUNTER values (monotonically increasing).
-// We calculate deltas using LAG() window function to get actual traffic per time bucket.
+// GetNetworkMetrics returns the traffic of the physical interfaces in a time
+// range. The rollups hold the traffic of each period, so the total is their sum;
+// VPN interfaces carry the same data once more.
 func (r *NetworkAnalyticsRepository) GetNetworkMetrics(ctx context.Context, agentID string, from, to time.Time) (*NetworkMetricsSummary, error) {
 	startTime := time.Now()
 
 	// Select optimal table based on time range
 	tableName := r.selectNetworkMetricsTable(from, to)
 
-	// ALL tables contain cumulative counters - use LAG() to calculate deltas
 	query := fmt.Sprintf(`
-		WITH per_interface_deltas AS (
-			SELECT
-				time,
-				interface_name,
-				CASE
-					WHEN rx_bytes < LAG(rx_bytes) OVER (PARTITION BY interface_name ORDER BY time) THEN rx_bytes
-					ELSE COALESCE(rx_bytes - LAG(rx_bytes) OVER (PARTITION BY interface_name ORDER BY time), 0)
-				END as rx_bytes_delta,
-				CASE
-					WHEN tx_bytes < LAG(tx_bytes) OVER (PARTITION BY interface_name ORDER BY time) THEN tx_bytes
-					ELSE COALESCE(tx_bytes - LAG(tx_bytes) OVER (PARTITION BY interface_name ORDER BY time), 0)
-				END as tx_bytes_delta,
-				CASE
-					WHEN rx_packets < LAG(rx_packets) OVER (PARTITION BY interface_name ORDER BY time) THEN rx_packets
-					ELSE COALESCE(rx_packets - LAG(rx_packets) OVER (PARTITION BY interface_name ORDER BY time), 0)
-				END as rx_packets_delta,
-				CASE
-					WHEN tx_packets < LAG(tx_packets) OVER (PARTITION BY interface_name ORDER BY time) THEN tx_packets
-					ELSE COALESCE(tx_packets - LAG(tx_packets) OVER (PARTITION BY interface_name ORDER BY time), 0)
-				END as tx_packets_delta
-			FROM %s
-			WHERE agent_id = $1
-			  AND time >= $2
-			  AND time <= $3
-		)
 		SELECT
-			COALESCE(SUM(rx_bytes_delta + tx_bytes_delta), 0) as total_traffic,
-			COALESCE(SUM(rx_bytes_delta), 0) as total_rx,
-			COALESCE(SUM(tx_bytes_delta), 0) as total_tx,
-			COALESCE(SUM(rx_packets_delta), 0) as total_rx_packets,
-			COALESCE(SUM(tx_packets_delta), 0) as total_tx_packets,
-			COUNT(DISTINCT interface_name) as active_interfaces,
+			COALESCE(SUM(rx_bytes + tx_bytes) FILTER (WHERE %[2]s), 0)::bigint as total_traffic,
+			COALESCE(SUM(rx_bytes) FILTER (WHERE %[2]s), 0)::bigint as total_rx,
+			COALESCE(SUM(tx_bytes) FILTER (WHERE %[2]s), 0)::bigint as total_tx,
+			COALESCE(SUM(rx_packets) FILTER (WHERE %[2]s), 0)::bigint as total_rx_packets,
+			COALESCE(SUM(tx_packets) FILTER (WHERE %[2]s), 0)::bigint as total_tx_packets,
+			COUNT(DISTINCT interface_name) FILTER (WHERE interface_name !~ '^(lo|veth|v0-)') as active_interfaces,
 			COUNT(*) as row_count
-		FROM per_interface_deltas
-		WHERE rx_bytes_delta IS NOT NULL OR tx_bytes_delta IS NOT NULL
-	`, tableName)
+		FROM %[1]s
+		WHERE agent_id = $1 AND time >= $2 AND time <= $3
+	`, tableName, physicalNIC)
 
 	var summary NetworkMetricsSummary
 	var rowCount int64
@@ -196,50 +170,17 @@ func (r *NetworkAnalyticsRepository) GetNetworkMetrics(ctx context.Context, agen
 	return &summary, nil
 }
 
-// GetNetworkTraffic returns time-series traffic data with deltas per time bucket
-// IMPORTANT: Calculates deltas across all interfaces for each time point
+// GetNetworkTraffic returns the traffic of the physical interfaces per period.
 func (r *NetworkAnalyticsRepository) GetNetworkTraffic(ctx context.Context, agentID string, from, to time.Time) ([]NetworkTrafficPoint, error) {
 	tableName := r.selectNetworkMetricsTable(from, to)
 
-	// Calculate deltas per interface per time bucket, then aggregate
-	// Handle counter resets: if new value < old value, assume counter reset to 0
 	query := fmt.Sprintf(`
-		WITH per_interface_deltas AS (
-			SELECT
-				time,
-				interface_name,
-				CASE
-					WHEN rx_bytes < LAG(rx_bytes) OVER (PARTITION BY interface_name ORDER BY time) THEN rx_bytes
-					ELSE rx_bytes - LAG(rx_bytes) OVER (PARTITION BY interface_name ORDER BY time)
-				END as rx_bytes_delta,
-				CASE
-					WHEN tx_bytes < LAG(tx_bytes) OVER (PARTITION BY interface_name ORDER BY time) THEN tx_bytes
-					ELSE tx_bytes - LAG(tx_bytes) OVER (PARTITION BY interface_name ORDER BY time)
-				END as tx_bytes_delta,
-				CASE
-					WHEN rx_packets < LAG(rx_packets) OVER (PARTITION BY interface_name ORDER BY time) THEN rx_packets
-					ELSE rx_packets - LAG(rx_packets) OVER (PARTITION BY interface_name ORDER BY time)
-				END as rx_packets_delta,
-				CASE
-					WHEN tx_packets < LAG(tx_packets) OVER (PARTITION BY interface_name ORDER BY time) THEN tx_packets
-					ELSE tx_packets - LAG(tx_packets) OVER (PARTITION BY interface_name ORDER BY time)
-				END as tx_packets_delta
-			FROM %s
-			WHERE agent_id = $1
-			  AND time >= $2
-			  AND time <= $3
-		)
-		SELECT
-			time,
-			COALESCE(SUM(rx_bytes_delta), 0) as rx_bytes,
-			COALESCE(SUM(tx_bytes_delta), 0) as tx_bytes,
-			COALESCE(SUM(rx_packets_delta), 0) as rx_packets,
-			COALESCE(SUM(tx_packets_delta), 0) as tx_packets
-		FROM per_interface_deltas
-		WHERE rx_bytes_delta IS NOT NULL  -- Skip first row per interface (no previous value)
+		SELECT time, SUM(rx_bytes)::bigint, SUM(tx_bytes)::bigint, SUM(rx_packets)::bigint, SUM(tx_packets)::bigint
+		FROM %s
+		WHERE agent_id = $1 AND time >= $2 AND time <= $3 AND %s
 		GROUP BY time
 		ORDER BY time ASC
-	`, tableName)
+	`, tableName, physicalNIC)
 
 	rows, err := r.getDB().QueryContext(ctx, query, agentID, from, to)
 	if err != nil {
@@ -270,43 +211,25 @@ func (r *NetworkAnalyticsRepository) GetNetworkTraffic(ctx context.Context, agen
 	return points, nil
 }
 
-// GetInterfaceStats returns statistics per interface using delta calculations
+// GetInterfaceStats returns the traffic per interface, VPN interfaces included.
 func (r *NetworkAnalyticsRepository) GetInterfaceStats(ctx context.Context, agentID string, from, to time.Time) ([]InterfaceStats, error) {
 	tableName := r.selectNetworkMetricsTable(from, to)
 
-	// Calculate delta between first and last value for each interface
 	query := fmt.Sprintf(`
-		WITH interface_bounds AS (
-			SELECT
-				interface_name,
-				LAST_VALUE(rx_bytes) OVER w - FIRST_VALUE(rx_bytes) OVER w as rx_bytes_delta,
-				LAST_VALUE(tx_bytes) OVER w - FIRST_VALUE(tx_bytes) OVER w as tx_bytes_delta,
-				LAST_VALUE(rx_packets) OVER w - FIRST_VALUE(rx_packets) OVER w as rx_packets_delta,
-				LAST_VALUE(tx_packets) OVER w - FIRST_VALUE(tx_packets) OVER w as tx_packets_delta,
-				AVG(interface_speed_mbps) OVER w as avg_speed,
-				MAX(interface_status) OVER w as status,
-				COUNT(*) OVER w as data_points,
-				SUM(CASE WHEN interface_status = 'up' THEN 1 ELSE 0 END) OVER w as up_points,
-				ROW_NUMBER() OVER (PARTITION BY interface_name ORDER BY time DESC) as rn
-			FROM %s
-			WHERE agent_id = $1
-			  AND time >= $2
-			  AND time <= $3
-			WINDOW w AS (PARTITION BY interface_name ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
-		)
 		SELECT
 			interface_name,
-			COALESCE(rx_bytes_delta, 0) as total_rx,
-			COALESCE(tx_bytes_delta, 0) as total_tx,
-			COALESCE(rx_packets_delta, 0) as total_rx_packets,
-			COALESCE(tx_packets_delta, 0) as total_tx_packets,
-			COALESCE(avg_speed, 0) as avg_speed,
-			status,
-			data_points,
-			up_points
-		FROM interface_bounds
-		WHERE rn = 1
-		ORDER BY (rx_bytes_delta + tx_bytes_delta) DESC
+			COALESCE(SUM(rx_bytes), 0)::bigint as total_rx,
+			COALESCE(SUM(tx_bytes), 0)::bigint as total_tx,
+			COALESCE(SUM(rx_packets), 0)::bigint as total_rx_packets,
+			COALESCE(SUM(tx_packets), 0)::bigint as total_tx_packets,
+			COALESCE(AVG(interface_speed_mbps), 0) as avg_speed,
+			COALESCE((array_agg(interface_status ORDER BY time DESC))[1], '') as status,
+			COUNT(*) as data_points,
+			COUNT(*) FILTER (WHERE interface_status = 'up') as up_points
+		FROM %s
+		WHERE agent_id = $1 AND time >= $2 AND time <= $3
+		GROUP BY interface_name
+		ORDER BY COALESCE(SUM(rx_bytes + tx_bytes), 0) DESC
 	`, tableName)
 
 	rows, err := r.getDB().QueryContext(ctx, query, agentID, from, to)

@@ -119,7 +119,7 @@ func TestNetworkAnalyticsRepo_GetNetworkMetrics_Happy(t *testing.T) {
 	from := time.Date(2026, 5, 23, 12, 0, 0, 0, time.UTC)
 	to := from.Add(time.Hour) // -> network_metrics_1min
 	// 7 cols: total_traffic, total_rx, total_tx, total_rx_packets, total_tx_packets, active_interfaces, row_count
-	mock.ExpectQuery(`WITH per_interface_deltas.*FROM network_metrics_1min`).
+	mock.ExpectQuery(`SUM\(rx_bytes \+ tx_bytes\) FILTER.*FROM network_metrics_1min`).
 		WithArgs("agent-1", from, to).
 		WillReturnRows(sqlmock.NewRows([]string{
 			"total_traffic", "total_rx", "total_tx",
@@ -155,7 +155,7 @@ func TestNetworkAnalyticsRepo_GetNetworkMetrics_ZeroTraffic(t *testing.T) {
 	to := from.Add(time.Hour)
 	// All-zero values -> AvgBandwidthMbps stays 0 (divide-by-positive-duration but zero traffic)
 	// NetworkEfficiency stays 0 (no traffic to divide).
-	mock.ExpectQuery(`WITH per_interface_deltas`).
+	mock.ExpectQuery(`FROM network_metrics_`).
 		WillReturnRows(sqlmock.NewRows([]string{
 			"total_traffic", "total_rx", "total_tx",
 			"total_rx_packets", "total_tx_packets",
@@ -173,7 +173,7 @@ func TestNetworkAnalyticsRepo_GetNetworkMetrics_ZeroTraffic(t *testing.T) {
 func TestNetworkAnalyticsRepo_GetNetworkMetrics_DBError(t *testing.T) {
 	t.Parallel()
 	r, mock := newNetworkAnalyticsRepoForTest(t)
-	mock.ExpectQuery(`WITH per_interface_deltas`).WillReturnError(errors.New("boom"))
+	mock.ExpectQuery(`FROM network_metrics_`).WillReturnError(errors.New("boom"))
 	from := time.Now()
 	to := from.Add(time.Hour)
 	if _, err := r.GetNetworkMetrics(context.Background(), "a", from, to); err == nil {
@@ -192,7 +192,7 @@ func TestNetworkAnalyticsRepo_GetNetworkTraffic_Happy(t *testing.T) {
 	to := from.Add(24 * time.Hour) // -> network_metrics_5min
 	t1 := from.Add(5 * time.Minute)
 	t2 := from.Add(10 * time.Minute)
-	mock.ExpectQuery(`WITH per_interface_deltas.*FROM network_metrics_5min`).
+	mock.ExpectQuery(`SELECT time, SUM\(rx_bytes\).*FROM network_metrics_5min`).
 		WithArgs("agent-1", from, to).
 		WillReturnRows(sqlmock.NewRows([]string{"time", "rx_bytes", "tx_bytes", "rx_packets", "tx_packets"}).
 			AddRow(t1, int64(1000), int64(500), int64(10), int64(5)).
@@ -212,7 +212,7 @@ func TestNetworkAnalyticsRepo_GetNetworkTraffic_Happy(t *testing.T) {
 func TestNetworkAnalyticsRepo_GetNetworkTraffic_QueryError(t *testing.T) {
 	t.Parallel()
 	r, mock := newNetworkAnalyticsRepoForTest(t)
-	mock.ExpectQuery(`WITH per_interface_deltas`).WillReturnError(errors.New("boom"))
+	mock.ExpectQuery(`FROM network_metrics_`).WillReturnError(errors.New("boom"))
 	from := time.Now()
 	to := from.Add(time.Hour)
 	if _, err := r.GetNetworkTraffic(context.Background(), "a", from, to); err == nil {
@@ -223,7 +223,7 @@ func TestNetworkAnalyticsRepo_GetNetworkTraffic_QueryError(t *testing.T) {
 func TestNetworkAnalyticsRepo_GetNetworkTraffic_ScanError(t *testing.T) {
 	t.Parallel()
 	r, mock := newNetworkAnalyticsRepoForTest(t)
-	mock.ExpectQuery(`WITH per_interface_deltas`).
+	mock.ExpectQuery(`FROM network_metrics_`).
 		WillReturnRows(sqlmock.NewRows([]string{"time"}).AddRow(time.Now()))
 	from := time.Now()
 	to := from.Add(time.Hour)
@@ -241,7 +241,7 @@ func TestNetworkAnalyticsRepo_GetInterfaceStats_Happy(t *testing.T) {
 	r, mock := newNetworkAnalyticsRepoForTest(t)
 	from := time.Date(2026, 5, 23, 12, 0, 0, 0, time.UTC)
 	to := from.Add(7 * 24 * time.Hour) // -> network_metrics_hourly
-	mock.ExpectQuery(`WITH interface_bounds.*FROM network_metrics_hourly`).
+	mock.ExpectQuery(`SELECT interface_name, COALESCE\(SUM\(rx_bytes\).*FROM network_metrics_hourly`).
 		WithArgs("agent-1", from, to).
 		WillReturnRows(sqlmock.NewRows([]string{
 			"interface_name", "total_rx", "total_tx",
@@ -275,7 +275,7 @@ func TestNetworkAnalyticsRepo_GetInterfaceStats_ZeroDataPoints(t *testing.T) {
 	r, mock := newNetworkAnalyticsRepoForTest(t)
 	from := time.Now()
 	to := from.Add(time.Hour)
-	mock.ExpectQuery(`WITH interface_bounds`).
+	mock.ExpectQuery(`FROM network_metrics_`).
 		WillReturnRows(sqlmock.NewRows([]string{
 			"interface_name", "total_rx", "total_tx",
 			"total_rx_packets", "total_tx_packets",
@@ -295,7 +295,7 @@ func TestNetworkAnalyticsRepo_GetInterfaceStats_ZeroDataPoints(t *testing.T) {
 func TestNetworkAnalyticsRepo_GetInterfaceStats_QueryError(t *testing.T) {
 	t.Parallel()
 	r, mock := newNetworkAnalyticsRepoForTest(t)
-	mock.ExpectQuery(`WITH interface_bounds`).WillReturnError(errors.New("boom"))
+	mock.ExpectQuery(`FROM network_metrics_`).WillReturnError(errors.New("boom"))
 	from := time.Now()
 	to := from.Add(time.Hour)
 	if _, err := r.GetInterfaceStats(context.Background(), "a", from, to); err == nil {
@@ -306,7 +306,7 @@ func TestNetworkAnalyticsRepo_GetInterfaceStats_QueryError(t *testing.T) {
 func TestNetworkAnalyticsRepo_GetInterfaceStats_ScanError(t *testing.T) {
 	t.Parallel()
 	r, mock := newNetworkAnalyticsRepoForTest(t)
-	mock.ExpectQuery(`WITH interface_bounds`).
+	mock.ExpectQuery(`FROM network_metrics_`).
 		WillReturnRows(sqlmock.NewRows([]string{"interface_name"}).AddRow("eth0"))
 	from := time.Now()
 	to := from.Add(time.Hour)

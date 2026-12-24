@@ -263,23 +263,6 @@ func TestMetricsSQL_GetOpenVPNExitStatsRow(t *testing.T) {
 	}
 }
 
-func TestMetricsSQL_CountActiveIPSecInterfacesRow(t *testing.T) {
-	db, mock := newMetricsMock(t)
-	defer func() { _ = db.Close() }()
-	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM ipsec_interfaces WHERE status = 'active'`).
-		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(int64(4)))
-	var n int64
-	if err := NewMetricsSQL(db).CountActiveIPSecInterfacesRow(context.Background()).Scan(&n); err != nil {
-		t.Fatalf("scan: %v", err)
-	}
-	if n != 4 {
-		t.Errorf("got %d, want 4", n)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
-	}
-}
-
 func TestMetricsSQL_GetIPSecConnectionStatsRow(t *testing.T) {
 	db, mock := newMetricsMock(t)
 	defer func() { _ = db.Close() }()

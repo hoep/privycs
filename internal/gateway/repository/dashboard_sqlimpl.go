@@ -22,27 +22,29 @@ func (r *DashboardSQL) ListAgentGeoRows(ctx context.Context) (*sql.Rows, error) 
 	return r.db.QueryContext(ctx, `SELECT agent_id, COALESCE(public_ipv4, ''), COALESCE(public_fqdn, '') FROM agent_configurations`)
 }
 
+// physicalNIC restricts a query to PHYSICAL NICs. The per-interface timeseries stores every
+// VPN/overlay interface — wg*, awg*, and the hundreds of overlay veths named
+// `v0-<peerid>` / `v0-ovpn-*` — whose bytes are the SAME payload relayed
+// internally between exit namespaces, so a bare SUM multi-counts it and
+// inflates the chart to many times the real uplink.
+//
+// Use an EXCLUDE list, not an include list: an include list (^(eth|en|...))
+// silently drops any host whose physical NIC has an unexpected name (e.g. a
+// RHEL/AlmaLinux box), leaving its dashboard bandwidth chart EMPTY. Excluding
+// the known virtual/overlay prefixes keeps every real NIC regardless of its
+// name while still removing the double-counted overlay traffic.
+const physicalNIC = `interface_name !~ '^(lo|wg|awg|veth|v0-|tun|tap|vxlan|docker|virbr|gre|sit|ip6tnl|ip6gre|dummy|ifb|nlmon|ovn|ips)'`
+
 // QueryBandwidthHistoryRows -- HandleBandwidthHistory. interval and table are
 // caller-validated allowlist literals; SQL preserved verbatim.
 func (r *DashboardSQL) QueryBandwidthHistoryRows(ctx context.Context, interval, table string, since time.Time) (*sql.Rows, error) {
-	// Restrict to PHYSICAL NICs. The per-interface timeseries stores every
-	// VPN/overlay interface — wg*, awg*, and the hundreds of overlay veths named
-	// `v0-<peerid>` / `v0-ovpn-*` — whose bytes are the SAME payload relayed
-	// internally between exit namespaces, so a bare SUM multi-counts it and
-	// inflates the chart to many times the real uplink.
-	//
-	// Use an EXCLUDE list, not an include list: an include list (^(eth|en|...))
-	// silently drops any host whose physical NIC has an unexpected name (e.g. a
-	// RHEL/AlmaLinux box), leaving its dashboard bandwidth chart EMPTY. Excluding
-	// the known virtual/overlay prefixes keeps every real NIC regardless of its
-	// name while still removing the double-counted overlay traffic.
 	// #nosec G202 -- interval and table are hardcoded literals set by a validated switch (invalid range -> HTTP 400); the interface filter is a static literal
 	query := `SELECT date_trunc('` + interval + `', time) as bucket,
 		COALESCE(SUM(rx_bytes), 0) as rx,
 		COALESCE(SUM(tx_bytes), 0) as tx
 	FROM ` + table + `
 	WHERE time > $1
-	  AND interface_name !~ '^(lo|wg|awg|veth|v0-|tun|tap|vxlan|docker|virbr|gre|sit|ip6tnl|ip6gre|dummy|ifb|nlmon)'
+	  AND ` + physicalNIC + `
 	GROUP BY bucket ORDER BY bucket`
 	return r.db.QueryContext(ctx, query, since)
 }

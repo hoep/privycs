@@ -199,9 +199,20 @@ func (r *MetricsSQL) GetWGAgentSummaryRow(ctx context.Context) *sql.Row {
 	`)
 }
 
-// CountActiveOpenVPNInterfacesRow -- GetAgentSummary openvpnCountQuery.
-func (r *MetricsSQL) CountActiveOpenVPNInterfacesRow(ctx context.Context) *sql.Row {
-	return r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM openvpn_interfaces WHERE status = 'active'`)
+// GetInterfaceCountsRow counts the OpenVPN and IPSec interfaces and how many
+// interfaces of all three protocols are running. The virtual OpenVPN provider
+// interface only groups exits: it never runs.
+func (r *MetricsSQL) GetInterfaceCountsRow(ctx context.Context) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FILTER (WHERE protocol = 'openvpn'), COUNT(*) FILTER (WHERE protocol = 'ipsec'),
+			COUNT(*) FILTER (WHERE status IN ('active', 'degraded'))
+		FROM (
+			SELECT 'wireguard' AS protocol, status FROM wireguard_interfaces
+			UNION ALL
+			SELECT 'openvpn', status FROM openvpn_interfaces WHERE interface_role <> 'overlay_providers'
+			UNION ALL
+			SELECT 'ipsec', status FROM ipsec_interfaces
+		) i`)
 }
 
 // GetVPNProviderPeerStatsRow -- GetAgentSummary vpnProviderQuery.
@@ -255,11 +266,6 @@ func (r *MetricsSQL) GetOpenVPNExitStatsRow(ctx context.Context) *sql.Row {
 	`)
 }
 
-// CountActiveIPSecInterfacesRow -- GetAgentSummary ipsecCountQuery.
-func (r *MetricsSQL) CountActiveIPSecInterfacesRow(ctx context.Context) *sql.Row {
-	return r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM ipsec_interfaces WHERE status = 'active'`)
-}
-
 // GetIPSecConnectionStatsRow -- GetAgentSummary ipsecConnectionsQuery.
 func (r *MetricsSQL) GetIPSecConnectionStatsRow(ctx context.Context) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
@@ -272,8 +278,31 @@ func (r *MetricsSQL) GetIPSecConnectionStatsRow(ctx context.Context) *sql.Row {
 	`)
 }
 
-// GetVPNAggregatedMetricsRow -- GetVPNAggregatedMetrics (WG rate-delta +
-// OpenVPN/IPSec 1min-aggregation UNION).
+// clientRates returns the counters and current rate per interface of a table
+// with one sample per client and minute. The rollups cannot be used: their
+// newest minute is always more than two minutes old.
+func clientRates(table, client, rx, tx string) string {
+	return `
+			SELECT agent_id, interface_name, SUM(rx)::numeric AS rx_bytes, SUM(tx)::numeric AS tx_bytes,
+				SUM(GREATEST(rx - prev_rx, 0) / seconds)::numeric AS rx_rate_bytes_per_sec,
+				SUM(GREATEST(tx - prev_tx, 0) / seconds)::numeric AS tx_rate_bytes_per_sec,
+				0::float AS latency_ms, 0::float AS packet_loss_percent
+			FROM (
+				SELECT DISTINCT ON (agent_id, interface_name, client) * FROM (
+					SELECT time, agent_id, interface_name, ` + client + ` AS client, ` + rx + ` AS rx, ` + tx + ` AS tx,
+						LAG(` + rx + `) OVER w AS prev_rx, LAG(` + tx + `) OVER w AS prev_tx,
+						NULLIF(EXTRACT(EPOCH FROM time - LAG(time) OVER w), 0) AS seconds
+					FROM ` + table + ` WHERE time >= NOW() - INTERVAL '5 minutes'
+					WINDOW w AS (PARTITION BY agent_id, interface_name, ` + client + ` ORDER BY time)
+				) samples
+				ORDER BY agent_id, interface_name, client, time DESC
+			) latest
+			WHERE time >= NOW() - INTERVAL '2 minutes'
+			GROUP BY agent_id, interface_name`
+}
+
+// GetVPNAggregatedMetricsRow returns the current rate, traffic, latency and
+// packet loss of all VPN interfaces.
 func (r *MetricsSQL) GetVPNAggregatedMetricsRow(ctx context.Context) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		WITH wg_active_agents AS (
@@ -337,33 +366,9 @@ func (r *MetricsSQL) GetVPNAggregatedMetricsRow(ctx context.Context) *sql.Row {
 			WHERE time >= NOW() - INTERVAL '2 minutes'
 			ORDER BY agent_id, interface_name, time DESC
 		),
-		ovpn_latest_metrics AS (
-			SELECT
-				agent_id,
-				interface_name,
-				SUM(rx_bytes) as rx_bytes,
-				SUM(tx_bytes) as tx_bytes,
-				SUM(rx_bytes) / 60.0 as rx_rate_bytes_per_sec,
-				SUM(tx_bytes) / 60.0 as tx_rate_bytes_per_sec,
-				0::float as latency_ms,
-				0::float as packet_loss_percent
-			FROM openvpn_traffic_metrics_1min
-			WHERE time >= NOW() - INTERVAL '2 minutes'
-			GROUP BY agent_id, interface_name
+		ovpn_latest_metrics AS (`+clientRates("openvpn_traffic_timeseries", "common_name", "bytes_received", "bytes_sent")+`
 		),
-		ipsec_latest_metrics AS (
-			SELECT
-				agent_id,
-				interface_name,
-				SUM(rx_bytes) as rx_bytes,
-				SUM(tx_bytes) as tx_bytes,
-				SUM(rx_bytes) / 60.0 as rx_rate_bytes_per_sec,
-				SUM(tx_bytes) / 60.0 as tx_rate_bytes_per_sec,
-				0::float as latency_ms,
-				0::float as packet_loss_percent
-			FROM ipsec_traffic_metrics_1min
-			WHERE time >= NOW() - INTERVAL '2 minutes'
-			GROUP BY agent_id, interface_name
+		ipsec_latest_metrics AS (`+clientRates("ipsec_traffic_timeseries", "connection_name", "bytes_in", "bytes_out")+`
 		),
 		combined_metrics AS (
 			SELECT * FROM wg_latest_metrics

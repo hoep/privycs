@@ -24,12 +24,6 @@
         </transition>
       </Menu>
 
-      <!-- Interface selector — static placeholder (no interface filter state in this tab) -->
-      <span class="an-sel">
-        All Interfaces
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg>
-      </span>
-
       <div class="an-spacer"></div>
 
       <!-- Time-range segmented control -->
@@ -38,7 +32,7 @@
           v-for="option in timeRangeOptions"
           :key="option.value"
           :class="timeRange === option.value ? 'on' : ''"
-          @click="timeRange = option.value; loadMetrics()"
+          @click="timeRange = option.value"
         >{{ option.label }}</button>
       </div>
 
@@ -59,6 +53,8 @@
       </span>
     </div>
 
+    <p v-if="loadError" class="mb-3 text-sm" style="color:var(--danger-fg)">The data could not be loaded: {{ loadError }}</p>
+
     <!-- KPI row 1: 4 cards -->
     <div class="dx-kpis">
       <!-- Total Traffic -->
@@ -72,7 +68,7 @@
           </span>
         </div>
         <div class="v">{{ formatBytes(aggregatedMetrics.total_traffic_bytes) }}</div>
-        <div class="d">Network data transfer</div>
+        <div class="d">Physical interfaces, VPN not counted twice</div>
       </div>
 
       <!-- Avg Bandwidth -->
@@ -160,6 +156,7 @@
             v-if="!isLoading && trafficData && trafficData.length > 0"
             :data="trafficData"
             :time-range="timeRange"
+            :bucket-seconds="bucketSeconds(metricsData?.table_used)"
           />
           <div v-else-if="isLoading" class="h-full flex items-center justify-center" style="min-height:200px">
             <div class="animate-spin rounded-full h-10 w-10 border-b-2 border-[var(--teal)]"></div>
@@ -208,10 +205,16 @@ import {
 import NetworkTrafficChart from './NetworkTrafficChart.vue'
 import NetworkBandwidthChart from './NetworkBandwidthChart.vue'
 import { getNetworkMetrics, getNetworkTraffic, getNetworkInterfaces } from '@/services/analyticsApi'
-import { apiRequest } from '@/config/api'
+import { apiErrorText } from '@/utils/apiErrorText'
+import { bucketSeconds } from '@/utils/trafficRate'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const props = defineProps({
+  // Changes when the page is refreshed.
+  refreshToken: {
+    type: Number,
+    default: 0
+  },
   agentId: {
     type: String,
     required: false,
@@ -334,10 +337,13 @@ function handleAgentChange(newAgentId) {
   loadMetrics()
 }
 
-// Load metrics data
+// Load metrics data. A late answer to an older selection is dropped.
+let latestRequest = 0
+const loadError = ref('')
 async function loadMetrics() {
   if (!localSelectedAgent.value) return
 
+  const request = ++latestRequest
   isLoading.value = true
   try {
     const [metrics, traffic, interfaces] = await Promise.all([
@@ -346,6 +352,8 @@ async function loadMetrics() {
       getNetworkInterfaces(localSelectedAgent.value, timeRange.value, false)
     ])
 
+    if (request !== latestRequest) return
+    loadError.value = ''
     metricsData.value = metrics
     trafficData.value = traffic
     interfacesData.value = interfaces
@@ -360,9 +368,13 @@ async function loadMetrics() {
       reason: `Query took ${metrics?.query_time_ms || 0}ms`
     }
   } catch (error) {
-    console.error('Failed to load network analytics:', error)
+    if (request !== latestRequest) return
+    loadError.value = apiErrorText(error)
+    metricsData.value = null
+    trafficData.value = null
+    interfacesData.value = null
   } finally {
-    isLoading.value = false
+    if (request === latestRequest) isLoading.value = false
   }
 }
 
@@ -399,6 +411,8 @@ function stopAutoRefresh() {
 // Watch time range changes
 // Re-sync the dropdown whenever the parent's filtered agents prop changes/populates.
 watch(() => props.agents, loadAgents)
+
+watch(() => props.refreshToken, loadMetrics)
 
 watch(timeRange, () => {
   loadMetrics()

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -87,6 +88,7 @@ type VPNMetricsSummary struct {
 	AvgLatencyMs         float64 `json:"avg_latency_ms"`
 	AvgPacketLoss        float64 `json:"avg_packet_loss_percent"`
 	ConnectionStability  float64 `json:"connection_stability"`
+	LatencyMeasured      bool    `json:"latency_measured"`
 	TableUsed            string  `json:"table_used"`
 	RowsReturned         int     `json:"rows_returned"`
 	QueryTimeMs          int64   `json:"query_time_ms"`
@@ -105,6 +107,8 @@ type VPNTrafficPoint struct {
 
 // PeerStats contains statistics for a single peer
 type PeerStats struct {
+	Protocol             string    `json:"protocol"`
+	InterfaceName        string    `json:"interface_name"`
 	PeerPublicKey        string    `json:"peer_public_key"`
 	PeerName             string    `json:"peer_name"`
 	PeerType             string    `json:"peer_type"`
@@ -122,40 +126,31 @@ type PeerStats struct {
 }
 
 // GetVPNMetrics returns aggregated VPN metrics for a time range
-// NOTE: peer_traffic_metrics_* tables now contain PRE-CALCULATED DELTAS (not cumulative counters)
-// Simply SUM the deltas directly - no LAG() needed
+// The rollups hold the traffic of each period, so the total is their sum.
 func (r *VPNAnalyticsRepository) GetVPNMetrics(ctx context.Context, agentID string, from, to time.Time) (*VPNMetricsSummary, error) {
 	startTime := time.Now()
 
-	// Use peer_traffic_metrics table (same as GetPeerStats) for consistency
 	tableName := r.selectPeerTrafficMetricsTable(from, to)
 
-	// The rollups store the traffic of each bucket as a delta: sum them per
-	// peer (as GetPeerStats does). MAX - MIN of deltas is meaningless.
-	query := fmt.Sprintf(`
-		WITH peer_deltas AS (
-			SELECT
-				peer_public_key,
-				SUM(rx_bytes) as rx_delta,
-				SUM(tx_bytes) as tx_delta,
-				(array_agg(is_connected ORDER BY time DESC))[1] as is_connected
-			FROM %s
-			WHERE agent_id = $1
-			  AND time >= $2
-			  AND time <= $3
-			GROUP BY peer_public_key
+	// #nosec G202 -- the tier is a fixed literal, every value is an argument
+	query := `
+		WITH peers AS (
+			SELECT SUM(rx_bytes) AS rx, SUM(tx_bytes) AS tx,
+				(array_agg(is_connected ORDER BY time DESC))[1] AS is_connected
+			FROM ` + vpnRollups(strings.TrimPrefix(tableName, "peer_traffic_metrics_")) + ` v
+			WHERE agent_id = $1 AND time >= $2 AND time <= $3
+			GROUP BY protocol, interface_name, peer
 		)
 		SELECT
-			COALESCE(SUM(rx_delta + tx_delta), 0) as total_traffic,
-			COALESCE(SUM(rx_delta), 0) as total_rx,
-			COALESCE(SUM(tx_delta), 0) as total_tx,
+			COALESCE(SUM(rx + tx), 0)::bigint as total_traffic,
+			COALESCE(SUM(rx), 0)::bigint as total_rx,
+			COALESCE(SUM(tx), 0)::bigint as total_tx,
 			COALESCE(AVG(CASE WHEN is_connected THEN 1.0 ELSE 0.0 END), 0) as avg_connected,
 			COUNT(*) as max_total_peers,
 			0.0 as avg_latency,
 			0.0 as avg_packet_loss,
 			COUNT(*) as row_count
-		FROM peer_deltas
-	`, tableName)
+		FROM peers`
 
 	var summary VPNMetricsSummary
 	var rowCount int64
@@ -196,7 +191,8 @@ func (r *VPNAnalyticsRepository) enrichSummaryWithMetrics(ctx context.Context, a
 	query := fmt.Sprintf(`
 		SELECT
 			COALESCE(AVG(latency_ms), 0) as avg_latency,
-			COALESCE(AVG(packet_loss_percent), 0) as avg_packet_loss
+			COALESCE(AVG(packet_loss_percent), 0) as avg_packet_loss,
+			COUNT(packet_loss_percent) > 0 as measured
 		FROM %s
 		WHERE agent_id = $1
 		  AND time >= $2
@@ -207,6 +203,7 @@ func (r *VPNAnalyticsRepository) enrichSummaryWithMetrics(ctx context.Context, a
 	err := r.getDB().QueryRowContext(ctx, query, agentID, from, to).Scan(
 		&summary.AvgLatencyMs,
 		&summary.AvgPacketLoss,
+		&summary.LatencyMeasured,
 	)
 
 	if err != nil {
@@ -295,31 +292,37 @@ func (r *VPNAnalyticsRepository) GetVPNTraffic(ctx context.Context, agentID stri
 }
 
 // GetPeerStats returns statistics per peer
-// NOTE: peer_traffic_metrics_* tables now contain PRE-CALCULATED DELTAS (not cumulative counters)
-// Simply SUM the deltas directly - no LAG() needed
+// of all protocols; a key used on two interfaces is two peers.
 func (r *VPNAnalyticsRepository) GetPeerStats(ctx context.Context, agentID string, from, to time.Time) ([]PeerStats, error) {
 	tableName := r.selectPeerTrafficMetricsTable(from, to)
 
-	// Tables contain pre-calculated deltas - just SUM them directly
-	query := fmt.Sprintf(`
-		SELECT
-			m.peer_public_key,
-			COALESCE(p.peer_name, 'Unnamed Peer') as peer_name,
-			COALESCE(p.peer_type, 'other') as peer_type,
-			COALESCE(p.endpoint, '') as endpoint,
-			COALESCE((array_agg(m.connected_ip::text ORDER BY m.time DESC))[1], '') as connected_ip,
-			COALESCE(SUM(m.rx_bytes), 0) as total_rx,
-			COALESCE(SUM(m.tx_bytes), 0) as total_tx,
-			COALESCE(MAX(m.last_handshake), '1970-01-01'::timestamp) as last_handshake,
-			COALESCE((array_agg(m.is_connected ORDER BY m.time DESC))[1], false) as is_connected
-		FROM %s m
-		LEFT JOIN wireguard_peers p ON m.peer_public_key = p.public_key
-		WHERE m.agent_id = $1
-		  AND m.time >= $2
-		  AND m.time <= $3
-		GROUP BY m.peer_public_key, p.peer_name, p.peer_type, p.endpoint
-		ORDER BY (SUM(m.rx_bytes) + SUM(m.tx_bytes)) DESC
-	`, tableName)
+	// The name of a provider exit is only stored with its key: its interface
+	// belongs to the exit, not to a configured WireGuard interface.
+	// #nosec G202 -- the tier is a fixed literal, every value is an argument
+	query := `
+		SELECT v.protocol, v.interface_name, v.peer,
+			COALESCE(d.name, any_peer.peer_name, CASE WHEN v.protocol = 'wireguard' THEN 'Unnamed Peer' ELSE v.peer END) AS name,
+			COALESCE(d.peer_type, any_peer.peer_type, 'other') AS peer_type,
+			COALESCE(NULLIF(d.endpoint, ''), v.endpoint, any_peer.endpoint, '') AS endpoint,
+			v.address, v.rx, v.tx, COALESCE(v.last_handshake, '1970-01-01'::timestamptz), v.is_connected, v.latency_ms, v.packet_loss
+		FROM (
+			SELECT protocol, agent_id, interface_name, peer,
+				(array_agg(address ORDER BY time DESC))[1] AS address,
+				(array_agg(endpoint ORDER BY time DESC))[1] AS endpoint,
+				COALESCE(SUM(rx_bytes), 0)::bigint AS rx, COALESCE(SUM(tx_bytes), 0)::bigint AS tx,
+				MAX(last_handshake) AS last_handshake,
+				COALESCE((array_agg(is_connected ORDER BY time DESC))[1], FALSE) AS is_connected,
+				COALESCE(AVG(latency_ms), 0) AS latency_ms, COALESCE(AVG(packet_loss), 0) AS packet_loss
+			FROM ` + vpnRollups(strings.TrimPrefix(tableName, "peer_traffic_metrics_")) + ` r
+			WHERE agent_id = $1 AND time >= $2 AND time <= $3
+			GROUP BY protocol, agent_id, interface_name, peer
+		) v
+		LEFT JOIN ` + vpnPeerDirectory + ` d USING (protocol, agent_id, interface_name, peer)
+		LEFT JOIN LATERAL (
+			SELECT peer_name, peer_type, endpoint FROM wireguard_peers
+			WHERE v.protocol = 'wireguard' AND d.id IS NULL AND public_key = v.peer AND peer_name <> '' LIMIT 1
+		) any_peer ON TRUE
+		ORDER BY v.rx + v.tx DESC`
 
 	rows, err := r.getDB().QueryContext(ctx, query, agentID, from, to)
 	if err != nil {
@@ -331,6 +334,8 @@ func (r *VPNAnalyticsRepository) GetPeerStats(ctx context.Context, agentID strin
 	for rows.Next() {
 		var stat PeerStats
 		err := rows.Scan(
+			&stat.Protocol,
+			&stat.InterfaceName,
 			&stat.PeerPublicKey,
 			&stat.PeerName,
 			&stat.PeerType,
@@ -340,6 +345,8 @@ func (r *VPNAnalyticsRepository) GetPeerStats(ctx context.Context, agentID strin
 			&stat.TotalTxBytes,
 			&stat.LastHandshake,
 			&stat.IsConnected,
+			&stat.AvgLatencyMs,
+			&stat.AvgPacketLoss,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan peer stat: %w", err)
@@ -375,53 +382,32 @@ func (r *VPNAnalyticsRepository) GetPeerStats(ctx context.Context, agentID strin
 	return stats, nil
 }
 
-// enrichPeerStatsWithMetrics adds latency and packet loss data to peer stats
+// enrichPeerStatsWithMetrics adds the measured latency and packet loss of the
+// WireGuard peers; those of the other protocols are part of the rollups.
 func (r *VPNAnalyticsRepository) enrichPeerStatsWithMetrics(ctx context.Context, agentID string, from, to time.Time, stats []PeerStats) error {
-	tableName := r.selectWireguardMetricsTable(from, to)
-
 	query := fmt.Sprintf(`
-		SELECT
-			peer_public_key,
+		SELECT interface_name, peer_public_key,
 			COALESCE(AVG(latency_ms), 0) as avg_latency,
 			COALESCE(AVG(packet_loss_percent), 0) as avg_packet_loss
 		FROM %s
-		WHERE agent_id = $1
-		  AND time >= $2
-		  AND time <= $3
-		  AND peer_public_key != ''
-		GROUP BY peer_public_key
-	`, tableName)
+		WHERE agent_id = $1 AND time >= $2 AND time <= $3 AND peer_public_key != ''
+		GROUP BY interface_name, peer_public_key
+	`, r.selectWireguardMetricsTable(from, to))
 
+	type peerKey struct{ iface, key string }
+	measured := map[peerKey][2]float64{}
 	rows, err := r.getDB().QueryContext(ctx, query, agentID, from, to)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = rows.Close() }()
-
-	metricsMap := make(map[string]struct {
-		latency    float64
-		packetLoss float64
-	})
-
-	for rows.Next() {
-		var peerKey string
+	err = eachRow(rows, err, func(scan func(...interface{}) error) error {
+		var k peerKey
 		var latency, packetLoss float64
-		if err := rows.Scan(&peerKey, &latency, &packetLoss); err != nil {
-			return err
-		}
-		metricsMap[peerKey] = struct {
-			latency    float64
-			packetLoss float64
-		}{latency, packetLoss}
-	}
-
-	// Enrich stats with metrics data
+		err := scan(&k.iface, &k.key, &latency, &packetLoss)
+		measured[k] = [2]float64{latency, packetLoss}
+		return err
+	})
 	for i := range stats {
-		if metrics, ok := metricsMap[stats[i].PeerPublicKey]; ok {
-			stats[i].AvgLatencyMs = metrics.latency
-			stats[i].AvgPacketLoss = metrics.packetLoss
+		if m, ok := measured[peerKey{stats[i].InterfaceName, stats[i].PeerPublicKey}]; ok {
+			stats[i].AvgLatencyMs, stats[i].AvgPacketLoss = m[0], m[1]
 		}
 	}
-
-	return rows.Err()
+	return err
 }

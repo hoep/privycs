@@ -26,6 +26,7 @@ import VChart from 'vue-echarts'
 import * as echarts from 'echarts/core'
 import { useChartTheme } from '@/composables/useChartTheme'
 import { niceAxisMax, compactNum } from '@/utils/divergingChart'
+import { rateMBps } from '@/utils/trafficRate'
 
 // Register ECharts components
 use([
@@ -46,6 +47,11 @@ const props = defineProps({
   timeRange: {
     type: String,
     default: '1h'
+  },
+  // Length of the period of one data point.
+  bucketSeconds: {
+    type: Number,
+    required: true
   }
 })
 
@@ -54,22 +60,11 @@ const chartRef = ref(null)
 // Use chart theme composable for dynamic theme support
 const { currentTheme, themeColors, tooltipColors, isDarkMode } = useChartTheme()
 
-// Calculate bandwidth (rate per second) from traffic data - LOGIC UNCHANGED
-const bandwidthData = computed(() => {
-  return props.data.map((d, i) => {
-    if (i === 0) return { timestamp: d.timestamp, rx_bandwidth: 0, tx_bandwidth: 0 }
-
-    const timeDiff = (new Date(d.timestamp) - new Date(props.data[i-1].timestamp)) / 1000
-    const rx_bandwidth = (d.rx_bytes - props.data[i-1].rx_bytes) / timeDiff / 1024 / 1024
-    const tx_bandwidth = (d.tx_bytes - props.data[i-1].tx_bytes) / timeDiff / 1024 / 1024
-
-    return {
-      timestamp: d.timestamp,
-      rx_bandwidth: Math.max(0, rx_bandwidth),
-      tx_bandwidth: Math.max(0, tx_bandwidth)
-    }
-  })
-})
+const bandwidthData = computed(() => props.data.map((d) => ({
+  timestamp: d.timestamp,
+  rx_bandwidth: rateMBps(d.rx_bytes, props.bucketSeconds),
+  tx_bandwidth: rateMBps(d.tx_bytes, props.bucketSeconds)
+})))
 
 const timestamps = computed(() => bandwidthData.value.map(d => new Date(d.timestamp)))
 const rxBandwidth = computed(() => bandwidthData.value.map(d => d.rx_bandwidth))

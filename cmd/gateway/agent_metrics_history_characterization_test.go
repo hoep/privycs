@@ -154,11 +154,8 @@ func TestCharVPNMetricsHistory_Happy_200(t *testing.T) {
 	rows := sqlmock.NewRows([]string{"time", "avg_latency", "total_throughput_bytes"}).
 		AddRow(ts, 15.0, float64(2*1024*1024)).
 		AddRow(ts.Add(time.Second), nil, nil)
-	// With no ?agent_id the handler first looks up the most-recently-active agent.
-	mock.ExpectQuery("SELECT agent_id FROM wireguard_metrics_timeseries").
-		WillReturnRows(sqlmock.NewRows([]string{"agent_id"}).AddRow("agent-privycs-dev"))
 	mock.ExpectQuery("FROM wireguard_metrics_timeseries").
-		WithArgs("agent-privycs-dev", 30).
+		WithArgs("", 30, vpnHistoryStep).
 		WillReturnRows(rows)
 
 	req := httptest.NewRequest(http.MethodGet, "/x", nil)
@@ -200,7 +197,7 @@ func TestCharVPNMetricsHistory_DBError_500(t *testing.T) {
 	mock.ExpectQuery("SELECT agent_id FROM wireguard_metrics_timeseries").
 		WillReturnRows(sqlmock.NewRows([]string{"agent_id"}).AddRow("agent-privycs-dev"))
 	mock.ExpectQuery("FROM wireguard_metrics_timeseries").
-		WithArgs("agent-privycs-dev", 30).
+		WithArgs("", 30, vpnHistoryStep).
 		WillReturnError(errCharDB)
 
 	req := httptest.NewRequest(http.MethodGet, "/x", nil)
@@ -224,7 +221,7 @@ func TestCharVPNMetricsHistory_ExplicitAgentID_NoLookup(t *testing.T) {
 	rows := sqlmock.NewRows([]string{"time", "avg_latency", "total_throughput_bytes"}).
 		AddRow(ts, 9.0, float64(1024*1024))
 	mock.ExpectQuery("FROM wireguard_metrics_timeseries").
-		WithArgs("agent-xyz", 30).
+		WithArgs("agent-xyz", 30, vpnHistoryStep).
 		WillReturnRows(rows)
 
 	req := httptest.NewRequest(http.MethodGet, "/x?agent_id=agent-xyz", nil)

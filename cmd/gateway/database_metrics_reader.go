@@ -85,13 +85,11 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary(ctx context.Context) (*AgentSu
 		return nil, fmt.Errorf("failed to get WireGuard summary: %w", err)
 	}
 
-	// Count OpenVPN interfaces using the existing repository count method
-	err = m.CountActiveOpenVPNInterfacesRow(ctx).Scan(&summary.OpenVPNEndpoints)
+	err = m.GetInterfaceCountsRow(ctx).Scan(&summary.OpenVPNEndpoints, &summary.IPSecEndpoints, &summary.RunningEndpoints)
 	if err != nil {
-		return nil, fmt.Errorf("failed to count OpenVPN interfaces: %w", err)
+		return nil, fmt.Errorf("failed to count the interfaces: %w", err)
 	}
-
-	// NOTE: VPNEndpoints is calculated AFTER IPSec count (see below)
+	summary.VPNEndpoints = summary.WireguardEndpoints + summary.OpenVPNEndpoints + summary.IPSecEndpoints
 
 	// Query for VPN Provider (exit point) statistics
 	// VPN Provider peers are on interfaces with role = 'overlay_providers' and have network_namespace set
@@ -140,15 +138,6 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary(ctx context.Context) (*AgentSu
 		// Non-fatal: just log and continue with zero values
 		logger.Warning("Failed to get OpenVPN overlay exit stats: %v", err)
 	}
-
-	// Count IPSec interfaces (only active, consistent with WireGuard and OpenVPN)
-	err = m.CountActiveIPSecInterfacesRow(ctx).Scan(&summary.IPSecEndpoints)
-	if err != nil {
-		logger.Warning("Failed to count IPSec interfaces: %v", err)
-	}
-
-	// Calculate total VPN endpoints (WireGuard + OpenVPN + IPSec)
-	summary.VPNEndpoints = summary.WireguardEndpoints + summary.OpenVPNEndpoints + summary.IPSecEndpoints
 
 	// Query for IPSec Connection statistics (non-overlay interfaces)
 	err = m.GetIPSecConnectionStatsRow(ctx).Scan(

@@ -30,7 +30,7 @@
           v-for="option in timeRangeOptions"
           :key="option.value"
           :class="{ on: timeRange === option.value }"
-          @click="timeRange = option.value; loadMetrics()"
+          @click="timeRange = option.value"
         >{{ option.label }}</button>
       </div>
 
@@ -49,6 +49,8 @@
         {{ isRawData ? 'Raw Data' : 'Aggregated Data' }}
       </span>
     </div>
+
+    <p v-if="loadError" class="mb-3 text-sm" style="color:var(--danger-fg)">The data could not be loaded: {{ loadError }}</p>
 
     <!-- KPI cards -->
     <div class="dx-kpis">
@@ -90,7 +92,7 @@
             </svg>
           </span>
         </div>
-        <div class="v">{{ aggregatedMetrics.avg_latency_ms.toFixed(1) }}</div>
+        <div class="v">{{ aggregatedMetrics.latency_measured ? aggregatedMetrics.avg_latency_ms.toFixed(1) : '–' }}</div>
         <div class="d">Response time (ms)</div>
       </div>
 
@@ -104,8 +106,8 @@
             </svg>
           </span>
         </div>
-        <div class="v" style="color:var(--teal)">{{ aggregatedMetrics.connection_stability.toFixed(1) }}%</div>
-        <div class="d">Uptime reliability</div>
+        <div class="v" style="color:var(--teal)">{{ aggregatedMetrics.latency_measured ? aggregatedMetrics.connection_stability.toFixed(1) + '%' : '–' }}</div>
+        <div class="d">{{ aggregatedMetrics.latency_measured ? 'Test packets that arrived' : 'Not measured' }}</div>
       </div>
     </div>
 
@@ -167,7 +169,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="peer in sortedPeers" :key="peer.peer_public_key">
+          <tr v-for="peer in sortedPeers" :key="`${peer.protocol}/${peer.interface_name}/${peer.peer_public_key}`">
             <!-- Peer Name -->
             <td>
               <div class="peer-cell">
@@ -178,7 +180,7 @@
                 </span>
                 <div>
                   <b>{{ peer.peer_name || 'Unnamed Peer' }}</b>
-                  <small>{{ peer.peer_public_key.substring(0, 16) }}...</small>
+                  <small>{{ peer.protocol === 'wireguard' || !peer.protocol ? peer.peer_public_key.substring(0, 16) + '...' : peer.peer_public_key }} · {{ peer.interface_name }}</small>
                 </div>
               </div>
             </td>
@@ -261,9 +263,15 @@ import FlagIcon from '@/components/ui/FlagIcon.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import { getVpnMetrics, getVpnTraffic, getVpnPeers } from '@/services/analyticsApi'
 import { apiRequest } from '@/config/api'
+import { apiErrorText } from '@/utils/apiErrorText'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const props = defineProps({
+  // Changes when the page is refreshed.
+  refreshToken: {
+    type: Number,
+    default: 0
+  },
   agentId: {
     type: String,
     required: true
@@ -327,6 +335,7 @@ const aggregatedMetrics = computed(() => {
       total_vpn_traffic_bytes: 0,
       avg_bandwidth_bytes_per_sec: 0,
       avg_latency_ms: 0,
+      latency_measured: false,
       connection_stability: 0
     }
   }
@@ -340,6 +349,7 @@ const aggregatedMetrics = computed(() => {
     total_vpn_traffic_bytes: metricsData.value.total_vpn_traffic_bytes || 0,
     avg_bandwidth_bytes_per_sec: avgBandwidth,
     avg_latency_ms: metricsData.value.avg_latency_ms || 0,
+    latency_measured: metricsData.value.latency_measured === true,
     connection_stability: metricsData.value.connection_stability || 0
   }
 })
@@ -366,6 +376,8 @@ function formatBandwidth(bytesPerSec) {
 function getTimeRangeSeconds(range) {
   const ranges = {
     '1h': 3600,
+    '1d': 24 * 3600,
+    '1w': 7 * 24 * 3600,
     '6h': 6 * 3600,
     '24h': 24 * 3600,
     '7d': 7 * 24 * 3600,
@@ -454,13 +466,16 @@ function toggleSort(column) {
   }
 }
 
-// Load metrics data
+// Load metrics data. A late answer to an older selection is dropped.
+let latestRequest = 0
+const loadError = ref('')
 async function loadMetrics() {
   const agentId = localSelectedAgent.value || props.agentId
   if (!agentId) {
     return
   }
 
+  const request = ++latestRequest
   isLoading.value = true
   try {
     const [metrics, traffic, peers] = await Promise.all([
@@ -469,6 +484,8 @@ async function loadMetrics() {
       getVpnPeers(agentId, timeRange.value, false)
     ])
 
+    if (request !== latestRequest) return
+    loadError.value = ''
     metricsData.value = metrics
     trafficData.value = traffic
     peersData.value = peers
@@ -476,6 +493,7 @@ async function loadMetrics() {
     // Extract adaptive metadata from metrics response
     adaptiveMetadata.value = {
       table_used: metrics?.table_used,
+      table_type: metrics?.table_used?.split('_').pop(),
       query_time_ms: metrics?.query_time_ms,
       rows_returned: metrics?.rows_returned || 0
     }
@@ -486,9 +504,13 @@ async function loadMetrics() {
       await loadGeolocationData(peers)
     }
   } catch (error) {
-    console.error('Failed to load VPN analytics:', error)
+    if (request !== latestRequest) return
+    loadError.value = apiErrorText(error)
+    metricsData.value = null
+    trafficData.value = null
+    peersData.value = []
   } finally {
-    isLoading.value = false
+    if (request === latestRequest) isLoading.value = false
   }
 }
 
@@ -639,6 +661,8 @@ function stopAutoRefresh() {
 // Watch time range changes
 // Re-sync the dropdown whenever the parent's filtered agents prop changes/populates.
 watch(() => props.agents, loadAgents)
+
+watch(() => props.refreshToken, loadMetrics)
 
 watch(timeRange, () => {
   loadMetrics()

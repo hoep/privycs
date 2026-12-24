@@ -63,6 +63,13 @@ func (g *Gateway) handleIPSecMetrics(agent *AgentConnection, msg GatewayMessage)
 				continue
 			}
 
+			// All clients of an interface report the same connection name, and the
+			// name is part of the key: they overwrote each other. A client is the
+			// one with an address of ours, and its identity is its name.
+			if virtualIP != "" && remoteID != "" {
+				connectionName = remoteID
+			}
+
 			// Write to timeseries table for aggregation pipeline
 			err := repository.NewIPSecMetricsSQL(db).UpsertIPSecTrafficTimeseries(ctx,
 				now,
