@@ -412,6 +412,7 @@ func (w *WebSocketAgent) Start() error {
 	if err := ensureIPSecBootHook(); err != nil {
 		logger.Warning("IPSec boot autostart hook not installed: %v", err)
 	}
+	repairIPSecClientSelectors()
 
 	// Robust initial connection with retry mechanism for post-reboot scenarios
 	// Network stack and DNS may not be fully ready immediately after system boot

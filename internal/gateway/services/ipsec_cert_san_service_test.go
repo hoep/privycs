@@ -13,13 +13,20 @@ func TestBuildIPSecClientCertSANs(t *testing.T) {
 	}{
 		{"both cn+local, email remote", "client", "site.example", "user@example.com",
 			[]string{"client.site.example", "user@example.com"}},
-		{"cn+local only (remote no @)", "client", "site.example", "10.0.0.1",
+		{"plain name", "client", "site.example", "client",
+			[]string{"client.site.example", "client"}},
+		{"address", "client", "site.example", "10.0.0.1",
+			[]string{"client.site.example", "10.0.0.1"}},
+		{"full name, not twice", "client", "site.example", "client.site.example",
 			[]string{"client.site.example"}},
+		{"distinguished name", "client", "site.example", "CN=client",
+			[]string{"client.site.example"}},
+		{"any", "client", "site.example", "%any", []string{"client.site.example"}},
 		{"email remote only (no cn)", "", "site.example", "user@example.com",
 			[]string{"user@example.com"}},
 		{"email remote only (no local)", "client", "", "user@example.com",
 			[]string{"user@example.com"}},
-		{"nothing", "", "", "10.0.0.1", nil},
+		{"nothing", "", "", "", nil},
 		{"cn+local, no remote", "client", "site", "", []string{"client.site"}},
 	}
 	for _, c := range cases {

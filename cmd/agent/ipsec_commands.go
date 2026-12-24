@@ -1134,11 +1134,20 @@ func ipsecChildNameFromArgs(args map[string]interface{}) string {
 var swanctlNameInvalid = regexp.MustCompile(`[^A-Za-z0-9_-]`)
 
 // buildSwanctlChildFromArgs builds the child SA from the command arguments.
+// Selectors the gateway does not send are those of the interface's own child.
 func buildSwanctlChildFromArgs(args map[string]interface{}, childName, content, connName string) *SwanctlChild {
+	interfaceLocalTS, interfaceRemoteTS, handsOutAddresses := interfaceSelectors(content, connName)
+	localTS := getStringSliceArg(args, "local_ts", nil)
+	if len(localTS) == 0 {
+		localTS = interfaceLocalTS
+	}
+	if len(localTS) == 0 {
+		localTS = []string{"0.0.0.0/0"}
+	}
 	return &SwanctlChild{
 		Name:         childName,
-		LocalTS:      getStringSliceArg(args, "local_ts", []string{"0.0.0.0/0"}),
-		RemoteTS:     getStringSliceArg(args, "remote_ts", []string{"0.0.0.0/0"}),
+		LocalTS:      localTS,
+		RemoteTS:     clientRemoteTS(getStringSliceArg(args, "remote_ts", nil), interfaceRemoteTS, handsOutAddresses),
 		ESPProposals: getStringSliceArg(args, "esp_proposals", strings.Split(DefaultESPProposals, ",")),
 		Mode:         getStringArg(args, "mode", "tunnel"),
 		StartAction:  getStringArg(args, "start_action", "trap"),

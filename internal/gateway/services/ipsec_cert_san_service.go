@@ -5,7 +5,10 @@ import "strings"
 // BuildIPSecClientCertSANs builds the Subject Alternative Names for an IPSec
 // client certificate from the common name, local ID and remote ID:
 //   - "<cn>.<localID>" when both cn and localID are non-empty
-//   - the remoteID itself when it looks like an email/user FQDN (contains '@')
+//   - the remoteID itself. The client signs in with it, and the site accepts
+//     only an identity the certificate names: with "laptop" as remote ID and
+//     only "laptop.<localID>" in the certificate it could never connect. A
+//     distinguished name is the certificate's subject and "%any" is no identity.
 //
 // Extracted from cmd/gateway's ipsec_connections_api.go. Pure (strings only).
 func BuildIPSecClientCertSANs(cn, localID, remoteID string) []string {
@@ -13,7 +16,7 @@ func BuildIPSecClientCertSANs(cn, localID, remoteID string) []string {
 	if localID != "" && cn != "" {
 		sans = append(sans, cn+"."+localID)
 	}
-	if strings.Contains(remoteID, "@") {
+	if remoteID != "" && !strings.ContainsAny(remoteID, "=%") && (len(sans) == 0 || remoteID != sans[0]) {
 		sans = append(sans, remoteID)
 	}
 	return sans
