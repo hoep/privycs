@@ -1226,12 +1226,14 @@
                   <AppSwitch v-model="settings.email_notifications.vpn_changes" label="VPN Changes" />
                   <AppSwitch v-model="settings.email_notifications.peer_status" label="Peer Connect/Disconnect" />
                   <AppSwitch v-model="settings.email_notifications.maintenance" label="Maintenance" />
+                  <AppSwitch v-model="settings.email_notifications.health_alerts" label="Health Alerts" />
+                  <AppSwitch v-model="settings.email_notifications.certificate_expiry" label="Certificate Expiry" />
                 </div>
 
                 <div class="setrow" style="margin-top:6px">
                   <div>
                     <div class="t">Email Frequency</div>
-                    <div class="d">How often you receive email digests</div>
+                    <div class="d">A digest collects the alerts of a period. Critical alerts and notices about your account are always sent at once.</div>
                   </div>
                   <AppListbox
                     v-model="settings.email_notifications.frequency"
@@ -2401,7 +2403,8 @@ const emailFrequencyOptions = ref([
   { value: 'immediate', name: 'Immediate' },
   { value: 'hourly', name: 'Hourly Digest' },
   { value: 'daily', name: 'Daily Digest' },
-  { value: 'weekly', name: 'Weekly Digest' }
+  { value: 'weekly', name: 'Weekly Digest' },
+  { value: 'never', name: 'Off' }
 ])
 
 // Password validation computed properties

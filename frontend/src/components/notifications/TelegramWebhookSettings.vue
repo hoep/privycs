@@ -137,6 +137,7 @@ const categories = [
   { key: 'security_alerts', label: 'Security Alerts' },
   { key: 'server_status', label: 'Server Status' },
   { key: 'vpn_changes', label: 'VPN Changes' },
+  { key: 'peer_status', label: 'Peer Connect/Disconnect' },
   { key: 'maintenance', label: 'Maintenance' },
   { key: 'health_alerts', label: 'Health Alerts' },
   { key: 'certificate_expiry', label: 'Certificate Expiry' },
