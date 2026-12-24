@@ -34,35 +34,44 @@ func (r *SelfServiceSQL) UpdateOwnPassword(ctx context.Context, hashedPassword, 
 	return err
 }
 
-// ListOwnWireGuardDevicesRows -- HandleSelfDevices WG branch.
-func (r *SelfServiceSQL) ListOwnWireGuardDevicesRows(ctx context.Context, userID string) (*sql.Rows, error) {
+// ListOwnDevicesRows returns the user's VPN clients of all protocols. Clients
+// that are being removed or have been revoked are left out.
+func (r *SelfServiceSQL) ListOwnDevicesRows(ctx context.Context, userID string) (*sql.Rows, error) {
 	return r.db.QueryContext(ctx, `
-		SELECT wp.id, wp.peer_name, wp.public_key, wp.allowed_ips, wp.is_connected,
-			wp.last_handshake, wi.interface_name, wi.agent_id
+		SELECT wp.id, COALESCE(wp.peer_name, '') AS name, 'wireguard' AS type,
+			COALESCE(wi.obfuscation_enabled, false), COALESCE(wp.public_key, ''), COALESCE(wp.allowed_ips, ''),
+			COALESCE(wp.is_connected, false), wp.last_handshake::timestamptz, wi.interface_name, wi.agent_id,
+			COALESCE(wp.private_key_encrypted, '') <> ''
 		FROM wireguard_peers wp
 		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
-		WHERE wp.user_id = $1
-		ORDER BY wp.peer_name`, userID)
-}
-
-// ListOwnIPSecDevicesRows -- HandleSelfDevices IPSec branch.
-func (r *SelfServiceSQL) ListOwnIPSecDevicesRows(ctx context.Context, userID string) (*sql.Rows, error) {
-	return r.db.QueryContext(ctx, `
-		SELECT ic.id, ic.connection_name, ic.is_connected, ic.virtual_ip,
-			ii.interface_name, ii.agent_id
+		WHERE wp.user_id = $1 AND COALESCE(wp.pending_deletion, false) = false
+		UNION ALL
+		SELECT oc.id, COALESCE(oc.client_name, ''), 'openvpn', false, '',
+			COALESCE(host(oc.assigned_ip), oc.static_ip, ''),
+			COALESCE(oc.is_connected, false), oc.last_active, oi.interface_name, oi.agent_id, true
+		FROM openvpn_clients oc
+		JOIN openvpn_interfaces oi ON oc.interface_id = oi.id
+		WHERE oc.user_id = $1 AND COALESCE(oc.pending_deletion, false) = false
+			AND COALESCE(oc.certificate_revoked, false) = false
+		UNION ALL
+		SELECT ic.id, COALESCE(ic.connection_name, ''), 'ipsec', false, '',
+			COALESCE(ic.virtual_ip, ''),
+			COALESCE(ic.is_connected, false), ic.connected_since, ii.interface_name, ii.agent_id, true
 		FROM ipsec_connections ic
 		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
 		WHERE ic.user_id = $1
-		ORDER BY ic.connection_name`, userID)
+		ORDER BY 2, 3, 1`, userID)
 }
 
-// ListOwnSessionsRows -- HandleSelfSessions.
-func (r *SelfServiceSQL) ListOwnSessionsRows(ctx context.Context, userID string) (*sql.Rows, error) {
+// ListOwnSessionsRows returns the sessions that are still valid; the last
+// column tells whether it is the one with currentToken.
+func (r *SelfServiceSQL) ListOwnSessionsRows(ctx context.Context, userID, currentToken string) (*sql.Rows, error) {
 	return r.db.QueryContext(ctx, `
-		SELECT id, ip_address, user_agent, created_at, last_activity
+		SELECT id, COALESCE(ip_address, ''), COALESCE(user_agent, ''), created_at::timestamptz,
+			last_activity::timestamptz, session_token = $2
 		FROM user_sessions
-		WHERE user_id = $1 AND revoked = false
-		ORDER BY last_activity DESC`, userID)
+		WHERE user_id = $1 AND revoked = false AND expires_at > CURRENT_TIMESTAMP
+		ORDER BY last_activity DESC`, userID, currentToken)
 }
 
 // RevokeOwnSession -- HandleSelfRevokeSession. SQL preserved verbatim

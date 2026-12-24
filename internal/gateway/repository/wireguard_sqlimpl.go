@@ -450,15 +450,6 @@ func (r *WireGuardSQL) SetPeerObfuscationOverrides(ctx context.Context, peerID i
 	return err
 }
 
-// DeletePeerByOwner migrated from cmd/gateway/user_selfservice_api.go.
-// SQL preserved verbatim.
-func (r *WireGuardSQL) DeletePeerByOwner(ctx context.Context, peerID int, userID string) (sql.Result, error) {
-	return r.db.ExecContext(ctx,
-		`DELETE FROM wireguard_peers WHERE id = $1 AND user_id = $2`,
-		peerID, userID,
-	)
-}
-
 // DeletePeerBypassNetworks migrated from
 // cmd/gateway/peer_clone_move_service.go's removePeerFromSource cascade.
 // SQL preserved verbatim.

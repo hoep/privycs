@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -81,10 +82,13 @@ func (g *Gateway) HandleSelfUpdateProfile(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	err := repository.NewSelfServiceSQL(g.connectionPool.GetDB()).UpdateOwnProfile(r.Context(), req.FirstName, req.LastName, req.Email, claims.UserID)
+	db := g.connectionPool.GetDB()
+	email, err := checkOwnEmail(r.Context(), db, claims.UserID, req.Email)
+	if err == nil {
+		err = repository.NewSelfServiceSQL(db).UpdateOwnProfile(r.Context(), req.FirstName, req.LastName, email, claims.UserID)
+	}
 	if err != nil {
-		logger.Info("[SelfService] Failed to update profile for %s: %v", claims.UserID, err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to update profile", nil)
+		respondProfileError(w, claims.UserID, err)
 		return
 	}
 
@@ -114,8 +118,8 @@ func (g *Gateway) HandleSelfChangePassword(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	if len(req.NewPassword) < 8 {
-		respondWithError(w, http.StatusBadRequest, "New password must be at least 8 characters", nil)
+	if res := NewPasswordValidator().ValidatePassword(req.NewPassword); !res.Valid {
+		respondWithError(w, http.StatusBadRequest, (&passwordPolicyError{errs: res.Errors}).Error(), nil)
 		return
 	}
 
@@ -139,7 +143,8 @@ func (g *Gateway) HandleSelfChangePassword(w http.ResponseWriter, r *http.Reques
 	}
 
 	if err := authService.VerifyPassword(user.PasswordHash, req.CurrentPassword); err != nil {
-		respondWithError(w, http.StatusUnauthorized, "Current password is incorrect", nil)
+		// Not 401: the browser takes that for an expired session.
+		respondWithError(w, http.StatusBadRequest, "Current password is incorrect", nil)
 		return
 	}
 
@@ -155,9 +160,10 @@ func (g *Gateway) HandleSelfChangePassword(w http.ResponseWriter, r *http.Reques
 		respondWithError(w, http.StatusInternalServerError, "Failed to update password", nil)
 		return
 	}
+	g.afterPasswordChange(r, claims)
 
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "message": "Password changed successfully"})
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "message": "Password changed. All other sessions have been signed out."})
 }
 
 // HandleSelfDevices returns VPN peers/connections owned by the authenticated user
@@ -168,57 +174,11 @@ func (g *Gateway) HandleSelfDevices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ss := repository.NewSelfServiceSQL(g.connectionPool.GetDB())
-	devices := make([]map[string]interface{}, 0)
-
-	// WireGuard peers owned by this user
-	rows, err := ss.ListOwnWireGuardDevicesRows(r.Context(), claims.UserID)
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var id int
-			var peerName, publicKey, allowedIPs, interfaceName, agentID string
-			var isConnected bool
-			var lastHandshake interface{}
-			if err := rows.Scan(&id, &peerName, &publicKey, &allowedIPs, &isConnected, &lastHandshake, &interfaceName, &agentID); err != nil {
-				continue
-			}
-			devices = append(devices, map[string]interface{}{
-				"id":             id,
-				"name":           peerName,
-				"type":           "wireguard",
-				"public_key":     publicKey,
-				"allowed_ips":    allowedIPs,
-				"is_connected":   isConnected,
-				"last_handshake": lastHandshake,
-				"interface":      interfaceName,
-				"agent":          agentID,
-			})
-		}
-	}
-
-	// IPSec connections owned by this user
-	ipsecRows, err := ss.ListOwnIPSecDevicesRows(r.Context(), claims.UserID)
-	if err == nil {
-		defer ipsecRows.Close()
-		for ipsecRows.Next() {
-			var id int
-			var connName, interfaceName, agentID string
-			var isConnected bool
-			var virtualIP interface{}
-			if err := ipsecRows.Scan(&id, &connName, &isConnected, &virtualIP, &interfaceName, &agentID); err != nil {
-				continue
-			}
-			devices = append(devices, map[string]interface{}{
-				"id":           id,
-				"name":         connName,
-				"type":         "ipsec",
-				"is_connected": isConnected,
-				"virtual_ip":   virtualIP,
-				"interface":    interfaceName,
-				"agent":        agentID,
-			})
-		}
+	devices, err := g.ownDevices(r.Context(), claims.UserID)
+	if err != nil {
+		logger.Error("Devices of user %s could not be read: %v", claims.UserID, err)
+		respondWithError(w, http.StatusInternalServerError, "Your devices could not be loaded", nil)
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -226,6 +186,42 @@ func (g *Gateway) HandleSelfDevices(w http.ResponseWriter, r *http.Request) {
 		"success": true,
 		"devices": devices,
 	})
+}
+
+func (g *Gateway) ownDevices(ctx context.Context, userID string) ([]map[string]interface{}, error) {
+	rows, err := repository.NewSelfServiceSQL(g.connectionPool.GetDB()).ListOwnDevicesRows(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	devices := make([]map[string]interface{}, 0)
+	for rows.Next() {
+		var id int
+		var name, kind, publicKey, address, interfaceName, agentID string
+		var obfuscated, connected, hasConfig bool
+		var lastSeen sql.NullTime
+		if err := rows.Scan(&id, &name, &kind, &obfuscated, &publicKey, &address, &connected, &lastSeen,
+			&interfaceName, &agentID, &hasConfig); err != nil {
+			return nil, err
+		}
+		device := map[string]interface{}{
+			"id":                  id,
+			"name":                name,
+			"type":                kind,
+			"obfuscation_enabled": obfuscated,
+			"address":             address,
+			"is_connected":        connected,
+			"last_seen":           fromNullTime(lastSeen),
+			"interface":           interfaceName,
+			"agent":               agentID,
+			"has_config":          hasConfig,
+		}
+		if kind == "wireguard" {
+			device["public_key"], device["allowed_ips"] = publicKey, address
+		}
+		devices = append(devices, device)
+	}
+	return devices, rows.Err()
 }
 
 // HandleSelfDeleteDevice removes a VPN peer/connection owned by the authenticated user
@@ -246,35 +242,50 @@ func (g *Gateway) HandleSelfDeleteDevice(w http.ResponseWriter, r *http.Request)
 	deviceType := r.URL.Query().Get("type")
 	db := g.connectionPool.GetDB()
 
+	var owner string
 	switch deviceType {
 	case "wireguard":
-		result, err := repository.NewWireGuardSQL(db).DeletePeerByOwner(r.Context(), deviceID, claims.UserID)
-		if err != nil {
-			respondWithError(w, http.StatusInternalServerError, "Failed to delete device", nil)
-			return
-		}
-		rows, _ := result.RowsAffected()
-		if rows == 0 {
-			respondWithError(w, http.StatusNotFound, "Device not found or not owned by you", nil)
-			return
-		}
+		owner, err = repository.NewWireGuardSQL(db).GetPeerUserID(r.Context(), deviceID)
+	case "openvpn":
+		owner, err = repository.NewOpenVPNSQL(db).GetClientUserID(r.Context(), deviceID)
 	case "ipsec":
-		owned, err := repository.NewIPSecSQL(db).IsConnectionOwnedBy(r.Context(), deviceID, claims.UserID)
-		if err != nil {
-			respondWithError(w, http.StatusInternalServerError, "Failed to delete device", nil)
-			return
-		}
-		if !owned {
-			respondWithError(w, http.StatusNotFound, "Device not found or not owned by you", nil)
-			return
-		}
-		if err := g.removeIPSecClient(r.Context(), deviceID); err != nil {
-			respondIPSecClientNotRemoved(w, deviceID, err)
-			return
-		}
+		owner, err = repository.NewIPSecSQL(db).GetConnectionUserID(r.Context(), deviceID)
 	default:
-		respondWithError(w, http.StatusBadRequest, "type parameter required (wireguard or ipsec)", nil)
+		respondWithError(w, http.StatusBadRequest, "type parameter required (wireguard, openvpn or ipsec)", nil)
 		return
+	}
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		logger.Error("Owner of %s device %d could not be read: %v", deviceType, deviceID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete device", nil)
+		return
+	}
+	if err != nil || owner != claims.UserID {
+		respondWithError(w, http.StatusNotFound, "Device not found or not owned by you", nil)
+		return
+	}
+
+	// Off the site first, then out of the database: a device that is only
+	// deleted here keeps its access.
+	ctx := context.WithoutCancel(r.Context())
+	switch {
+	case deviceType == "wireguard":
+		_, err = g.bulkDeletePeer(ctx, db, deviceID)
+	case deviceType == "openvpn" && isManagedTwinClone(ctx, db, "openvpn", resolveOVPNClientInterface(ctx, db, deviceID)),
+		deviceType == "ipsec" && isManagedTwinClone(ctx, db, "ipsec", resolveIPSecConnInterface(ctx, db, deviceID)):
+		err = errors.New("it is a copy of a device on another site, remove that one")
+	case deviceType == "openvpn":
+		err = g.removeOpenVPNClient(ctx, deviceID)
+	default:
+		err = g.removeIPSecClient(ctx, deviceID)
+	}
+	if err != nil {
+		logger.Error("User %s could not remove %s device %d: %v", claims.UserID, deviceType, deviceID, err)
+		respondWithError(w, http.StatusBadGateway, "The device was not removed: "+err.Error(), nil)
+		return
+	}
+	go g.refreshWebPKINginx()
+	if g.authManager != nil && g.authManager.GetAuthService() != nil {
+		g.authManager.GetAuthService().LogAuthEvent(ctx, claims.UserID, claims.Email, "device_removed", getClientIP(r), r.UserAgent(), true, "")
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -289,7 +300,7 @@ func (g *Gateway) HandleSelfSessions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rows, err := repository.NewSelfServiceSQL(g.connectionPool.GetDB()).ListOwnSessionsRows(r.Context(), claims.UserID)
+	rows, err := repository.NewSelfServiceSQL(g.connectionPool.GetDB()).ListOwnSessionsRows(r.Context(), claims.UserID, sessionTokenFromRequest(r))
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to load sessions", nil)
 		return
@@ -300,8 +311,11 @@ func (g *Gateway) HandleSelfSessions(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var id, ipAddress, userAgent string
 		var createdAt, lastActivity interface{}
-		if err := rows.Scan(&id, &ipAddress, &userAgent, &createdAt, &lastActivity); err != nil {
-			continue
+		var current bool
+		if err := rows.Scan(&id, &ipAddress, &userAgent, &createdAt, &lastActivity, &current); err != nil {
+			logger.Error("Sessions of user %s could not be read: %v", claims.UserID, err)
+			respondWithError(w, http.StatusInternalServerError, "Failed to load sessions", nil)
+			return
 		}
 		sessions = append(sessions, map[string]interface{}{
 			"id":            id,
@@ -309,7 +323,13 @@ func (g *Gateway) HandleSelfSessions(w http.ResponseWriter, r *http.Request) {
 			"user_agent":    userAgent,
 			"created_at":    createdAt,
 			"last_activity": lastActivity,
+			"current":       current,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		logger.Error("Sessions of user %s could not be read: %v", claims.UserID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load sessions", nil)
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -359,6 +379,11 @@ func (g *Gateway) HandleSelfDeviceConfig(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	if r.URL.Query().Get("type") == "openvpn" {
+		g.downloadMyOpenVPNConfig(r.Context(), w, r, g.connectionPool.GetDB(), claims.UserID, deviceID)
+		return
+	}
+
 	ss := repository.NewSelfServiceSQL(g.connectionPool.GetDB())
 
 	// Get peer details (only if owned by this user)
@@ -389,7 +414,7 @@ func (g *Gateway) HandleSelfDeviceConfig(w http.ResponseWriter, r *http.Request)
 	cfg, _, cfgErr := g.buildPeerClientConfig(r.Context(), strconv.Itoa(deviceID), r.Host)
 	if cfgErr != nil {
 		if cfgErr.soft {
-			respondWithError(w, http.StatusNotFound, "Config not available (no private key stored)", nil)
+			respondWithError(w, http.StatusNotFound, "The private key of this device is not stored here. Ask your administrator for a new configuration.", nil)
 		} else {
 			cfgErr.respond(w)
 		}
@@ -416,9 +441,9 @@ func (g *Gateway) HandleSelfActivity(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rows, err := g.connectionPool.GetDB().QueryContext(r.Context(),
-		`SELECT action, COALESCE(event_type, ''), COALESCE(ip_address::text, ''), success, created_at
+		`SELECT action, COALESCE(event_type, ''), COALESCE(host(ip_address), ''), success, created_at::timestamptz
 		 FROM auth_audit_log
-		 WHERE user_id = $1
+		 WHERE user_id = $1 AND action <> 'token_refresh'
 		 ORDER BY created_at DESC
 		 LIMIT 15`, claims.UserID)
 	if err != nil {

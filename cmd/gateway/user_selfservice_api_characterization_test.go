@@ -167,6 +167,8 @@ func TestSelfService_UpdateProfile_BadJSON_400(t *testing.T) {
 
 func TestSelfService_UpdateProfile_DBError_500(t *testing.T) {
 	g, mock := newSelfServiceTestGateway(t)
+	mock.ExpectQuery("FROM users u").WithArgs("u1").
+		WillReturnRows(sqlmock.NewRows([]string{"email", "external"}).AddRow("u@example.com", false))
 	mock.ExpectExec("UPDATE users").WillReturnError(sql.ErrConnDone)
 	w := httptest.NewRecorder()
 	body, _ := json.Marshal(map[string]string{"first_name": "New"})
@@ -178,6 +180,8 @@ func TestSelfService_UpdateProfile_DBError_500(t *testing.T) {
 
 func TestSelfService_UpdateProfile_Happy_200(t *testing.T) {
 	g, mock := newSelfServiceTestGateway(t)
+	mock.ExpectQuery("FROM users u").WithArgs("u1").
+		WillReturnRows(sqlmock.NewRows([]string{"email", "external"}).AddRow("u@example.com", false))
 	mock.ExpectExec("UPDATE users").
 		WithArgs("New", "Name", "new@example.com", "u1").
 		WillReturnResult(sqlmock.NewResult(0, 1))
@@ -243,24 +247,24 @@ func TestSelfService_ChangePassword_UserNotFound_404(t *testing.T) {
 	g, mock := newSelfServiceTestGateway(t)
 	mock.ExpectQuery("FROM users").WithArgs("u1").WillReturnError(sql.ErrNoRows)
 	w := httptest.NewRecorder()
-	body, _ := json.Marshal(map[string]string{"current_password": "oldpw", "new_password": "newpassword1"})
+	body, _ := json.Marshal(map[string]string{"current_password": "oldpw", "new_password": "Correct-Horse-42x"})
 	g.HandleSelfChangePassword(w, authedReq(http.MethodPost, "/api/v1/self/password", body, "u1"))
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("want 404, got %d", w.Code)
 	}
 }
 
-func TestSelfService_ChangePassword_WrongCurrent_401(t *testing.T) {
+func TestSelfService_ChangePassword_WrongCurrent_400(t *testing.T) {
 	g, mock := newSelfServiceTestGateway(t)
 	hash, _ := bcrypt.GenerateFromPassword([]byte("the-real-old-password"), bcrypt.MinCost)
 	mock.ExpectQuery("FROM users").
 		WithArgs("u1").
 		WillReturnRows(userByIDRow("u1", "u@example.com", string(hash)))
 	w := httptest.NewRecorder()
-	body, _ := json.Marshal(map[string]string{"current_password": "wrong-old-pw", "new_password": "newpassword1"})
+	body, _ := json.Marshal(map[string]string{"current_password": "wrong-old-pw", "new_password": "Correct-Horse-42x"})
 	g.HandleSelfChangePassword(w, authedReq(http.MethodPost, "/api/v1/self/password", body, "u1"))
-	if w.Code != http.StatusUnauthorized {
-		t.Fatalf("want 401, got %d -- body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("want 400, got %d -- body=%s", w.Code, w.Body.String())
 	}
 }
 
@@ -276,8 +280,10 @@ func TestSelfService_ChangePassword_Happy_200(t *testing.T) {
 	mock.ExpectExec("UPDATE users").
 		WithArgs(sqlmock.AnyArg(), "u1").
 		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec("UPDATE user_sessions").WithArgs("u1", "").WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec("INSERT INTO auth_audit_log").WillReturnResult(sqlmock.NewResult(0, 1))
 	w := httptest.NewRecorder()
-	body, _ := json.Marshal(map[string]string{"current_password": current, "new_password": "newpassword1"})
+	body, _ := json.Marshal(map[string]string{"current_password": current, "new_password": "Correct-Horse-42x"})
 	g.HandleSelfChangePassword(w, authedReq(http.MethodPost, "/api/v1/self/password", body, "u1"))
 	if w.Code != http.StatusOK {
 		t.Fatalf("want 200, got %d -- body=%s", w.Code, w.Body.String())
@@ -305,45 +311,33 @@ func TestSelfService_Devices_NoAuth_401(t *testing.T) {
 
 func TestSelfService_Devices_Happy_200(t *testing.T) {
 	g, mock := newSelfServiceTestGateway(t)
-	wgCols := []string{"id", "peer_name", "public_key", "allowed_ips", "is_connected", "last_handshake", "interface_name", "agent_id"}
-	mock.ExpectQuery("FROM wireguard_peers").
-		WithArgs("u1").
-		WillReturnRows(sqlmock.NewRows(wgCols).AddRow(1, "laptop", "PUBKEY", "10.0.0.2/32", true, nil, "wg0", "agent-1"))
-	ipsecCols := []string{"id", "connection_name", "is_connected", "virtual_ip", "interface_name", "agent_id"}
-	mock.ExpectQuery("FROM ipsec_connections").
-		WithArgs("u1").
-		WillReturnRows(sqlmock.NewRows(ipsecCols).AddRow(7, "phone", false, nil, "ipsec0", "agent-1"))
+	cols := []string{"id", "name", "type", "obf", "public_key", "address", "is_connected", "last_seen", "interface_name", "agent_id", "has_config"}
+	mock.ExpectQuery("FROM wireguard_peers").WithArgs("u1").
+		WillReturnRows(sqlmock.NewRows(cols).
+			AddRow(1, "laptop", "wireguard", true, "PUBKEY", "10.0.0.2/32", true, nil, "wg0", "agent-1", true).
+			AddRow(4, "tablet", "openvpn", false, "", "10.8.0.4", false, time.Now(), "tun0", "agent-1", true).
+			AddRow(7, "phone", "ipsec", false, "", "", false, nil, "ipsec0", "agent-1", true))
 	w := httptest.NewRecorder()
 	g.HandleSelfDevices(w, authedReq(http.MethodGet, "/api/v1/self/devices", nil, "u1"))
 	if w.Code != http.StatusOK {
 		t.Fatalf("want 200, got %d -- body=%s", w.Code, w.Body.String())
 	}
-	body := decodeBody(t, w)
-	devs, ok := body["devices"].([]interface{})
-	if !ok || len(devs) != 2 {
-		t.Fatalf("want 2 devices, got %v", body["devices"])
+	devs, ok := decodeBody(t, w)["devices"].([]interface{})
+	if !ok || len(devs) != 3 {
+		t.Fatalf("want 3 devices, got %v", devs)
 	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatalf("unmet expectations: %v", err)
+	if devs[0].(map[string]interface{})["obfuscation_enabled"] != true {
+		t.Errorf("AmneziaWG device not marked: %v", devs[0])
 	}
 }
 
-// PINNED BEHAVIOR: query errors are swallowed (err == nil guard) -- a failing
-// WireGuard query does NOT produce a 500; the handler still returns 200 with
-// whatever (possibly empty) device list it accumulated.
-func TestSelfService_Devices_QueryErrorsSwallowed_200(t *testing.T) {
+func TestSelfService_Devices_QueryError_500(t *testing.T) {
 	g, mock := newSelfServiceTestGateway(t)
 	mock.ExpectQuery("FROM wireguard_peers").WithArgs("u1").WillReturnError(sql.ErrConnDone)
-	mock.ExpectQuery("FROM ipsec_connections").WithArgs("u1").WillReturnError(sql.ErrConnDone)
 	w := httptest.NewRecorder()
 	g.HandleSelfDevices(w, authedReq(http.MethodGet, "/api/v1/self/devices", nil, "u1"))
-	if w.Code != http.StatusOK {
-		t.Fatalf("want 200 (errors swallowed), got %d", w.Code)
-	}
-	body := decodeBody(t, w)
-	devs, ok := body["devices"].([]interface{})
-	if !ok || len(devs) != 0 {
-		t.Fatalf("want 0 devices, got %v", body["devices"])
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("an unreadable list must not look like an empty one: got %d", w.Code)
 	}
 }
 
@@ -386,24 +380,21 @@ func TestSelfService_DeleteDevice_MissingType_400(t *testing.T) {
 	}
 }
 
-func TestSelfService_DeleteDevice_WireGuard_NotFound_404(t *testing.T) {
-	g, mock := newSelfServiceTestGateway(t)
-	mock.ExpectExec("DELETE FROM wireguard_peers").
-		WithArgs(1, "u1").
-		WillReturnResult(sqlmock.NewResult(0, 0))
-	w := httptest.NewRecorder()
-	r := withVars(authedReq(http.MethodDelete, "/api/v1/self/devices/1?type=wireguard", nil, "u1"), map[string]string{"id": "1"})
-	g.HandleSelfDeleteDevice(w, r)
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("want 404, got %d", w.Code)
+func TestSelfService_DeleteDevice_NotOwned_404(t *testing.T) {
+	for kind, table := range map[string]string{"wireguard": "wireguard_peers", "openvpn": "openvpn_clients", "ipsec": "ipsec_connections"} {
+		g, mock := newSelfServiceTestGateway(t)
+		mock.ExpectQuery("FROM " + table).WithArgs(1).WillReturnRows(sqlmock.NewRows([]string{"user_id"}).AddRow("someone-else"))
+		w := httptest.NewRecorder()
+		g.HandleSelfDeleteDevice(w, withVars(authedReq(http.MethodDelete, "/api/v1/self/devices/1?type="+kind, nil, "u1"), map[string]string{"id": "1"}))
+		if w.Code != http.StatusNotFound {
+			t.Errorf("%s: want 404, got %d", kind, w.Code)
+		}
 	}
 }
 
 func TestSelfService_DeleteDevice_WireGuard_DBError_500(t *testing.T) {
 	g, mock := newSelfServiceTestGateway(t)
-	mock.ExpectExec("DELETE FROM wireguard_peers").
-		WithArgs(1, "u1").
-		WillReturnError(sql.ErrConnDone)
+	mock.ExpectQuery("FROM wireguard_peers").WithArgs(1).WillReturnError(sql.ErrConnDone)
 	w := httptest.NewRecorder()
 	r := withVars(authedReq(http.MethodDelete, "/api/v1/self/devices/1?type=wireguard", nil, "u1"), map[string]string{"id": "1"})
 	g.HandleSelfDeleteDevice(w, r)
@@ -412,29 +403,26 @@ func TestSelfService_DeleteDevice_WireGuard_DBError_500(t *testing.T) {
 	}
 }
 
-func TestSelfService_DeleteDevice_WireGuard_Happy_200(t *testing.T) {
+func TestSelfService_DeleteDevice_WireGuard_SiteOffline_NotDeleted(t *testing.T) {
 	g, mock := newSelfServiceTestGateway(t)
-	mock.ExpectExec("DELETE FROM wireguard_peers").
-		WithArgs(1, "u1").
-		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.MatchExpectationsInOrder(false)
+	mock.ExpectQuery("SELECT COALESCE.user_id, ''. FROM wireguard_peers").WithArgs(1).
+		WillReturnRows(sqlmock.NewRows([]string{"user_id"}).AddRow("u1"))
 	w := httptest.NewRecorder()
 	r := withVars(authedReq(http.MethodDelete, "/api/v1/self/devices/1?type=wireguard", nil, "u1"), map[string]string{"id": "1"})
 	g.HandleSelfDeleteDevice(w, r)
-	if w.Code != http.StatusOK {
-		t.Fatalf("want 200, got %d -- body=%s", w.Code, w.Body.String())
-	}
-	if decodeBody(t, w)["success"] != true {
-		t.Fatalf("want success=true")
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatalf("unmet expectations: %v", err)
+	if w.Code != http.StatusBadGateway {
+		t.Fatalf("a device still set up on its site must not be reported as removed: got %d -- %s", w.Code, w.Body.String())
 	}
 }
 
 func TestSelfService_DeleteDevice_IPSec_Happy_200(t *testing.T) {
 	g, mock := newSelfServiceTestGateway(t)
-	mock.ExpectQuery("SELECT EXISTS.*ipsec_connections").WithArgs(5, "u1").
-		WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
+	mock.ExpectQuery("SELECT COALESCE.user_id, ''. FROM ipsec_connections").WithArgs(5).
+		WillReturnRows(sqlmock.NewRows([]string{"user_id"}).AddRow("u1"))
+	mock.ExpectQuery("interface_id.*FROM ipsec_connections").WithArgs(5).
+		WillReturnRows(sqlmock.NewRows([]string{"interface_id"}).AddRow(3))
+	mock.ExpectQuery("interface_twins").WillReturnRows(sqlmock.NewRows([]string{"one"}))
 	mock.ExpectQuery("FROM ipsec_connections c").WithArgs(5).
 		WillReturnRows(sqlmock.NewRows([]string{"interface_id", "interface_name", "agent_id", "role", "name", "remote_id",
 			"connected", "vip", "vip6", "cert_id", "cn", "expired"}).
@@ -467,7 +455,7 @@ func TestSelfService_Sessions_NoAuth_401(t *testing.T) {
 
 func TestSelfService_Sessions_DBError_500(t *testing.T) {
 	g, mock := newSelfServiceTestGateway(t)
-	mock.ExpectQuery("FROM user_sessions").WithArgs("u1").WillReturnError(sql.ErrConnDone)
+	mock.ExpectQuery("FROM user_sessions").WithArgs("u1", "").WillReturnError(sql.ErrConnDone)
 	w := httptest.NewRecorder()
 	g.HandleSelfSessions(w, authedReq(http.MethodGet, "/api/v1/self/sessions", nil, "u1"))
 	if w.Code != http.StatusInternalServerError {
@@ -477,10 +465,10 @@ func TestSelfService_Sessions_DBError_500(t *testing.T) {
 
 func TestSelfService_Sessions_Happy_200(t *testing.T) {
 	g, mock := newSelfServiceTestGateway(t)
-	cols := []string{"id", "ip_address", "user_agent", "created_at", "last_activity"}
+	cols := []string{"id", "ip_address", "user_agent", "created_at", "last_activity", "current"}
 	mock.ExpectQuery("FROM user_sessions").
-		WithArgs("u1").
-		WillReturnRows(sqlmock.NewRows(cols).AddRow("sess-1", "1.2.3.4", "curl", nil, nil))
+		WithArgs("u1", "").
+		WillReturnRows(sqlmock.NewRows(cols).AddRow("sess-1", "1.2.3.4", "curl", nil, nil, true))
 	w := httptest.NewRecorder()
 	g.HandleSelfSessions(w, authedReq(http.MethodGet, "/api/v1/self/sessions", nil, "u1"))
 	if w.Code != http.StatusOK {

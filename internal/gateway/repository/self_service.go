@@ -23,15 +23,11 @@ type SelfServiceRepository interface {
 	UpdateOwnProfile(ctx context.Context, firstName, lastName, email, userID string) error
 	// UpdateOwnPassword sets password_hash + password_changed_at.
 	UpdateOwnPassword(ctx context.Context, hashedPassword, userID string) error
-	// ListOwnWireGuardDevicesRows returns the user's WG peers joined to
-	// their interface (Pattern-D row-handoff).
-	ListOwnWireGuardDevicesRows(ctx context.Context, userID string) (*sql.Rows, error)
-	// ListOwnIPSecDevicesRows returns the user's IPSec connections
-	// (Pattern-D row-handoff).
-	ListOwnIPSecDevicesRows(ctx context.Context, userID string) (*sql.Rows, error)
+	// ListOwnDevicesRows returns the user's VPN clients of all protocols.
+	ListOwnDevicesRows(ctx context.Context, userID string) (*sql.Rows, error)
 	// ListOwnSessionsRows returns the user's non-revoked sessions
 	// (Pattern-D row-handoff).
-	ListOwnSessionsRows(ctx context.Context, userID string) (*sql.Rows, error)
+	ListOwnSessionsRows(ctx context.Context, userID, currentToken string) (*sql.Rows, error)
 	// RevokeOwnSession revokes a session by id-or-token for the user,
 	// returning rows affected for the not-found check.
 	RevokeOwnSession(ctx context.Context, sessionID, userID string) (int64, error)

@@ -87,11 +87,11 @@ func TestSelfServiceSQL_ListOwnSessionsRows(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectQuery(`FROM user_sessions\s+WHERE user_id = \$1 AND revoked = false`).
-		WithArgs("u1").
+	mock.ExpectQuery(`FROM user_sessions\s+WHERE user_id = \$1 AND revoked = false AND expires_at > CURRENT_TIMESTAMP`).
+		WithArgs("u1", "tok").
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow("s1"))
 
-	rows, err := NewSelfServiceSQL(db).ListOwnSessionsRows(context.Background(), "u1")
+	rows, err := NewSelfServiceSQL(db).ListOwnSessionsRows(context.Background(), "u1", "tok")
 	if err != nil {
 		t.Fatalf("ListOwnSessionsRows: %v", err)
 	}

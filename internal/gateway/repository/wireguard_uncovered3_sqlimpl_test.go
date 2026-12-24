@@ -442,23 +442,6 @@ func TestWireGuardSQL_SetPeerObfuscationOverrides(t *testing.T) {
 	}
 }
 
-func TestWireGuardSQL_DeletePeerByOwner(t *testing.T) {
-	db, mock := newWGMock(t)
-	defer func() { _ = db.Close() }()
-	mock.ExpectExec(`DELETE FROM wireguard_peers WHERE id = \$1 AND user_id`).
-		WithArgs(9, "user-1").WillReturnResult(sqlmock.NewResult(0, 1))
-	res, err := NewWireGuardSQL(db).DeletePeerByOwner(context.Background(), 9, "user-1")
-	if err != nil {
-		t.Fatalf("DeletePeerByOwner: %v", err)
-	}
-	if n, _ := res.RowsAffected(); n != 1 {
-		t.Errorf("got rows=%d", n)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
-	}
-}
-
 func TestWireGuardSQL_DeletePeerBypassNetworks(t *testing.T) {
 	db, mock := newWGMock(t)
 	defer func() { _ = db.Close() }()

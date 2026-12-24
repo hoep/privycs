@@ -40,54 +40,18 @@ func TestSelfServiceSQL_UpdateOwnPassword_Error(t *testing.T) {
 	}
 }
 
-// TestSelfServiceSQL_ListOwnWireGuardDevicesRows covers the WG device list.
-func TestSelfServiceSQL_ListOwnWireGuardDevicesRows(t *testing.T) {
+// TestSelfServiceSQL_ListOwnDevicesRows covers the device list of all protocols.
+func TestSelfServiceSQL_ListOwnDevicesRows(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
-
-	mock.ExpectQuery(`(?s)SELECT wp.id, wp.peer_name, wp.public_key, wp.allowed_ips, wp.is_connected,.*FROM wireguard_peers wp\s+JOIN wireguard_interfaces wi ON wp.interface_id = wi.id\s+WHERE wp.user_id = \$1`).
-		WithArgs("user-1").
-		WillReturnRows(sqlmock.NewRows([]string{"id", "peer_name", "public_key", "allowed_ips", "is_connected", "last_handshake", "interface_name", "agent_id"}).
-			AddRow(1, "laptop", "PUB", "10.0.0.2/32", true, nil, "wg0", "agentA"))
-
-	rows, err := NewSelfServiceSQL(db).ListOwnWireGuardDevicesRows(context.Background(), "user-1")
+	mock.ExpectQuery(`(?s)FROM wireguard_peers wp.*pending_deletion.*FROM openvpn_clients oc.*certificate_revoked.*FROM ipsec_connections ic`).
+		WithArgs("user-1").WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(1))
+	rows, err := NewSelfServiceSQL(db).ListOwnDevicesRows(context.Background(), "user-1")
 	if err != nil {
-		t.Fatalf("ListOwnWireGuardDevicesRows: %v", err)
+		t.Fatalf("ListOwnDevicesRows: %v", err)
 	}
 	defer func() { _ = rows.Close() }()
-
-	var count int
-	for rows.Next() {
-		count++
-	}
-	if count != 1 {
-		t.Errorf("got %d rows, want 1", count)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
-	}
-}
-
-// TestSelfServiceSQL_ListOwnIPSecDevicesRows covers the IPSec device list.
-func TestSelfServiceSQL_ListOwnIPSecDevicesRows(t *testing.T) {
-	db, mock := testutil.NewSQLMock(t)
-
-	mock.ExpectQuery(`(?s)SELECT ic.id, ic.connection_name, ic.is_connected, ic.virtual_ip,.*FROM ipsec_connections ic\s+JOIN ipsec_interfaces ii ON ic.interface_id = ii.id\s+WHERE ic.user_id = \$1`).
-		WithArgs("user-1").
-		WillReturnRows(sqlmock.NewRows([]string{"id", "connection_name", "is_connected", "virtual_ip", "interface_name", "agent_id"}).
-			AddRow(1, "phone", true, "10.100.126.2", "ipsec0", "agentB"))
-
-	rows, err := NewSelfServiceSQL(db).ListOwnIPSecDevicesRows(context.Background(), "user-1")
-	if err != nil {
-		t.Fatalf("ListOwnIPSecDevicesRows: %v", err)
-	}
-	defer func() { _ = rows.Close() }()
-
-	var count int
-	for rows.Next() {
-		count++
-	}
-	if count != 1 {
-		t.Errorf("got %d rows, want 1", count)
+	if !rows.Next() {
+		t.Error("expected one row")
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("expectations: %v", err)
