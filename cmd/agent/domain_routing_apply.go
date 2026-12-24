@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"net"
 	"regexp"
@@ -181,6 +182,82 @@ func (w *WebSocketAgent) reportDomainRoutingResults() {
 	w.sendDomainRoutingAck(len(failed) == 0, strings.Join(failed, "; "), results)
 }
 
+// domainRoutingBlockMetric is the lowest priority a route can have.
+const domainRoutingBlockMetric = "4294967295"
+
+// ensureDomainRoutingBlock puts a route into the table of a rule that applies
+// when there is none to the exit. In a table without a matching route the kernel
+// goes on with the next rule, and the traffic would leave some other way. The
+// route to an exit disappears together with its device, so this one is always there.
+func ensureDomainRoutingBlock(table string) error {
+	out, err := execCommand("ip", "route", "replace", "unreachable", "default",
+		"metric", domainRoutingBlockMetric, "table", table).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("blocking route for table %s: %v (%s)", table, err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// clearDomainRoutingTable removes all routes of a rule except the blocking one.
+func clearDomainRoutingTable(table string) error {
+	if err := ensureDomainRoutingBlock(table); err != nil {
+		return err
+	}
+	_ = execCommand("ip", "route", "flush", "table", table, "type", "unicast").Run()
+	return nil
+}
+
+// blockDomainRoutingTable holds back the traffic of a rule whose exit is not
+// there. Networks of the site itself stay reachable.
+func (w *WebSocketAgent) blockDomainRoutingTable(table string) error {
+	if err := clearDomainRoutingTable(table); err != nil {
+		return err
+	}
+	w.copyLocalRoutesToDomainRoutingTable(table, "")
+	drState.mu.Lock()
+	delete(drState.tableExitInfo, table)
+	drState.mu.Unlock()
+	return nil
+}
+
+// domainRoutingTableHasExit reports whether a table leads to an exit.
+func domainRoutingTableHasExit(table string) bool {
+	out, err := execCommand("ip", "route", "show", "table", table, "default").Output()
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "default") {
+			return true
+		}
+	}
+	return false
+}
+
+func domainRoutingBlockedError(err error) string {
+	return err.Error() + "; the traffic of this rule is blocked"
+}
+
+// holdBackDomainRoutingTraffic sets up the rules while the exits are still
+// starting. Domains are not resolved yet, the addresses learned earlier are known.
+func (w *WebSocketAgent) holdBackDomainRoutingTraffic(raw interface{}) {
+	encoded, err := json.Marshal(raw)
+	if err != nil {
+		return // reported by the sync itself
+	}
+	var groups []DomainRoutingSyncGroupAgent
+	if json.Unmarshal(encoded, &groups) != nil {
+		return
+	}
+	for _, group := range groups {
+		if _, shared := sharesFwmark(group, groups); shared {
+			continue
+		}
+		group.AutoResolveEnabled = false
+		w.applyDomainRoutingGroup(group)
+	}
+}
+
 // startDomainRoutingCheck keeps the rules in place: an exit that restarts takes
 // the default route of the rule's table with it, and an exit that was down when
 // the rule arrived has to be tried again.
@@ -224,9 +301,14 @@ func (w *WebSocketAgent) checkDomainRoutingGroups() {
 		before := drState.results[group.ID]
 		wasOK, _ := before["success"].(bool)
 		if wasOK {
-			table := strconv.Itoa(domainRoutingTableNumber(group.ID))
-			out, err := execCommand("ip", "route", "show", "table", table, "default").Output()
-			if err == nil && strings.TrimSpace(string(out)) != "" {
+			if domainRoutingTableHasExit(strconv.Itoa(domainRoutingTableNumber(group.ID))) {
+				continue
+			}
+		} else if blocked, _ := before["blocked"].(bool); blocked {
+			// Everything but the exit is in place; setting it all up again would
+			// resolve every domain each time.
+			_, _, err := w.resolveDomainRoutingExitGateway(group)
+			if err != nil && domainRoutingBlockedError(err) == before["error"] {
 				continue
 			}
 		}

@@ -189,6 +189,9 @@ func (w *WebSocketAgent) handleDomainRoutingSync(msg GatewayMessage) {
 	// Without this, ip route add default via X dev v0-XXXXX fails and the table
 	// has no default route, breaking all domain-based routing.
 	if w.overlayState != nil {
+		if !w.overlayState.WaitForStartup(100 * time.Millisecond) {
+			w.holdBackDomainRoutingTraffic(msg.Data["groups"])
+		}
 		if ok := w.overlayState.WaitForStartup(120 * time.Second); !ok {
 			logger.Warning("Overlay startup did not complete within 120s, domain routing may fail for overlay exits")
 		} else {
@@ -324,19 +327,16 @@ func (w *WebSocketAgent) applyDomainRoutingGroup(group DomainRoutingSyncGroupAge
 	// Step 1: Ensure routing table is defined in rt_tables
 	w.ensureRoutingTableDefined(table, tableName)
 
-	// Step 2: Setup routing table with default via exit veth gateway. When that
-	// fails, nothing may be left of an exit chosen before: the traffic would go on
-	// leaving through it. startDomainRoutingCheck tries again.
-	if err := w.setupDomainRoutingTable(group, tableStr); err != nil {
-		if before["error"] != err.Error() {
-			logger.Error("Failed to setup routing table %s: %v", tableStr, err)
+	// Step 2: Setup routing table with default via exit veth gateway. Without its
+	// exit the rule is set up all the same, so that its traffic is held back
+	// instead of leaving some other way. startDomainRoutingCheck tries again.
+	setupErr := w.setupDomainRoutingTable(group, tableStr)
+	if setupErr != nil {
+		if err := w.blockDomainRoutingTable(tableStr); err != nil {
+			result["error"] = fmt.Sprintf("%v, and its traffic could not be blocked: %v", setupErr, err)
+			return result
 		}
-		_ = execCommand("ip", "route", "flush", "table", tableStr).Run()
-		drState.mu.Lock()
-		delete(drState.tableExitInfo, tableStr)
-		drState.mu.Unlock()
-		result["error"] = err.Error()
-		return result
+		logger.Error("Domain routing rule %d: %v", group.ID, setupErr)
 	}
 
 	// Step 2b: Ensure the per-group ipset exists (hash:ip). Domain IPs (learned,
@@ -422,6 +422,10 @@ func (w *WebSocketAgent) applyDomainRoutingGroup(group DomainRoutingSyncGroupAge
 	result["success"] = len(refused) == 0
 	if len(refused) > 0 {
 		result["error"] = "no rule could be set for " + strings.Join(refused, ", ")
+	} else if setupErr != nil {
+		result["success"] = false
+		result["blocked"] = true
+		result["error"] = domainRoutingBlockedError(setupErr)
 	}
 	result["table"] = table
 	result["cidrs"] = cidrCount
@@ -988,9 +992,7 @@ func (w *WebSocketAgent) ensureRoutingTableDefaultRoutes() {
 
 	for tableStr, exit := range tables {
 		// Check if default route exists in this table
-		checkCmd := execCommand("ip", "route", "show", "table", tableStr, "default")
-		output, err := checkCmd.Output()
-		if err != nil || strings.TrimSpace(string(output)) == "" {
+		if !domainRoutingTableHasExit(tableStr) {
 			// Default route is missing — check if veth device still exists
 			linkCmd := execCommand("ip", "link", "show", exit.VethDev)
 			if linkCmd.Run() != nil {
@@ -1517,8 +1519,9 @@ func (w *WebSocketAgent) setupDomainRoutingTable(group DomainRoutingSyncGroupAge
 		return fmt.Errorf("exit device %s does not exist yet (namespace may still be starting)", vethDev)
 	}
 
-	flushCmd := execCommand("ip", "route", "flush", "table", tableStr)
-	_ = flushCmd.Run()
+	if err := clearDomainRoutingTable(tableStr); err != nil {
+		return err
+	}
 
 	// Domain routing rules are destination-specific (only matched domains
 	// land in this table), so we still auto-copy directly-connected routes
@@ -1541,9 +1544,7 @@ func (w *WebSocketAgent) setupDomainRoutingTable(group DomainRoutingSyncGroupAge
 	}
 
 	// Verify the default route was actually added
-	verifyCmd := execCommand("ip", "route", "show", "table", tableStr, "default")
-	verifyOut, _ := verifyCmd.Output()
-	if strings.TrimSpace(string(verifyOut)) == "" {
+	if !domainRoutingTableHasExit(tableStr) {
 		return fmt.Errorf("default route verification failed: route not present in table %s after add", tableStr)
 	}
 
@@ -1583,7 +1584,7 @@ func (w *WebSocketAgent) copyLocalRoutesToDomainRoutingTable(table string, overl
 		if line == "" || strings.HasPrefix(line, "default") {
 			continue
 		}
-		if strings.Contains(line, overlayVeth) || strings.Contains(line, " v0-") || strings.Contains(line, " v1-") {
+		if (overlayVeth != "" && strings.Contains(line, overlayVeth)) || strings.Contains(line, " v0-") || strings.Contains(line, " v1-") {
 			continue
 		}
 		if !strings.Contains(line, "dev ") {

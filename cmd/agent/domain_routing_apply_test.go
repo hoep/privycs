@@ -16,6 +16,7 @@ type domainRoutingBench struct {
 	t        *testing.T
 	devices  map[string]bool
 	hasRoute map[string]bool // table -> has a default route
+	blocked  map[string]bool // table -> has the blocking route
 	commands []string
 	setsFile string
 	answers  map[string]string
@@ -25,7 +26,7 @@ func newDomainRoutingBench(t *testing.T) (*WebSocketAgent, *domainRoutingBench) 
 	t.Helper()
 	uc5domrouteResetState()
 	uc5domrouteInvalidateRuleCache()
-	b := &domainRoutingBench{t: t, devices: map[string]bool{}, hasRoute: map[string]bool{}, answers: map[string]string{},
+	b := &domainRoutingBench{t: t, devices: map[string]bool{}, hasRoute: map[string]bool{}, blocked: map[string]bool{}, answers: map[string]string{},
 		setsFile: filepath.Join(t.TempDir(), "sets")}
 	uc5domrouteSwapExec(t, func(name string, args []string) *exec.Cmd {
 		line := name + " " + strings.Join(args, " ")
@@ -48,12 +49,22 @@ func newDomainRoutingBench(t *testing.T) (*WebSocketAgent, *domainRoutingBench) 
 			return say("    inet 10.200.0.1/30 scope global " + args[2] + "\n")
 		case strings.HasPrefix(line, "ip route flush table "):
 			delete(b.hasRoute, args[3])
+			if !strings.HasSuffix(line, " type unicast") {
+				delete(b.blocked, args[3])
+			}
+		case strings.HasPrefix(line, "ip route replace unreachable default "):
+			b.blocked[args[len(args)-1]] = true
 		case strings.HasPrefix(line, "ip route add default "):
 			b.hasRoute[args[len(args)-1]] = true
 		case strings.HasPrefix(line, "ip route show table ") && args[len(args)-1] == "default":
+			routes := ""
 			if b.hasRoute[args[3]] {
-				return say("default via 10.200.0.2 dev " + "v0-7" + " \n")
+				routes = "default via 10.200.0.2 dev v0-7 \n"
 			}
+			if b.blocked[args[3]] {
+				routes += "unreachable default metric 4294967295 \n"
+			}
+			return say(routes)
 		case strings.HasPrefix(line, "ipset restore"):
 			return exec.Command("tee", "-a", b.setsFile)
 		}
@@ -103,13 +114,20 @@ func TestDomainRoutingRuleFollowsItsExit(t *testing.T) {
 	if ok, _ := drState.results[5]["success"].(bool); ok || b.hasRoute["2000000005"] {
 		t.Fatalf("the old exit is still in use: %v", drState.results[5])
 	}
+	if reason, _ := drState.results[5]["error"].(string); !b.blocked["2000000005"] || !strings.Contains(reason, "blocked") {
+		t.Fatalf("traffic of a rule without its exit is not blocked: %v", drState.results[5])
+	}
 	w.reportDomainRoutingResults()
 	if types := uc5domrouteDrain(w); !uc5domrouteHasType(types, "domain_routing_ack") {
 		t.Fatalf("not reported: %v", types)
 	}
 
 	// It is tried again, and reported once it works.
+	b.commands = nil
 	w.checkDomainRoutingGroups()
+	if b.ran("ipset") {
+		t.Fatalf("the whole rule is set up again on every try:\n%s", strings.Join(b.commands, "\n"))
+	}
 	if types := uc5domrouteDrain(w); len(types) != 0 {
 		t.Fatalf("reported without news: %v", types)
 	}
@@ -127,6 +145,36 @@ func TestDomainRoutingRuleFollowsItsExit(t *testing.T) {
 	w.checkDomainRoutingGroups()
 	if !b.hasRoute["2000000005"] {
 		t.Fatal("lost route not put back")
+	}
+}
+
+// Marking the packets matters as much as the blocking route: without it they
+// never get to the table of the rule.
+func TestDomainRoutingHeldBackWhileExitsStart(t *testing.T) {
+	w, b := newDomainRoutingBench(t)
+	b.answers["iptables -t mangle -C"] = "FAIL"
+	w.holdBackDomainRoutingTraffic([]map[string]interface{}{{
+		"id": 5, "exit_protocol": "wireguard", "exit_id": 7, "auto_resolve_enabled": true,
+		"domains": []string{"example.com"}, "cidrs": []string{"203.0.113.0/24"}, "learned_ips": []string{"192.0.2.1"},
+	}})
+	for _, want := range []string{
+		"ip route replace unreachable default metric 4294967295 table 2000000005",
+		"--match-set dr-5 dst -j MARK",
+		"ip rule add to 203.0.113.0/24 lookup domain_route_5",
+	} {
+		if !b.ran(want) {
+			t.Errorf("missing %q in\n%s", want, strings.Join(b.commands, "\n"))
+		}
+	}
+	if !strings.Contains(b.sets(), "192.0.2.1") {
+		t.Error("learned address is not covered")
+	}
+
+	// A block that cannot be set must not be reported as one.
+	b.answers["ip route replace unreachable"] = "FAIL"
+	result := w.applyDomainRoutingGroup(DomainRoutingSyncGroupAgent{ID: 6, ExitProtocol: "wireguard", ExitID: 7})
+	if result["blocked"] != nil || !strings.Contains(result["error"].(string), "could not be blocked") {
+		t.Errorf("got %v", result)
 	}
 }
 
