@@ -104,16 +104,9 @@ func (h *SSLAPIHandler) TestConfiguration(w http.ResponseWriter, r *http.Request
 
 	switch config.DNSProvider {
 	case "cloudflare":
-		// Test Cloudflare API
-		success, message = h.testCloudflareConfig(config.DNSCredentials)
-	case "route53":
-		// Test Route53 API
-		success, message = h.testRoute53Config(config.DNSCredentials)
-	case "digitalocean":
-		// Test DigitalOcean API
-		success, message = h.testDigitalOceanConfig(config.DNSCredentials)
+		success, message = h.testCloudflareConfig(r.Context(), config.Domain, config.DNSCredentials)
 	default:
-		message = "Unsupported DNS provider"
+		message = unsupportedDNSProviderMessage(config.DNSProvider)
 	}
 
 	status := "completed"

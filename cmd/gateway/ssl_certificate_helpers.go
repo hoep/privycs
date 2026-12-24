@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -86,29 +87,6 @@ func (h *SSLCertificateHelper) determineCertificateType(cert *x509.Certificate) 
 	return "single-domain"
 }
 
-// createWorkingDirectories creates necessary working directories for certbot
-func (h *SSLCertificateHelper) createWorkingDirectories() (string, string, string, error) {
-	// Load configuration to get dynamic paths
-	config, err := loadPrivycsConfig()
-	if err != nil {
-		return "", "", "", fmt.Errorf("failed to load config: %w", err)
-	}
-
-	certbotWorkDir := config.SSL.Certbot.WorkDir
-	certbotConfigDir := config.SSL.Certbot.ConfigDir
-	certbotLogsDir := config.SSL.Certbot.LogsDir
-
-	// Ensure working directories exist
-	for _, dir := range []string{certbotWorkDir, certbotConfigDir, certbotLogsDir} {
-		// Certbot working directories - owner + group access
-		if err := os.MkdirAll(dir, 0750); err != nil {
-			return "", "", "", fmt.Errorf("failed to create directory %s: %w", dir, err)
-		}
-	}
-
-	return certbotWorkDir, certbotConfigDir, certbotLogsDir, nil
-}
-
 // createCloudflareConfig writes the cloudflare.ini certbot needs for the DNS-01
 // challenge and returns its path.
 //
@@ -121,36 +99,51 @@ func (h *SSLCertificateHelper) createCloudflareConfig(apiToken string) (string, 
 	return writeCloudflareCredentials(apiToken)
 }
 
-// buildCertbotCommand builds the certbot command arguments
-func (h *SSLCertificateHelper) buildCertbotCommand(domain, email, cloudflareIniPath, certbotConfigDir, certbotWorkDir, certbotLogsDir string, force, dryRun bool) []string {
-	// Execute certificate generation with real-time output using sudo
-	// Always generate wildcard certificate for maximum flexibility
-	certDomains := []string{"-d", domain, "-d", fmt.Sprintf("*.%s", domain)}
+// certbotIssue is what the certbot command for the console certificate needs.
+type certbotIssue struct {
+	domain, email, credentials  string
+	configDir, workDir, logsDir string
+	wildcard                    bool
+	keySize                     int // RSA bits; 0 leaves certbot's default key
+	force, dryRun               bool
+}
 
+// buildCertbotCommand builds the certbot command arguments.
+func (h *SSLCertificateHelper) buildCertbotCommand(i certbotIssue) []string {
+	base := strings.TrimPrefix(i.domain, "*.")
 	cmdArgs := []string{"certbot", "certonly",
 		"--dns-cloudflare",
-		"--dns-cloudflare-credentials", cloudflareIniPath,
+		"--dns-cloudflare-credentials", i.credentials,
 		// Wildcard: two TXT records land on the same _acme-challenge name and
 		// both must be visible. See cloudflare_credentials.go.
 		"--dns-cloudflare-propagation-seconds", cloudflareWildcardPropagationSecs,
-		"--email", email,
+		"--email", i.email,
 		"--agree-tos",
 		"--non-interactive",
-		"--config-dir", certbotConfigDir,
-		"--work-dir", certbotWorkDir,
-		"--logs-dir", certbotLogsDir}
+		"--config-dir", i.configDir,
+		"--work-dir", i.workDir,
+		"--logs-dir", i.logsDir,
+		// One lineage per domain: without the name certbot starts a second one
+		// ("<domain>-0001") when the wildcard switch or the key size changes,
+		// and nginx keeps serving the first.
+		"--cert-name", base,
+		"--renew-with-new-domains"}
 
-	if force {
+	if i.keySize > 0 {
+		cmdArgs = append(cmdArgs, "--key-type", "rsa", "--rsa-key-size", strconv.Itoa(i.keySize))
+	}
+	if i.force {
 		cmdArgs = append(cmdArgs, "--force-renewal")
 	}
 
-	// Add domain and wildcard
-	cmdArgs = append(cmdArgs, certDomains...)
-
-	if dryRun {
-		cmdArgs = append(cmdArgs, "--dry-run")
+	cmdArgs = append(cmdArgs, "-d", base)
+	if i.wildcard || strings.HasPrefix(i.domain, "*.") {
+		cmdArgs = append(cmdArgs, "-d", "*."+base)
 	}
 
+	if i.dryRun {
+		cmdArgs = append(cmdArgs, "--dry-run")
+	}
 	return cmdArgs
 }
 

@@ -1282,6 +1282,36 @@ ensure_cloudflare_credentials_path() {
 }
 ensure_cloudflare_credentials_path
 
+# A certificate is renewed by certbot's timer, which RHEL ships switched off, and
+# nginx keeps serving the old one until it is reloaded. Which certificates are
+# renewed is decided per certificate under Settings > SSL. Idempotent and
+# non-fatal. Keep install.sh and update.sh in sync.
+ensure_certificate_renewal() {
+    local hook=/etc/letsencrypt/renewal-hooks/deploy/privycs-reload-nginx.sh unit
+    command -v certbot >/dev/null 2>&1 || return 0
+    if [ ! -f "$hook" ]; then
+        mkdir -p "$(dirname "$hook")"
+        printf '%s\n' '#!/bin/sh' \
+            '# nginx keeps the certificate it read at its start.' \
+            'command -v nginx >/dev/null 2>&1 || exit 0' \
+            'nginx -t 2>/dev/null && systemctl reload nginx' > "$hook"
+        chmod 0755 "$hook"
+        log_ok "nginx reloads after a certificate renewal"
+    fi
+    for unit in certbot.timer certbot-renew.timer snap.certbot.renew.timer; do
+        systemctl cat "$unit" >/dev/null 2>&1 || continue
+        systemctl is-enabled --quiet "$unit" 2>/dev/null && systemctl is-active --quiet "$unit" && return 0
+        if systemctl enable --now "$unit" >/dev/null 2>&1; then
+            log_ok "Certificate renewal: $unit switched on"
+        else
+            log_warn "Certificate renewal: $unit could not be switched on"
+        fi
+        return 0
+    done
+    log_warn "certbot has no timer on this system; certificates are not renewed automatically"
+}
+ensure_certificate_renewal
+
 # Retire IKE certificate lineages that no interface asks for any more.
 #
 # The gateway derives the lineage as lower(public_cert_domain) || '-ike-rsa'.

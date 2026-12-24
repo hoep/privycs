@@ -1,14 +1,21 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 )
 
+// cloudflareAPIBase is a variable so that a test can answer instead.
+var cloudflareAPIBase = cloudflareAPI
+
 // testCloudflareConfig tests Cloudflare DNS API configuration
-func (h *SSLAPIHandler) testCloudflareConfig(credentials json.RawMessage) (bool, string) {
+func (h *SSLAPIHandler) testCloudflareConfig(ctx context.Context, domain string, credentials json.RawMessage) (bool, string) {
 	// Parse Cloudflare credentials
 	var cfCreds struct {
 		APIToken  string `json:"apiToken"`
@@ -30,7 +37,7 @@ func (h *SSLAPIHandler) testCloudflareConfig(credentials json.RawMessage) (bool,
 	warnings := []string{}
 
 	// Step 1: Verify token is valid and active (like user's curl test)
-	verifyReq, err := http.NewRequest("GET", "https://api.cloudflare.com/client/v4/user/tokens/verify", nil)
+	verifyReq, err := http.NewRequest("GET", cloudflareAPIBase+"/user/tokens/verify", nil)
 	if err != nil {
 		return false, "Failed to create token verification request"
 	}
@@ -75,7 +82,7 @@ func (h *SSLAPIHandler) testCloudflareConfig(credentials json.RawMessage) (bool,
 
 	// Step 2: Test basic API access - try user info but handle limited permissions gracefully
 	userEmail := "Unknown"
-	userReq, err := http.NewRequest("GET", "https://api.cloudflare.com/client/v4/user", nil)
+	userReq, err := http.NewRequest("GET", cloudflareAPIBase+"/user", nil)
 	if err != nil {
 		warnings = append(warnings, "Could not create user info request")
 	} else {
@@ -115,44 +122,18 @@ func (h *SSLAPIHandler) testCloudflareConfig(credentials json.RawMessage) (bool,
 		}
 	}
 
-	// Step 3: Test zone permissions (non-blocking for new domains)
-
-	zoneReq, err := http.NewRequest("GET", "https://api.cloudflare.com/client/v4/zones?per_page=1", nil)
+	// Step 3: the token must see the zone of the domain.
+	zone, err := findCloudflareZone(ctx, client, cfCreds.APIToken, domain)
 	if err != nil {
-		warnings = append(warnings, "Could not test zone permissions")
-	} else {
-		zoneReq.Header.Set("Authorization", "Bearer "+cfCreds.APIToken)
-		zoneReq.Header.Set("Content-Type", "application/json")
-
-		zoneResp, err := client.Do(zoneReq)
-		if err != nil {
-			warnings = append(warnings, "Zone permission test failed")
-		} else {
-			defer func() {
-				_ = zoneResp.Body.Close()
-			}()
-
-			var zoneResult struct {
-				Success bool `json:"success"`
-				Errors  []struct {
-					Code    int    `json:"code"`
-					Message string `json:"message"`
-				} `json:"errors"`
-			}
-
-			if err := json.NewDecoder(zoneResp.Body).Decode(&zoneResult); err != nil {
-				warnings = append(warnings, "Could not parse zone test response")
-			} else if !zoneResult.Success {
-				if len(zoneResult.Errors) > 0 {
-					warnings = append(warnings, fmt.Sprintf("Zone permissions may be limited: %s", zoneResult.Errors[0].Message))
-				}
-			}
-		}
+		return false, "The token cannot list zones (permission Zone:Read): " + err.Error()
+	}
+	if zone == "" {
+		return false, fmt.Sprintf("The token has no access to a Cloudflare zone for %s", domain)
 	}
 
 	// Step 4: Account ID validation (optional for new domains)
 	if cfCreds.AccountID != "" {
-		accountReq, err := http.NewRequest("GET", "https://api.cloudflare.com/client/v4/accounts/"+cfCreds.AccountID, nil)
+		accountReq, err := http.NewRequest("GET", cloudflareAPIBase+"/accounts/"+cfCreds.AccountID, nil)
 		if err != nil {
 			warnings = append(warnings, "Could not verify Account ID")
 		} else {
@@ -187,7 +168,7 @@ func (h *SSLAPIHandler) testCloudflareConfig(credentials json.RawMessage) (bool,
 	}
 
 	// Build success message
-	message := fmt.Sprintf("Cloudflare token verified successfully - User: %s", userEmail)
+	message := fmt.Sprintf("Cloudflare token verified successfully - Zone: %s, user: %s", zone, userEmail)
 	if len(warnings) > 0 {
 		message += fmt.Sprintf(" (Warnings: %s)", warnings[0])
 	}
@@ -195,12 +176,55 @@ func (h *SSLAPIHandler) testCloudflareConfig(credentials json.RawMessage) (bool,
 	return true, message
 }
 
-func (h *SSLAPIHandler) testRoute53Config(credentials json.RawMessage) (bool, string) {
-	// TODO: Implement actual Route53 API test
-	return true, "Route53 configuration test successful"
+// findCloudflareZone looks for the zone that holds the domain, the way
+// certbot does: the domain itself, then its parents. Without one the
+// certificate cannot be issued, however valid the token is.
+func findCloudflareZone(ctx context.Context, client *http.Client, token, domain string) (string, error) {
+	labels := strings.Split(strings.ToLower(strings.TrimPrefix(strings.TrimSpace(domain), "*.")), ".")
+	for i := 0; i < len(labels)-1; i++ {
+		name := strings.Join(labels[i:], ".")
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet,
+			cloudflareAPIBase+"/zones?name="+url.QueryEscape(name), nil)
+		if err != nil {
+			return "", err
+		}
+		req.Header.Set("Authorization", "Bearer "+token)
+		resp, err := client.Do(req)
+		if err != nil {
+			return "", err
+		}
+		var result struct {
+			Success bool `json:"success"`
+			Errors  []struct {
+				Message string `json:"message"`
+			} `json:"errors"`
+			Result []struct {
+				Name string `json:"name"`
+			} `json:"result"`
+		}
+		err = json.NewDecoder(resp.Body).Decode(&result)
+		_ = resp.Body.Close()
+		if err != nil {
+			return "", fmt.Errorf("unreadable answer: %w", err)
+		}
+		if !result.Success {
+			if len(result.Errors) > 0 {
+				return "", errors.New(result.Errors[0].Message)
+			}
+			return "", errors.New("the request was refused")
+		}
+		if len(result.Result) > 0 {
+			return result.Result[0].Name, nil
+		}
+	}
+	return "", nil
 }
 
-func (h *SSLAPIHandler) testDigitalOceanConfig(credentials json.RawMessage) (bool, string) {
-	// TODO: Implement actual DigitalOcean API test
-	return true, "DigitalOcean configuration test successful"
+// unsupportedDNSProviderMessage explains why a provider other than Cloudflare
+// cannot be used: certificates are issued through certbot's Cloudflare plugin.
+func unsupportedDNSProviderMessage(provider string) string {
+	if provider == "" {
+		return "Select a DNS provider"
+	}
+	return "Certificates can only be issued through Cloudflare so far; this DNS provider is not supported yet"
 }

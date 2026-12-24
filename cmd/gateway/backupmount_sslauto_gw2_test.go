@@ -1,9 +1,7 @@
 package main
 
-// Coverage tests for cmd/gateway/backup_mount_api.go and
-// cmd/gateway/ssl_certificate_autorenewal.go (Phase gw2 batch).
-// Prefix: TestGw2Backup (backup mount handlers) / TestGw2AutoRenew (SSL
-// cron-based auto-renewal).
+// Coverage tests for cmd/gateway/backup_mount_api.go (Phase gw2 batch).
+// Prefix: TestGw2Backup.
 //
 // backup_mount_api.go: prior coverage (ucbkmount_ultracov_test.go,
 // p3backmounapi_p3_test.go) intentionally stopped short of the execCommand
@@ -13,15 +11,10 @@ package main
 // mountpoint/df/mount/umount/cp/rm/tee and exercise those branches without
 // touching the real filesystem or system mount table.
 //
-// ssl_certificate_autorenewal.go: addAutoRenewalCronJob / removeAutoRenewalCronJob
-// / checkAutoRenewalStatus all shell out to `crontab -l` / `crontab -` via the
-// same execCommand seam; mocked here with coreutils (true/false/printf).
-//
 // No t.Parallel(): execCommand is a shared package-level var and sqlmock is
 // process-global, matching every sibling gw-seam test file in this package.
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -31,7 +24,6 @@ import (
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
-	"github.com/gorilla/mux"
 )
 
 // gw2WriteFile writes content to path, failing the test on error.
@@ -572,263 +564,5 @@ func TestGw2BackupListRemoteBackups_MountedListsFiles(t *testing.T) {
 	}
 	if len(files) != 2 {
 		t.Fatalf("files = %v, want 2 entries", files)
-	}
-}
-
-// ============================================================================
-// ssl_certificate_autorenewal.go
-// ============================================================================
-
-// gw2AutoRenewHandler builds an SSLAPIHandler backed by a sqlmock DB with no
-// registered expectations, so logEvent's getConfigID/INSERT calls error and
-// are silently swallowed (see ssl_events.go) -- Strategy 1.
-func gw2AutoRenewHandler(t *testing.T) *SSLAPIHandler {
-	t.Helper()
-	return NewSSLAPIHandler(&Gateway{dbManager: newSQLMockDBManager(t)})
-}
-
-// --- addAutoRenewalCronJob ---------------------------------------------------
-
-func TestGw2AutoRenewAddCronJob_Success(t *testing.T) {
-	gw2SslSetExec(t, func(name string, arg ...string) *exec.Cmd {
-		if name == "crontab" && len(arg) == 1 && arg[0] == "-l" {
-			return exec.Command("false") // no crontab yet
-		}
-		return exec.Command("true")
-	})
-	h := &SSLAPIHandler{}
-	if err := h.addAutoRenewalCronJob("example.com", "0 2 * * *"); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
-func TestGw2AutoRenewAddCronJob_AlreadyConfigured(t *testing.T) {
-	gw2SslSetExec(t, func(name string, arg ...string) *exec.Cmd {
-		if name == "crontab" && len(arg) == 1 && arg[0] == "-l" {
-			return exec.Command("printf", "%s", "0 2 * * * /x/auto-renew.sh example.com\n")
-		}
-		return exec.Command("true")
-	})
-	h := &SSLAPIHandler{}
-	err := h.addAutoRenewalCronJob("example.com", "0 2 * * *")
-	if err == nil || !strings.Contains(err.Error(), "already configured") {
-		t.Fatalf("err = %v, want already configured", err)
-	}
-}
-
-func TestGw2AutoRenewAddCronJob_WriteFails(t *testing.T) {
-	gw2SslSetExec(t, func(name string, arg ...string) *exec.Cmd {
-		if name == "crontab" && len(arg) == 1 && arg[0] == "-l" {
-			return exec.Command("false")
-		}
-		if name == "crontab" && len(arg) == 1 && arg[0] == "-" {
-			return exec.Command("false")
-		}
-		return exec.Command("true")
-	})
-	h := &SSLAPIHandler{}
-	if err := h.addAutoRenewalCronJob("example.com", "0 2 * * *"); err == nil {
-		t.Fatalf("expected error when crontab write fails")
-	}
-}
-
-// --- removeAutoRenewalCronJob -------------------------------------------------
-
-func TestGw2AutoRenewRemoveCronJob_NoCrontab(t *testing.T) {
-	gw2SslSetExec(t, func(name string, arg ...string) *exec.Cmd { return exec.Command("false") })
-	h := &SSLAPIHandler{}
-	err := h.removeAutoRenewalCronJob("example.com")
-	if err == nil || !strings.Contains(err.Error(), "no crontab found") {
-		t.Fatalf("err = %v, want no crontab found", err)
-	}
-}
-
-func TestGw2AutoRenewRemoveCronJob_Success(t *testing.T) {
-	content := "# Privycs SSL Auto-Renewal for example.com\n0 2 * * * /x/auto-renew.sh example.com\nother-line\n"
-	gw2SslSetExec(t, func(name string, arg ...string) *exec.Cmd {
-		if name == "crontab" && len(arg) == 1 && arg[0] == "-l" {
-			return exec.Command("printf", "%s", content)
-		}
-		return exec.Command("true")
-	})
-	h := &SSLAPIHandler{}
-	if err := h.removeAutoRenewalCronJob("example.com"); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
-func TestGw2AutoRenewRemoveCronJob_WriteFails(t *testing.T) {
-	content := "0 2 * * * /x/auto-renew.sh example.com\n"
-	gw2SslSetExec(t, func(name string, arg ...string) *exec.Cmd {
-		if name == "crontab" && len(arg) == 1 && arg[0] == "-l" {
-			return exec.Command("printf", "%s", content)
-		}
-		if name == "crontab" && len(arg) == 1 && arg[0] == "-" {
-			return exec.Command("false")
-		}
-		return exec.Command("true")
-	})
-	h := &SSLAPIHandler{}
-	if err := h.removeAutoRenewalCronJob("example.com"); err == nil {
-		t.Fatalf("expected error when crontab write fails")
-	}
-}
-
-// --- checkAutoRenewalStatus ---------------------------------------------------
-
-func TestGw2AutoRenewCheckStatus_NoCrontab(t *testing.T) {
-	gw2SslSetExec(t, func(name string, arg ...string) *exec.Cmd { return exec.Command("false") })
-	h := &SSLAPIHandler{}
-	enabled, schedule, err := h.checkAutoRenewalStatus("example.com")
-	if err != nil || enabled || schedule != "" {
-		t.Fatalf("got enabled=%v schedule=%q err=%v, want false/empty/nil", enabled, schedule, err)
-	}
-}
-
-func TestGw2AutoRenewCheckStatus_Found(t *testing.T) {
-	content := "0 2 * * * /x/scripts/ssl/auto-renew.sh example.com\n"
-	gw2SslSetExec(t, func(name string, arg ...string) *exec.Cmd {
-		return exec.Command("printf", "%s", content)
-	})
-	h := &SSLAPIHandler{}
-	enabled, schedule, err := h.checkAutoRenewalStatus("example.com")
-	if err != nil || !enabled || schedule != "0 2 * * *" {
-		t.Fatalf("got enabled=%v schedule=%q err=%v", enabled, schedule, err)
-	}
-}
-
-func TestGw2AutoRenewCheckStatus_NotFound(t *testing.T) {
-	content := "0 3 * * * /x/auto-renew.sh other-domain.com\n"
-	gw2SslSetExec(t, func(name string, arg ...string) *exec.Cmd {
-		return exec.Command("printf", "%s", content)
-	})
-	h := &SSLAPIHandler{}
-	enabled, _, err := h.checkAutoRenewalStatus("example.com")
-	if err != nil || enabled {
-		t.Fatalf("got enabled=%v err=%v, want false/nil", enabled, err)
-	}
-}
-
-// --- ConfigureAutoRenewal handler ---------------------------------------------
-
-func TestGw2AutoRenewConfigureAutoRenewal_EnableSuccess(t *testing.T) {
-	gw2SslSetExec(t, func(name string, arg ...string) *exec.Cmd {
-		if name == "crontab" && len(arg) == 1 && arg[0] == "-l" {
-			return exec.Command("false")
-		}
-		return exec.Command("true")
-	})
-	h := gw2AutoRenewHandler(t)
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/ssl/auto-renewal",
-		strings.NewReader(`{"domain":"example.com","enabled":true}`))
-	rr := httptest.NewRecorder()
-	h.ConfigureAutoRenewal(rr, req)
-
-	if rr.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200 (body=%q)", rr.Code, rr.Body.String())
-	}
-	var resp map[string]interface{}
-	if err := json.NewDecoder(rr.Body).Decode(&resp); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-	if resp["success"] != true {
-		t.Fatalf("success = %v, want true", resp["success"])
-	}
-	if msg, _ := resp["message"].(string); !strings.Contains(msg, "enabled successfully") {
-		t.Fatalf("message = %q, want enabled successfully", msg)
-	}
-}
-
-func TestGw2AutoRenewConfigureAutoRenewal_EnableFails(t *testing.T) {
-	gw2SslSetExec(t, func(name string, arg ...string) *exec.Cmd { return exec.Command("false") })
-	h := gw2AutoRenewHandler(t)
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/ssl/auto-renewal",
-		strings.NewReader(`{"domain":"example.com","enabled":true}`))
-	rr := httptest.NewRecorder()
-	h.ConfigureAutoRenewal(rr, req)
-
-	if rr.Code != http.StatusInternalServerError {
-		t.Fatalf("status = %d, want 500 (body=%q)", rr.Code, rr.Body.String())
-	}
-	var resp map[string]interface{}
-	_ = json.NewDecoder(rr.Body).Decode(&resp)
-	if resp["success"] != false {
-		t.Fatalf("success = %v, want false", resp["success"])
-	}
-}
-
-func TestGw2AutoRenewConfigureAutoRenewal_DisableSuccess(t *testing.T) {
-	content := "0 2 * * * /x/auto-renew.sh example.com\n"
-	gw2SslSetExec(t, func(name string, arg ...string) *exec.Cmd {
-		if name == "crontab" && len(arg) == 1 && arg[0] == "-l" {
-			return exec.Command("printf", "%s", content)
-		}
-		return exec.Command("true")
-	})
-	h := gw2AutoRenewHandler(t)
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/ssl/auto-renewal",
-		strings.NewReader(`{"domain":"example.com","enabled":false}`))
-	rr := httptest.NewRecorder()
-	h.ConfigureAutoRenewal(rr, req)
-
-	if rr.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200 (body=%q)", rr.Code, rr.Body.String())
-	}
-	var resp map[string]interface{}
-	_ = json.NewDecoder(rr.Body).Decode(&resp)
-	if resp["success"] != true {
-		t.Fatalf("success = %v, want true", resp["success"])
-	}
-	if msg, _ := resp["message"].(string); !strings.Contains(msg, "disabled successfully") {
-		t.Fatalf("message = %q, want disabled successfully", msg)
-	}
-}
-
-func TestGw2AutoRenewConfigureAutoRenewal_DisableFails(t *testing.T) {
-	gw2SslSetExec(t, func(name string, arg ...string) *exec.Cmd { return exec.Command("false") })
-	h := gw2AutoRenewHandler(t)
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/ssl/auto-renewal",
-		strings.NewReader(`{"domain":"example.com","enabled":false}`))
-	rr := httptest.NewRecorder()
-	h.ConfigureAutoRenewal(rr, req)
-
-	if rr.Code != http.StatusInternalServerError {
-		t.Fatalf("status = %d, want 500 (body=%q)", rr.Code, rr.Body.String())
-	}
-}
-
-// --- GetAutoRenewalStatus handler ----------------------------------------------
-
-func TestGw2AutoRenewGetAutoRenewalStatus_Success(t *testing.T) {
-	content := "0 2 * * * /x/auto-renew.sh example.com\n"
-	gw2SslSetExec(t, func(name string, arg ...string) *exec.Cmd {
-		return exec.Command("printf", "%s", content)
-	})
-	h := &SSLAPIHandler{}
-
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/ssl/auto-renewal/example.com", nil)
-	req = mux.SetURLVars(req, map[string]string{"domain": "example.com"})
-	rr := httptest.NewRecorder()
-	h.GetAutoRenewalStatus(rr, req)
-
-	if rr.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200 (body=%q)", rr.Code, rr.Body.String())
-	}
-	var resp map[string]interface{}
-	if err := json.NewDecoder(rr.Body).Decode(&resp); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-	if resp["success"] != true {
-		t.Fatalf("success = %v, want true", resp["success"])
-	}
-	if resp["enabled"] != true {
-		t.Fatalf("enabled = %v, want true", resp["enabled"])
-	}
-	if resp["schedule"] != "0 2 * * *" {
-		t.Fatalf("schedule = %v, want '0 2 * * *'", resp["schedule"])
 	}
 }

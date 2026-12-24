@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -31,40 +32,34 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	lineage, err := consoleLineage(domain)
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+		return
+	}
+
 	// Load configuration from database. The credentials arrive as one opaque
 	// string -- ciphertext, or legacy plaintext JSON for a row the backfill has
 	// not reached. decodeDNSCredentials resolves both.
 	var config struct {
-		Email          string `db:"email"`
-		DNSProvider    string `db:"dns_provider"`
-		DNSCredentials string `db:"dns_credentials_encrypted"`
+		Email          string
+		DNSProvider    string
+		DNSCredentials string
+		Wildcard       bool
+		KeySize        int
+		AutoRenewal    bool
 	}
-
-	err := repository.NewSSLConfigSQL(h.getDB()).GetSSLDNSConfigByDomainRow(r.Context(), domain).Scan(
+	err = repository.NewSSLConfigSQL(h.getDB()).GetSSLIssueConfigByDomainRow(r.Context(), domain).Scan(
 		&config.Email, &config.DNSProvider, &config.DNSCredentials,
+		&config.Wildcard, &config.KeySize, &config.AutoRenewal,
 	)
-
 	if err == sql.ErrNoRows {
-		respondWithError(w, http.StatusNotFound, "SSL configuration not found for this domain. Please configure SSL settings first.", nil)
+		respondWithError(w, http.StatusNotFound, "SSL configuration not found for this domain. Please save the SSL settings first.", nil)
 		return
 	}
 	if err != nil {
-		logger.Info("Error loading SSL configuration: %v", err)
+		logger.Error("ssl: cannot load the configuration of %s: %v", domain, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to load SSL configuration", nil)
-		return
-	}
-
-	// Extract API token from DNS credentials
-	dnsCredentials, err := decodeDNSCredentials(config.DNSCredentials)
-	if err != nil {
-		logger.Info("Error parsing DNS credentials: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Invalid DNS credentials format", nil)
-		return
-	}
-
-	apiToken, ok := dnsCredentials["apiToken"]
-	if !ok || apiToken == "" {
-		respondWithError(w, http.StatusBadRequest, "API token not found in DNS credentials", nil)
 		return
 	}
 
@@ -73,75 +68,118 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 		respondWithError(w, http.StatusBadRequest, "Incomplete SSL configuration. Please update your SSL settings.", nil)
 		return
 	}
+	if config.DNSProvider != "cloudflare" {
+		respondWithError(w, http.StatusBadRequest, unsupportedDNSProviderMessage(config.DNSProvider), nil)
+		return
+	}
 
-	// Log operation start
-	h.logDeployment(domain, "generation", "in_progress", "info", "Starting certificate generation", 10)
+	// Extract API token from DNS credentials
+	dnsCredentials, err := decodeDNSCredentials(config.DNSCredentials)
+	if err != nil {
+		logger.Error("ssl: DNS credentials of %s are unreadable: %v", domain, err)
+		respondWithError(w, http.StatusInternalServerError, "Stored DNS credentials are unreadable; enter the API token again", nil)
+		return
+	}
+	apiToken := dnsCredentials["apiToken"]
+	if apiToken == "" {
+		respondWithError(w, http.StatusBadRequest, "API token not found in DNS credentials", nil)
+		return
+	}
 
-	// Use helper to create cloudflare configuration
+	operation := "generation"
+	if request.DryRun {
+		operation = "test"
+	}
+	fail := func(status int, message string) {
+		h.logDeployment(domain, operation, "failed", "error", message, 100)
+		respondWithError(w, status, message, nil)
+	}
+	h.logDeployment(domain, operation, "in_progress", "info", "Starting certificate "+operation, 10)
+
 	helper := &SSLCertificateHelper{}
 	cloudflareIniPath, err := helper.createCloudflareConfig(apiToken)
 	if err != nil {
-		h.logDeployment(domain, "generation", "failed", "error", err.Error(), 100)
-		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
+		fail(http.StatusInternalServerError, err.Error())
 		return
 	}
+	certbot := getDefaultSSLConfig().Certbot
 
-	h.logDeployment(domain, "generation", "in_progress", "info", "Cloudflare configuration created", 25)
-
-	// Create working directories using helper
-	certbotWorkDir, certbotConfigDir, certbotLogsDir, err := helper.createWorkingDirectories()
-	if err != nil {
-		h.logDeployment(domain, "generation", "failed", "error", err.Error(), 100)
-		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
-		return
-	}
-
-	// Build certbot command using helper
-	cmdArgs := helper.buildCertbotCommand(domain, config.Email, cloudflareIniPath,
-		certbotConfigDir, certbotWorkDir, certbotLogsDir, request.Force, request.DryRun)
-
-	// Validate command and arguments
+	cmdArgs := helper.buildCertbotCommand(certbotIssue{
+		domain: domain, email: config.Email, credentials: cloudflareIniPath,
+		configDir: certbot.ConfigDir, workDir: certbot.WorkDir, logsDir: certbot.LogsDir,
+		wildcard: config.Wildcard, keySize: config.KeySize,
+		force: request.Force, dryRun: request.DryRun,
+	})
 	if err := security.ValidateCommand("sudo"); err != nil {
-		h.logDeployment(domain, "generation", "failed", "error", fmt.Sprintf("Command validation failed: %v", err), 100)
-		respondWithError(w, http.StatusInternalServerError, "Command validation failed", nil)
+		fail(http.StatusInternalServerError, "Command validation failed")
 		return
 	}
-
 	if err := security.ValidateArguments(cmdArgs); err != nil {
-		h.logDeployment(domain, "generation", "failed", "error", fmt.Sprintf("Argument validation failed: %v", err), 100)
-		respondWithError(w, http.StatusInternalServerError, "Argument validation failed", nil)
+		fail(http.StatusBadRequest, "Invalid SSL settings: "+err.Error())
 		return
 	}
 
-	cmd := execCommand("sudo", cmdArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
-	h.logDeployment(domain, "generation", "in_progress", "info", "Executing certbot command", 50)
-
-	// Execute certificate generation
-	output, err := cmd.CombinedOutput()
+	h.logDeployment(domain, operation, "in_progress", "info", "Executing certbot command", 50)
+	output, err := execCommand("sudo", cmdArgs...).CombinedOutput() // #nosec G204 -- arguments validated by security.ValidateArguments
 	if err != nil {
-		logger.Info("Certificate generation failed: %v\nOutput: %s", err, string(output))
-		h.logDeployment(domain, "generation", "failed", "error", fmt.Sprintf("Certbot failed: %v", err), 100)
-
+		logger.Error("ssl: certificate %s for %s failed: %v\nOutput: %s", operation, domain, err, string(output))
+		h.logDeployment(domain, operation, "failed", "error", fmt.Sprintf("Certbot failed: %v", err), 100)
+		message := "Certificate generation failed"
+		if request.DryRun {
+			message = "Test failed: the certificate could not be issued"
+		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		h.respondJSON(w, map[string]interface{}{
 			"success": false,
-			"message": "Certificate generation failed",
-			"error":   err.Error(),
+			"message": message,
+			"error":   message,
 			"output":  string(output),
 		})
 		return
 	}
 
-	// Success
-	h.logDeployment(domain, "generation", "completed", "info", "Certificate generated successfully", 100)
+	response := map[string]interface{}{"success": true, "output": string(output)}
+	switch {
+	case request.DryRun:
+		response["message"] = "Test successful: the certificate can be issued with these settings"
+	case strings.Contains(string(output), "not yet due for renewal"):
+		response["type"] = "info"
+		response["message"] = "Certificate not yet due for renewal - the existing certificate was kept"
+	default:
+		response["message"] = "Certificate generated successfully"
+	}
+	if !request.DryRun {
+		h.finishIssuedCertificate(lineage, config.AutoRenewal, response)
+	}
+	h.logDeployment(domain, operation, "completed", "info", fmt.Sprint(response["message"]), 100)
 
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]interface{}{
-		"success": true,
-		"message": "Certificate generated successfully",
-		"output":  string(output),
-	})
+	h.respondJSON(w, response)
+}
+
+// finishIssuedCertificate puts an issued certificate to use. The certificate
+// exists at this point, so a problem is a warning, not a failure.
+func (h *SSLAPIHandler) finishIssuedCertificate(lineage string, autoRenew bool, response map[string]interface{}) {
+	warnings := []string{}
+	if err := activateConsoleCertificate(lineage); err != nil {
+		warnings = append(warnings, "nginx does not serve the certificate yet: "+err.Error())
+	}
+	if err := setLineageAutoRenew(lineage, autoRenew); err != nil {
+		warnings = append(warnings, "the auto-renewal setting was not applied: "+err.Error())
+	} else if autoRenew {
+		if err := ensureCertbotTimer(); err != nil {
+			warnings = append(warnings, err.Error())
+		}
+	}
+	helper := &SSLCertificateHelper{}
+	if cert, err := helper.parseCertificateFile(helper.getCertificatePath(lineage)); err == nil {
+		response["notAfter"] = cert.NotAfter.UTC().Format("2006-01-02T15:04:05Z")
+	}
+	if len(warnings) > 0 {
+		response["warning"] = strings.Join(warnings, "; ")
+		logger.Warning("ssl: certificate of %s issued, but %s", lineage, response["warning"])
+	}
 }
 
 // RenewCertificate renews an existing certificate

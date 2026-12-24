@@ -167,8 +167,8 @@ func TestGenerateCertificate(t *testing.T) {
 			name:   "API token missing in DNS credentials",
 			domain: "example.com",
 			setupMock: func(mock sqlmock.Sqlmock) {
-				rows := sqlmock.NewRows([]string{"email", "dns_provider", "credentials"}).
-					AddRow("admin@example.com", "cloudflare", credsNoToken)
+				rows := sqlmock.NewRows([]string{"email", "dns_provider", "credentials", "wildcard", "key_size", "auto_renewal"}).
+					AddRow("admin@example.com", "cloudflare", credsNoToken, true, 2048, true)
 				mock.ExpectQuery("SELECT email, dns_provider, " + sslCredExprRe).
 					WithArgs("example.com").
 					WillReturnRows(rows)
@@ -179,8 +179,8 @@ func TestGenerateCertificate(t *testing.T) {
 			name:   "incomplete configuration (empty email)",
 			domain: "example.com",
 			setupMock: func(mock sqlmock.Sqlmock) {
-				rows := sqlmock.NewRows([]string{"email", "dns_provider", "credentials"}).
-					AddRow("", "", credsWithToken)
+				rows := sqlmock.NewRows([]string{"email", "dns_provider", "credentials", "wildcard", "key_size", "auto_renewal"}).
+					AddRow("", "", credsWithToken, true, 2048, true)
 				mock.ExpectQuery("SELECT email, dns_provider, " + sslCredExprRe).
 					WithArgs("example.com").
 					WillReturnRows(rows)

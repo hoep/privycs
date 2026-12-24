@@ -13,8 +13,8 @@
       <div class="scard-h">
         <span class="ci"><svg viewBox="0 0 24 24"><path d="M12 2l8 3v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V5z" /><path d="M9 11l2 2 4-4" /></svg></span>
         <div><b>Certificate Status</b><div class="sub">{{ expiryDate || 'No certificate configured' }}</div></div>
-        <span class="st" :class="certificateStatus === 'Valid' ? 'active' : certificateStatus === 'Expiring' ? 'warn' : ''" style="margin-left:auto">{{ certificateStatus }}</span>
-        <button @click="refreshStatus" :disabled="isLoading" class="btn btn-ghost btn-sm" style="margin-left:12px">
+        <span class="st" :class="certificateStatus === 'Valid' ? 'active' : ['Expiring', 'Expired'].includes(certificateStatus) ? 'warn' : ''" style="margin-left:auto">{{ certificateStatus }}</span>
+        <button @click="refreshStatus()" :disabled="isLoading" class="btn btn-ghost btn-sm" style="margin-left:12px">
           <ArrowPathIcon class="w-4 h-4" /> {{ isLoading ? 'Loading…' : 'Refresh' }}
         </button>
       </div>
@@ -77,7 +77,7 @@
         <div><b>Operation Options</b><div class="sub">Generation behaviour &amp; testing</div></div>
       </div>
       <div class="scard-b">
-        <div class="setrow"><div><div class="t">Dry Run (Test Mode)</div><div class="d">Validates configuration without creating actual certificates.</div></div><AppSwitch v-model="dryRun" /></div>
+        <div class="setrow"><div><div class="t">Dry Run (Test Mode)</div><div class="d">Runs the complete validation against the Let&rsquo;s Encrypt test server without creating a certificate.</div></div><AppSwitch v-model="dryRun" /></div>
         <div class="setrow"><div><div class="t">Force Creation</div><div class="d">Forces new certificate creation even if not due for renewal.</div></div><AppSwitch v-model="forceCreation" :disabled="dryRun" /></div>
       </div>
     </div>
@@ -147,6 +147,7 @@ import { useToast } from '@/composables/useToast'
 import sslConfigAPI from '@/services/sslConfigApi'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { API_ENDPOINTS, apiRequest } from '@/config/api'
+import { apiErrorText } from '@/utils/apiErrorText'
 import AppListbox from '@/components/ui/AppListbox.vue'
 
 const { addToast } = useToast()
@@ -154,8 +155,8 @@ const { addToast } = useToast()
 const dnsProviderOptions = [
   { value: '', label: 'Select DNS Provider' },
   { value: 'cloudflare', label: 'Cloudflare' },
-  { value: 'route53', label: 'AWS Route 53' },
-  { value: 'digitalocean', label: 'DigitalOcean' }
+  { value: 'route53', label: 'AWS Route 53 (not supported yet)', disabled: true },
+  { value: 'digitalocean', label: 'DigitalOcean (not supported yet)', disabled: true }
 ]
 
 const keySizeOptions = [
@@ -175,12 +176,6 @@ const showApiToken = ref(false)
 const dryRun = ref(true)
 const forceCreation = ref(false)
 const showLiveOutput = ref(false)
-
-// Auto-renewal state
-const autoRenewalStatus = ref({
-  enabled: false,
-  schedule: '0 2 * * *'
-})
 
 // Watch dryRun to disable forceCreation when in test mode
 watch(dryRun, (newVal) => {
@@ -288,7 +283,7 @@ const clearOutput = () => {
   liveOutput.value = []
 }
 
-const refreshStatus = async () => {
+const refreshStatus = async (announce = true) => {
   if (!config.value.domain) {
     addToast('Domain required', 'Please configure a domain first', 'warning')
     return
@@ -298,21 +293,22 @@ const refreshStatus = async () => {
   try {
     const response = await sslConfigAPI.getCertificateStatus(config.value.domain)
 
-    if (response && response.exists && response.isValid) {
-      certificateStatus.value = response.daysLeft > 30 ? 'Valid' : 'Expiring'
-      expiryDate.value = response.notAfter || null
-      addToast('Status refreshed', 'Certificate status updated', 'success')
-      addActivity('success', 'Certificate status refreshed')
+    if (response?.exists) {
+      certificateStatus.value = !response.isValid ? 'Expired' : response.daysLeft > 30 ? 'Valid' : 'Expiring'
+      expiryDate.value = response.notAfter ? `Valid until ${response.notAfter}` : null
+      if (announce) {
+        addToast('Status refreshed', 'Certificate status updated', 'success')
+      }
     } else {
       certificateStatus.value = 'Not configured'
       expiryDate.value = null
-      addToast('Status refreshed', 'No valid certificate found', 'warning')
-      addActivity('warning', 'No valid certificate found')
+      if (announce) {
+        addToast('Status refreshed', 'No certificate found', 'warning')
+      }
     }
   } catch (error) {
     console.error('Status refresh error:', error)
-    addToast('Refresh failed', 'Could not connect to SSL service', 'error')
-    addActivity('error', 'Could not connect to SSL service')
+    addToast('Refresh failed', apiErrorText(error) || 'Could not read the certificate status', 'error')
   } finally {
     isLoading.value = false
   }
@@ -348,14 +344,38 @@ const loadConfiguration = async () => {
         config.value.apiTokenHint = creds.apiTokenHint || creds.accessKeyIdHint || creds.tokenHint || ''
       }
 
+      // Older rows hold a number; the list offers strings.
+      config.value.keySize = String(config.value.keySize || '2048')
+      savedSettings.value = settingsKey()
+
       if (config.value.domain) {
-        await refreshStatus()
+        await Promise.all([refreshStatus(false), loadAutoRenewal()])
       }
     }
   } catch (error) {
     console.warn('Could not load SSL configuration:', error)
   }
 }
+
+// The switch shows what certbot does with the certificate, not what was stored.
+const loadAutoRenewal = async () => {
+  try {
+    const status = await apiRequest(API_ENDPOINTS.SSL_AUTO_RENEWAL_STATUS(config.value.domain))
+    if (typeof status?.enabled === 'boolean') {
+      config.value.autoRenewal = status.enabled
+    }
+  } catch (error) {
+    console.warn('Could not load the auto-renewal state:', error)
+  }
+}
+
+// The server issues with the stored settings, so changes must be saved first.
+const settingsKey = () => {
+  const c = config.value
+  return JSON.stringify([c.domain, c.email, c.dnsProvider, c.accountId, !!c.wildcard, String(c.keySize)])
+}
+const savedSettings = ref('')
+const hasUnsavedSettings = () => !!config.value.apiToken || savedSettings.value !== settingsKey()
 
 const saveConfiguration = async () => {
   isSaving.value = true
@@ -372,6 +392,7 @@ const saveConfiguration = async () => {
     })
 
     if (response) {
+      savedSettings.value = settingsKey()
       // The saved token stays on the server; the field goes back to empty.
       if (config.value.apiToken) {
         const t = config.value.apiToken
@@ -387,7 +408,7 @@ const saveConfiguration = async () => {
     }
   } catch (error) {
     console.error('SSL configuration save error:', error)
-    addToast('Save failed', error.message || 'Could not save SSL configuration', 'error')
+    addToast('Save failed', apiErrorText(error) || 'Could not save SSL configuration', 'error')
     addActivity('error', 'Could not save SSL configuration')
   } finally {
     isSaving.value = false
@@ -426,16 +447,17 @@ const testConfiguration = async () => {
       email: config.value.email
     })
 
-    if (response) {
-      addToast('Configuration valid', 'DNS provider configuration is working', 'success')
+    if (response?.success) {
+      addToast('Configuration valid', response.message || 'DNS provider configuration is working', 'success')
       addActivity('success', `Configuration test successful for ${config.value.dnsProvider}`)
     } else {
-      addToast('Configuration failed', 'Configuration test failed', 'error')
-      addActivity('error', 'Configuration test failed')
+      const reason = response?.message || 'Configuration test failed'
+      addToast('Configuration failed', reason, 'error')
+      addActivity('error', reason)
     }
   } catch (error) {
     console.error('Configuration test error:', error)
-    const errorMessage = error.message || 'Could not connect to SSL service'
+    const errorMessage = apiErrorText(error) || 'Could not connect to SSL service'
     addToast('Test failed', errorMessage, 'error')
     addActivity('error', `Configuration test failed: ${errorMessage}`)
   } finally {
@@ -448,116 +470,48 @@ const generateCertificate = async () => {
     addToast('Configuration incomplete', 'Please complete the configuration and test it first', 'warning')
     return
   }
+  if (hasUnsavedSettings()) {
+    addToast('Unsaved changes', 'Save the configuration first; certificates are issued with the saved settings', 'warning')
+    return
+  }
 
   isGenerating.value = true
   showLiveOutput.value = true
   liveOutput.value = []
+  const isTest = dryRun.value
+  const operation = isTest ? 'Certificate test' : 'Certificate generation'
+
+  const showOutput = (text) => {
+    for (const line of (text || '').split('\n')) {
+      if (line.trim()) {
+        addOutputLine(line.trim())
+      }
+    }
+  }
 
   try {
-    const action = dryRun.value ? 'Testing certificate configuration' : 'Generating SSL certificate'
-    addToast('Operation started', action, 'info')
-    addOutputLine(`Starting ${action.toLowerCase()}...`)
-    addActivity('info', action)
+    addOutputLine(`${operation} started. The DNS validation takes one to two minutes...`)
+    const result = await sslConfigAPI.generateCertificate(config.value.domain, {
+      force: forceCreation.value,
+      dryRun: isTest
+    })
 
-    let dnsCredentials = {}
-    if (config.value.dnsProvider === 'cloudflare') {
-      dnsCredentials = {
-        apiToken: config.value.apiToken,
-        accountId: config.value.accountId
-      }
-    } else if (config.value.dnsProvider === 'route53') {
-      dnsCredentials = {
-        accessKeyId: config.value.apiToken,
-        secretAccessKey: config.value.apiSecret
-      }
-    } else if (config.value.dnsProvider === 'digitalocean') {
-      dnsCredentials = {
-        token: config.value.apiToken
-      }
-    }
-
-    addOutputLine('Contacting certificate authority...')
-    addOutputLine('Validating domain ownership...')
-
-    let response
-    if (dryRun.value) {
-      // Test configuration
-      response = await sslConfigAPI.testConfiguration({
-        domain: config.value.domain,
-        dnsProvider: config.value.dnsProvider,
-        dnsCredentials: dnsCredentials
-      })
-    } else {
-      // Generate actual certificate
-      response = await sslConfigAPI.generateCertificate(config.value.domain, {
-        force: forceCreation.value,
-        dryRun: false
-      })
-    }
-
-    let finalResult = response
-
-    // Handle response output
-    if (finalResult.output) {
-      const outputLines = finalResult.output.split('\n')
-      for (const line of outputLines) {
-        if (line.trim()) {
-          addOutputLine(line.trim())
-        }
-      }
-    }
-
-    if (finalResult.success) {
-      let message, toastType, operation, outputIcon
-
-      if (dryRun.value) {
-        message = finalResult.message || 'Certificate test completed successfully'
-        toastType = 'success'
-        operation = 'Configuration test'
-        outputIcon = '✓'
-      } else if (finalResult.type === 'info') {
-        message = finalResult.message || 'Certificate not yet due for renewal'
-        toastType = 'info'
-        operation = 'Certificate status'
-        outputIcon = 'ℹ'
-      } else {
-        const isNotDueForRenewal = finalResult.message && finalResult.message.includes('not yet due for renewal')
-        if (isNotDueForRenewal) {
-          message = 'Certificate not yet due for renewal - existing certificate is still valid'
-          toastType = 'info'
-          operation = 'Certificate check'
-          outputIcon = 'ℹ'
-        } else {
-          message = finalResult.message || 'SSL certificate generated successfully'
-          toastType = 'success'
-          operation = 'Operation completed'
-          outputIcon = '✓'
-        }
-      }
-
-      addToast(operation, message, toastType)
-      addOutputLine(`${outputIcon} ${message}`)
-      addActivity(toastType, message)
-
-      if (!dryRun.value && !message.includes('not yet due for renewal')) {
-        certificateStatus.value = 'Valid'
-        expiryDate.value = '90 days from now'
-        setTimeout(() => refreshStatus(), 2000)
-      }
-    } else {
-      const operation = dryRun.value ? 'Test' : 'Generation'
-      const message = finalResult.message || `Certificate ${operation.toLowerCase()} failed`
-      addToast(`${operation} failed`, message, 'error')
-      addOutputLine(`✗ ${message}`)
-      addActivity('error', message)
+    showOutput(result.output)
+    const type = result.warning ? 'warning' : result.type === 'info' ? 'info' : 'success'
+    const message = result.warning ? `${result.message}, but ${result.warning}` : result.message
+    addToast(operation, message, type)
+    addOutputLine(message)
+    addActivity(type, message)
+    if (!isTest) {
+      await Promise.all([refreshStatus(false), loadAutoRenewal()])
     }
   } catch (error) {
     console.error('Certificate operation error:', error)
-    const errorMessage = error.message || 'Could not connect to SSL service'
-    const operation = dryRun.value ? 'Test' : 'Generation'
-    addToast(`${operation} failed`, errorMessage, 'error')
-    addOutputLine(`✗ ${errorMessage}`)
-    addActivity('error', errorMessage)
+    const message = apiErrorText(error) || 'Could not connect to SSL service'
+    showOutput(error.output)
+    addToast(`${operation} failed`, message, 'error')
+    addOutputLine(message)
+    addActivity('error', message)
   } finally {
     isGenerating.value = false
   }
@@ -575,13 +529,11 @@ const updateAutoRenewal = async () => {
       method: 'POST',
       data: {
         domain: config.value.domain,
-        enabled: config.value.autoRenewal,
-        schedule: autoRenewalStatus.value.schedule
+        enabled: config.value.autoRenewal
       }
     })
 
     if (response.success) {
-      autoRenewalStatus.value.enabled = config.value.autoRenewal
       const action = config.value.autoRenewal ? 'enabled' : 'disabled'
       addToast(`Auto-renewal ${action}`, response.message, 'success')
       addActivity('success', `Auto-renewal ${action} for ${config.value.domain}`)
@@ -592,7 +544,7 @@ const updateAutoRenewal = async () => {
   } catch (error) {
     console.error('Auto-renewal configuration error:', error)
     config.value.autoRenewal = !config.value.autoRenewal
-    const errorMessage = error.message || 'Could not update auto-renewal configuration'
+    const errorMessage = apiErrorText(error) || 'Could not update auto-renewal configuration'
     addToast('Update failed', errorMessage, 'error')
   }
 }

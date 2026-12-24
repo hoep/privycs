@@ -90,6 +90,43 @@ func (r *SSLConfigSQL) GetSSLDNSConfigByDomainRow(ctx context.Context, domain st
 	`, domain)
 }
 
+// GetSSLIssueConfigByDomainRow returns everything the issuance of a
+// certificate depends on. A Web Access domain of the same name is served from
+// the same lineage and needs the wildcard, whatever the switch says.
+func (r *SSLConfigSQL) GetSSLIssueConfigByDomainRow(ctx context.Context, domain string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT email, dns_provider, `+storedDNSCredentialsExpr+`,
+		       COALESCE(wildcard, false) OR EXISTS (
+		           SELECT 1 FROM web_access_domains w
+		           WHERE lower(w.base_domain) = lower(regexp_replace($1::text, '^\*\.', ''))),
+		       COALESCE(key_size, 0), COALESCE(auto_renewal, true)
+		FROM ssl_configurations
+		WHERE domain = $1 AND is_active = true
+	`, domain)
+}
+
+// SetSSLAutoRenewal stores the auto-renewal switch; false means that the
+// domain has no active configuration.
+func (r *SSLConfigSQL) SetSSLAutoRenewal(ctx context.Context, domain string, enabled bool) (bool, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE ssl_configurations SET auto_renewal = $2, updated_at = NOW()
+		WHERE domain = $1 AND is_active = true
+	`, domain, enabled)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
+// GetSSLAutoRenewalRow returns the stored auto-renewal switch.
+func (r *SSLConfigSQL) GetSSLAutoRenewalRow(ctx context.Context, domain string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(auto_renewal, true) FROM ssl_configurations
+		WHERE domain = $1 AND is_active = true
+	`, domain)
+}
+
 // GetCloudflareCredentialsByDomainRow -- web_access_nginx getCloudflareCredentials
 // lookup. First column is the resolved credentials; the caller decodes them.
 func (r *SSLConfigSQL) GetCloudflareCredentialsByDomainRow(ctx context.Context, domain string) *sql.Row {

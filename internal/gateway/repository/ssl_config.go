@@ -31,6 +31,13 @@ type SSLConfigRepository interface {
 	// 16-column projection.
 	GetSSLDNSConfigByDomainRow(ctx context.Context, domain string) *sql.Row
 
+	// GetSSLIssueConfigByDomainRow adds wildcard, key size and auto-renewal to
+	// that projection, for the issuance of the certificate.
+	GetSSLIssueConfigByDomainRow(ctx context.Context, domain string) *sql.Row
+	// SetSSLAutoRenewal and GetSSLAutoRenewalRow store and read the switch.
+	SetSSLAutoRenewal(ctx context.Context, domain string, enabled bool) (bool, error)
+	GetSSLAutoRenewalRow(ctx context.Context, domain string) *sql.Row
+
 	// GetCloudflareCredentialsByDomainRow returns (credentials, email) for an
 	// active Cloudflare-provider domain -- the web-access reverse-proxy
 	// credential lookup. Distinct from GetSSLDNSConfigByDomainRow (adds the

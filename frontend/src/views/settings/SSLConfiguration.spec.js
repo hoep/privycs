@@ -30,12 +30,16 @@ const getConfiguration = vi.fn()
 const getDefaultConfiguration = vi.fn()
 const saveConfiguration = vi.fn()
 const getCertificateStatus = vi.fn()
+const testConfiguration = vi.fn()
+const generateCertificate = vi.fn()
 vi.mock('@/services/sslConfigApi', () => ({
   default: {
     getConfiguration: (...a) => getConfiguration(...a),
     getDefaultConfiguration: (...a) => getDefaultConfiguration(...a),
     saveConfiguration: (...a) => saveConfiguration(...a),
-    getCertificateStatus: (...a) => getCertificateStatus(...a)
+    getCertificateStatus: (...a) => getCertificateStatus(...a),
+    testConfiguration: (...a) => testConfiguration(...a),
+    generateCertificate: (...a) => generateCertificate(...a)
   }
 }))
 
@@ -171,5 +175,52 @@ describe('SSLConfiguration.vue', () => {
     await wrapper.vm.testConfiguration()
     expect(addToast).toHaveBeenCalledWith('Configuration incomplete', expect.any(String), 'warning')
     expect(wrapper.vm.isTesting).toBe(false)
+  })
+
+  const configured = async () => {
+    getConfiguration.mockResolvedValue({
+      domain: 'example.com', email: 'a@example.com', dnsProvider: 'cloudflare', wildcard: true,
+      keySize: 4096, autoRenewal: true, dnsCredentials: { apiTokenSet: true, accountId: '' }
+    })
+    getDefaultConfiguration.mockResolvedValue({ config: { domain: 'example.com' } })
+    const wrapper = await mountView()
+    await flushPromises()
+    addToast.mockClear()
+    return wrapper
+  }
+
+  it('reports a failed provider test as failed', async () => {
+    const wrapper = await configured()
+    testConfiguration.mockResolvedValue({ success: false, message: 'no access to a zone' })
+    await wrapper.vm.testConfiguration()
+    expect(addToast).toHaveBeenCalledWith('Configuration failed', 'no access to a zone', 'error')
+  })
+
+  it('issues only with saved settings, and the test really runs certbot', async () => {
+    const wrapper = await configured()
+    expect(wrapper.vm.config.keySize).toBe('4096')
+    wrapper.vm.config.wildcard = false
+    await wrapper.vm.generateCertificate()
+    expect(generateCertificate).not.toHaveBeenCalled()
+    expect(addToast).toHaveBeenCalledWith('Unsaved changes', expect.any(String), 'warning')
+
+    wrapper.vm.config.wildcard = true
+    generateCertificate.mockResolvedValue({ success: true, message: 'Test successful', output: 'line 1\nline 2' })
+    await wrapper.vm.generateCertificate()
+    expect(generateCertificate).toHaveBeenCalledWith('example.com', { force: false, dryRun: true })
+    expect(wrapper.vm.liveOutput).toContain('line 2')
+  })
+
+  it('shows the warning and the certbot output of a failure', async () => {
+    const wrapper = await configured()
+    wrapper.vm.dryRun = false
+    generateCertificate.mockResolvedValue({ success: true, message: 'Issued', warning: 'nginx was not reloaded' })
+    await wrapper.vm.generateCertificate()
+    expect(addToast).toHaveBeenCalledWith('Certificate generation', 'Issued, but nginx was not reloaded', 'warning')
+
+    generateCertificate.mockRejectedValue(Object.assign(new Error('HTTP 500: failed'), { output: 'Incorrect TXT record' }))
+    await wrapper.vm.generateCertificate()
+    expect(addToast).toHaveBeenCalledWith('Certificate generation failed', 'failed', 'error')
+    expect(wrapper.vm.liveOutput).toContain('Incorrect TXT record')
   })
 })

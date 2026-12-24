@@ -273,7 +273,7 @@ func TestGw2Ssl_GetDefaultConfiguration_FoundRow_ReturnsStoredConfig(t *testing.
 
 // gw2SslPrepareCertbotEnv points every path GenerateCertificate's helpers
 // resolve through loadPrivycsConfig() at a writable temp dir, so
-// createWorkingDirectories/createCloudflareConfig succeed without root.
+// it needs no root.
 func gw2SslPrepareCertbotEnv(t *testing.T) {
 	t.Helper()
 	tempDir := t.TempDir()
@@ -291,8 +291,8 @@ func TestGw2Ssl_GenerateCertificate_ExecSuccess(t *testing.T) {
 	creds, _ := json.Marshal(map[string]string{"apiToken": "gw2-valid-token"})
 	mock.ExpectQuery("SELECT email, dns_provider, " + sslCredExprRe).
 		WithArgs("gw2success.example").
-		WillReturnRows(sqlmock.NewRows([]string{"email", "dns_provider", "credentials"}).
-			AddRow("admin@gw2success.example", "cloudflare", creds))
+		WillReturnRows(sqlmock.NewRows([]string{"email", "dns_provider", "credentials", "wildcard", "key_size", "auto_renewal"}).
+			AddRow("admin@gw2success.example", "cloudflare", creds, true, 2048, true))
 
 	gw2SslSetExec(t, func(name string, arg ...string) *exec.Cmd {
 		if name == "sudo" {
@@ -329,8 +329,8 @@ func TestGw2Ssl_GenerateCertificate_ExecFailure(t *testing.T) {
 	creds, _ := json.Marshal(map[string]string{"apiToken": "gw2-valid-token"})
 	mock.ExpectQuery("SELECT email, dns_provider, " + sslCredExprRe).
 		WithArgs("gw2fail.example").
-		WillReturnRows(sqlmock.NewRows([]string{"email", "dns_provider", "credentials"}).
-			AddRow("admin@gw2fail.example", "cloudflare", creds))
+		WillReturnRows(sqlmock.NewRows([]string{"email", "dns_provider", "credentials", "wildcard", "key_size", "auto_renewal"}).
+			AddRow("admin@gw2fail.example", "cloudflare", creds, true, 2048, true))
 
 	gw2SslSetExec(t, func(name string, arg ...string) *exec.Cmd {
 		if name == "sudo" {

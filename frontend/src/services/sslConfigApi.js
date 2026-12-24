@@ -6,6 +6,7 @@
  */
 
 import { buildApiUrl, apiRequest } from '@/config/api.js'
+import { apiErrorText } from '@/utils/apiErrorText'
 
 // Default SSL domain: the host the dashboard is served on (the FQDN the Let's Encrypt
 // certificate is actually provisioned for) -- never a hardcoded domain. Only falls back
@@ -75,7 +76,7 @@ class SSLConfigAPI {
       })
       return response
     } catch (error) {
-      throw new Error(`Failed to save SSL configuration: ${error.message}`)
+      throw new Error(`Failed to save SSL configuration: ${apiErrorText(error)}`)
     }
   }
 
@@ -105,7 +106,7 @@ class SSLConfigAPI {
       })
       return response
     } catch (error) {
-      throw new Error(`DNS configuration test failed: ${error.message}`)
+      throw new Error(`DNS configuration test failed: ${apiErrorText(error)}`)
     }
   }
 
@@ -145,7 +146,7 @@ class SSLConfigAPI {
       })
       return response
     } catch (error) {
-      throw new Error(`Certificate generation failed: ${error.message}`)
+      throw Object.assign(new Error(apiErrorText(error)), { output: error.output })
     }
   }
 

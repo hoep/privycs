@@ -10,6 +10,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -355,133 +356,50 @@ func TestCalculateCertificateInfo_MultiDomainCertificate(t *testing.T) {
 // buildCertbotCommand Tests
 // ============================================================================
 
+func testCertbotIssue() certbotIssue {
+	return certbotIssue{
+		domain: "example.com", email: "admin@example.com",
+		credentials: "/etc/privycs/cloudflare.ini",
+		configDir:   "/etc/letsencrypt", workDir: "/var/lib/letsencrypt", logsDir: "/var/log/letsencrypt",
+		wildcard: true, keySize: 4096,
+	}
+}
+
 func TestBuildCertbotCommand_BasicCommand(t *testing.T) {
-	helper := &SSLCertificateHelper{}
-
-	domain := "example.com"
-	email := "admin@example.com"
-	cloudflareIniPath := "/etc/privycs/ssl/cloudflare.ini"
-	configDir := "/etc/letsencrypt"
-	workDir := "/var/lib/letsencrypt"
-	logsDir := "/var/log/letsencrypt"
-
-	cmdArgs := helper.buildCertbotCommand(domain, email, cloudflareIniPath, configDir, workDir, logsDir, false, false)
-
-	assert.Contains(t, cmdArgs, "certbot")
-	assert.Contains(t, cmdArgs, "certonly")
-	assert.Contains(t, cmdArgs, "--dns-cloudflare")
-	assert.Contains(t, cmdArgs, "--dns-cloudflare-credentials")
-	assert.Contains(t, cmdArgs, cloudflareIniPath)
-	assert.Contains(t, cmdArgs, "--email")
-	assert.Contains(t, cmdArgs, email)
-	assert.Contains(t, cmdArgs, "--agree-tos")
-	assert.Contains(t, cmdArgs, "--non-interactive")
-	assert.Contains(t, cmdArgs, "-d")
-	assert.Contains(t, cmdArgs, domain)
-	assert.Contains(t, cmdArgs, fmt.Sprintf("*.%s", domain))
-	assert.Contains(t, cmdArgs, "--config-dir")
-	assert.Contains(t, cmdArgs, configDir)
-	assert.Contains(t, cmdArgs, "--work-dir")
-	assert.Contains(t, cmdArgs, workDir)
-	assert.Contains(t, cmdArgs, "--logs-dir")
-	assert.Contains(t, cmdArgs, logsDir)
-	assert.NotContains(t, cmdArgs, "--force-renewal")
-	assert.NotContains(t, cmdArgs, "--dry-run")
-}
-
-func TestBuildCertbotCommand_WithForceRenewal(t *testing.T) {
-	helper := &SSLCertificateHelper{}
-
-	cmdArgs := helper.buildCertbotCommand(
-		"example.com",
-		"admin@example.com",
-		"/etc/privycs/ssl/cloudflare.ini",
-		"/etc/letsencrypt",
-		"/var/lib/letsencrypt",
-		"/var/log/letsencrypt",
-		true,
-		false,
-	)
-
-	assert.Contains(t, cmdArgs, "--force-renewal")
-	assert.NotContains(t, cmdArgs, "--dry-run")
-}
-
-func TestBuildCertbotCommand_WithDryRun(t *testing.T) {
-	helper := &SSLCertificateHelper{}
-
-	cmdArgs := helper.buildCertbotCommand(
-		"example.com",
-		"admin@example.com",
-		"/etc/privycs/ssl/cloudflare.ini",
-		"/etc/letsencrypt",
-		"/var/lib/letsencrypt",
-		"/var/log/letsencrypt",
-		false,
-		true,
-	)
-
-	assert.Contains(t, cmdArgs, "--dry-run")
-	assert.NotContains(t, cmdArgs, "--force-renewal")
-}
-
-func TestBuildCertbotCommand_WithBothFlags(t *testing.T) {
-	helper := &SSLCertificateHelper{}
-
-	cmdArgs := helper.buildCertbotCommand(
-		"example.com",
-		"admin@example.com",
-		"/etc/privycs/ssl/cloudflare.ini",
-		"/etc/letsencrypt",
-		"/var/lib/letsencrypt",
-		"/var/log/letsencrypt",
-		true,
-		true,
-	)
-
-	assert.Contains(t, cmdArgs, "--force-renewal")
-	assert.Contains(t, cmdArgs, "--dry-run")
-}
-
-func TestBuildCertbotCommand_WildcardDomainIncluded(t *testing.T) {
-	helper := &SSLCertificateHelper{}
-
-	tests := []struct {
-		name   string
-		domain string
-	}{
-		{
-			name:   "simple domain",
-			domain: "example.com",
-		},
-		{
-			name:   "subdomain",
-			domain: "api.example.com",
-		},
-		{
-			name:   "multi-level subdomain",
-			domain: "v1.api.example.com",
-		},
+	line := strings.Join((&SSLCertificateHelper{}).buildCertbotCommand(testCertbotIssue()), " ")
+	for _, want := range []string{
+		"certbot certonly --dns-cloudflare --dns-cloudflare-credentials /etc/privycs/cloudflare.ini",
+		"--email admin@example.com --agree-tos --non-interactive",
+		"--config-dir /etc/letsencrypt --work-dir /var/lib/letsencrypt --logs-dir /var/log/letsencrypt",
+		"--cert-name example.com --renew-with-new-domains",
+		"--key-type rsa --rsa-key-size 4096",
+		"-d example.com -d *.example.com",
+	} {
+		assert.Contains(t, line, want)
 	}
+	assert.NotContains(t, line, "--force-renewal")
+	assert.NotContains(t, line, "--dry-run")
+}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			cmdArgs := helper.buildCertbotCommand(
-				tt.domain,
-				"admin@example.com",
-				"/etc/privycs/ssl/cloudflare.ini",
-				"/etc/letsencrypt",
-				"/var/lib/letsencrypt",
-				"/var/log/letsencrypt",
-				false,
-				false,
-			)
+func TestBuildCertbotCommand_Switches(t *testing.T) {
+	helper := &SSLCertificateHelper{}
 
-			wildcard := fmt.Sprintf("*.%s", tt.domain)
-			assert.Contains(t, cmdArgs, tt.domain)
-			assert.Contains(t, cmdArgs, wildcard)
-		})
-	}
+	single := testCertbotIssue()
+	single.wildcard, single.keySize = false, 0
+	line := strings.Join(helper.buildCertbotCommand(single), " ")
+	assert.NotContains(t, line, "*.example.com", "the wildcard switch is off")
+	assert.NotContains(t, line, "--key-type")
+
+	star := single
+	star.domain = "*.example.com"
+	line = strings.Join(helper.buildCertbotCommand(star), " ")
+	assert.Contains(t, line, "--cert-name example.com")
+	assert.Contains(t, line, "-d example.com -d *.example.com")
+
+	both := testCertbotIssue()
+	both.force, both.dryRun = true, true
+	assert.Contains(t, helper.buildCertbotCommand(both), "--force-renewal")
+	assert.Contains(t, helper.buildCertbotCommand(both), "--dry-run")
 }
 
 // ============================================================================
@@ -565,48 +483,6 @@ ssl:
 
 	assert.Contains(t, string(content), "dns_cloudflare_api_token")
 	assert.Contains(t, string(content), apiToken)
-}
-
-// ============================================================================
-// createWorkingDirectories Tests
-// ============================================================================
-
-func TestCreateWorkingDirectories_Success(t *testing.T) {
-	tmpDir := createTestDirectory(t)
-
-	os.Setenv("PRIVYCS_CONFIG_PATH", filepath.Join(tmpDir, "config.yaml"))
-	defer os.Unsetenv("PRIVYCS_CONFIG_PATH")
-
-	configContent := fmt.Sprintf(`
-ssl:
-  config_path: %s
-  certbot:
-    work_dir: %s/work
-    config_dir: %s/config
-    logs_dir: %s/logs
-    live_dir: %s/live
-`, tmpDir, tmpDir, tmpDir, tmpDir, tmpDir)
-
-	configPath := filepath.Join(tmpDir, "config.yaml")
-	err := os.WriteFile(configPath, []byte(configContent), 0644)
-	require.NoError(t, err)
-
-	helper := &SSLCertificateHelper{}
-	workDir, configDir, logsDir, err := helper.createWorkingDirectories()
-
-	if err != nil {
-		t.Skipf("Skipping due to config loading issue: %v", err)
-		return
-	}
-
-	assert.NoError(t, err)
-	assert.NotEmpty(t, workDir)
-	assert.NotEmpty(t, configDir)
-	assert.NotEmpty(t, logsDir)
-
-	assert.DirExists(t, workDir)
-	assert.DirExists(t, configDir)
-	assert.DirExists(t, logsDir)
 }
 
 // ============================================================================
