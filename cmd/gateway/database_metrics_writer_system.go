@@ -9,6 +9,7 @@ import (
 
 	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
+	"github.com/lib/pq"
 )
 
 // execMetricsChunkNoSync runs a single metrics INSERT in its own transaction with
@@ -547,6 +548,11 @@ func (dmw *DatabaseMetricsWriter) StorePeerTrafficMetrics(
 
 	// Route status updates through PeerStatusManager if available
 	if dmw.peerStatusManager != nil {
+		if err := dmw.storePeerCounters(agentID, []PeerTrafficData{{
+			InterfaceName: interfaceName, PeerPublicKey: peerPublicKey, RxBytes: rxBytes, TxBytes: txBytes,
+		}}); err != nil {
+			return fmt.Errorf("failed to store peer counters: %w", err)
+		}
 		// Overlay PROVIDER peers (VPN exit points) are skipped by interface.
 		// Namespaced exits are reported as "<exit>@ns-<exit>"; they match no
 		// interface row, so PeerStatusManager resolves no peer id for them and
@@ -631,6 +637,13 @@ func (dmw *DatabaseMetricsWriter) StorePeerTrafficMetricsBatch(agentID string, i
 		}
 	}
 
+	if dmw.peerStatusManager != nil {
+		if err := dmw.storePeerCounters(agentID, items); err != nil {
+			logger.Warning("[Metrics] peer counters not stored (agent %s): %v", agentID, err)
+			lastErr = err
+		}
+	}
+
 	// Per-row side effect, identical to StorePeerTrafficMetrics today.
 	for _, item := range items {
 		if dmw.peerStatusManager != nil {
@@ -681,6 +694,49 @@ func (dmw *DatabaseMetricsWriter) StorePeerTrafficMetricsBatch(agentID string, i
 	}
 
 	return lastErr
+}
+
+// storePeerCounters writes the measured byte counters to the peers themselves,
+// where the client lists and detail pages read them. PeerStatusManager stores
+// only the status; without this the counters stood still until the next change of
+// a config file on the site. Peers locked by a running config sync are skipped:
+// the sync writes the counters too, and the next measurement follows shortly.
+func (dmw *DatabaseMetricsWriter) storePeerCounters(agentID string, items []PeerTrafficData) error {
+	type key struct{ iface, peer string }
+	at := make(map[key]int, len(items))
+	var ifaces, peers []string
+	var rx, tx []int64
+	for _, item := range items {
+		if dmw.isOverlayInterface(item.InterfaceName) {
+			continue
+		}
+		k := key{item.InterfaceName, item.PeerPublicKey}
+		if i, seen := at[k]; seen { // several measurements in one flush: the last one counts
+			rx[i], tx[i] = item.RxBytes, item.TxBytes
+			continue
+		}
+		at[k] = len(ifaces)
+		ifaces, peers = append(ifaces, item.InterfaceName), append(peers, item.PeerPublicKey)
+		rx, tx = append(rx, item.RxBytes), append(tx, item.TxBytes)
+	}
+	if len(ifaces) == 0 {
+		return nil
+	}
+	return dmw.execMetricsChunkNoSync(context.Background(), `
+		WITH measured AS (
+			SELECT p.id, m.rx, m.tx
+			FROM unnest($2::text[], $3::text[], $4::bigint[], $5::bigint[]) AS m(iface, peer, rx, tx)
+			JOIN wireguard_interfaces i ON i.agent_id = $1 AND i.interface_name = m.iface
+			JOIN wireguard_peers p ON p.interface_id = i.id AND p.public_key = m.peer
+			WHERE (p.rx_bytes, p.tx_bytes) IS DISTINCT FROM (m.rx, m.tx)
+			ORDER BY p.id
+			FOR UPDATE OF p SKIP LOCKED
+		)
+		UPDATE wireguard_peers p
+		SET rx_bytes = measured.rx, tx_bytes = measured.tx
+		FROM measured
+		WHERE p.id = measured.id`,
+		[]interface{}{agentID, pq.Array(ifaces), pq.Array(peers), pq.Array(rx), pq.Array(tx)})
 }
 
 func buildPeerTrafficInsert(agentID string, chunk []PeerTrafficData) (string, []interface{}) {

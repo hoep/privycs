@@ -824,8 +824,9 @@ const validateWireGuardKey = (key: string, keyType: string, required: boolean): 
     return required ? `${keyType} is required` : null
   }
 
-  // Check for placeholder patterns
-  if (placeholderPattern.test(key)) {
+  // Check for placeholder patterns. Only in something that is no key: "xxx" or
+  // "todo" turn up by chance in about one of 800 valid keys.
+  if (!/^[A-Za-z0-9+/]{43}=$/.test(key) && placeholderPattern.test(key)) {
     return `${keyType} contains placeholder text - please provide a valid WireGuard key`
   }
 

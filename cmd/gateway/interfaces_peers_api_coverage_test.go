@@ -79,6 +79,10 @@ func TestIpCovValidateWireGuardKey(t *testing.T) {
 	if err := validateWireGuardKey(zeros, "public_key", true); err == nil {
 		t.Fatalf("all-zeros key should fail")
 	}
+	// valid key that happens to contain a placeholder word
+	if err := validateWireGuardKey("XXXtodoYOURAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "public_key", true); err != nil {
+		t.Errorf("valid key refused: %v", err)
+	}
 	if err := validateWireGuardKey(valid, "public_key", true); err != nil {
 		t.Fatalf("valid key should pass: %v", err)
 	}

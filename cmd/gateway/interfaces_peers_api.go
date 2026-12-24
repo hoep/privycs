@@ -374,8 +374,9 @@ func validateWireGuardKey(key, keyType string, required bool) error {
 		return nil // Optional key not provided, that's OK
 	}
 
-	// Check for placeholder patterns
-	if placeholderPatterns.MatchString(key) {
+	// Check for placeholder patterns. A key that decodes to 32 bytes is no
+	// placeholder: "xxx" or "todo" turn up by chance in about one of 800 keys.
+	if raw, err := base64.StdEncoding.DecodeString(key); (err != nil || len(raw) != 32) && placeholderPatterns.MatchString(key) {
 		return fmt.Errorf("%s contains placeholder text - please provide a valid WireGuard key", keyType)
 	}
 
