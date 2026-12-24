@@ -625,7 +625,7 @@ import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
 import PeerObfuscationOverrideSection from '@/components/peers/PeerObfuscationOverrideSection.vue'
 import { apiRequest } from '@/config/api.js'
-import { clientNetworks, nextFreeAddresses, saveNewPeerNetworks } from '@/utils/newPeer.js'
+import { clientNetworks, hintFixedExit, nextFreeAddresses, peerTemplateFields, saveNewPeerNetworks, templateRouting } from '@/utils/newPeer.js'
 import { listPeerTemplates } from '@/services/peerTemplatesApi.js'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 
@@ -752,8 +752,12 @@ interface PeerTemplate {
   interface_id?: number
   server_networks?: string[]
   peer_networks?: string[]
-  dns_servers?: string[]
-  allowed_ips?: string[]
+  bypass_networks?: string[]
+  excluded_networks?: string[]
+  persistent_keepalive?: number
+  routing_policy?: string
+  round_robin_region?: string
+  round_robin_interval?: number
 }
 const templates = ref<PeerTemplate[]>([])
 const selectedTemplate = ref<PeerTemplate | null>(null)
@@ -1073,26 +1077,10 @@ const loadTemplates = async () => {
 
 const applyTemplate = (template: PeerTemplate) => {
   selectedTemplate.value = template
-  if (template.peer_type) {
-    formData.value.peer_type = template.peer_type
-  }
-  if (template.tunnel_type) {
-    formData.value.tunnel_type = template.tunnel_type
-  }
-  if (template.interface_id) {
-    formData.value.interface_id = template.interface_id.toString()
-  }
-  if (template.allowed_ips && template.allowed_ips.length > 0) {
-    formData.value.allowed_ips = template.allowed_ips.join(', ')
-  } else if (template.tunnel_type === 'full') {
-    formData.value.allowed_ips = '0.0.0.0/0, ::/0'
-  }
-  if (template.server_networks && template.server_networks.length > 0) {
-    formData.value.server_networks = template.server_networks.join(', ')
-  }
-  if (template.bypass_networks && template.bypass_networks.length > 0) {
-    formData.value.bypass_networks = template.bypass_networks.join(', ')
-  }
+  // This form shows no networks behind the peer and no keepalive: savePeer
+  // takes those two from the template.
+  const { peer_networks, persistent_keepalive, ...fields } = peerTemplateFields(template)
+  Object.assign(formData.value, fields)
 }
 
 const clearTemplate = () => {
@@ -1237,7 +1225,9 @@ const savePeer = async () => {
     // from the peer are derived from its tunnel addresses by the gateway.
     const networks = clientNetworks(formData.value.allowed_ips, [formData.value.wg_interface_ip, formData.value.wg_interface_ipv6]) ||
       (formData.value.tunnel_type === 'split' && formData.value.server_networks) // from a template
-    if (isOverlayClientInterface.value && formData.value.tunnel_type === 'split' && !networks) {
+    const template = selectedTemplate.value ? peerTemplateFields(selectedTemplate.value) : {}
+    const peerNetworks = !isOverlayClientInterface.value && formData.value.tunnel_type === 'split' && template.peer_networks
+    if (!isOverlayProviderInterface.value && formData.value.tunnel_type === 'split' && !networks && !peerNetworks) {
       formError.value = 'Split tunnel needs at least one network in Allowed IPs'
       return
     }
@@ -1253,8 +1243,8 @@ const savePeer = async () => {
       expires_at: formData.value.expires_in_hours > 0
         ? new Date(Date.now() + formData.value.expires_in_hours * 3600000).toISOString()
         : null,
-      tunnel_type: networks ? 'split' : 'full',
-      persistent_keepalive: 25,
+      tunnel_type: networks || peerNetworks ? 'split' : 'full',
+      persistent_keepalive: template.persistent_keepalive ?? 25,
       // Send the plaintext private key under the JSON key the backend
       // expects (`private_key` — the backend encrypts with the agent key
       // before storing). Earlier code sent this under `private_key_encrypted`
@@ -1262,8 +1252,10 @@ const savePeer = async () => {
       // column empty and breaking config download for every peer created
       // through this modal.
       private_key: generatedPrivateKey.value || null,
-      server_networks: networks || null
+      server_networks: networks || null,
+      peer_networks: peerNetworks || null
     }
+    if (isOverlayClientInterface.value) Object.assign(peerData, templateRouting(selectedTemplate.value))
 
     // Add VPN Exit Point fields for overlay_providers interfaces
     if (isOverlayProviderInterface.value) {
@@ -1301,6 +1293,7 @@ const savePeer = async () => {
 
       if (isOverlayClientInterface.value) {
         await saveNewPeerNetworks(peerId, formData.value.bypass_networks, formData.value.tunnel_type === 'full' ? formData.value.excluded_networks : '')
+        hintFixedExit(selectedTemplate.value)
       }
 
       warnIfPeerNotApplied(response)

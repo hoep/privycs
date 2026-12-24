@@ -153,6 +153,8 @@
                       </Listbox>
                     </div>
 
+                    <AccessUntilField v-if="!isProviderInterface" id="peer-access-until" v-model="formData.expires_local" style="margin-top:18px" />
+
                     <!-- Tunnel Type Selector -->
                     <div v-if="!isProviderInterface" style="margin-top:18px">
                       <div class="flabel">Tunnel Type</div>
@@ -438,6 +440,8 @@
 </template>
 
 <script setup>
+import AccessUntilField from '@/components/vpn/AccessUntilField.vue'
+import { expiryChange, toLocalInput } from '@/utils/accessUntil.js'
 import { ref, computed, watch } from 'vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
@@ -536,6 +540,7 @@ const formData = ref({
   peer_name: '',
   peer_type: 'client',
   user_id: '',
+  expires_local: '',
   wg_interface_ip: '',
   wg_interface_ipv6: '',
   tunnel_type: 'full',
@@ -670,6 +675,7 @@ watch(() => props.open, async (isOpen) => {
         peer_name: peer.peer_name || '',
         peer_type: peer.peer_type || 'client',
         user_id: peer.user_id || '',
+        expires_local: toLocalInput(peer.expires_at),
         wg_interface_ip: ipv4,
         wg_interface_ipv6: ipv6,
         tunnel_type: isSplitTunnel ? 'split' : 'full',
@@ -695,6 +701,7 @@ watch(() => props.open, async (isOpen) => {
       formData.value = next
       loadedLists.value = {
         tunnel_type: next.tunnel_type,
+        expires_local: next.expires_local,
         bypass_networks: next.bypass_networks,
         excluded_networks: next.excluded_networks,
       }
@@ -764,7 +771,8 @@ const handleSubmit = async () => {
       user_id: formData.value.user_id || null,
       persistent_keepalive: formData.value.persistent_keepalive || 0,
       allowed_ips: allowedIps,
-      dns_only: formData.value.dns_only === true
+      dns_only: formData.value.dns_only === true,
+      ...expiryChange(formData.value.expires_local, loadedLists.value.expires_local)
     }
 
     // Add endpoint for provider interfaces

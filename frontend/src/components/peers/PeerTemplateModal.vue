@@ -143,6 +143,13 @@
                     </div>
                   </div>
 
+                  <!-- What a split tunnel client sends through the shield -->
+                  <div v-if="formData.tunnel_type === 'split' && isOverlayClientInterface" style="margin-top:20px">
+                    <label for="split-networks" class="flabel">Networks through the tunnel <span class="req">*</span></label>
+                    <input id="split-networks" v-model="formData.server_networks" type="text" class="inp mono" placeholder="10.0.0.0/8, 192.168.0.0/16" />
+                    <div class="fhint">Only these networks go through the tunnel (comma-separated)</div>
+                  </div>
+
                   <!-- Persistent Keepalive -->
                   <div style="margin-top:20px">
                     <label for="keepalive" class="flabel">
@@ -520,7 +527,7 @@ const handleSubmit = async () => {
     closeModal()
   } catch (error) {
     console.error('Failed to save template:', error)
-    toast.error(error.response?.data?.message || 'Failed to save template')
+    toast.error(error.message || 'Failed to save template')
   } finally {
     isSubmitting.value = false
   }

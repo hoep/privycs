@@ -39,7 +39,7 @@ func newPeerUC(t *testing.T) (*PeerTemplateOperationsUseCase, sqlmock.Sqlmock) {
 // openvpnGetColumns mirrors the SELECT column order used by GetTemplate/List.
 var openvpnGetColumns = []string{
 	"id", "template_name", "interface_id", "interface_name", "interface_role",
-	"tunnel_type", "redirect_gateway", "push_routes", "iroute", "bypass_networks",
+	"tunnel_type", "redirect_gateway", "push_routes", "iroute", "bypass_networks", "excluded_networks",
 	"push_dns", "push_options", "client_type", "keepalive_ping", "keepalive_timeout",
 	"push_reset", "description", "created_by", "default_username", "default_password",
 	"created_at", "updated_at",
@@ -49,7 +49,7 @@ func openvpnGetRow(id int, name string) *sqlmock.Rows {
 	now := time.Now()
 	return sqlmock.NewRows(openvpnGetColumns).AddRow(
 		id, name, 1, "ovpn0", "server",
-		string(entities.TunnelTypeFull), true, "{}", "{}", "{}",
+		string(entities.TunnelTypeFull), true, "{}", "{}", "{}", "{192.168.7.0/24}",
 		"{}", "{}", string(entities.ClientTypeStandard), 10, 120,
 		false, "desc", "tester", "user", "pass",
 		now, now,
@@ -241,10 +241,10 @@ func TestOpenVPNUC_ListTemplates(t *testing.T) {
 		now := time.Now()
 		rows := sqlmock.NewRows(openvpnGetColumns).
 			AddRow(1, "a", 1, "ovpn0", "server", string(entities.TunnelTypeFull), true,
-				"{}", "{}", "{}", "{}", "{}", string(entities.ClientTypeStandard), 10, 120,
+				"{}", "{}", "{}", "{}", "{}", "{}", string(entities.ClientTypeStandard), 10, 120,
 				false, "d", "u", "user", "pass", now, now).
 			AddRow(2, "b", 1, nil, nil, string(entities.TunnelTypeFull), true,
-				"{}", "{}", "{}", "{}", "{}", string(entities.ClientTypeStandard), 10, 120,
+				"{}", "{}", "{}", "{}", "{}", "{}", string(entities.ClientTypeStandard), 10, 120,
 				false, "d", "u", nil, nil, now, now)
 		mock.ExpectQuery(`FROM openvpn_client_templates`).WillReturnRows(rows)
 

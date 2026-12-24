@@ -23,8 +23,47 @@ export function clientNetworks(allowedIps, ownAddresses = []) {
   return networks.every(n => n === '0.0.0.0/0' || n === '::/0') ? '' : networks.join(', ')
 }
 
-/** Stores the bypass and excluded networks of a new peer; a failure is shown. */
-export async function saveNewPeerNetworks(peerId, bypass, excluded) {
+const joined = (list) => (list || []).join(', ')
+
+/** The form values a peer template stands for, including the ones it leaves empty. */
+export function peerTemplateFields(template) {
+  const split = template.tunnel_type === 'split'
+  const fields = {
+    tunnel_type: split ? 'split' : 'full',
+    allowed_ips: split ? joined(template.server_networks) : '0.0.0.0/0, ::/0',
+    server_networks: joined(template.server_networks),
+    peer_networks: joined(template.peer_networks),
+    bypass_networks: joined(template.bypass_networks),
+    excluded_networks: joined(template.excluded_networks)
+  }
+  if (template.peer_type) fields.peer_type = template.peer_type
+  if (template.interface_id) fields.interface_id = String(template.interface_id)
+  if (template.persistent_keepalive != null) fields.persistent_keepalive = template.persistent_keepalive
+  return fields
+}
+
+/**
+ * The exit selection a template gives a new shield client. A fixed exit is
+ * chosen per client, so "manual" only leads to a hint after creation.
+ */
+export function templateRouting(template) {
+  const policy = template?.routing_policy
+  if (!policy || policy === 'manual') return {}
+  if (policy !== 'round_robin') return { routing_policy: policy }
+  return {
+    routing_policy: policy,
+    round_robin_region: template.round_robin_region || 'all',
+    round_robin_interval: template.round_robin_interval || 300
+  }
+}
+
+export function hintFixedExit(template) {
+  if (template?.routing_policy !== 'manual') return
+  useToast().showToast('The template asks for a fixed exit: choose it under "Manage routing" of the new client', 'info')
+}
+
+/** Stores the bypass and excluded networks of a new client; a failure is shown. */
+export async function saveNewPeerNetworks(peerId, bypass, excluded, protocol = 'wireguard') {
   const save = async (label, add, value) => {
     const networks = splitNetworks(value)
     if (!peerId || !networks.length) return
@@ -32,13 +71,13 @@ export async function saveNewPeerNetworks(peerId, bypass, excluded) {
     try {
       // One request for the whole set: each request pushes the peer's complete
       // set to the site.
-      const result = await add(peerId, 'wireguard', networks)
+      const result = await add(peerId, protocol, networks)
       if (result?.success !== false) return
       reason = result.message
     } catch (error) {
       reason = error.message
     }
-    useToast().showToast(`The peer was created, but its ${label} networks were not fully applied: ${reason || 'unknown error'}`, 'warning')
+    useToast().showToast(`The ${protocol === 'wireguard' ? 'peer' : 'client'} was created, but its ${label} networks were not fully applied: ${reason || 'unknown error'}`, 'warning')
   }
   await save('bypass', addPeerBypassNetworksBatch, bypass)
   await save('excluded', addPeerExcludedNetworksBatch, excluded)

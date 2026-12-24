@@ -616,7 +616,7 @@ import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import PeerObfuscationOverrideSection from '@/components/peers/PeerObfuscationOverrideSection.vue'
 import { apiRequest } from '@/config/api.js'
 import { warnIfPeerNotApplied } from '@/composables/usePeerApplyWarning'
-import { clientNetworks, nextFreeAddresses, saveNewPeerNetworks } from '@/utils/newPeer.js'
+import { clientNetworks, hintFixedExit, nextFreeAddresses, peerTemplateFields, saveNewPeerNetworks, templateRouting } from '@/utils/newPeer.js'
 import { listPeerTemplates } from '@/services/peerTemplatesApi.js'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 
@@ -646,6 +646,9 @@ interface PeerTemplate {
   persistent_keepalive?: number
   bypass_networks?: string[]
   excluded_networks?: string[]
+  routing_policy?: string
+  round_robin_region?: string
+  round_robin_interval?: number
 }
 
 const props = defineProps<{
@@ -959,19 +962,7 @@ const loadTemplates = async () => {
 
 const applyTemplate = (template: PeerTemplate) => {
   selectedTemplate.value = template
-  if (template.peer_type) formData.value.peer_type = template.peer_type
-  if (template.tunnel_type) formData.value.tunnel_type = template.tunnel_type
-  if (template.interface_id) formData.value.interface_id = template.interface_id.toString()
-  if (template.allowed_ips?.length) {
-    formData.value.allowed_ips = template.allowed_ips.join(', ')
-  } else if (template.tunnel_type === 'full') {
-    formData.value.allowed_ips = '0.0.0.0/0, ::/0'
-  }
-  if (template.server_networks?.length) formData.value.server_networks = template.server_networks.join(', ')
-  if (template.peer_networks?.length) formData.value.peer_networks = template.peer_networks.join(', ')
-  if (template.bypass_networks?.length) formData.value.bypass_networks = template.bypass_networks.join(', ')
-  if (template.excluded_networks?.length) formData.value.excluded_networks = template.excluded_networks.join(', ')
-  if (template.persistent_keepalive != null) formData.value.persistent_keepalive = template.persistent_keepalive
+  Object.assign(formData.value, peerTemplateFields(template))
 }
 
 const clearTemplate = () => {
@@ -1103,6 +1094,8 @@ const savePeer = async () => {
       peer_networks: (split && !isOverlayClientInterface.value && formData.value.peer_networks) || null
     }
 
+    if (isOverlayClientInterface.value) Object.assign(peerData, templateRouting(selectedTemplate.value))
+
     // Add VPN Exit Point fields for overlay_providers interfaces
     if (isOverlayProviderInterface.value) {
       peerData.provider_country_code = formData.value.provider_country_code?.toUpperCase() || null
@@ -1149,6 +1142,7 @@ const savePeer = async () => {
 
       if (isOverlayClientInterface.value) {
         await saveNewPeerNetworks(peerId, formData.value.bypass_networks, formData.value.tunnel_type === 'full' ? formData.value.excluded_networks : '')
+        hintFixedExit(selectedTemplate.value)
       }
 
       warnIfPeerNotApplied(response)

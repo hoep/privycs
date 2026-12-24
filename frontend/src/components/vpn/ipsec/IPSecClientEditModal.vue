@@ -101,27 +101,7 @@
                       </div>
                     </div>
 
-                    <!-- Access expiry -->
-                    <div>
-                      <label class="flabel" for="ipsec-access-until">Access until</label>
-                      <div class="flex items-center" style="gap:8px">
-                        <input
-                          id="ipsec-access-until"
-                          v-model="formData.expires_local"
-                          type="datetime-local"
-                          class="inp mono"
-                        />
-                        <button
-                          v-if="formData.expires_local"
-                          type="button"
-                          class="btn btn-ghost"
-                          @click="formData.expires_local = ''"
-                        >
-                          No expiry
-                        </button>
-                      </div>
-                      <div class="fhint">{{ accessExpired ? 'The access has expired. Set a later time to let the client in again.' : 'Leave empty for permanent access.' }}</div>
-                    </div>
+                    <AccessUntilField id="ipsec-access-until" v-model="formData.expires_local" />
                   </div>
 
                   <!-- PAGE 2: Certificate -->
@@ -237,6 +217,8 @@
 </template>
 
 <script setup>
+import AccessUntilField from '@/components/vpn/AccessUntilField.vue'
+import { expiryChange, toLocalInput } from '@/utils/accessUntil.js'
 import { ref, computed, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
 import { XMarkIcon, ExclamationCircleIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
@@ -335,16 +317,6 @@ const formData = ref({
 
 const identityChanged = computed(() =>
   !!originalData.value?.remote_id && formData.value.remote_id.trim() !== originalData.value.remote_id)
-const accessExpired = computed(() =>
-  !!formData.value.expires_local && new Date(formData.value.expires_local) <= new Date())
-
-// The value a datetime-local input takes: local time without a zone.
-function toLocalInput(iso) {
-  if (!iso) return ''
-  const d = new Date(iso)
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
-}
-
 function certificateLabel(cert) {
   return `${cert.common_name} (valid until ${new Date(cert.expires_at).toLocaleDateString()})`
 }
@@ -470,13 +442,7 @@ async function handleSubmit() {
     if (formData.value.remote_cert_id !== orig.remote_cert_id) {
       payload.remote_cert_id = formData.value.remote_cert_id
     }
-    if (formData.value.expires_local !== orig.expires_local) {
-      if (formData.value.expires_local) {
-        payload.expires_at = new Date(formData.value.expires_local).toISOString()
-      } else {
-        payload.clear_expiry = true
-      }
-    }
+    Object.assign(payload, expiryChange(formData.value.expires_local, orig.expires_local))
     if (formData.value.peer_networks_string !== orig.peer_networks_string) {
       const networks = formData.value.peer_networks_string
         ? formData.value.peer_networks_string.split(',').map(s => s.trim()).filter(Boolean)

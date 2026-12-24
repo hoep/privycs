@@ -265,6 +265,7 @@ import NumberInput from '@/components/ui/NumberInput.vue'
 import { getInterfaces } from '@/services/interfacesApi'
 import { createPeerTemplate } from '@/services/peerTemplatesApi'
 import { useToast } from '@/composables/useToast'
+import { clientNetworks, splitNetworks } from '@/utils/newPeer.js'
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
@@ -416,18 +417,17 @@ const saveTemplate = async () => {
   formError.value = ''
 
   try {
-    // Parse networks from comma-separated strings to arrays
-    const parseNetworks = (networksStr: string): string[] => {
-      if (!networksStr) return []
-      return networksStr.split(',').map(n => n.trim()).filter(n => n)
-    }
+    const parseNetworks = splitNetworks
 
-    // Determine server_networks based on tunnel type
-    let serverNetworksArray: string[] = []
-    if (formData.value.tunnel_type === 'split') {
-      serverNetworksArray = parseNetworks(formData.value.server_networks)
-    } else if (formData.value.allowed_ips_pattern) {
-      serverNetworksArray = parseNetworks(formData.value.allowed_ips_pattern)
+    // Allowed IPs other than "everything" make it a split tunnel.
+    const pattern = splitNetworks(clientNetworks(formData.value.allowed_ips_pattern))
+    const split = formData.value.tunnel_type === 'split' || pattern.length > 0
+    const serverNetworksArray = split
+      ? [...new Set([...pattern, ...splitNetworks(isRoutingLikeInterface.value ? formData.value.server_networks : '')])]
+      : []
+    if (split && !serverNetworksArray.length) {
+      formError.value = 'Split tunnel needs at least one network'
+      return
     }
 
     // Parse excluded networks (only for overlay_clients)
@@ -443,7 +443,7 @@ const saveTemplate = async () => {
       template_name: formData.value.template_name,
       description: formData.value.description || '',
       interface_id: formData.value.interface_id,
-      tunnel_type: formData.value.tunnel_type,
+      tunnel_type: split ? 'split' : 'full',
       server_networks: serverNetworksArray,
       peer_networks: [] as string[],
       persistent_keepalive: formData.value.persistent_keepalive,

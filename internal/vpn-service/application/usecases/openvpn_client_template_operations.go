@@ -31,6 +31,7 @@ type CreateOpenVPNClientTemplateRequest struct {
 	PushRoutes       []string `json:"push_routes"`
 	IRoute           []string `json:"iroute"`
 	BypassNetworks   []string `json:"bypass_networks"`
+	ExcludedNetworks []string `json:"excluded_networks"`
 	PushDNS          []string `json:"push_dns"`
 	PushOptions      []string `json:"push_options"`
 	ClientType       string   `json:"client_type"`
@@ -52,6 +53,7 @@ type UpdateOpenVPNClientTemplateRequest struct {
 	PushRoutes       []string `json:"push_routes,omitempty"`
 	IRoute           []string `json:"iroute,omitempty"`
 	BypassNetworks   []string `json:"bypass_networks,omitempty"`
+	ExcludedNetworks []string `json:"excluded_networks,omitempty"`
 	PushDNS          []string `json:"push_dns,omitempty"`
 	PushOptions      []string `json:"push_options,omitempty"`
 	ClientType       *string  `json:"client_type,omitempty"`
@@ -126,6 +128,11 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) CreateTemplate(ctx context.Con
 		template.BypassNetworks = req.BypassNetworks
 	}
 
+	if err := entities.ValidateNetworks(req.ExcludedNetworks); err != nil {
+		return nil, err
+	}
+	template.ExcludedNetworks = append([]string{}, req.ExcludedNetworks...)
+
 	// Set DNS and options
 	if len(req.PushDNS) > 0 {
 		template.SetPushDNS(req.PushDNS)
@@ -161,8 +168,9 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) CreateTemplate(ctx context.Con
 			default_username,
 			default_password,
 			created_at,
-			updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+			updated_at,
+			excluded_networks
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
 		RETURNING id, created_at, updated_at
 	`
 
@@ -188,6 +196,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) CreateTemplate(ctx context.Con
 		template.DefaultPassword,
 		template.CreatedAt,
 		template.UpdatedAt,
+		pq.Array(template.ExcludedNetworks),
 	).Scan(&template.ID, &template.CreatedAt, &template.UpdatedAt)
 
 	if err != nil {
@@ -211,6 +220,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) GetTemplate(ctx context.Contex
 			oct.push_routes,
 			oct.iroute,
 			oct.bypass_networks,
+			oct.excluded_networks,
 			oct.push_dns,
 			oct.push_options,
 			oct.client_type,
@@ -229,7 +239,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) GetTemplate(ctx context.Contex
 	`
 
 	var template entities.OpenVPNClientTemplate
-	var pushRoutes, iroute, bypassNetworks, pushDNS, pushOptions pq.StringArray
+	var pushRoutes, iroute, bypassNetworks, excludedNetworks, pushDNS, pushOptions pq.StringArray
 	var interfaceName, interfaceRole, defaultUsername, defaultPassword sql.NullString
 
 	err := uc.db.QueryRowContext(ctx, query, id).Scan(
@@ -243,6 +253,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) GetTemplate(ctx context.Contex
 		&pushRoutes,
 		&iroute,
 		&bypassNetworks,
+		&excludedNetworks,
 		&pushDNS,
 		&pushOptions,
 		&template.ClientType,
@@ -267,6 +278,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) GetTemplate(ctx context.Contex
 	template.PushRoutes = pushRoutes
 	template.IRoute = iroute
 	template.BypassNetworks = bypassNetworks
+	template.ExcludedNetworks = excludedNetworks
 	template.PushDNS = pushDNS
 	template.PushOptions = pushOptions
 	if interfaceName.Valid {
@@ -299,6 +311,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) ListTemplates(ctx context.Cont
 			oct.push_routes,
 			oct.iroute,
 			oct.bypass_networks,
+			oct.excluded_networks,
 			oct.push_dns,
 			oct.push_options,
 			oct.client_type,
@@ -326,7 +339,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) ListTemplates(ctx context.Cont
 
 	for rows.Next() {
 		var template entities.OpenVPNClientTemplate
-		var pushRoutes, iroute, bypassNetworks, pushDNS, pushOptions pq.StringArray
+		var pushRoutes, iroute, bypassNetworks, excludedNetworks, pushDNS, pushOptions pq.StringArray
 		var interfaceName, interfaceRole, defaultUsername, defaultPassword sql.NullString
 
 		err := rows.Scan(
@@ -340,6 +353,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) ListTemplates(ctx context.Cont
 			&pushRoutes,
 			&iroute,
 			&bypassNetworks,
+			&excludedNetworks,
 			&pushDNS,
 			&pushOptions,
 			&template.ClientType,
@@ -360,6 +374,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) ListTemplates(ctx context.Cont
 		template.PushRoutes = pushRoutes
 		template.IRoute = iroute
 		template.BypassNetworks = bypassNetworks
+		template.ExcludedNetworks = excludedNetworks
 		template.PushDNS = pushDNS
 		template.PushOptions = pushOptions
 		if interfaceName.Valid {
@@ -395,6 +410,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) ListTemplatesByInterface(ctx c
 			oct.push_routes,
 			oct.iroute,
 			oct.bypass_networks,
+			oct.excluded_networks,
 			oct.push_dns,
 			oct.push_options,
 			oct.client_type,
@@ -423,7 +439,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) ListTemplatesByInterface(ctx c
 
 	for rows.Next() {
 		var template entities.OpenVPNClientTemplate
-		var pushRoutes, iroute, bypassNetworks, pushDNS, pushOptions pq.StringArray
+		var pushRoutes, iroute, bypassNetworks, excludedNetworks, pushDNS, pushOptions pq.StringArray
 		var interfaceName, interfaceRole, defaultUsername, defaultPassword sql.NullString
 
 		err := rows.Scan(
@@ -437,6 +453,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) ListTemplatesByInterface(ctx c
 			&pushRoutes,
 			&iroute,
 			&bypassNetworks,
+			&excludedNetworks,
 			&pushDNS,
 			&pushOptions,
 			&template.ClientType,
@@ -457,6 +474,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) ListTemplatesByInterface(ctx c
 		template.PushRoutes = pushRoutes
 		template.IRoute = iroute
 		template.BypassNetworks = bypassNetworks
+		template.ExcludedNetworks = excludedNetworks
 		template.PushDNS = pushDNS
 		template.PushOptions = pushOptions
 		if interfaceName.Valid {
@@ -517,6 +535,13 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) UpdateTemplate(ctx context.Con
 
 	if req.BypassNetworks != nil {
 		existing.BypassNetworks = req.BypassNetworks
+	}
+
+	if req.ExcludedNetworks != nil {
+		if err := entities.ValidateNetworks(req.ExcludedNetworks); err != nil {
+			return nil, err
+		}
+		existing.ExcludedNetworks = req.ExcludedNetworks
 	}
 
 	if req.PushDNS != nil {
@@ -596,7 +621,8 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) UpdateTemplate(ctx context.Con
 			description = $13,
 			default_username = $14,
 			default_password = $15,
-			updated_at = $16
+			updated_at = $16,
+			excluded_networks = $18
 		WHERE id = $17
 		RETURNING updated_at
 	`
@@ -621,6 +647,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) UpdateTemplate(ctx context.Con
 		existing.DefaultPassword,
 		existing.UpdatedAt,
 		id,
+		pq.Array(existing.ExcludedNetworks),
 	).Scan(&existing.UpdatedAt)
 
 	if err != nil {

@@ -127,6 +127,8 @@
                         </div>
                       </Listbox>
                     </div>
+
+                    <AccessUntilField id="ovpn-access-until" v-model="formData.expires_local" style="margin-top:18px;max-width:460px" />
                   </div>
 
                   <!-- PAGE 2: Network -->
@@ -297,6 +299,8 @@
 </template>
 
 <script setup>
+import AccessUntilField from '@/components/vpn/AccessUntilField.vue'
+import { expiryChange, toLocalInput } from '@/utils/accessUntil.js'
 import { ref, computed, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
 import {
@@ -348,11 +352,13 @@ const loadFailed = ref(false)
 const users = ref([])
 const interfaceData = ref(null)
 const showCalculator = ref(false)
+const loadedExpiry = ref('')
 
 const formData = ref({
   client_name: '',
   client_type: 'laptop',
   user_id: '',
+  expires_local: '',
   static_ip: '',
   persistent_tunnel: true,
   bypass_networks: '',
@@ -406,10 +412,12 @@ const loadClient = async () => {
   if (!client?.id) throw new Error('the client could not be read')
   const networks = (data) => (data?.networks || []).map(n => n.network).join(', ')
 
+  loadedExpiry.value = toLocalInput(client.expires_at)
   formData.value = {
     client_name: client.client_name || '',
     client_type: client.client_type || 'laptop',
     user_id: client.user_id || '',
+    expires_local: loadedExpiry.value,
     static_ip: client.assigned_ip || '',
     persistent_tunnel: client.persistent_tunnel !== false,
     bypass_networks: networks(bypass),
@@ -459,7 +467,8 @@ const handleSubmit = async () => {
       static_ip: formData.value.static_ip.trim(),
       persistent_tunnel: formData.value.persistent_tunnel,
       push_routes: splitList(formData.value.push_routes),
-      iroutes: splitList(formData.value.iroutes)
+      iroutes: splitList(formData.value.iroutes),
+      ...expiryChange(formData.value.expires_local, loadedExpiry.value)
     }
 
     const saved = await apiRequest(`/api/v1/openvpn/clients/${props.client.id}`, {

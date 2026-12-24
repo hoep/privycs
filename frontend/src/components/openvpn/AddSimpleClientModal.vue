@@ -274,6 +274,7 @@ import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu
 import { XMarkIcon, ChevronDownIcon, UserPlusIcon } from '@heroicons/vue/24/outline'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import { useToast } from '@/composables/useToast'
+import { saveNewPeerNetworks } from '@/utils/newPeer.js'
 import { getOpenVPNInterfaces, createOpenVPNClient } from '@/services/openvpnApi'
 import { apiRequest } from '@/config/api.js'
 import { listClientTemplates } from '@/services/openvpnClientTemplatesApi'
@@ -425,6 +426,7 @@ const sortedAvailableTemplates = computed(() =>
 const applyTemplate = (template) => {
   selectedTemplate.value = template
   formData.value.tunnel_type = template.tunnel_type || 'full'
+  if (template.client_type) formData.value.client_type = template.client_type
   if (template.interface_id) {
     formData.value.interface_id = template.interface_id
   }
@@ -488,17 +490,24 @@ const submitCreate = async () => {
 
   creating.value = true
   try {
-    await createOpenVPNClient(formData.value.interface_id, {
+    // This form shows no networks: they come from the template.
+    const template = selectedTemplate.value
+    const shield = selectedInterface.value?.interface_role === 'overlay_clients'
+    const created = await createOpenVPNClient(formData.value.interface_id, {
       client_name: formData.value.client_name,
       client_type: formData.value.client_type,
       tunnel_type: formData.value.tunnel_type,
       static_ip: formData.value.static_ip || undefined,
       static_ip_ipv6: formData.value.static_ip_ipv6 || undefined,
-      template_id: selectedTemplate.value?.id,
+      push_routes: template?.push_routes?.length ? template.push_routes : undefined,
+      iroutes: !shield && template?.iroute?.length ? template.iroute : undefined,
       expires_at: formData.value.expires_in_hours > 0
         ? new Date(Date.now() + formData.value.expires_in_hours * 3600000).toISOString()
         : undefined,
     })
+    if (template) {
+      await saveNewPeerNetworks(created?.id, shield ? template.bypass_networks : [], template.excluded_networks, 'openvpn')
+    }
     showToast(`Client "${formData.value.client_name}" created successfully`, 'success')
     emit('created')
     handleClose()

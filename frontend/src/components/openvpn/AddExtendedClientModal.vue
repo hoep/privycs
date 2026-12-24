@@ -367,9 +367,9 @@
                       helpText="Networks that bypass the overlay/privacy tunnel and go directly to the ISP. Used for streaming services or geo-dependent content."
                     />
 
-                    <!-- Excluded Networks (overlay_clients interfaces only) -->
+                    <!-- Excluded Networks (overlay_clients interfaces, or set by the template) -->
                     <ExcludedNetworkSelector
-                      v-if="isOverlayClientInterface"
+                      v-if="isOverlayClientInterface || selectedTemplate?.excluded_networks?.length"
                       v-model="formData.excluded_networks"
                       :vpn-subnet="selectedInterfaceNetwork"
                       label="Excluded Networks"
@@ -495,6 +495,7 @@ interface ClientTemplate {
   push_routes?: string[]
   iroute?: string[]
   bypass_networks?: string[]
+  excluded_networks?: string[]
 }
 
 const props = defineProps<{
@@ -717,9 +718,10 @@ const applyTemplate = (template: ClientTemplate) => {
   selectedTemplate.value = template
   if (template.client_type) formData.value.client_type = template.client_type
   if (template.interface_id) formData.value.interface_id = String(template.interface_id)
-  if (template.push_routes?.length) formData.value.server_networks = template.push_routes.join(', ')
-  if (template.iroute?.length) formData.value.peer_networks = template.iroute.join(', ')
-  if (template.bypass_networks?.length) formData.value.bypass_networks = template.bypass_networks.join(', ')
+  formData.value.server_networks = (template.push_routes || []).join(', ')
+  formData.value.peer_networks = (template.iroute || []).join(', ')
+  formData.value.bypass_networks = (template.bypass_networks || []).join(', ')
+  formData.value.excluded_networks = (template.excluded_networks || []).join(', ')
 }
 
 const clearTemplate = () => {
@@ -846,8 +848,8 @@ const saveClient = async () => {
 
     // These belong to the client's routing and need its id. The client exists by
     // now, so a failure is reported instead of offering "Create" again.
-    if (isOverlayClientInterface.value && created?.id) {
-      const bypass = splitList(formData.value.bypass_networks)
+    if (created?.id) {
+      const bypass = isOverlayClientInterface.value ? splitList(formData.value.bypass_networks) : []
       const excluded = splitList(formData.value.excluded_networks)
       try {
         if (bypass.length) await replacePeerBypassNetworks(created.id, 'openvpn', bypass)

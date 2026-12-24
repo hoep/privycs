@@ -598,7 +598,7 @@ const handleSubmit = async () => {
     emit('saved')
   } catch (error) {
     console.error('Failed to save template:', error)
-    toast.error(error.response?.data?.message || 'Failed to save template')
+    toast.error(error.message || 'Failed to save template')
   } finally {
     isSubmitting.value = false
   }
