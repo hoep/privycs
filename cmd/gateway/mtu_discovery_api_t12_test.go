@@ -159,3 +159,43 @@ func TestT12MTUDiscoveryInterfaces_WGRowsWithPeers_200(t *testing.T) {
 		t.Errorf("expected overlay_providers namespace, got %s", body)
 	}
 }
+
+// A target without an address must not be sent: the site would measure
+// something else or nothing at all.
+func TestT12MTUDiscoveryStart_NoAddress_400(t *testing.T) {
+	g, _ := t12MTUNewGateway(t)
+	for _, target := range []string{`"target_ip":""`, `"target_ip":"-I"`, `"target_ip":"10.0.0.1","target_ip_alt":"-f"`} {
+		req := httptest.NewRequest(http.MethodPost, "/x", strings.NewReader(`{"targets":[{"id":"1","name":"p",`+target+`}]}`))
+		w := httptest.NewRecorder()
+		g.HandleMTUDiscoveryStart(w, mux.SetURLVars(req, map[string]string{"agent_id": "agent-1"}))
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("%s: got %d, want 400", target, w.Code)
+		}
+	}
+}
+
+// Nothing is stored for a site that did not take the value.
+func TestT12MTUFix_NothingStoredWithoutTheSite(t *testing.T) {
+	g, mock := t12MTUNewGateway(t)
+	call := func(exists bool) int {
+		mock.ExpectQuery(`SELECT EXISTS .*wireguard_interfaces`).WithArgs("agent-1", "wg0").
+			WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(exists))
+		req := httptest.NewRequest(http.MethodPut, "/x", strings.NewReader(`{"interface_name":"wg0","new_mtu":1380}`))
+		w := httptest.NewRecorder()
+		g.HandleFixMTU(w, mux.SetURLVars(req, map[string]string{"agent_id": "agent-1"}))
+		return w.Code
+	}
+	if code := call(false); code != http.StatusNotFound {
+		t.Errorf("unknown interface: %d", code)
+	}
+	if code := call(true); code != http.StatusConflict {
+		t.Errorf("offline site: %d", code)
+	}
+	g.agents["agent-1"] = &AgentConnection{ID: "agent-1"} // no channel: the send fails
+	if code := call(true); code != http.StatusBadGateway {
+		t.Errorf("unreachable site: %d", code)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Error(err) // an UPDATE would have failed the call as unexpected
+	}
+}

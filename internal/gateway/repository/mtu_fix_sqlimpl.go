@@ -33,6 +33,15 @@ func (r *MTUFixSQL) ListAgentIPSecInterfacesForMTURows(ctx context.Context, agen
 	return r.db.QueryContext(ctx, `SELECT interface_name, interface_role FROM ipsec_interfaces WHERE agent_id = $1 ORDER BY interface_name`, agentID)
 }
 
+// InterfaceExists reports whether the site has a WireGuard interface of that name.
+func (r *MTUFixSQL) InterfaceExists(ctx context.Context, agentID, interfaceName string) (bool, error) {
+	var exists bool
+	err := r.db.QueryRowContext(ctx, `
+		SELECT EXISTS (SELECT 1 FROM wireguard_interfaces WHERE agent_id = $1 AND interface_name = $2)`,
+		agentID, interfaceName).Scan(&exists)
+	return exists, err
+}
+
 // UpdateInterfaceMTU -- MTU update. SQL preserved verbatim.
 func (r *MTUFixSQL) UpdateInterfaceMTU(ctx context.Context, newMTU int, agentID, interfaceName string) (sql.Result, error) {
 	return r.db.ExecContext(ctx, `UPDATE wireguard_interfaces SET mtu = $1, updated_at = NOW()

@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -13,6 +14,11 @@ import (
 
 	"github.com/gorilla/mux"
 )
+
+// isPingTarget accepts an address or the host name of a peer's endpoint.
+func isPingTarget(target string) bool {
+	return net.ParseIP(target) != nil || isValidFQDN(target)
+}
 
 // HandleMTUDiscoveryStart initiates MTU discovery on an agent
 func (g *Gateway) HandleMTUDiscoveryStart(w http.ResponseWriter, r *http.Request) {
@@ -40,6 +46,14 @@ func (g *Gateway) HandleMTUDiscoveryStart(w http.ResponseWriter, r *http.Request
 	if len(req.Targets) == 0 {
 		respondWithError(w, http.StatusBadRequest, "No targets specified", nil)
 		return
+	}
+
+	for _, t := range req.Targets {
+		if !isPingTarget(t.TargetIP) || (t.TargetIPAlt != "" && !isPingTarget(t.TargetIPAlt)) {
+			respondWithError(w, http.StatusBadRequest,
+				fmt.Sprintf("%s has no address to measure", t.Name), nil)
+			return
+		}
 	}
 
 	requestID := fmt.Sprintf("mtu-%d", time.Now().UnixNano())

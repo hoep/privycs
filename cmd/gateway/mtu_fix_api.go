@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -147,7 +148,8 @@ func calculateMTURecommendation(name, role string, currentMTU int, protocol stri
 	return rec
 }
 
-// HandleFixMTU updates the interface MTU in DB and on the agent
+// HandleFixMTU changes the MTU of a WireGuard interface on the site, which
+// restarts the interface, and stores it.
 func (g *Gateway) HandleFixMTU(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
@@ -166,46 +168,55 @@ func (g *Gateway) HandleFixMTU(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Step 1: Update DB
-	result, err := repository.NewMTUFixSQL(g.connectionPool.GetDB()).
-		UpdateInterfaceMTU(r.Context(), req.NewMTU, agentID, req.InterfaceName)
+	exists, err := repository.NewMTUFixSQL(g.connectionPool.GetDB()).
+		InterfaceExists(r.Context(), agentID, req.InterfaceName)
 	if err != nil {
-		logger.Info("[MTU Fix] DB update failed: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to update database", nil)
+		logger.Error("[MTU Fix] cannot look up %s on %s: %v", req.InterfaceName, agentID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to look up the interface", nil)
 		return
 	}
-	rowsAffected, _ := result.RowsAffected()
-	if rowsAffected == 0 {
+	if !exists {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 
-	logger.Info("[MTU Fix] Updated %s on %s: MTU -> %d", req.InterfaceName, agentID, req.NewMTU)
-
-	// Step 2: Tell agent to update .conf and restart interface
-	// This ensures the .conf file matches the DB value
-	// The next WireGuard sync will read the new MTU from .conf and confirm it
-	agentResult, err := g.SendCommandAndWait(agentID, "update_interface_mtu", map[string]interface{}{
+	// The site first: it owns the .conf, and its next report overwrites the
+	// stored value. A value stored for a site that did not take it would be
+	// shown as active and then silently disappear.
+	if g.GetAgentByID(agentID) == nil {
+		respondSiteOffline(w)
+		return
+	}
+	result, err := g.SendCommandAndWait(agentID, "update_interface_mtu", map[string]interface{}{
 		"interface": req.InterfaceName,
 		"mtu":       req.NewMTU,
 	}, 30*time.Second)
-
-	agentSuccess := false
-	agentMsg := ""
-	if err != nil {
-		agentMsg = fmt.Sprintf("Agent command failed: %v", err)
-		logger.Info("[MTU Fix] Agent command failed for %s: %v", agentID, err)
-	} else if success, ok := agentResult["success"].(bool); ok && success {
-		agentSuccess = true
-		agentMsg = "Interface restarted with new MTU"
+	if err == nil {
+		if ok, _ := result["success"].(bool); !ok {
+			err = errors.New("the site did not confirm the change")
+		}
 	}
+	if err != nil {
+		logger.Error("[MTU Fix] %s on %s: %v", req.InterfaceName, agentID, err)
+		respondWithError(w, http.StatusBadGateway, "The MTU was not changed: "+err.Error(), nil)
+		return
+	}
+
+	dbUpdated := true
+	if _, err := repository.NewMTUFixSQL(g.connectionPool.GetDB()).
+		UpdateInterfaceMTU(r.Context(), req.NewMTU, agentID, req.InterfaceName); err != nil {
+		// The next report of the site brings the value.
+		logger.Warning("[MTU Fix] %s on %s changed, but not stored: %v", req.InterfaceName, agentID, err)
+		dbUpdated = false
+	}
+	logger.Info("[MTU Fix] Updated %s on %s: MTU -> %d", req.InterfaceName, agentID, req.NewMTU)
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":       true,
-		"db_updated":    true,
-		"agent_applied": agentSuccess,
-		"agent_message": agentMsg,
+		"db_updated":    dbUpdated,
+		"agent_applied": true,
+		"agent_message": "Interface restarted with new MTU",
 		"new_mtu":       req.NewMTU,
 	})
 }

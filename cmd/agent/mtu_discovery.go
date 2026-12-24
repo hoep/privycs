@@ -209,8 +209,24 @@ func (w *WebSocketAgent) discoverMTU(requestID string, target MTUDiscoveryTarget
 	})
 }
 
-// pingWithSize sends a single ping with DF bit and specific payload size
+// mtuPingAttempts is how often one size is tried. A single lost packet, common
+// on a mobile line, must not count as "too large".
+const mtuPingAttempts = 3
+
+// pingWithSize reports whether a packet of this size reaches the target with
+// the DF bit set.
 func (w *WebSocketAgent) pingWithSize(target MTUDiscoveryTarget, payloadSize int) bool {
+	for i := 0; i < mtuPingAttempts; i++ {
+		ok, tooLarge := w.pingOnce(target, payloadSize)
+		if ok || tooLarge {
+			return ok
+		}
+	}
+	return false
+}
+
+// pingOnce sends one ping; tooLarge means that the path refused the size.
+func (w *WebSocketAgent) pingOnce(target MTUDiscoveryTarget, payloadSize int) (ok, tooLarge bool) {
 	pingCmd := "ping"
 	if target.IPv6 {
 		pingCmd = "ping6"
@@ -235,15 +251,10 @@ func (w *WebSocketAgent) pingWithSize(target MTUDiscoveryTarget, payloadSize int
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		outStr := strings.ToLower(string(output))
-		// "Frag needed" or "too long" = MTU too large
-		if strings.Contains(outStr, "frag needed") || strings.Contains(outStr, "too long") ||
-			strings.Contains(outStr, "message too long") || strings.Contains(outStr, "packet too big") {
-			return false
-		}
-		// Timeout or other error = consider as fragmentation issue
-		return false
+		return false, strings.Contains(outStr, "frag needed") || strings.Contains(outStr, "too long") ||
+			strings.Contains(outStr, "packet too big")
 	}
-	return true
+	return true, false
 }
 
 // readWireGuardPresharedKeysCommand reads PSKs via command dispatch (returns CommandResult)

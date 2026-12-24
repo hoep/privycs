@@ -23,4 +23,7 @@ type MTUFixRepository interface {
 	// UpdateInterfaceMTU writes a new MTU on a wireguard interface, scoped by
 	// agent + interface_name; returns sql.Result for RowsAffected.
 	UpdateInterfaceMTU(ctx context.Context, newMTU int, agentID, interfaceName string) (sql.Result, error)
+
+	// InterfaceExists reports whether the site has a WireGuard interface of that name.
+	InterfaceExists(ctx context.Context, agentID, interfaceName string) (bool, error)
 }

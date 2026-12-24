@@ -67,6 +67,22 @@ func TestUc10MtuPingWithSizeSuccess(t *testing.T) {
 	}
 }
 
+// One lost packet is not a packet that is too large.
+func TestUc10MtuPingWithSizeRetriesALostPacket(t *testing.T) {
+	calls := 0
+	uc10mtuSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		calls++
+		if calls < mtuPingAttempts {
+			return uc10mtuFalse()
+		}
+		return uc10mtuTrue()
+	})
+	w := uc10mtuNewAgent(1)
+	if !w.pingWithSize(MTUDiscoveryTarget{TargetIP: "10.0.0.1"}, 100) || calls != mtuPingAttempts {
+		t.Fatalf("lost packets counted as too large after %d pings", calls)
+	}
+}
+
 func TestUc10MtuPingWithSizeGenericError(t *testing.T) {
 	uc10mtuSwapExec(t, func(name string, args ...string) *exec.Cmd { return uc10mtuFalse() })
 	w := uc10mtuNewAgent(1)

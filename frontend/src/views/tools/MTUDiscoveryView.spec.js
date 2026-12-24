@@ -29,6 +29,9 @@ vi.mock('@/composables/useWebSocket', () => ({
   useWebSocket: () => ({ connected: { value: false }, connect: vi.fn(), disconnect: vi.fn(), on: wsOn })
 }))
 
+const showToast = vi.fn()
+vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
+
 import MTUDiscoveryView from './MTUDiscoveryView.vue'
 
 const router = createRouter({
@@ -39,7 +42,7 @@ const router = createRouter({
 const stubs = {
   Listbox: true, ListboxButton: true, ListboxOptions: true, ListboxOption: true,
   Menu: true, MenuButton: true, MenuItem: true, MenuItems: true,
-  AppCheckbox: true
+  AppCheckbox: true, ConfirmationModal: true
 }
 
 const IFACES = [
@@ -150,7 +153,54 @@ describe('MTUDiscoveryView.vue', () => {
       { target_id: 'c', message: 'Queued...' }
     ]
     await flushPromises()
-    expect(wrapper.vm.completedCount).toBe(1)
+    expect(wrapper.vm.completedCount).toBe(2)
     expect(wrapper.vm.completedResults.map(r => r.target_id).sort()).toEqual(['a', 'b'])
+  })
+
+  it('never measures the Internet in place of a client without an address', async () => {
+    const wrapper = await mountView()
+    const t = wrapper.vm.makePeerTarget(IFACES[0], { id: 'p9', name: 'new', allowed_ips: '' })
+    expect(t.target_ip).toBe('')
+    wrapper.vm.selectedAgent = 'mike'
+    wrapper.vm.selectedTargets = [t]
+    apiRequest.mockClear()
+    await wrapper.vm.startDiscovery()
+    expect(apiRequest).not.toHaveBeenCalled()
+    expect(wrapper.vm.completedResults[0].status).toBe('no address')
+    expect(wrapper.vm.running).toBe(false)
+  })
+
+  it('reports a start error and ends a run the site no longer answers', async () => {
+    const wrapper = await mountView()
+    wrapper.vm.selectedAgent = 'mike'
+    wrapper.vm.selectedTargets = [wrapper.vm.makePeerTarget(IFACES[0], IFACES[0].peers[0])]
+    apiRequest.mockRejectedValueOnce(new Error('HTTP 409: The site is offline'))
+    await wrapper.vm.startDiscovery()
+    expect(showToast).toHaveBeenCalledWith('The site is offline', 'error')
+    expect(wrapper.vm.results).toEqual([])
+
+    vi.useFakeTimers()
+    apiRequest.mockResolvedValueOnce({ request_id: 'r1' })
+    await wrapper.vm.startDiscovery()
+    expect(wrapper.vm.running).toBe(true)
+    vi.advanceTimersByTime(91000)
+    vi.useRealTimers()
+    expect(wrapper.vm.running).toBe(false)
+    expect(wrapper.vm.completedResults[0].status).toBe('no answer')
+  })
+
+  it('applies a measured value to the interface and shows a refusal', async () => {
+    const wrapper = await mountView()
+    wrapper.vm.selectedAgent = 'mike'
+    const r = { interface_name: 'wg0', protocol: 'wireguard', interface_role: 'server', discovered_mtu: 1380, delta: -40 }
+    expect(wrapper.vm.canApply(r)).toBe(true)
+    expect(wrapper.vm.canApply({ ...r, interface_role: 'overlay_providers' })).toBe(false)
+    expect(wrapper.vm.canApply({ ...r, protocol: 'openvpn' })).toBe(false)
+    wrapper.vm.askFixMTU(r)
+    apiRequest.mockRejectedValueOnce(new Error('HTTP 502: The MTU was not changed: read-only file system'))
+    await wrapper.vm.confirmFixMTU()
+    expect(apiRequest).toHaveBeenLastCalledWith('/api/v1/tools/mtu-discovery/mike/fix-mtu',
+      { method: 'PUT', data: { interface_name: 'wg0', new_mtu: 1380 } })
+    expect(showToast).toHaveBeenCalledWith('The MTU was not changed: read-only file system', 'error')
   })
 })

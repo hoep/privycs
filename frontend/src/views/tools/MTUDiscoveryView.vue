@@ -359,15 +359,17 @@
                 <span v-if="r.status === 'optimal'" class="st-ok">optimal</span>
                 <span v-else-if="r.status === 'acceptable'" class="st-ok">acceptable</span>
                 <span v-else-if="r.status === 'unreachable'" class="st-un">unreachable</span>
+                <span v-else-if="r.status === 'no address'" class="st-un">no address assigned</span>
+                <span v-else-if="r.status === 'no answer'" class="st-un">no answer from the site</span>
                 <span v-else-if="r.delta < 0" style="color:var(--warn-fg);font-weight:600">fragmentation</span>
                 <span v-else class="st-un">{{ r.status }}</span>
               </td>
               <td>
                 <button
-                  v-if="r.needs_fix || r.delta < 0"
+                  v-if="canApply(r)"
                   class="applybtn"
                   :disabled="fixingMTU === r.interface_name"
-                  @click="fixMTU(r)"
+                  @click="askFixMTU(r)"
                 >{{ fixingMTU === r.interface_name ? 'Fixing...' : `Apply ${calcOptimalMTU(r)}` }}</button>
                 <span v-else style="color:var(--fg-4)">&#x2014;</span>
               </td>
@@ -383,6 +385,15 @@
         </div>
       </div>
     </div>
+
+    <ConfirmationModal
+      :is-open="!!pendingFix"
+      title="Change interface MTU"
+      :message="`Set the MTU of ${pendingFix?.interface_name} to ${pendingFix?.recommended_mtu}? This applies to all clients of the interface and restarts it, which interrupts their connections briefly.`"
+      confirm-text="Apply"
+      @confirm="confirmFixMTU"
+      @cancel="pendingFix = null"
+    />
   </div>
 </template>
 
@@ -392,9 +403,13 @@ import { Menu, MenuButton, MenuItem, MenuItems, Listbox, ListboxButton, ListboxO
 import { ServerIcon, ChevronUpDownIcon, CheckIcon, MagnifyingGlassIcon, SignalIcon, LightBulbIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import { useWebSocket } from '@/composables/useWebSocket'
+import { useToast } from '@/composables/useToast'
+import { apiErrorText } from '@/utils/apiErrorText'
+import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import AppCheckbox from '@/components/ui/AppCheckbox.vue'
 
 const { on } = useWebSocket()
+const { showToast } = useToast()
 
 const agents = ref([])
 const selectedAgent = ref('')
@@ -424,8 +439,11 @@ const filteredInterfaces = computed(() => {
   })).filter(iface => iface.peers.length > 0 || iface.name.toLowerCase().includes(q))
 })
 
-const completedCount = computed(() => results.value.filter(r => r.discovered_mtu).length)
-const completedResults = computed(() => results.value.filter(r => r.discovered_mtu || r.status === 'unreachable'))
+// Final states without a measured value.
+const UNMEASURED = ['unreachable', 'no address', 'no answer']
+
+const completedCount = computed(() => completedResults.value.length)
+const completedResults = computed(() => results.value.filter(r => r.discovered_mtu || UNMEASURED.includes(r.status)))
 
 // Calculate recommended client MTU from discovered tunnel MTU based on interface role
 //
@@ -513,7 +531,8 @@ function makePeerTarget(iface, peer) {
   return {
     id: `${proto}-${peer.id}`,
     name: peer.name,
-    target_ip: ip || '1.1.1.1',
+    target_ip: ip === '0.0.0.0' ? '' : ip,
+    interface_name: iface.name,
     target_ip_alt: peer.ping_target_alt || '',
     namespace: peer.namespace || '',
     source_if: sourceIf,
@@ -560,6 +579,23 @@ async function loadRecommendations() {
   } catch { recommendations.value = [] }
 }
 
+// The measured value can be written to a WireGuard interface. For a provider
+// tunnel it stands for the clients behind it, not for the tunnel itself.
+function canApply(r) {
+  return r.delta < 0 && r.protocol === 'wireguard' && !!r.interface_name &&
+    r.interface_role !== 'overlay_providers' && r.discovered_mtu >= 1280
+}
+
+const pendingFix = ref(null)
+function askFixMTU(r) {
+  pendingFix.value = { interface_name: r.interface_name, recommended_mtu: calcOptimalMTU(r) }
+}
+function confirmFixMTU() {
+  const fix = pendingFix.value
+  pendingFix.value = null
+  return fixMTU(fix)
+}
+
 async function fixMTU(rec) {
   fixingMTU.value = rec.interface_name
   try {
@@ -567,10 +603,11 @@ async function fixMTU(rec) {
       method: 'PUT',
       data: { interface_name: rec.interface_name, new_mtu: rec.recommended_mtu }
     })
-    await loadRecommendations()
+    showToast(`MTU of ${rec.interface_name} set to ${rec.recommended_mtu}`, 'success')
     await loadInterfaces()
   } catch (e) {
     console.error('MTU fix failed:', e)
+    showToast(apiErrorText(e) || 'The MTU was not changed', 'error')
   } finally {
     fixingMTU.value = ''
   }
@@ -589,20 +626,47 @@ async function loadInterfaces() {
   finally { loadingInterfaces.value = false }
 }
 
+// A site that drops out sends nothing more. Without this the run never ends.
+const SILENCE_LIMIT_MS = 90000
+let silenceTimer = null
+function stopWatching() {
+  clearTimeout(silenceTimer)
+  silenceTimer = null
+}
+function watchForSilence() {
+  stopWatching()
+  silenceTimer = setTimeout(() => {
+    running.value = false
+    results.value = results.value.map(r =>
+      r.discovered_mtu || UNMEASURED.includes(r.status) ? r : { ...r, progress: 100, status: 'no answer' })
+    showToast('The site stopped answering; the measurement was ended', 'error')
+  }, SILENCE_LIMIT_MS)
+}
+
 async function startDiscovery() {
   if (selectedTargets.value.length === 0 || !selectedAgent.value) return
-  running.value = true
-  results.value = selectedTargets.value.map(t => ({ target_id: t.id, name: t.name, config_mtu: t.config_mtu, interface_role: t.interface_role, interface_mtu: t.interface_mtu, progress: 0, message: 'Queued...' }))
+  // A client that was never connected has no tunnel address to measure.
+  const targets = selectedTargets.value.filter(t => t.target_ip)
+  results.value = selectedTargets.value.map(t => ({
+    target_id: t.id, name: t.name, config_mtu: t.config_mtu, protocol: t.protocol,
+    interface_name: t.interface_name, interface_role: t.interface_role, interface_mtu: t.interface_mtu,
+    progress: t.target_ip ? 0 : 100, message: 'Queued...', status: t.target_ip ? '' : 'no address'
+  }))
+  if (targets.length === 0) return
 
+  running.value = true
   try {
     const data = await apiRequest(`/api/v1/tools/mtu-discovery/${selectedAgent.value}/start`, {
       method: 'POST',
-      data: { targets: selectedTargets.value }
+      data: { targets }
     })
     requestId.value = data.request_id
+    watchForSilence()
   } catch (e) {
     running.value = false
+    results.value = []
     console.error('MTU Discovery failed:', e)
+    showToast(apiErrorText(e) || 'The measurement could not be started', 'error')
   }
 }
 
@@ -622,6 +686,7 @@ function sparkPoints(name, eff) {
 
 const unsubProgress = on('mtu_discovery_progress', (data) => {
   if (!data || data.request_id !== requestId.value) return
+  if (running.value) watchForSilence()
   const idx = results.value.findIndex(r => r.target_id === data.target_id)
   if (idx >= 0) {
     results.value[idx].progress = Math.round((data.step / data.total_steps) * 100)
@@ -631,6 +696,7 @@ const unsubProgress = on('mtu_discovery_progress', (data) => {
 
 const unsubResult = on('mtu_discovery_result', (data) => {
   if (!data || data.request_id !== requestId.value) return
+  if (running.value) watchForSilence()
   const idx = results.value.findIndex(r => r.target_id === data.target_id)
   if (idx >= 0) {
     results.value[idx] = { ...results.value[idx], ...data, progress: 100 }
@@ -639,11 +705,13 @@ const unsubResult = on('mtu_discovery_result', (data) => {
 
 const unsubComplete = on('mtu_discovery_complete', (data) => {
   if (!data || data.request_id !== requestId.value) return
+  stopWatching()
   running.value = false
 })
 
 onMounted(loadAgents)
 onUnmounted(() => {
+  stopWatching()
   if (unsubProgress) unsubProgress()
   if (unsubResult) unsubResult()
   if (unsubComplete) unsubComplete()
