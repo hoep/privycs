@@ -209,8 +209,7 @@ server {
 	}
 
 	// Test nginx config using sudo
-	testCmd := execCommand("sudo", "nginx", "-t")
-	if output, err := testCmd.CombinedOutput(); err != nil {
+	if output, err := testNginxConfig(); err != nil {
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		_ = execCommand("sudo", "rm", "-f", enabledPath).Run()
 		return fmt.Errorf("nginx config test failed: %v\nOutput: %s", err, string(output))

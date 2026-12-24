@@ -211,7 +211,7 @@ func installNginxSite(name, content string) error {
 		return fmt.Errorf("failed to enable nginx site: %w", err)
 	}
 
-	if output, err := execCommand("sudo", "nginx", "-t").CombinedOutput(); err != nil {
+	if output, err := testNginxConfig(); err != nil {
 		if readErr == nil && len(previous) > 0 {
 			if restoreErr := writeFileWithSudo(configPath, string(previous), 0644); restoreErr != nil {
 				logger.Error("Web PKI: failed to restore %s: %v", configPath, restoreErr)
