@@ -16,8 +16,8 @@
             <div
               v-if="securityBadgeCount > 0"
               class="pill err cursor-pointer"
-              @click="router.push('/security/audit')"
-              title="Active security events"
+              @click="router.push('/security/bans')"
+              title="Bans in force, without the community lists"
             >
               <ShieldCheckIcon class="h-3.5 w-3.5" />
               <span class="tabular-nums">{{ formatSecurityCount(securityBadgeCount) }}</span>
@@ -85,7 +85,7 @@
         <div class="dx-kpi">
           <div class="top">
             <span class="lab"><span class="gi"><SignalIcon /></span> VPN Tunnels</span>
-            <span class="chip up">{{ interfacesRunning }}/{{ vpnEndpoints }} up</span>
+            <span class="chip" :class="interfacesRunning < vpnEndpoints ? 'warn' : 'up'">{{ interfacesRunning }}/{{ vpnEndpoints }} up</span>
           </div>
           <div class="big" style="margin-top:2px;cursor:pointer" @click="router.push('/vpn/unified/interfaces')">{{ interfacesRunning }}<small>/{{ vpnEndpoints }}</small></div>
           <div v-if="vpnBreakdown && vpnBreakdown.total > 0" class="dx-protos">
@@ -112,7 +112,7 @@
         </div>
 
         <!-- System Health -->
-        <div class="dx-kpi cursor-pointer" @click="handleStatCardClick(stats[2], 2)">
+        <div class="dx-kpi">
           <div class="top">
             <span class="lab"><span class="gi"><CpuChipIcon /></span> System Health</span>
             <span class="chip" :class="(systemHealth?.score ?? 100) < 70 ? 'warn' : 'up'">{{ (systemHealth?.score ?? 100) < 70 ? 'degraded' : 'healthy' }}</span>
@@ -151,7 +151,7 @@
         </div>
 
         <!-- Network -->
-        <div class="dx-kpi cursor-pointer" @click="handleStatCardClick(stats[3], 3)">
+        <div class="dx-kpi">
           <div class="top">
             <span class="lab"><span class="gi"><ChartBarIcon /></span> Network</span>
             <span v-if="stats[3].change" class="chip" :class="stats[3].changeType === 'increase' ? 'up' : 'warn'">{{ stats[3].changeType === 'increase' ? '&uarr;' : '&darr;' }} {{ stats[3].change }}</span>
@@ -201,15 +201,15 @@
       <!-- Bandwidth + Certificates - 2/3 + 1/3 -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
         <div class="lg:col-span-2">
-          <BandwidthTrendCard />
+          <BandwidthTrendCard :key="refreshCount" />
         </div>
-        <CertExpiryCard />
+        <CertExpiryCard :key="refreshCount" />
       </div>
 
       <!-- Live Activity + Security Events - Side by Side -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-        <LiveActivityCard />
-        <SecurityEventsCard />
+        <LiveActivityCard :key="refreshCount" />
+        <SecurityEventsCard :key="refreshCount" />
       </div>
 
       <!-- Connected dashboards (which sessions receive live updates) +
@@ -329,6 +329,8 @@ const router = useRouter()
 
 // Refresh functionality
 const isRefreshing = ref(false)
+// Changes with every refresh: the cards that load their own data start again.
+const refreshCount = ref(0)
 
 // Security badge count for header
 const securityBadgeCount = ref(0)
@@ -341,16 +343,12 @@ function formatSecurityCount(count) {
 
 async function loadSecurityBadge() {
   try {
-    const agents = await apiRequest('/api/servers')
-    if (!Array.isArray(agents)) return
-    let total = 0
-    for (const agent of agents) {
-      try {
-        const resp = await apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/decision-statistics`)
-        total += resp?.total_active || resp?.total_decisions || resp?.count || 0
-      } catch { /* skip */ }
-    }
-    securityBadgeCount.value = total
+    // The lists of the CrowdSec community hold thousands of addresses that never
+    // came near these sites.
+    const resp = await apiRequest('/api/v1/admin/crowdsec/bans/summary')
+    securityBadgeCount.value = Object.entries(resp?.summary?.by_origin || {})
+      .filter(([origin]) => !['capi', 'lists', 'list'].includes(origin))
+      .reduce((sum, [, count]) => sum + Number(count), 0)
   } catch { /* ignore */ }
 }
 
@@ -364,7 +362,7 @@ const vpnEndpoints = computed(() => {
 
 // Running interfaces
 const interfacesRunning = computed(() => {
-  return vpnEndpoints.value
+  return agentSummary.value?.running_endpoints ?? vpnEndpoints.value
 })
 
 // VPN breakdown for mini cards
@@ -545,8 +543,7 @@ const stats = ref([
       // Use same data source as vpnEndpoints for consistency
       const agentSummary = agentMetrics.value?.summary?.value
       if (agentSummary?.total_interfaces !== undefined) {
-        // All configured interfaces are considered running
-        return agentSummary.total_interfaces
+        return agentSummary.running_endpoints ?? agentSummary.total_interfaces
       }
       // Fallback to Gateway WebSocket data
       const gatewayVpnInterfaces = vpnMetrics.value?.vpn_interfaces || vpnMetrics.value?.interfaces || []
@@ -959,8 +956,17 @@ const refreshAllData = async () => {
   isRefreshing.value = true
 
   try {
-    // Refresh latency data
-    await updateLatencyData()
+    refreshCount.value++
+    await Promise.allSettled([
+      updateLatencyData(),
+      agentMetrics.value?.refresh?.(),
+      loadDashboardStats(),
+      loadServersData(),
+      loadHealthRankingData(),
+      loadSitesLatencyHistory(),
+      loadSSLHealth(),
+      loadSecurityBadge()
+    ])
 
     // Reset network measurement for fresh calculation
     if (window.previousNetworkMeasurement) {
@@ -1355,6 +1361,7 @@ const loadServersData = async () => {
 // Live agent connect/disconnect updates via WebSocket
 const { on: onWsMessage } = useWebSocket()
 let unsubServerCount: (() => void) | null = null
+const timers: ReturnType<typeof setInterval>[] = []
 
 onMounted(() => {
   // Load real data from API Gateway (WebSocket managed globally by App.vue)
@@ -1368,7 +1375,7 @@ onMounted(() => {
 
   // Load security badge count
   loadSecurityBadge()
-  setInterval(loadSecurityBadge, 60000)
+  timers.push(setInterval(loadSecurityBadge, 60000))
 
   // Load per-agent latency data once servers are available
   watch(() => recentServers.value.length, (len) => {
@@ -1376,21 +1383,21 @@ onMounted(() => {
   }, { immediate: true })
 
   // Refresh latency chart data every 30 seconds
-  setInterval(() => {
+  timers.push(setInterval(() => {
     loadSitesLatencyHistory()
     loadDashboardAgentLatencyData()
-  }, 30000)
+  }, 30000))
 
   // Update server list every 30 seconds with hybrid data
-  setInterval(() => {
+  timers.push(setInterval(() => {
     if (currentMetrics.value?.system) {
       updateServerListFromMetrics(currentMetrics.value)
     }
-  }, 30000)
+  }, 30000))
 
   // Initialize network activity with system data
   updateNetworkActivityFallback()
-  setInterval(updateNetworkActivityFallback, 30000)
+  timers.push(setInterval(updateNetworkActivityFallback, 30000))
 
   // Listen for agent connect/disconnect events to update site cards live
   unsubServerCount = onWsMessage('server_count_update', (data: any) => {
@@ -1410,6 +1417,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  timers.forEach(clearInterval)
   if (unsubServerCount) {
     unsubServerCount()
   }

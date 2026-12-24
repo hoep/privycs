@@ -21,17 +21,17 @@
           </div>
           <div class="meta">
             <span>{{ cert.issuer || 'Unknown' }}</span>
-            <span>{{ cert.autoRenewal ? 'Auto' : 'Manual' }}</span>
           </div>
         </div>
       </template>
 
+      <p v-if="certs.length && loadError" class="text-xs" style="color:var(--danger-fg);margin-top:8px">Not all certificates could be checked: {{ loadError }}</p>
       <div v-if="!certs.length" class="empty">
         <div class="ic">
           <LockClosedIcon />
         </div>
-        <h3>No certificates</h3>
-        <p>Configure SSL under Settings</p>
+        <h3>{{ loadError ? 'Certificates could not be loaded' : 'No certificates' }}</h3>
+        <p>{{ loadError || 'Configure SSL under Settings' }}</p>
       </div>
     </div>
   </div>
@@ -41,9 +41,11 @@
 import { ref, computed, onMounted } from 'vue'
 import { LockClosedIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
+import { apiErrorText } from '@/utils/apiErrorText'
 
 const certs = ref([])
 const loading = ref(true)
+const loadError = ref('')
 
 const sortedCerts = computed(() => {
   return [...certs.value].sort((a, b) => a.daysUntilExpiry - b.daysUntilExpiry)
@@ -76,7 +78,9 @@ async function loadCerts() {
     if (resp?.certificate_domains?.length) {
       domainNames = resp.certificate_domains
     }
-  } catch { /* ignore */ }
+  } catch (error) {
+    loadError.value = apiErrorText(error)
+  }
 
   // Step 2: Check each domain's certificate status
   const results = []
@@ -89,11 +93,12 @@ async function loadCerts() {
           daysUntilExpiry: status.daysUntilExpiry ?? status.daysLeft ?? 0,
           issuer: status.issuer || '',
           isValid: status.isValid ?? true,
-          autoRenewal: true,
           wildcard: status.wildcard || false,
         })
       }
-    } catch { /* skip */ }
+    } catch (error) {
+      loadError.value = `${domain}: ${apiErrorText(error)}`
+    }
   }
 
   certs.value = results

@@ -87,8 +87,8 @@ describe('useAgentMetrics', () => {
     expect(v.formatted.average_latency).toBe('42.3ms')
     expect(v.formatted.packet_loss).toBe('1.5%')
     expect(v.formatted.availability).toBe('100.0%')
-    // 8 Mbps -> 8 * 1024 * 1024 / 8 = 1048576 bytes/s -> 1 MB/s
-    expect(v.formatted.total_throughput).toBe('1 MB/s')
+    // 8 Mbps are 1,000,000 bytes per second.
+    expect(v.formatted.total_throughput).toBe('976.6 KB/s')
   })
 
   it('status computed counts online vs offline agents', async () => {

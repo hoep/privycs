@@ -5,7 +5,7 @@
  * On mount the card discovers SSL domains, fetches each cert status, then
  * renders a row per cert sorted ascending by daysUntilExpiry. The row color
  * (dot / bar / days text) buckets on >30 (teal) / >7 (warn) / else (danger),
- * the wildcard prefix and the Auto/Manual label are display-driven. We mock
+ * the wildcard prefix is display-driven. We mock
  * @/config/api so apiRequest is deterministic, stub the global v-scroll-hint
  * directive, and assert sort order, color buckets, the empty state and the
  * loading->loaded transition.
@@ -93,7 +93,7 @@ describe('CertExpiryCard', () => {
     expect(html).toContain('var(--danger-fg)')
   })
 
-  it('prefixes wildcard certs and shows Auto/Manual labels', async () => {
+  it('prefixes wildcard certs', async () => {
     wireApi(['wild.example'], {
       'wild.example': { exists: true, domain: 'wild.example', daysUntilExpiry: 40, wildcard: true, issuer: "Let's Encrypt" },
     })
@@ -101,7 +101,6 @@ describe('CertExpiryCard', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('*.wild.example')
     expect(wrapper.text()).toContain("Let's Encrypt")
-    expect(wrapper.text()).toContain('Auto')
   })
 
   it('skips certs whose status reports exists=false', async () => {
@@ -131,5 +130,13 @@ describe('CertExpiryCard', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('15d')
     expect(wrapper.text()).toContain('Unknown')
+  })
+
+  it('names a failed request instead of "No certificates"', async () => {
+    apiRequest.mockRejectedValue(new Error('HTTP 500: boom'))
+    const wrapper = mountCard()
+    await flushPromises()
+    expect(wrapper.text()).toContain('could not be loaded')
+    expect(wrapper.text()).not.toContain('No certificates')
   })
 })

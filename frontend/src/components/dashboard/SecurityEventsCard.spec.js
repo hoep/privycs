@@ -124,12 +124,13 @@ describe('SecurityEventsCard', () => {
     expect(wrapper.find('.when').text()).toMatch(/\d+s ago/)
   })
 
-  it('falls back to an empty feed when the API call rejects', async () => {
+  it('says that the events could not be loaded when the API call rejects', async () => {
     apiRequest.mockRejectedValueOnce(new Error('boom'))
     const wrapper = mount(SecurityEventsCard, {
       global: { stubs: { ShieldExclamationIcon: true, CheckCircleIcon: true } },
     })
     await flushPromises()
-    expect(wrapper.text()).toContain('No security events')
+    expect(wrapper.text()).toContain('could not be loaded')
+    expect(wrapper.text()).not.toContain('No security events')
   })
 })

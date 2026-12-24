@@ -27,8 +27,8 @@
       <!-- Empty -->
       <div v-else-if="activities.length === 0" class="empty">
         <div class="ic"><component :is="ClockIcon" /></div>
-        <h3>No recent activity</h3>
-        <p>Activity events will appear here in real-time</p>
+        <h3>{{ loadError ? 'Activity could not be loaded' : 'No recent activity' }}</h3>
+        <p>{{ loadError || 'Activity events will appear here in real-time' }}</p>
       </div>
 
       <!-- Feed -->
@@ -84,6 +84,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 import { apiRequest } from '@/config/api.js'
+import { apiErrorText } from '@/utils/apiErrorText'
 import { usePersistedRef } from '@/composables/usePersistedRef'
 import { useWebSocket } from '@/composables/useWebSocket.js'
 import { formatIP } from '@/utils/ipFormat.js'
@@ -212,11 +213,13 @@ const processMessageQueue = async () => {
 const { connected, connect, disconnect, on } = useWebSocket()
 
 // Load activity from API
+const loadError = ref('')
 const loadActivity = async () => {
   isLoading.value = true
   try {
     const response = await apiRequest(`/api/v1/activity?range=${selectedRange.value}&limit=1000`)
     if (response.status === 'success') {
+      loadError.value = ''
       // Filter events: Remove alerts, keep only bans/unbans and other activities
       const allEvents = response.events || []
       const dbEvents = allEvents.filter(event => {
@@ -271,7 +274,7 @@ const loadActivity = async () => {
 
     }
   } catch (error) {
-    console.error('[LiveActivity] Failed to load activity:', error)
+    loadError.value = apiErrorText(error)
   } finally {
     isLoading.value = false
   }

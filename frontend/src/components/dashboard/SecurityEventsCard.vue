@@ -30,8 +30,8 @@
         <div class="ic">
           <CheckCircleIcon style="width:28px;height:28px" />
         </div>
-        <h3>No security events</h3>
-        <p>No threats detected in the selected time range</p>
+        <h3>{{ loadError ? 'Events could not be loaded' : 'No security events' }}</h3>
+        <p>{{ loadError || 'No threats detected in the selected time range' }}</p>
       </div>
 
       <!-- Feed -->
@@ -67,10 +67,12 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { ShieldExclamationIcon, CheckCircleIcon } from '@heroicons/vue/24/outline'
 import { usePersistedRef } from '@/composables/usePersistedRef'
 import { apiRequest } from '@/config/api'
+import { apiErrorText } from '@/utils/apiErrorText'
 import { useWebSocket } from '@/composables/useWebSocket.js'
 
 const allEvents = ref([])
 const loading = ref(true)
+const loadError = ref('')
 const selectedRange = usePersistedRef('privycs:dash-security-range', '1h')
 let refreshInterval = null
 
@@ -172,8 +174,10 @@ async function loadEvents() {
       timestamp: e.timestamp,
       agent_name: e.agent_id || '',
     }))
-  } catch {
-    allEvents.value = []
+    loadError.value = ''
+  } catch (error) {
+    // The list stays: an empty one would read as "no threats".
+    loadError.value = apiErrorText(error)
   } finally {
     loading.value = false
   }

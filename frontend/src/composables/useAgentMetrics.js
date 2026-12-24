@@ -228,6 +228,7 @@ export function useAgentMetrics(options = {}) {
       connected_peers: agentSummary.value.connected_peers || 0, // Total connected peers (users + VPN providers)
       total_peers: agentSummary.value.total_peers || 0, // Use the new total_peers field from API
       total_interfaces: agentSummary.value.vpn_endpoints || 0, // Map vpn_endpoints to total_interfaces
+      running_endpoints: agentSummary.value.running_endpoints ?? agentSummary.value.vpn_endpoints ?? 0,
       wireguard_endpoints: agentSummary.value.wireguard_endpoints || 0,
       openvpn_endpoints: agentSummary.value.openvpn_endpoints || 0,
       vpn_provider_peers_connected: agentSummary.value.vpn_provider_peers_connected || 0,
@@ -283,7 +284,7 @@ export function useAgentMetrics(options = {}) {
 
       // Formatted values
       formatted: {
-        total_throughput: formatThroughput(vpnAggregated.value.total_bandwidth_mbps * 1024 * 1024 / 8), // Convert Mbps to bytes/sec
+        total_throughput: formatThroughput(vpnAggregated.value.total_bandwidth_mbps * 1000 * 1000 / 8), // Convert Mbps to bytes/sec
         average_latency: formatLatency(vpnAggregated.value.avg_latency_ms || 0),
         packet_loss: formatPacketLoss(vpnAggregated.value.avg_packet_loss || 0),
         availability: vpnAggregated.value.total_bandwidth_mbps > 0 ? '100.0%' : '0.0%',

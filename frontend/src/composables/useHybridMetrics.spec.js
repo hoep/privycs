@@ -168,6 +168,11 @@ describe('useHybridMetrics', () => {
     expect(sh).not.toBeNull()
     expect(typeof sh.score).toBe('number')
     expect(sh.sources).toEqual({ gateway: 50, agent: 90 })
+    expect(sh.score).toBe(74)
+    gw.systemHealth.value = { score: 0, issues: [] }
+    expect(h.systemHealth.value.score).toBe(54)
+    expect(h.systemHealth.value.status).toBe('warning')
+    gw.systemHealth.value = { score: 50, issues: ['High CPU usage', 'shared'] }
     // issues are merged and de-duplicated
     expect(sh.issues).toContain('High CPU usage')
     expect(sh.issues).toContain('VPN degraded')

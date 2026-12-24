@@ -11,6 +11,11 @@
       <div class="h-8 w-8 animate-spin rounded-full border-4 border-primary-500 border-r-transparent"></div>
     </div>
 
+    <div v-else-if="loadError && !intents.length" class="empty">
+      <h3>Delivery state unknown</h3>
+      <p>{{ loadError }}</p>
+    </div>
+
     <div v-else v-scroll-hint class="pb" style="overflow-y:auto;max-height:300px">
       <template v-if="intents.length">
         <div v-for="it in intents" :key="`${it.agent_id}-${it.protocol}-${it.client_id}-${it.command}`" class="ri-row">
@@ -49,12 +54,14 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { ShieldExclamationIcon, CheckCircleIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
+import { apiErrorText } from '@/utils/apiErrorText'
 
 // Clients whose routing or access rules were recorded as owed but never
 // confirmed by their agent. An empty card is the normal state; anything listed
 // here is a client running without rules the rest of the UI shows as applied.
 
 const loading = ref(true)
+const loadError = ref('')
 const total = ref(0)
 const intents = ref([])
 let timer = null
@@ -74,7 +81,9 @@ const load = async () => {
     const resp = await apiRequest('/api/v1/routing-intents/outstanding')
     total.value = resp?.total || 0
     intents.value = resp?.intents || []
-  } catch {
+    loadError.value = ''
+  } catch (error) {
+    loadError.value = apiErrorText(error)
     // A failed poll leaves the previous view in place rather than flashing an
     // empty "all delivered" card, which would read as good news.
   } finally {

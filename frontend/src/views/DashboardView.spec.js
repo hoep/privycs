@@ -292,4 +292,27 @@ describe('DashboardView.vue', () => {
     expect(split.rx).toBe('1.5 KB')
     expect(split.tx).toBe('2.0 MB')
   })
+
+  it('shows running tunnels and own bans, reloads on refresh and stops its timers', async () => {
+    summaryRef.value = { total_interfaces: 6, running_endpoints: 5 }
+    const answers = (url) => {
+      if (url === '/api/v1/admin/crowdsec/bans/summary') return Promise.resolve({ summary: { by_origin: { capi: 9000, suricata: 3, manual: 1 } } })
+      if (url === '/api/agents' || url === '/api/servers') return Promise.resolve([])
+      return Promise.resolve({})
+    }
+    apiRequest.mockImplementation(answers)
+    const { wrapper } = await mountView()
+    await flushPromises()
+    expect(wrapper.vm.interfacesRunning).toBe(5)
+    expect(wrapper.vm.securityBadgeCount).toBe(4)
+    apiRequest.mockClear()
+    const refresh = wrapper.vm.refreshAllData()
+    await vi.advanceTimersByTimeAsync(600)
+    await refresh
+    expect(apiRequest.mock.calls.map(([url]) => url)).toContain('/api/v1/admin/crowdsec/bans/summary')
+    wrapper.unmount()
+    apiRequest.mockClear()
+    await vi.advanceTimersByTimeAsync(120000)
+    expect(apiRequest).not.toHaveBeenCalled()
+  })
 })

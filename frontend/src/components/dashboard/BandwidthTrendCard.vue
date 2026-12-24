@@ -46,7 +46,14 @@ use([LineChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer
 
 const { themeColors, tooltipColors } = useChartTheme()
 
-const ranges = ['1h', '24h', '7d', '30d']
+// Length of one period and of the whole range, in seconds.
+const PERIODS = {
+  '1h': { bucket: 60, range: 3600 },
+  '24h': { bucket: 3600, range: 86400 },
+  '7d': { bucket: 3600, range: 7 * 86400 },
+  '30d': { bucket: 86400, range: 30 * 86400 }
+}
+const ranges = Object.keys(PERIODS)
 const timeRange = ref('1h')
 const loading = ref(true)
 const timeLabels = ref([])
@@ -179,17 +186,22 @@ async function loadData() {
   loadError.value = false
   try {
     const response = await apiRequest(`/api/v1/dashboard/bandwidth/history?range=${timeRange.value}`)
-    const points = response?.data || []
+    // Only periods that are complete: the current one, and the one the range
+    // starts in, hold less traffic and would look like a drop.
+    const now = Date.now()
+    const { bucket: bucketSeconds, range } = PERIODS[timeRange.value]
+    const points = (response?.data || []).filter(p => {
+      const start = new Date(p.time).getTime()
+      return start >= now - range * 1000 && start + bucketSeconds * 1000 <= now
+    })
 
-    if (Array.isArray(points) && points.length > 0) {
+    if (points.length > 0) {
       timeLabels.value = points.map(p => {
         const d = new Date(p.time)
         if (timeRange.value === '1h' || timeRange.value === '24h') return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         return d.toLocaleDateString([], { month: 'short', day: 'numeric' })
       })
 
-      // Convert cumulative bytes per bucket to bytes/sec rate
-      const bucketSeconds = timeRange.value === '1h' ? 60 : timeRange.value === '30d' ? 86400 : 3600
       // Upload positive, Download negative (mirrored chart)
       txData.value = points.map(p => Math.round((p.tx || 0) / bucketSeconds))
       rxData.value = points.map(p => -Math.round((p.rx || 0) / bucketSeconds))

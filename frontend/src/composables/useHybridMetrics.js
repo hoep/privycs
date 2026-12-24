@@ -179,21 +179,12 @@ export function useHybridMetrics(options = {}) {
 
     if (!gatewayHealth && !agentHealth) return null
 
-    // Combine health scores with intelligent weighting
-    let combinedScore = 100
-    const issues = []
-
-    // Gateway system health (weighted 60% for system resources)
-    if (gatewayHealth) {
-      combinedScore = combinedScore * 0.6 + gatewayHealth.score * 0.4
-      issues.push(...(gatewayHealth.issues || []))
-    }
-
-    // Agent health (weighted 40% for VPN/infrastructure health)
-    if (agentHealth) {
-      combinedScore = combinedScore * 0.4 + agentHealth.score * 0.6
-      issues.push(...(agentHealth.issues || []))
-    }
+    // The gateway counts 40 %, the sites 60 %; if only one is known, it counts
+    // alone.
+    const parts = [[gatewayHealth, 0.4], [agentHealth, 0.6]].filter(([health]) => health)
+    const combinedScore = parts.reduce((sum, [health, weight]) => sum + health.score * weight, 0) /
+      parts.reduce((sum, [, weight]) => sum + weight, 0)
+    const issues = parts.flatMap(([health]) => health.issues || [])
 
     return {
       score: Math.round(combinedScore),
@@ -202,8 +193,8 @@ export function useHybridMetrics(options = {}) {
               combinedScore > 40 ? 'warning' : 'critical',
       issues: [...new Set(issues)], // Remove duplicates
       sources: {
-        gateway: gatewayHealth?.score || null,
-        agent: agentHealth?.score || null
+        gateway: gatewayHealth?.score ?? null,
+        agent: agentHealth?.score ?? null
       }
     }
   })

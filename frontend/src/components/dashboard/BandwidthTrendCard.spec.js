@@ -82,7 +82,7 @@ describe('BandwidthTrendCard', () => {
   })
 
   it('renders the chart and legend once data is present', async () => {
-    const now = new Date().toISOString()
+    const now = new Date(Date.now() - 600000).toISOString()
     const wrapper = await mountCard([point(now, 600, 1200), point(now, 1200, 2400)])
     expect(wrapper.find('.stub-chart').exists()).toBe(true)
     expect(wrapper.text()).toContain('Upload')
@@ -113,15 +113,21 @@ describe('BandwidthTrendCard', () => {
   })
 
   it('converts cumulative bytes per 1h bucket to a per-second rate (download negated)', async () => {
-    const now = new Date().toISOString()
+    const now = new Date(Date.now() - 600000).toISOString()
     // 1h range -> bucketSeconds = 60; tx 1200/60 = 20, rx negated -> -(2400/60) = -40.
     const wrapper = await mountCard([point(now, 1200, 2400)])
     expect(wrapper.vm.txData).toEqual([20])
     expect(wrapper.vm.rxData).toEqual([-40])
   })
 
+  it('leaves out the period that is still running', async () => {
+    const at = (ms) => new Date(Date.now() - ms).toISOString()
+    const wrapper = await mountCard([point(at(600000), 1200, 2400), point(at(20000), 60, 60)])
+    expect(wrapper.vm.txData).toEqual([20])
+  })
+
   it('computes legend averages, taking the absolute value for download', async () => {
-    const now = new Date().toISOString()
+    const now = new Date(Date.now() - 600000).toISOString()
     // tx [20,40] avg 30 -> "30 B/s"; rx stored [-40,-80], avg abs 60 -> "60 B/s".
     const wrapper = await mountCard([point(now, 1200, 2400), point(now, 2400, 4800)])
     expect(wrapper.vm.avgTx).toBe('30 B/s')
