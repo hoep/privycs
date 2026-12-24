@@ -291,6 +291,8 @@
                                 <span v-else-if="resolveExit(group).city" class="truncate">{{ resolveExit(group).city }}<span v-if="resolveExit(group).country_code">, {{ resolveExit(group).country_code }}</span></span>
                                 <span v-if="resolveExit(group).latency_ms > 0" class="tabular-nums flex-shrink-0">{{ resolveExit(group).latency_ms.toFixed(1) }}ms</span>
                               </span>
+                              <span v-if="groupProblem(group)" class="prob" :title="groupProblem(group)">{{ groupProblem(group) }}</span>
+                              <span v-else-if="groupPending(group)" class="loc">Waiting for the site</span>
                             </div>
                           </td>
                           <td>
@@ -359,7 +361,7 @@
                                   v-model="newDomainInputs[group.id]"
                                   @keyup.enter="addDomainToGroup(group.id)"
                                   type="text"
-                                  placeholder="Add domain (e.g., example.com)"
+                                  placeholder="Domain or IPv4 network"
                                   class="linp"
                                   style="width:16rem"
                                 />
@@ -514,7 +516,7 @@
                                   v-model="newTemplateDomainInputs[tmpl.id]"
                                   @keyup.enter="addDomainToTemplate(tmpl.id)"
                                   type="text"
-                                  placeholder="Add domain (e.g., example.com)"
+                                  placeholder="Domain or IPv4 network"
                                   class="linp"
                                   style="width:16rem"
                                 />
@@ -620,13 +622,13 @@
                                 <span class="truncate">None (custom)</span>
                               </button>
                             </MenuItem>
-                            <MenuItem v-for="tmpl in sortedTemplatesForSelect" :key="tmpl.id" v-slot="{ active }" :disabled="usedTemplateIdsForAgent.has(tmpl.id)">
+                            <MenuItem v-for="tmpl in sortedTemplatesForSelect" :key="tmpl.id" v-slot="{ active }">
                               <button
                                 type="button"
                                 @click="ruleForm.templateId = tmpl.id; onTemplateSelect()"
-                                :class="['selopt', active ? 'selopt-active' : '', usedTemplateIdsForAgent.has(tmpl.id) ? 'opacity-50 cursor-not-allowed' : '', ruleForm.templateId === tmpl.id ? 'selopt-sel' : '']"
+                                :class="['selopt', active ? 'selopt-active' : '', ruleForm.templateId === tmpl.id ? 'selopt-sel' : '']"
                               >
-                                <span class="truncate">{{ tmpl.display_name }} ({{ (tmpl.domains || []).length }} domains){{ usedTemplateIdsForAgent.has(tmpl.id) ? ' (already assigned)' : '' }}</span>
+                                <span class="truncate">{{ tmpl.display_name }} ({{ (tmpl.domains || []).length }} domains){{ usedTemplateIdsForAgent.has(tmpl.id) ? ' (already used, needs another name)' : '' }}</span>
                               </button>
                             </MenuItem>
                           </MenuItems>
@@ -802,7 +804,8 @@
                 <div class="dlg-body">
                     <div style="margin-bottom:18px">
                       <label class="flabel">Name</label>
-                      <input v-model="templateForm.name" type="text" placeholder="e.g., HBO Max" class="inp" />
+                      <input v-model="templateForm.name" type="text" placeholder="e.g., HBO Max" class="inp" :disabled="!!editingTemplateId" />
+                      <p v-if="editingTemplateId" class="fhint">The name cannot be changed. Lists show the display name.</p>
                     </div>
                     <div style="margin-bottom:18px">
                       <label class="flabel">Display Name</label>
@@ -1192,7 +1195,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, reactive, watch, nextTick } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, reactive, watch, nextTick } from 'vue'
 import {
   Switch,
   Dialog, DialogPanel, DialogTitle,
@@ -1231,6 +1234,7 @@ import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
 import AppCheckbox from '@/components/ui/AppCheckbox.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import { apiRequest } from '@/config/api'
+import { apiErrorText } from '@/utils/apiErrorText'
 import { useToast } from '@/composables/useToast'
 import { useWebSocket } from '@/composables/useWebSocket'
 import domainRoutingApi from '@/services/domainRoutingApi'
@@ -1251,6 +1255,7 @@ const groups = ref([])
 const templates = ref([])
 const availableExits = ref([])    // for modal (filtered by selected agent)
 const allExitsMap = ref({})       // global lookup: "protocol:exit_id" -> exit object
+const agentsWithExits = ref(new Set()) // agents whose exits could be loaded
 
 // Real (selectable) agents only — exclude the gateway-host pseudo-agent by id
 // (`privycs-system`). Not by is_system_agent: that flag is also true for a REAL
@@ -1561,20 +1566,45 @@ const loadAgents = async () => {
   }
 }
 
-const loadGroups = async () => {
-  loading.value = true
+// quiet refreshes the table without replacing it by the loading indicator.
+const loadGroups = async ({ quiet = false } = {}) => {
+  if (!quiet) loading.value = true
   try {
     const response = await domainRoutingApi.listAllGroups()
     groups.value = response.groups || []
+    // Rules deleted in the meantime must not stay in a bulk copy.
+    const existing = new Set(groups.value.map(g => g.id))
+    if ([...selectedGroupIds.value].some(id => !existing.has(id))) {
+      selectedGroupIds.value = new Set([...selectedGroupIds.value].filter(id => existing.has(id)))
+    }
   } catch (err) {
     console.error('Failed to load groups:', err)
-    addToast('Error', 'Failed to load domain routing groups', 'error')
+    if (!quiet) addToast('Error', apiErrorText(err) || 'Failed to load domain routing groups', 'error')
   } finally {
     loading.value = false
   }
 }
 
+// The site answers a moment after a change; then its state is worth showing.
+let recheckTimer = null
+const recheckGroups = () => {
+  clearTimeout(recheckTimer)
+  recheckTimer = setTimeout(() => loadGroups({ quiet: true }), 3000)
+}
+
+// savedToast confirms a change, and says so if the site gets it only later.
+const savedToast = (message, response) => {
+  if (response?.site_offline) {
+    addToast('Saved', `${message}. The site is offline and gets the change when it reconnects.`, 'warning')
+  } else {
+    addToast('Success', message, 'success')
+  }
+  recheckGroups()
+}
+
+let exitsRequest = 0
 const loadExits = async (agentId) => {
+  const request = ++exitsRequest
   if (!agentId) {
     availableExits.value = []
     return
@@ -1585,10 +1615,12 @@ const loadExits = async (agentId) => {
     // status indicator instead of silently dropping them (which led
     // to "undefined exit point" labels in tables).
     const response = await getUnifiedExitsForUI(agentId)
-    availableExits.value = response.exits || response || []
+    if (request === exitsRequest) availableExits.value = response.exits || response || []
   } catch (err) {
     console.error('Failed to load exits:', err)
+    if (request !== exitsRequest) return
     availableExits.value = []
+    addToast('Error', apiErrorText(err) || 'Failed to load the exits of this site', 'error')
   }
 }
 
@@ -1599,6 +1631,7 @@ const loadAllExits = async () => {
   // still be rendered with its name and a red dot, not as
   // "wireguard exit #NNNN".
   const map = {}
+  const loaded = new Set()
   await Promise.all(agents.value.map(async (agent) => {
     try {
       const response = await getUnifiedExitsForUI(agent.id)
@@ -1606,11 +1639,13 @@ const loadAllExits = async () => {
       for (const exit of exits) {
         map[`${exit.protocol}:${exit.exit_id}`] = exit
       }
+      loaded.add(agent.id)
     } catch (err) {
       // ignore per-agent failures
     }
   }))
   allExitsMap.value = map
+  agentsWithExits.value = loaded
 }
 
 const loadTemplates = async () => {
@@ -1632,12 +1667,12 @@ const loadTemplates = async () => {
 
 const toggleGroup = async (group) => {
   try {
-    await domainRoutingApi.updateGroup(group.id, { enabled: !group.enabled })
+    const response = await domainRoutingApi.updateGroup(group.id, { enabled: !group.enabled })
     group.enabled = !group.enabled
-    addToast('Success', `${group.group_name} ${group.enabled ? 'enabled' : 'disabled'}`, 'success')
+    savedToast(`${group.group_name} ${group.enabled ? 'enabled' : 'disabled'}`, response)
   } catch (err) {
     console.error('Failed to toggle group:', err)
-    addToast('Error', 'Failed to toggle group', 'error')
+    addToast('Error', apiErrorText(err) || 'Failed to toggle group', 'error')
   }
 }
 
@@ -1654,34 +1689,35 @@ const addDomainToGroup = async (groupId) => {
   if (!domain) return
 
   try {
-    await domainRoutingApi.addRule(groupId, domain)
+    const response = await domainRoutingApi.addRule(groupId, domain)
     newDomainInputs[groupId] = ''
-    await loadGroups()
-    addToast('Success', `Added ${domain}`, 'success')
+    await loadGroups({ quiet: true })
+    savedToast(`Added ${response?.rule?.domain_pattern || domain}`, response)
   } catch (err) {
     console.error('Failed to add domain:', err)
-    addToast('Error', 'Failed to add domain rule', 'error')
+    addToast('Error', apiErrorText(err) || 'Failed to add domain rule', 'error')
   }
 }
 
 const removeDomainRule = async (ruleId) => {
   try {
-    await domainRoutingApi.removeRule(ruleId)
-    await loadGroups()
-    addToast('Success', 'Domain rule removed', 'success')
+    const response = await domainRoutingApi.removeRule(ruleId)
+    await loadGroups({ quiet: true })
+    savedToast('Domain rule removed', response)
   } catch (err) {
     console.error('Failed to remove rule:', err)
-    addToast('Error', 'Failed to remove domain rule', 'error')
+    addToast('Error', apiErrorText(err) || 'Failed to remove domain rule', 'error')
   }
 }
 
 const syncGroupToAgent = async (groupId) => {
   try {
     await domainRoutingApi.syncGroup(groupId)
-    addToast('Success', 'Sync triggered', 'success')
+    addToast('Success', 'Rules sent to the site', 'success')
+    recheckGroups()
   } catch (err) {
     console.error('Failed to sync:', err)
-    addToast('Error', 'Failed to sync group', 'error')
+    addToast('Error', apiErrorText(err) || 'Failed to sync group', 'error')
   }
 }
 
@@ -1698,7 +1734,7 @@ const syncLearnedForGroup = async (group) => {
     await loadGroups()
   } catch (err) {
     console.error('Failed to sync learned IPs:', err)
-    addToast('Error', err.message || 'Failed to sync learned IPs', 'error')
+    addToast('Error', apiErrorText(err) || 'Failed to sync learned IPs', 'error')
   } finally {
     syncingLearnedGroupId.value = null
   }
@@ -1757,7 +1793,7 @@ const enqueueResult = (index, check) => {
 // Keep in rough sync with cmd/agent/websocket_agent_domain_routing.go
 // handleDomainRoutingTest which caps samples at 3 per family.
 const buildLocalCheckPlan = (group) => {
-  const rules = Array.isArray(group.rules) ? group.rules : []
+  const rules = (Array.isArray(group.rules) ? group.rules : []).filter(r => r.enabled !== false)
   const cidrs = rules.filter(r => r.rule_type === 'cidr' || r.rule_type === 'ip_range')
   const domains = rules.filter(r => r.rule_type !== 'cidr' && r.rule_type !== 'ip_range')
 
@@ -1784,8 +1820,10 @@ const buildLocalCheckPlan = (group) => {
   }
 
   plan.push({ label: 'Exit gateway reachable', status: 'pending', result: null })
-  plan.push({ label: 'dnsmasq ipset', status: 'pending', result: null })
-  plan.push({ label: 'Traceroute verification', status: 'pending', result: null })
+  if (domainCount > 0) {
+    plan.push({ label: 'Addresses of the domains', status: 'pending', result: null })
+  }
+  plan.push({ label: 'Route through the exit', status: 'pending', result: null })
 
   return plan
 }
@@ -1838,7 +1876,7 @@ const runTestGroup = async (group) => {
     httpResponse = await domainRoutingApi.testGroup(group.id)
   } catch (err) {
     console.error('Failed to test group:', err)
-    addToast('Error', err.message || 'Failed to test routing rules', 'error')
+    addToast('Error', apiErrorText(err) || 'Failed to test routing rules', 'error')
   }
 
   unsubPlan()
@@ -1903,6 +1941,7 @@ const openEditRuleModal = (group) => {
   editingGroupId.value = group.id
   const isDefault = group.exit_protocol === 'default'
   ruleForm.value = {
+    agentId: group.agent_id,
     groupName: group.group_name,
     description: group.description || '',
     exitProtocol: isDefault ? 'default' : 'vpn',
@@ -1928,7 +1967,7 @@ const onTemplateSelect = () => {
 const saveRule = async () => {
   savingRule.value = true
   try {
-    let exitProtocol, exitId
+    let exitProtocol, exitId, response, message
 
     if (ruleForm.value.exitProtocol === 'default') {
       exitProtocol = 'default'
@@ -1944,7 +1983,7 @@ const saveRule = async () => {
 
     if (editingGroupId.value) {
       // Update existing group
-      await domainRoutingApi.updateGroup(editingGroupId.value, {
+      response = await domainRoutingApi.updateGroup(editingGroupId.value, {
         group_name: ruleForm.value.groupName,
         description: ruleForm.value.description,
         exit_protocol: exitProtocol,
@@ -1953,18 +1992,23 @@ const saveRule = async () => {
         auto_resolve_enabled: ruleForm.value.autoResolveEnabled,
         conntrack_discovery_enabled: ruleForm.value.conntrackDiscoveryEnabled
       })
-      addToast('Success', 'Routing rule updated', 'success')
+      message = 'Routing rule updated'
     } else if (ruleForm.value.templateId > 0) {
       // Create from template
-      await domainRoutingApi.createFromPreset(ruleForm.value.agentId, {
+      response = await domainRoutingApi.createFromPreset(ruleForm.value.agentId, {
         template_id: ruleForm.value.templateId,
+        group_name: ruleForm.value.groupName,
+        description: ruleForm.value.description,
         exit_protocol: exitProtocol,
-        exit_id: exitId
+        exit_id: exitId,
+        dns_intercept_enabled: ruleForm.value.dnsInterceptEnabled,
+        auto_resolve_enabled: ruleForm.value.autoResolveEnabled,
+        conntrack_discovery_enabled: ruleForm.value.conntrackDiscoveryEnabled
       })
-      addToast('Success', 'Routing rule created from template', 'success')
+      message = 'Routing rule created from template'
     } else {
       // Create custom group
-      await domainRoutingApi.createGroup(ruleForm.value.agentId, {
+      response = await domainRoutingApi.createGroup(ruleForm.value.agentId, {
         group_name: ruleForm.value.groupName,
         description: ruleForm.value.description,
         exit_protocol: exitProtocol,
@@ -1974,14 +2018,15 @@ const saveRule = async () => {
         auto_resolve_enabled: ruleForm.value.autoResolveEnabled,
         conntrack_discovery_enabled: ruleForm.value.conntrackDiscoveryEnabled
       })
-      addToast('Success', `Routing rule "${ruleForm.value.groupName}" created`, 'success')
+      message = `Routing rule "${ruleForm.value.groupName}" created`
     }
 
     showRuleModal.value = false
-    await loadGroups()
+    await loadGroups({ quiet: true })
+    savedToast(message, response)
   } catch (err) {
     console.error('Failed to save rule:', err)
-    addToast('Error', err.message || 'Failed to save routing rule', 'error')
+    addToast('Error', apiErrorText(err) || 'Failed to save routing rule', 'error')
   } finally {
     savingRule.value = false
   }
@@ -2071,14 +2116,14 @@ const executeCopy = async () => {
     if (copyMode.value === 'bulk') {
       await executeBulkCopy(payload)
     } else {
-      await domainRoutingApi.copyGroupToAgent(copyForm.value.sourceGroupId, payload)
-      addToast('Success', `Routing rule "${copyForm.value.sourceGroupName}" copied to ${copyForm.value.targetAgentId}`, 'success')
+      const response = await domainRoutingApi.copyGroupToAgent(copyForm.value.sourceGroupId, payload)
       showCopyModal.value = false
-      await loadGroups()
+      await loadGroups({ quiet: true })
+      savedToast(`Routing rule "${copyForm.value.sourceGroupName}" copied to ${copyForm.value.targetAgentId}`, response)
     }
   } catch (err) {
     console.error('Failed to copy rule:', err)
-    addToast('Error', err.message || 'Failed to copy routing rule', 'error')
+    addToast('Error', apiErrorText(err) || 'Failed to copy routing rule', 'error')
   } finally {
     copying.value = false
   }
@@ -2094,6 +2139,7 @@ const executeBulkCopy = async (payload) => {
   let copied = 0
   let skipped = 0
   let failed = 0
+  let failure = ''
 
   const queue = [...ids]
   const runWorker = async () => {
@@ -2107,6 +2153,7 @@ const executeBulkCopy = async (payload) => {
           skipped++
         } else {
           failed++
+          failure = failure || apiErrorText(err)
           console.error(`Failed to copy group ${groupId}:`, err)
         }
       }
@@ -2121,14 +2168,15 @@ const executeBulkCopy = async (payload) => {
 
   const parts = [`Copied ${copied}/${ids.length} groups`]
   if (skipped > 0) parts.push(`${skipped} already existed`)
-  if (failed > 0) parts.push(`${failed} failed`)
+  if (failed > 0) parts.push(`${failed} failed${failure ? ` (${failure})` : ''}`)
   const summary = parts.join('; ')
   const toastType = failed > 0 ? (copied > 0 ? 'warning' : 'error') : 'success'
   addToast(failed > 0 ? 'Bulk copy completed with errors' : 'Bulk copy complete', `${summary} to ${payload.target_agent_id}`, toastType)
 
   showCopyModal.value = false
   clearGroupSelection()
-  await loadGroups()
+  await loadGroups({ quiet: true })
+  recheckGroups()
 }
 
 // ============================================================================
@@ -2178,7 +2226,7 @@ const saveTemplate = async () => {
     await loadTemplates()
   } catch (err) {
     console.error('Failed to save template:', err)
-    addToast('Error', err.message || 'Failed to save template', 'error')
+    addToast('Error', apiErrorText(err) || 'Failed to save template', 'error')
   } finally {
     savingTemplate.value = false
   }
@@ -2199,7 +2247,7 @@ const addDomainToTemplate = async (templateId) => {
     addToast('Success', `Added ${domain} to template`, 'success')
   } catch (err) {
     console.error('Failed to add template domain:', err)
-    addToast('Error', 'Failed to add domain to template', 'error')
+    addToast('Error', apiErrorText(err) || 'Failed to add domain to template', 'error')
   }
 }
 
@@ -2210,7 +2258,7 @@ const removeTemplateDomainEntry = async (domainId) => {
     addToast('Success', 'Domain removed from template', 'success')
   } catch (err) {
     console.error('Failed to remove template domain:', err)
-    addToast('Error', 'Failed to remove domain from template', 'error')
+    addToast('Error', apiErrorText(err) || 'Failed to remove domain from template', 'error')
   }
 }
 
@@ -2235,9 +2283,9 @@ const confirmDeleteTemplate = (tmpl) => {
 const executeDelete = async () => {
   try {
     if (deleteType.value === 'group') {
-      await domainRoutingApi.deleteGroup(deleteTargetId.value)
-      await loadGroups()
-      addToast('Success', `"${deleteTargetName.value}" deleted`, 'success')
+      const response = await domainRoutingApi.deleteGroup(deleteTargetId.value)
+      await loadGroups({ quiet: true })
+      savedToast(`"${deleteTargetName.value}" deleted`, response)
     } else {
       await domainRoutingApi.deleteTemplate(deleteTargetId.value)
       await loadTemplates()
@@ -2246,7 +2294,7 @@ const executeDelete = async () => {
     showDeleteModal.value = false
   } catch (err) {
     console.error('Failed to delete:', err)
-    addToast('Error', err.message || 'Failed to delete', 'error')
+    addToast('Error', apiErrorText(err) || 'Failed to delete', 'error')
   }
 }
 
@@ -2311,6 +2359,22 @@ const formatRouteThrough = (group) => {
   return `${group.exit_protocol} exit #${group.exit_id}`
 }
 
+// What keeps a switched-on rule from routing, or '' if nothing is known to.
+const groupProblem = (group) => {
+  if (!group.enabled) return ''
+  if (group.exit_protocol !== 'default' && agentsWithExits.value.has(group.agent_id) && !resolveExit(group)) {
+    return 'The exit no longer exists. Edit the rule and choose another one.'
+  }
+  if (group.apply_state && !group.apply_state.success) {
+    return `Not in place: ${group.apply_state.error || 'the site reported an error'}`
+  }
+  return ''
+}
+
+// A gateway that does not report states leaves apply_state out altogether.
+const groupPending = (group) =>
+  group.enabled && group.apply_state === null && (group.rules || []).some(r => r.enabled !== false)
+
 // Status-dot helpers. Returns 'connected' | 'disconnected' | 'unknown'
 // depending on the exit object's live state. Used by both the dropdown
 // entries and the routing-groups table.
@@ -2366,8 +2430,18 @@ watch(activeSubTab, (newVal) => {
 
 // Reload exits when agent changes in modal
 watch(() => ruleForm.value.agentId, (newAgentId) => {
+  // An edited rule stays on its site; openEditRuleModal has set its exit.
+  if (editingGroupId.value) return
   ruleForm.value.exitSelection = ''
   loadExits(newAgentId)
+})
+
+// A page that has become empty, such as after a delete, gives way to the last.
+watch(rulesTotalPages, (pages) => {
+  if (rulesPage.value > pages) rulesPage.value = pages
+})
+watch(templatesTotalPages, (pages) => {
+  if (templatesPage.value > pages) templatesPage.value = pages
 })
 
 // Reset pagination to page 1 when the agent filter changes so the table never
@@ -2375,6 +2449,8 @@ watch(() => ruleForm.value.agentId, (newAgentId) => {
 watch(agentFilter, () => {
   rulesPage.value = 1
 })
+
+onBeforeUnmount(() => clearTimeout(recheckTimer))
 
 onMounted(async () => {
   await loadAgents()
@@ -2444,6 +2520,7 @@ table.tbl td .mono-cell.desc-2{display:-webkit-box;-webkit-line-clamp:2;-webkit-
 .rthru .ex .dot{width:6px;height:6px;border-radius:50%;background:var(--ok-fg);box-shadow:0 0 6px var(--ok-fg)}
 .rthru .loc{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10.5px;color:var(--fg-4);min-width:0}
 .rthru .flag{font-size:12px}
+.rthru .prob{font-size:11.5px;line-height:1.35;color:var(--warn-fg);overflow-wrap:anywhere}
 
 /* ===== cell utilities (verbatim from mockup) ===== */
 .mono-cell{font-family:var(--mono);font-size:12.5px;color:var(--fg-2)}
