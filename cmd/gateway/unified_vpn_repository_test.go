@@ -41,7 +41,7 @@ var unifiedInterfaceCols = []string{
 	"obfuscation_enabled",
 }
 
-// 25-column SELECT used by ListConnections / GetConnection / GetInterfaceConnections.
+// SELECT used by ListConnections / GetConnection / GetInterfaceConnections.
 var unifiedConnectionCols = []string{
 	"protocol", "id", "interface_id", "interface_name", "agent_id",
 	"connection_name", "identifier", "certificate_cn", "endpoint",
@@ -49,7 +49,7 @@ var unifiedConnectionCols = []string{
 	"last_handshake_time", "transfer_rx", "transfer_tx",
 	"routing_provider_peer_id", "routing_policy", "created_at", "updated_at",
 	"peer_type", "client_type", "interface_role", "user_id",
-	"obfuscation_enabled",
+	"obfuscation_enabled", "tunnel_address",
 }
 
 // 14-column SELECT used by ListExitPoints.
@@ -325,7 +325,7 @@ func TestUnifiedVPNRepo_ListConnections_WireGuardRow(t *testing.T) {
 			now, int64(1024), int64(2048),
 			nil, nil, now, now,
 			"client", "", "server", "user-99",
-			false,
+			false, "10.8.0.7",
 		))
 	got, err := r.ListConnections(context.Background(), UnifiedConnectionFilter{})
 	if err != nil {
@@ -350,7 +350,7 @@ func TestUnifiedVPNRepo_ListConnections_WireGuardRow(t *testing.T) {
 func TestUnifiedVPNRepo_ListConnections_AllFilters(t *testing.T) {
 	t.Parallel()
 	r, mock := newUnifiedVPNRepoForTest(t)
-	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM \(.*AND protocol = \$1.*AND interface_id = \$2.*AND agent_id = \$3.*AND is_connected = \$4.*AND connection_name ILIKE \$5`).
+	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM \(.*AND protocol = \$1.*AND interface_id = \$2.*AND agent_id = \$3.*AND is_connected = \$4.*AND \(connection_name ILIKE \$5.*u\.email ILIKE \$5`).
 		WithArgs("openvpn", 5, "agent-1", true, "%client%").
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
 	mock.ExpectQuery(`FROM unified_vpn_connections.*ORDER BY created_at DESC LIMIT \$6 OFFSET \$7`).
@@ -423,7 +423,7 @@ func TestUnifiedVPNRepo_GetConnection_WireGuard(t *testing.T) {
 			now, int64(100), int64(200),
 			int64(5), "default", now, now,
 			"client", "", "server", "user-1",
-			true,
+			true, "10.8.0.7",
 		))
 	got, err := r.GetConnection(context.Background(), "wireguard", 1)
 	if err != nil {
@@ -457,7 +457,7 @@ func TestUnifiedVPNRepo_GetConnection_OpenVPNSkipsCompute(t *testing.T) {
 			nil, int64(0), int64(0),
 			nil, nil, now, now,
 			"", "standard", "server", nil,
-			false,
+			false, "",
 		))
 	got, err := r.GetConnection(context.Background(), "openvpn", 1)
 	if err != nil {
@@ -508,7 +508,7 @@ func TestUnifiedVPNRepo_GetInterfaceConnections_Happy(t *testing.T) {
 			now, int64(0), int64(0),
 			nil, nil, now, now,
 			"client", "", "server", nil,
-			false,
+			false, "10.8.0.7",
 		))
 	got, err := r.GetInterfaceConnections(context.Background(), "wireguard", 10)
 	if err != nil {

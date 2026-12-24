@@ -60,6 +60,7 @@ type UnifiedVPNConnection struct {
 	CertificateCN         *string     `json:"certificate_cn,omitempty"` // OpenVPN: cert CN
 	Endpoint              *string     `json:"endpoint,omitempty"`
 	AssignedNetworks      *string     `json:"assigned_networks,omitempty"`
+	TunnelAddress         string      `json:"tunnel_address,omitempty"`  // IPSec: virtual addresses of the client
 	PeerNetworks          *string     `json:"peer_networks,omitempty"`   // Networks behind the peer (for routing)
 	ServerNetworks        *string     `json:"server_networks,omitempty"` // Networks the server routes to peer (split tunnel)
 	PersistentKeepalive   *int        `json:"persistent_keepalive,omitempty"`

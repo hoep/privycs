@@ -15,7 +15,6 @@ package main
 
 import (
 	"bytes"
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -50,7 +49,7 @@ var UcUvpnConnConnCols = []string{
 	"last_handshake_time", "transfer_rx", "transfer_tx",
 	"routing_provider_peer_id", "routing_policy", "created_at", "updated_at",
 	"peer_type", "client_type", "interface_role", "user_id",
-	"obfuscation_enabled",
+	"obfuscation_enabled", "tunnel_address",
 }
 
 // UcUvpnConnConnRow returns one connection row with the caller controlling the
@@ -64,7 +63,7 @@ func UcUvpnConnConnRow(protocol string, id int, name, peerType string, isConnect
 		nil, int64(0), int64(0),
 		nil, nil, now, now,
 		peerType, "standard", "server", nil,
-		false,
+		false, "",
 	)
 }
 
@@ -171,60 +170,21 @@ func TestUcUvpnConnList_InvalidNumericParams_200(t *testing.T) {
 // HandleDownloadUnifiedConnectionConfig -- WireGuard success + unsupported
 // ===========================================================================
 
-// WireGuard config download for a router peer skips the excluded-networks
-// query (computeWGAllowedIPsWithExclusions returns the base unchanged for
-// peerType=="router") and returns a 200 .conf file.
-func TestUcUvpnConnDownloadWireGuard_Router_200(t *testing.T) {
+// The WireGuard download is the peer's real configuration. Without the peer's
+// data there is an error, not a file with placeholders.
+func TestUcUvpnConnDownloadWireGuard_NoPlaceholderFile(t *testing.T) {
 	g, mock := UcUvpnConnGateway(t)
 	mock.ExpectQuery(`FROM unified_vpn_connections`).
 		WithArgs("wireguard", 3).
 		WillReturnRows(UcUvpnConnConnRow("wireguard", 3, "wg-dl", "router", false, "10.9.0.5/32"))
-	mock.ExpectQuery(`FROM unified_vpn_interfaces`).
-		WithArgs("wireguard", 7).
-		WillReturnRows(UcUvpnConnIfaceRow("wireguard", 7))
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/vpn/connections/wireguard/3/config", nil)
 	req = mux.SetURLVars(req, map[string]string{"protocol": "wireguard", "id": "3"})
 	w := httptest.NewRecorder()
 	g.HandleDownloadUnifiedConnectionConfig(w, req)
 
-	if w.Code != http.StatusOK {
-		t.Fatalf("want 200, got %d body=%s", w.Code, w.Body.String())
-	}
-	body := w.Body.String()
-	if !bytes.Contains(w.Body.Bytes(), []byte("[Interface]")) ||
-		!bytes.Contains(w.Body.Bytes(), []byte("[Peer]")) {
-		t.Fatalf("conf missing sections: %s", body)
-	}
-	// /32 host address must appear as an Address line, keepalive as configured.
-	if !bytes.Contains(w.Body.Bytes(), []byte("Address = 10.9.0.5/32")) {
-		t.Errorf("missing Address line: %s", body)
-	}
-	if !bytes.Contains(w.Body.Bytes(), []byte("PersistentKeepalive = 25")) {
-		t.Errorf("missing keepalive line: %s", body)
-	}
-	if cd := w.Header().Get("Content-Disposition"); cd == "" {
-		t.Errorf("missing Content-Disposition header")
-	}
-}
-
-// WireGuard download when the interface has vanished -> 404.
-func TestUcUvpnConnDownloadWireGuard_InterfaceGone_404(t *testing.T) {
-	g, mock := UcUvpnConnGateway(t)
-	mock.ExpectQuery(`FROM unified_vpn_connections`).
-		WithArgs("wireguard", 3).
-		WillReturnRows(UcUvpnConnConnRow("wireguard", 3, "wg-dl", "router", false, nil))
-	mock.ExpectQuery(`FROM unified_vpn_interfaces`).
-		WithArgs("wireguard", 7).
-		WillReturnError(sql.ErrNoRows)
-
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/vpn/connections/wireguard/3/config", nil)
-	req = mux.SetURLVars(req, map[string]string{"protocol": "wireguard", "id": "3"})
-	w := httptest.NewRecorder()
-	g.HandleDownloadUnifiedConnectionConfig(w, req)
-
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("want 404, got %d body=%s", w.Code, w.Body.String())
+	if w.Code < 400 || bytes.Contains(w.Body.Bytes(), []byte("CLIENT_PRIVATE_KEY")) {
+		t.Fatalf("want an error, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 

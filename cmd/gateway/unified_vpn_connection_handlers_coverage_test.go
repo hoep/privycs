@@ -52,7 +52,7 @@ var uvcConnectionCols = []string{
 	"last_handshake_time", "transfer_rx", "transfer_tx",
 	"routing_provider_peer_id", "routing_policy", "created_at", "updated_at",
 	"peer_type", "client_type", "interface_role", "user_id",
-	"obfuscation_enabled",
+	"obfuscation_enabled", "tunnel_address",
 }
 
 // uvcConnRow returns a single connection row for the given protocol/id/name.
@@ -65,7 +65,7 @@ func uvcConnRow(protocol string, id int, name string) *sqlmock.Rows {
 		nil, int64(0), int64(0),
 		nil, nil, now, now,
 		"client", "standard", "server", nil,
-		false,
+		false, "",
 	)
 }
 
@@ -617,8 +617,9 @@ func TestUVCDownload_NotFound_404(t *testing.T) {
 	}
 }
 
-// OpenVPN config download is fully local (no DB, no agent) -> 200 .ovpn file.
-func TestUVCDownload_OpenVPN_200(t *testing.T) {
+// The OpenVPN download is the client's real configuration. Without the client's
+// data there is an error, not a file with placeholders.
+func TestUVCDownload_OpenVPN_NoPlaceholderFile(t *testing.T) {
 	g, mock := uvcCovGateway(t)
 	mock.ExpectQuery(`FROM unified_vpn_connections`).
 		WithArgs("openvpn", 3).
@@ -629,13 +630,7 @@ func TestUVCDownload_OpenVPN_200(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleDownloadUnifiedConnectionConfig(w, req)
 
-	if w.Code != http.StatusOK {
-		t.Fatalf("want 200, got %d body=%s", w.Code, w.Body.String())
-	}
-	if ct := w.Header().Get("Content-Type"); ct != "application/x-openvpn-profile" {
-		t.Errorf("unexpected content-type %q", ct)
-	}
-	if !bytes.Contains(w.Body.Bytes(), []byte("client-dl")) {
-		t.Errorf("ovpn body missing connection name")
+	if w.Code < 400 || bytes.Contains(w.Body.Bytes(), []byte("SERVER_IP")) {
+		t.Fatalf("want an error, got %d body=%s", w.Code, w.Body.String())
 	}
 }

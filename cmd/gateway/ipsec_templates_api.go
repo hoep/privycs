@@ -11,6 +11,8 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/lib/pq"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -277,7 +279,7 @@ func (g *Gateway) HandleGetIPSecTemplate(w http.ResponseWriter, r *http.Request)
 		&t.DPDDelay, &t.DPDTimeout, &t.DPDAction,
 		&t.StartAction, &t.CloseAction, &t.Mode,
 		&t.RekeyTime, &t.ReauthTime, &t.Fragmentation,
-		pq.Array(&t.BypassNetworks),
+		pq.Array(&t.BypassNetworks), pq.Array(&t.PushRoutes), pq.Array(&t.PeerNetworks),
 		&createdBy, &createdAt, &updatedAt,
 		&t.InterfaceName,
 	)
@@ -286,6 +288,7 @@ func (g *Gateway) HandleGetIPSecTemplate(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if err != nil {
+		logger.Error("IPSec template %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to fetch template", nil)
 		return
 	}

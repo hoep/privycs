@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -261,211 +262,40 @@ func (r *UnifiedVPNRepository) GetInterfaceStats(ctx context.Context) (*UnifiedV
 // CONNECTION QUERIES
 // ============================================================================
 
-// ListConnections returns a paginated list of all VPN connections.
-// Excludes overlay exit points (WireGuard peers on overlay_providers interfaces).
-func (r *UnifiedVPNRepository) ListConnections(ctx context.Context, filter UnifiedConnectionFilter) (*UnifiedConnectionListResponse, error) {
-	// Exclude WireGuard peers that are overlay exit points (peers on interfaces with role 'overlay_providers')
-	// These are shown in the separate Exit Points view instead
-	// OpenVPN overlay exits are already separate from openvpn_clients, so no exclusion needed there
-	// obfuscation_enabled lets the UI swap the WireGuard logo for the
-	// AmneziaWG one per connection without an extra interface lookup.
-	// The unified_vpn_connections view JOINs through to
-	// wireguard_interfaces.obfuscation_enabled for WireGuard rows; for
-	// OpenVPN / IPSec the column is forced to false in the view def.
-	baseQuery := `
+// unifiedConnectionSelect reads connections in the order scanUnifiedConnection
+// expects. The view has no address for IPSec clients, its assigned_networks are
+// the traffic selectors, so the virtual addresses come from the client itself.
+const unifiedConnectionSelect = `
 		SELECT protocol, id, interface_id, interface_name, agent_id,
 		       connection_name, identifier, certificate_cn, endpoint,
 		       assigned_networks, peer_networks, server_networks, persistent_keepalive, is_connected,
 		       last_handshake_time, transfer_rx, transfer_tx,
 		       routing_provider_peer_id, routing_policy, created_at, updated_at,
 		       peer_type, client_type, interface_role, user_id,
-		       obfuscation_enabled
+		       obfuscation_enabled,
+		       CASE WHEN protocol = 'ipsec' THEN COALESCE((
+		           SELECT concat_ws(',', NULLIF(split_part(ic.virtual_ip, '/', 1), ''), NULLIF(split_part(ic.virtual_ip_ipv6, '/', 1), ''))
+		           FROM ipsec_connections ic WHERE ic.id = unified_vpn_connections.id), '') ELSE '' END AS tunnel_address
 		FROM unified_vpn_connections
-		WHERE 1=1
-		AND NOT (protocol = 'wireguard' AND interface_id IN (
-			SELECT id FROM wireguard_interfaces WHERE interface_role = 'overlay_providers'
-		))
-	`
-	args := []interface{}{}
-	argIndex := 1
+`
 
-	// Apply filters
-	if filter.Protocol != nil && *filter.Protocol != "" {
-		baseQuery += fmt.Sprintf(" AND protocol = $%d", argIndex)
-		args = append(args, *filter.Protocol)
-		argIndex++
-	}
-	if filter.InterfaceID != nil {
-		baseQuery += fmt.Sprintf(" AND interface_id = $%d", argIndex)
-		args = append(args, *filter.InterfaceID)
-		argIndex++
-	}
-	if filter.AgentID != nil && *filter.AgentID != "" {
-		baseQuery += fmt.Sprintf(" AND agent_id = $%d", argIndex)
-		args = append(args, *filter.AgentID)
-		argIndex++
-	}
-	if filter.IsConnected != nil {
-		baseQuery += fmt.Sprintf(" AND is_connected = $%d", argIndex)
-		args = append(args, *filter.IsConnected)
-		argIndex++
-	}
-	if filter.Search != nil && *filter.Search != "" {
-		baseQuery += fmt.Sprintf(" AND connection_name ILIKE $%d", argIndex)
-		args = append(args, "%"+*filter.Search+"%")
-		argIndex++
-	}
-
-	// Count total
-	countQuery := "SELECT COUNT(*) FROM (" + baseQuery + ") AS filtered"
-	var total int
-	if err := r.db.QueryRowContext(ctx, countQuery, args...).Scan(&total); err != nil {
-		return nil, fmt.Errorf("count query failed: %w", err)
-	}
-
-	// Apply pagination
-	pageSize := filter.PageSize
-	if pageSize <= 0 {
-		pageSize = 20
-	}
-	page := filter.Page
-	if page <= 0 {
-		page = 1
-	}
-
-	// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
-	baseQuery += fmt.Sprintf(" ORDER BY created_at DESC LIMIT $%d OFFSET $%d", argIndex, argIndex+1)
-	args = append(args, pageSize, (page-1)*pageSize)
-
-	// Execute query
-	rows, err := r.db.QueryContext(ctx, baseQuery, args...)
-	if err != nil {
-		return nil, fmt.Errorf("list query failed: %w", err)
-	}
-	defer rows.Close()
-
-	// Scan results
-	connections := []UnifiedVPNConnection{}
-	for rows.Next() {
-		var conn UnifiedVPNConnection
-		var identifier, certCN, endpoint, assignedNetworks, peerNetworks, serverNetworks, routingPolicy, userID sql.NullString
-		var keepalive, routingProviderPeerID sql.NullInt64
-		var lastHandshake sql.NullTime
-
-		if err := rows.Scan(
-			&conn.Protocol, &conn.ID, &conn.InterfaceID, &conn.InterfaceName,
-			&conn.AgentID, &conn.ConnectionName, &identifier, &certCN,
-			&endpoint, &assignedNetworks, &peerNetworks, &serverNetworks, &keepalive, &conn.IsConnected,
-			&lastHandshake, &conn.TransferRX, &conn.TransferTX,
-			&routingProviderPeerID, &routingPolicy, &conn.CreatedAt, &conn.UpdatedAt,
-			&conn.PeerType, &conn.ClientType, &conn.InterfaceRole, &userID,
-			&conn.ObfuscationEnabled,
-		); err != nil {
-			return nil, fmt.Errorf("scan failed: %w", err)
-		}
-
-		// Handle nullable fields
-		if identifier.Valid {
-			conn.Identifier = &identifier.String
-		}
-		if certCN.Valid {
-			conn.CertificateCN = &certCN.String
-		}
-		if endpoint.Valid {
-			conn.Endpoint = &endpoint.String
-		}
-		if assignedNetworks.Valid {
-			conn.AssignedNetworks = &assignedNetworks.String
-		}
-		if peerNetworks.Valid {
-			conn.PeerNetworks = &peerNetworks.String
-		}
-		if serverNetworks.Valid {
-			conn.ServerNetworks = &serverNetworks.String
-		}
-		if keepalive.Valid {
-			ka := int(keepalive.Int64)
-			conn.PersistentKeepalive = &ka
-		}
-		if lastHandshake.Valid {
-			conn.LastHandshake = &lastHandshake.Time
-		}
-		if routingProviderPeerID.Valid {
-			rpID := int(routingProviderPeerID.Int64)
-			conn.RoutingProviderPeerID = &rpID
-		}
-		if routingPolicy.Valid {
-			conn.RoutingPolicy = &routingPolicy.String
-		}
-		if userID.Valid {
-			conn.UserID = &userID.String
-		}
-
-		if conn.Protocol == "wireguard" {
-			serverNets := ""
-			if conn.ServerNetworks != nil {
-				serverNets = *conn.ServerNetworks
-			}
-			conn.ClientAllowedIPs = services.ComputeWGClientAllowedIPsBase(
-				conn.PeerType,
-				conn.InterfaceRole == "overlay_clients",
-				serverNets,
-				"")
-
-		}
-
-		connections = append(connections, conn)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("rows iteration failed: %w", err)
-	}
-
-	totalPages := (total + pageSize - 1) / pageSize
-
-	return &UnifiedConnectionListResponse{
-		Connections: connections,
-		Total:       total,
-		Page:        page,
-		PageSize:    pageSize,
-		TotalPages:  totalPages,
-	}, nil
-}
-
-// GetConnection returns a single connection by protocol and ID.
-func (r *UnifiedVPNRepository) GetConnection(ctx context.Context, protocol string, id int) (*UnifiedVPNConnection, error) {
-	query := `
-		SELECT protocol, id, interface_id, interface_name, agent_id,
-		       connection_name, identifier, certificate_cn, endpoint,
-		       assigned_networks, peer_networks, server_networks, persistent_keepalive, is_connected,
-		       last_handshake_time, transfer_rx, transfer_tx,
-		       routing_provider_peer_id, routing_policy, created_at, updated_at,
-		       peer_type, client_type, interface_role, user_id,
-		       obfuscation_enabled
-		FROM unified_vpn_connections
-		WHERE protocol = $1 AND id = $2
-	`
-
+// scanUnifiedConnection reads one row of unifiedConnectionSelect.
+func scanUnifiedConnection(row interface{ Scan(dest ...any) error }) (UnifiedVPNConnection, error) {
 	var conn UnifiedVPNConnection
 	var identifier, certCN, endpoint, assignedNetworks, peerNetworks, serverNetworks, routingPolicy, userID sql.NullString
 	var keepalive, routingProviderPeerID sql.NullInt64
 	var lastHandshake sql.NullTime
 
-	err := r.db.QueryRowContext(ctx, query, protocol, id).Scan(
+	if err := row.Scan(
 		&conn.Protocol, &conn.ID, &conn.InterfaceID, &conn.InterfaceName,
 		&conn.AgentID, &conn.ConnectionName, &identifier, &certCN,
 		&endpoint, &assignedNetworks, &peerNetworks, &serverNetworks, &keepalive, &conn.IsConnected,
 		&lastHandshake, &conn.TransferRX, &conn.TransferTX,
 		&routingProviderPeerID, &routingPolicy, &conn.CreatedAt, &conn.UpdatedAt,
 		&conn.PeerType, &conn.ClientType, &conn.InterfaceRole, &userID,
-		&conn.ObfuscationEnabled,
-	)
-
-	if err == sql.ErrNoRows {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("get connection failed: %w", err)
+		&conn.ObfuscationEnabled, &conn.TunnelAddress,
+	); err != nil {
+		return conn, err
 	}
 
 	// Handle nullable fields
@@ -520,20 +350,134 @@ func (r *UnifiedVPNRepository) GetConnection(ctx context.Context, protocol strin
 
 	}
 
+	return conn, nil
+}
+
+// ListConnections returns a paginated list of all VPN connections.
+// Excludes overlay exit points (WireGuard peers on overlay_providers interfaces).
+func (r *UnifiedVPNRepository) ListConnections(ctx context.Context, filter UnifiedConnectionFilter) (*UnifiedConnectionListResponse, error) {
+	// Exclude WireGuard peers that are overlay exit points (peers on interfaces with role 'overlay_providers')
+	// These are shown in the separate Exit Points view instead
+	// OpenVPN overlay exits are already separate from openvpn_clients, so no exclusion needed there
+	// obfuscation_enabled lets the UI swap the WireGuard logo for the
+	// AmneziaWG one per connection without an extra interface lookup.
+	// The unified_vpn_connections view JOINs through to
+	// wireguard_interfaces.obfuscation_enabled for WireGuard rows; for
+	// OpenVPN / IPSec the column is forced to false in the view def.
+	baseQuery := unifiedConnectionSelect + `
+		WHERE 1=1
+		AND NOT (protocol = 'wireguard' AND interface_id IN (
+			SELECT id FROM wireguard_interfaces WHERE interface_role = 'overlay_providers'
+		))
+	`
+	args := []interface{}{}
+	argIndex := 1
+
+	// Apply filters
+	if filter.Protocol != nil && *filter.Protocol != "" {
+		baseQuery += fmt.Sprintf(" AND protocol = $%d", argIndex)
+		args = append(args, *filter.Protocol)
+		argIndex++
+	}
+	if filter.InterfaceID != nil {
+		baseQuery += fmt.Sprintf(" AND interface_id = $%d", argIndex)
+		args = append(args, *filter.InterfaceID)
+		argIndex++
+	}
+	if filter.AgentID != nil && *filter.AgentID != "" {
+		baseQuery += fmt.Sprintf(" AND agent_id = $%d", argIndex)
+		args = append(args, *filter.AgentID)
+		argIndex++
+	}
+	if filter.IsConnected != nil {
+		baseQuery += fmt.Sprintf(" AND is_connected = $%d", argIndex)
+		args = append(args, *filter.IsConnected)
+		argIndex++
+	}
+	if filter.Search != nil && *filter.Search != "" {
+		baseQuery += strings.ReplaceAll(`
+		AND (connection_name ILIKE $n OR interface_name ILIKE $n OR endpoint ILIKE $n OR certificate_cn ILIKE $n
+		     OR assigned_networks ILIKE $n OR peer_networks ILIKE $n OR identifier ILIKE $n
+		     OR EXISTS (SELECT 1 FROM ipsec_connections ic WHERE protocol = 'ipsec' AND ic.id = unified_vpn_connections.id
+		                AND (ic.virtual_ip ILIKE $n OR ic.virtual_ip_ipv6 ILIKE $n))
+		     OR EXISTS (SELECT 1 FROM users u WHERE u.id::text = unified_vpn_connections.user_id::text
+		                AND (CONCAT_WS(' ', u.first_name, u.last_name) ILIKE $n OR u.email ILIKE $n)))`, "$n", fmt.Sprintf("$%d", argIndex))
+		args = append(args, "%"+*filter.Search+"%")
+		argIndex++
+	}
+
+	// Count total
+	countQuery := "SELECT COUNT(*) FROM (" + baseQuery + ") AS filtered"
+	var total int
+	if err := r.db.QueryRowContext(ctx, countQuery, args...).Scan(&total); err != nil {
+		return nil, fmt.Errorf("count query failed: %w", err)
+	}
+
+	// Apply pagination
+	pageSize := filter.PageSize
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+	page := filter.Page
+	if page <= 0 {
+		page = 1
+	}
+
+	// #nosec G202 -- only $N placeholder indices are interpolated; values are bound via args (parameterized query)
+	baseQuery += fmt.Sprintf(" ORDER BY created_at DESC LIMIT $%d OFFSET $%d", argIndex, argIndex+1)
+	args = append(args, pageSize, (page-1)*pageSize)
+
+	// Execute query
+	rows, err := r.db.QueryContext(ctx, baseQuery, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list query failed: %w", err)
+	}
+	defer rows.Close()
+
+	// Scan results
+	connections := []UnifiedVPNConnection{}
+	for rows.Next() {
+		conn, err := scanUnifiedConnection(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan failed: %w", err)
+		}
+		connections = append(connections, conn)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("rows iteration failed: %w", err)
+	}
+
+	totalPages := (total + pageSize - 1) / pageSize
+
+	return &UnifiedConnectionListResponse{
+		Connections: connections,
+		Total:       total,
+		Page:        page,
+		PageSize:    pageSize,
+		TotalPages:  totalPages,
+	}, nil
+}
+
+// GetConnection returns a single connection by protocol and ID.
+func (r *UnifiedVPNRepository) GetConnection(ctx context.Context, protocol string, id int) (*UnifiedVPNConnection, error) {
+	query := unifiedConnectionSelect + `
+		WHERE protocol = $1 AND id = $2
+	`
+
+	conn, err := scanUnifiedConnection(r.db.QueryRowContext(ctx, query, protocol, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get connection failed: %w", err)
+	}
 	return &conn, nil
 }
 
 // GetInterfaceConnections returns all connections for a specific interface.
 func (r *UnifiedVPNRepository) GetInterfaceConnections(ctx context.Context, protocol string, interfaceID int) ([]UnifiedVPNConnection, error) {
-	query := `
-		SELECT protocol, id, interface_id, interface_name, agent_id,
-		       connection_name, identifier, certificate_cn, endpoint,
-		       assigned_networks, peer_networks, server_networks, persistent_keepalive, is_connected,
-		       last_handshake_time, transfer_rx, transfer_tx,
-		       routing_provider_peer_id, routing_policy, created_at, updated_at,
-		       peer_type, client_type, interface_role, user_id,
-		       obfuscation_enabled
-		FROM unified_vpn_connections
+	query := unifiedConnectionSelect + `
 		WHERE protocol = $1 AND interface_id = $2
 		ORDER BY connection_name
 	`
@@ -546,73 +490,10 @@ func (r *UnifiedVPNRepository) GetInterfaceConnections(ctx context.Context, prot
 
 	connections := []UnifiedVPNConnection{}
 	for rows.Next() {
-		var conn UnifiedVPNConnection
-		var identifier, certCN, endpoint, assignedNetworks, peerNetworks, serverNetworks, routingPolicy, userID sql.NullString
-		var keepalive, routingProviderPeerID sql.NullInt64
-		var lastHandshake sql.NullTime
-
-		if err := rows.Scan(
-			&conn.Protocol, &conn.ID, &conn.InterfaceID, &conn.InterfaceName,
-			&conn.AgentID, &conn.ConnectionName, &identifier, &certCN,
-			&endpoint, &assignedNetworks, &peerNetworks, &serverNetworks, &keepalive, &conn.IsConnected,
-			&lastHandshake, &conn.TransferRX, &conn.TransferTX,
-			&routingProviderPeerID, &routingPolicy, &conn.CreatedAt, &conn.UpdatedAt,
-			&conn.PeerType, &conn.ClientType, &conn.InterfaceRole, &userID,
-			&conn.ObfuscationEnabled,
-		); err != nil {
+		conn, err := scanUnifiedConnection(rows)
+		if err != nil {
 			return nil, fmt.Errorf("scan failed: %w", err)
 		}
-
-		// Handle nullable fields
-		if identifier.Valid {
-			conn.Identifier = &identifier.String
-		}
-		if certCN.Valid {
-			conn.CertificateCN = &certCN.String
-		}
-		if endpoint.Valid {
-			conn.Endpoint = &endpoint.String
-		}
-		if assignedNetworks.Valid {
-			conn.AssignedNetworks = &assignedNetworks.String
-		}
-		if peerNetworks.Valid {
-			conn.PeerNetworks = &peerNetworks.String
-		}
-		if serverNetworks.Valid {
-			conn.ServerNetworks = &serverNetworks.String
-		}
-		if keepalive.Valid {
-			ka := int(keepalive.Int64)
-			conn.PersistentKeepalive = &ka
-		}
-		if lastHandshake.Valid {
-			conn.LastHandshake = &lastHandshake.Time
-		}
-		if routingProviderPeerID.Valid {
-			rpID := int(routingProviderPeerID.Int64)
-			conn.RoutingProviderPeerID = &rpID
-		}
-		if routingPolicy.Valid {
-			conn.RoutingPolicy = &routingPolicy.String
-		}
-		if userID.Valid {
-			conn.UserID = &userID.String
-		}
-
-		if conn.Protocol == "wireguard" {
-			serverNets := ""
-			if conn.ServerNetworks != nil {
-				serverNets = *conn.ServerNetworks
-			}
-			conn.ClientAllowedIPs = services.ComputeWGClientAllowedIPsBase(
-				conn.PeerType,
-				conn.InterfaceRole == "overlay_clients",
-				serverNets,
-				"")
-
-		}
-
 		connections = append(connections, conn)
 	}
 
