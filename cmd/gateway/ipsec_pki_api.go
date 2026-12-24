@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -159,6 +160,18 @@ func (g *Gateway) HandleDeleteIPSecCA(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		logger.Error("Failed to get IPSec CA %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CA", nil)
+		return
+	}
+
+	users, err := repository.NewIPSecSQL(g.dbManager.GetDB()).ListCertificateAuthorityUsers(r.Context(), id)
+	if err != nil {
+		logger.Error("Failed to check the use of IPSec CA %d: %v", id, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to check whether the CA is in use", nil)
+		return
+	}
+	if len(users) > 0 {
+		respondWithError(w, http.StatusConflict,
+			"The certificate authority is in use by "+strings.Join(users, ", ")+". Delete these first or give them another CA.", nil)
 		return
 	}
 
@@ -349,13 +362,7 @@ func (g *Gateway) createIPSecCA(ctx context.Context, req *CreateIPSecCARequest) 
 func (g *Gateway) deleteIPSecCA(ctx context.Context, id int) error {
 	repo := repository.NewIPSecSQL(g.dbManager.GetDB())
 
-	// Delete certificates first. The original handler logs a warning if this
-	// fails but still proceeds with the CA delete; preserved verbatim.
-	if err := repo.DeleteCertificatesByCAID(ctx, id); err != nil {
-		logger.Warning("Failed to delete certificates for CA %d: %v", id, err)
-	}
-
-	// Delete CA
+	// The certificates go with the CA, or both stay.
 	return repo.DeleteCertificateAuthority(ctx, id)
 }
 
@@ -383,6 +390,11 @@ func convertIPSecCAToResponse(ca IPSecCertificateAuthority) IPSecCAResponse {
 }
 
 func convertIPSecCertificateToResponse(c IPSecCertificate) IPSecCertificateResponse {
+	// The stored number is the gateway's own; users compare with the one in the
+	// certificate.
+	if serial := certificateSerial(c.Certificate); serial != nil {
+		c.SerialNumber = serial.Text(16)
+	}
 	return IPSecCertificateResponse{
 		ID:               c.ID,
 		CAID:             c.CAID,

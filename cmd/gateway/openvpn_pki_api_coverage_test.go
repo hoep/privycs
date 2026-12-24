@@ -96,7 +96,7 @@ func TestOvpkiCovGetCAsWithAgentFilterHappy(t *testing.T) {
 		WithArgs("agent-a").
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
 	mock.ExpectQuery(`FROM openvpn_certificate_authorities ca`).
-		WithArgs("agent-a", 100, 0).
+		WithArgs("agent-a", 1000, 0).
 		WillReturnRows(sqlmock.NewRows(ovpkiCovCAColumns))
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/openvpn/cas?agent_id=agent-a", nil)

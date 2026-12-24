@@ -358,8 +358,9 @@ type OpenVPNCAResponse struct {
 	CertificatesRevoked int `json:"certificates_revoked"`
 
 	// Timestamps
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"` // from the CA certificate
 }
 
 // OpenVPNCACreateRequest represents a request to create a new CA.

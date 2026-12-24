@@ -18,17 +18,8 @@ import (
 //
 // Methods land per PR as SQL queries are relocated from cmd/gateway.
 type IPSecRepository interface {
-	// DeleteCertificatesByCAID drops every certificate row that belongs to
-	// the given CA. Equivalent to the inline `DELETE FROM ipsec_certificates
-	// WHERE ca_id = $1` in cmd/gateway/ipsec_pki_api.go's deleteIPSecCA.
-	DeleteCertificatesByCAID(ctx context.Context, caID int) error
-
-	// DeleteCertificateAuthority drops the CA row itself. Paired with
-	// DeleteCertificatesByCAID at the call site -- the original handler
-	// runs them sequentially and logs a warning if the certificate delete
-	// fails but still proceeds with the CA delete. Callers preserve that
-	// ordering and error handling explicitly; this repository does not
-	// wrap the pair in a transaction.
+	// DeleteCertificateAuthority drops the CA; its certificates go with it
+	// (ON DELETE CASCADE).
 	DeleteCertificateAuthority(ctx context.Context, caID int) error
 
 	// RevokeCertificate marks the certificate row as revoked. NOTE: the
@@ -39,12 +30,9 @@ type IPSecRepository interface {
 	// `revoked = false`) correctly skip revoked rows.
 	RevokeCertificate(ctx context.Context, certID int, reason string) error
 
-	// ListRevokedSerials returns the serial numbers of every revoked
-	// certificate that belongs to the given CA. Used by the CRL builder
-	// in cmd/gateway/ipsec_pki_api.go's getIPSecRevokedCertificates.
-	// Scan errors are silently skipped to match the original handler's
-	// behavior.
-	ListRevokedSerials(ctx context.Context, caID int) ([]string, error)
+	// ListCertificateAuthorityUsers names the interfaces and clients that
+	// still use the CA or one of its certificates.
+	ListCertificateAuthorityUsers(ctx context.Context, caID int) ([]string, error)
 
 	// SetCertificateEncryptedPrivateKey writes a pre-encrypted private key
 	// blob into the ipsec_certificates row. Used by the at-rest envelope

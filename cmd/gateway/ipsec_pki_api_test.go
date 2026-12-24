@@ -510,15 +510,13 @@ func TestHandleDeleteIPSecCA_NotFound_404(t *testing.T) {
 	}
 }
 
-// HandleDeleteIPSecCA happy path: lookup succeeds, then delete-certs (best
-// effort) + delete-CA run. Pins the 204 No Content contract.
+// HandleDeleteIPSecCA happy path: lookup succeeds, nothing uses the CA, it is
+// deleted. Pins the 204 No Content contract.
 func TestHandleDeleteIPSecCA_Success_204(t *testing.T) {
 	t.Parallel()
 	g, mock := newIPSecPKITestGateway(t)
 	expectGetCAByID(mock, 8, "agent-x", "CA", testCAPEM, testCAKeyPEM)
-	mock.ExpectExec(`DELETE FROM ipsec_certificates WHERE ca_id = \$1`).
-		WithArgs(8).
-		WillReturnResult(sqlmock.NewResult(0, 3))
+	mock.ExpectQuery(`FROM ipsec_interfaces i`).WithArgs(8).WillReturnRows(sqlmock.NewRows([]string{"user"}))
 	mock.ExpectExec(`DELETE FROM ipsec_certificate_authorities WHERE id = \$1`).
 		WithArgs(8).
 		WillReturnResult(sqlmock.NewResult(0, 1))
@@ -529,5 +527,24 @@ func TestHandleDeleteIPSecCA_Success_204(t *testing.T) {
 	g.HandleDeleteIPSecCA(w, req)
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("want 204, got %d (body=%s)", w.Code, w.Body.String())
+	}
+}
+
+// A CA somebody uses stays, with its certificates.
+func TestHandleDeleteIPSecCA_InUse_409(t *testing.T) {
+	t.Parallel()
+	g, mock := newIPSecPKITestGateway(t)
+	expectGetCAByID(mock, 8, "agent-x", "CA", testCAPEM, testCAKeyPEM)
+	mock.ExpectQuery(`FROM ipsec_interfaces i`).WithArgs(8).
+		WillReturnRows(sqlmock.NewRows([]string{"user"}).AddRow("interface ike0"))
+
+	req := mux.SetURLVars(httptest.NewRequest(http.MethodDelete, "/", nil), map[string]string{"id": "8"})
+	w := httptest.NewRecorder()
+	g.HandleDeleteIPSecCA(w, req)
+	if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "interface ike0") {
+		t.Fatalf("want 409 naming the interface, got %d %s", w.Code, w.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Error(err)
 	}
 }

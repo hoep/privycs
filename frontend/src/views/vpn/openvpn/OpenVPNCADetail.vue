@@ -806,17 +806,28 @@ const downloadCACert = async () => {
   document.body.removeChild(a)
 }
 
+const saveText = (text, filename) => {
+  const url = window.URL.createObjectURL(new Blob([text], { type: 'application/x-pem-file' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  window.URL.revokeObjectURL(url)
+  document.body.removeChild(a)
+}
+
 const generateDHParams = () => {
   showConfirm(
     'Generate DH Parameters',
-    `Generate Diffie-Hellman parameters for ${ca.value.key_size} bit key size? This may take several minutes.`,
+    `Generate Diffie-Hellman parameters for ${ca.value.key_size} bit key size and download them? This may take several minutes. Existing interfaces keep their parameters.`,
     async () => {
       try {
         const response = await generateOpenVPNDH(caId, ca.value.key_size)
-        if (response) {
-          showAlert('Success', 'DH parameters generated successfully', 'success')
-          await loadCA()
-        }
+        const params = response?.data?.result?.dh_params
+        if (!params) throw new Error('The site returned no parameters')
+        saveText(params, `${ca.value.name}-dh.pem`)
+        showAlert('Success', 'The DH parameters were generated and downloaded. They are not applied to any interface.', 'success')
       } catch (error) {
         console.error('Failed to generate DH params:', error)
         showAlert('Generation Failed', 'Failed to generate DH parameters: ' + (error.message || 'Unknown error'), 'error')
@@ -829,14 +840,14 @@ const generateDHParams = () => {
 const generateTLSAuth = () => {
   showConfirm(
     'Generate TLS-Auth Key',
-    'Generate new TLS-Auth key? This will invalidate existing configurations using the old key.',
+    'Generate a new TLS-Auth key and download it? Existing interfaces keep the key they use.',
     async () => {
       try {
         const response = await generateOpenVPNTLSAuth(caId)
-        if (response) {
-          showAlert('Success', 'TLS-Auth key generated successfully', 'success')
-          await loadCA()
-        }
+        const key = response?.data?.result?.tls_auth_key
+        if (!key) throw new Error('The site returned no key')
+        saveText(key, `${ca.value.name}-ta.key`)
+        showAlert('Success', 'The TLS-Auth key was generated and downloaded. It is not applied to any interface.', 'success')
       } catch (error) {
         console.error('Failed to generate TLS-Auth key:', error)
         showAlert('Generation Failed', 'Failed to generate TLS-Auth key: ' + (error.message || 'Unknown error'), 'error')
@@ -849,7 +860,8 @@ const generateTLSAuth = () => {
 const deleteCA = async () => {
   // First check if any interfaces are using this CA
   try {
-    const interfaces = await getOpenVPNInterfaces()
+    const response = await getOpenVPNInterfaces({ limit: 1000 })
+    const interfaces = response?.data?.interfaces || response?.interfaces || []
     const dependentInterfaces = interfaces.filter(iface => iface.ca_id === parseInt(caId))
 
     if (dependentInterfaces.length > 0) {

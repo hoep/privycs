@@ -595,10 +595,7 @@
                         <label class="flabel">Key Type</label>
                         <AppListbox
                           v-model="caForm.key_type"
-                          :options="[
-                            { value: 'rsa', label: 'RSA' },
-                            { value: 'ecdsa', label: 'ECDSA' },
-                          ]"
+                          :options="keyTypeOptions"
                           placeholder="Select key type..."
                         />
                       </div>
@@ -1264,7 +1261,17 @@ const caForm = ref({
 // v0.9.0.16: key_size options depend on key_type. RSA -> bit count,
 // ECDSA -> NIST curve identifier. Computed so the AppListbox swaps
 // options automatically when the user flips key_type.
+const keyTypeOptions = computed(() => [
+  { value: 'rsa', label: 'RSA' },
+  ...(caForm.value.protocol === 'ipsec' ? [{ value: 'ecdsa', label: 'ECDSA' }] : []),
+])
 const keySizeOptions = computed(() => {
+  if (caForm.value.protocol === 'openvpn') {
+    return [
+      { value: 2048, label: '2048 bit' },
+      { value: 4096, label: '4096 bit' },
+    ]
+  }
   if (caForm.value.key_type === 'rsa') {
     return [
       { value: 2048, label: '2048 bit' },
@@ -1470,37 +1477,51 @@ const loadData = async () => {
   }
 }
 
+// The lists come in pages; a certificate missing here could not be revoked.
+const PAGE = 1000
+const loadAllPages = async (load, key, params = {}) => {
+  const items = []
+  for (;;) {
+    const response = await load({ ...params, limit: PAGE, offset: items.length })
+    const page = response?.data?.[key] || response?.[key] || (Array.isArray(response) ? response : [])
+    items.push(...page)
+    if (page.length < PAGE) return items
+  }
+}
+
 const loadOpenVPNCAs = async () => {
   try {
     const response = await getOpenVPNCAs()
     openVPNCAs.value = response.cas || response || []
   } catch (error) {
     console.error('Failed to load OpenVPN CAs:', error)
+    showToast('The OpenVPN certificate authorities could not be loaded', 'error')
   }
 }
 
 const loadIPSecCAs = async () => {
   try {
-    const response = await getIPSecCAs()
-    ipsecCAs.value = response.cas || response || []
+    ipsecCAs.value = await loadAllPages(getIPSecCAs, 'cas')
   } catch (error) {
     console.error('Failed to load IPSec CAs:', error)
+    showToast('The IPSec certificate authorities could not be loaded', 'error')
   }
 }
 
 const loadOpenVPNCertificates = async () => {
   try {
     const allClients = []
+    if (openVPNCAs.value.length === 0) {
+      openVPNCertificates.value = []
+      return
+    }
+    const allInterfaces = await loadAllPages(getOpenVPNInterfaces, 'interfaces')
     for (const ca of openVPNCAs.value) {
       try {
-        // Get interfaces for this CA, then get clients per interface
-        const ifaceResponse = await getOpenVPNInterfaces()
-        const allInterfaces = ifaceResponse.data?.interfaces || ifaceResponse.interfaces || []
         const caInterfaces = allInterfaces.filter(iface => iface.ca_id === ca.id)
 
         for (const iface of caInterfaces) {
-          const clientsResponse = await getOpenVPNClients({ interface_id: iface.id })
-          const clients = clientsResponse.data?.clients || clientsResponse.clients || []
+          const clients = await loadAllPages(getOpenVPNClients, 'clients', { interface_id: iface.id })
           clients.forEach(client => {
             allClients.push({
               id: client.id,
@@ -1515,6 +1536,7 @@ const loadOpenVPNCertificates = async () => {
         }
       } catch (err) {
         console.warn(`Failed to load OpenVPN certificates for CA ${ca.id}:`, err)
+        showToast(`The certificates of "${ca.name}" could not be loaded`, 'error')
       }
     }
     openVPNCertificates.value = allClients
@@ -1528,12 +1550,12 @@ const loadIPSecCertificates = async () => {
     const allCerts = []
     for (const ca of ipsecCAs.value) {
       try {
-        const response = await getIPSecCertificates(ca.id)
-        const certs = response.certificates || response || []
+        const certs = await loadAllPages(params => getIPSecCertificates(ca.id, params), 'certificates')
         certs.forEach(cert => { cert.ca_name = ca.name })
         allCerts.push(...certs)
       } catch (err) {
         console.warn(`Failed to load certificates for CA ${ca.id}:`, err)
+        showToast(`The certificates of "${ca.name}" could not be loaded`, 'error')
       }
     }
     ipsecCertificates.value = allCerts
@@ -1666,14 +1688,12 @@ const loadOpenVPNCADetail = async (caId) => {
 
   // Load certificates from interfaces using this CA
   try {
-    const interfacesResponse = await getOpenVPNInterfaces()
-    const allInterfaces = interfacesResponse.data?.interfaces || interfacesResponse.interfaces || []
+    const allInterfaces = await loadAllPages(getOpenVPNInterfaces, 'interfaces')
     const caInterfaces = allInterfaces.filter(iface => iface.ca_id === parseInt(caId))
 
     const allClients = []
     for (const iface of caInterfaces) {
-      const clientsResponse = await getOpenVPNClients({ interface_id: iface.id })
-      const clients = clientsResponse.data?.clients || clientsResponse.clients || []
+      const clients = await loadAllPages(getOpenVPNClients, 'clients', { interface_id: iface.id })
       allClients.push(...clients)
     }
 
@@ -1719,8 +1739,7 @@ const loadIPSecCADetail = async (caId) => {
 
   // Load certificates
   try {
-    const certsResponse = await getIPSecCertificates(caId)
-    const certs = certsResponse.certificates || certsResponse || []
+    const certs = await loadAllPages(params => getIPSecCertificates(caId, params), 'certificates')
     detailCerts.value = certs
 
     detailStats.value = {
@@ -1820,7 +1839,8 @@ const confirmRevokeCert = (cert) => {
         if (cert.protocol === 'openvpn') {
           await revokeOpenVPNClientCert(cert.id)
         } else {
-          await revokeIPSecCertificate(cert.id)
+          const result = await revokeIPSecCertificate(cert.id)
+          if (result?.warning) showToast(result.warning, 'warning', 15000)
         }
         showToast(`Certificate "${cert.common_name}" has been revoked`, 'success')
         await loadData()
@@ -1846,7 +1866,8 @@ const confirmRegenerateCert = (cert) => {
     confirmText: 'Regenerate Certificate',
     onConfirm: async () => {
       try {
-        await regenerateIPSecCertificate(cert.id)
+        const result = await regenerateIPSecCertificate(cert.id)
+        if (result?.warning) showToast(result.warning, 'warning', 15000)
         showToast(`Certificate "${cert.common_name}" regenerated — user needs to re-download the profile`, 'success')
         await loadData()
       } catch (error) {
@@ -1920,6 +1941,11 @@ watch([selectedProtocol, searchQuery], () => {
 })
 
 // Watch for key type changes to adjust key size
+watch(() => caForm.value.protocol, (protocol) => {
+  if (protocol !== 'openvpn') return
+  caForm.value.key_type = 'rsa'
+  if (caForm.value.key_size !== 2048) caForm.value.key_size = 4096
+})
 watch(() => caForm.value.key_type, (newType) => {
   if (newType === 'rsa') {
     caForm.value.key_size = 4096

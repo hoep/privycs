@@ -23,13 +23,6 @@ func NewIPSecSQL(db *sql.DB) *IPSecSQL {
 	return &IPSecSQL{db: db}
 }
 
-// DeleteCertificatesByCAID migrated from cmd/gateway/ipsec_pki_api.go's
-// deleteIPSecCA. SQL preserved verbatim per the pure-move rule.
-func (r *IPSecSQL) DeleteCertificatesByCAID(ctx context.Context, caID int) error {
-	_, err := r.db.ExecContext(ctx, "DELETE FROM ipsec_certificates WHERE ca_id = $1", caID)
-	return err
-}
-
 // DeleteCertificateAuthority migrated from cmd/gateway/ipsec_pki_api.go's
 // deleteIPSecCA. SQL preserved verbatim per the pure-move rule.
 func (r *IPSecSQL) DeleteCertificateAuthority(ctx context.Context, caID int) error {
@@ -47,28 +40,30 @@ func (r *IPSecSQL) RevokeCertificate(ctx context.Context, certID int, reason str
 	return err
 }
 
-// ListRevokedSerials migrated from cmd/gateway/ipsec_pki_api.go's
-// getIPSecRevokedCertificates. SQL preserved verbatim. Per-row scan errors
-// are silently skipped to match the original handler.
-func (r *IPSecSQL) ListRevokedSerials(ctx context.Context, caID int) ([]string, error) {
-	rows, err := r.db.QueryContext(ctx,
-		"SELECT serial_number FROM ipsec_certificates WHERE ca_id = $1 AND revoked_at IS NOT NULL",
-		caID,
-	)
+// ListCertificateAuthorityUsers names what still uses the CA or one of its
+// certificates.
+func (r *IPSecSQL) ListCertificateAuthorityUsers(ctx context.Context, caID int) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT 'interface ' || i.interface_name FROM ipsec_interfaces i
+		WHERE i.ca_id = $1 OR EXISTS (SELECT 1 FROM ipsec_certificates cert
+			WHERE cert.ca_id = $1 AND cert.id IN (i.local_cert_id, i.remote_cert_id))
+		UNION ALL
+		(SELECT 'client ' || c.connection_name FROM ipsec_connections c
+		 WHERE c.remote_cert_id IN (SELECT id FROM ipsec_certificates WHERE ca_id = $1)
+		 ORDER BY c.connection_name LIMIT 5)`, caID)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-
-	serials := []string{}
+	defer func() { _ = rows.Close() }()
+	var users []string
 	for rows.Next() {
-		var serial string
-		if err := rows.Scan(&serial); err != nil {
+		var user string
+		if err := rows.Scan(&user); err != nil {
 			return nil, err
 		}
-		serials = append(serials, serial)
+		users = append(users, user)
 	}
-	return serials, rows.Err()
+	return users, rows.Err()
 }
 
 // SetCertificateEncryptedPrivateKey migrated from

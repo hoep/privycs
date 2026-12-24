@@ -14,19 +14,6 @@ var errIPSec5 = errors.New("ipsec5 boom")
 
 // --- simple DELETE / UPDATE exec methods -----------------------------------
 
-func TestIPSecSQL_DeleteCertificatesByCAID(t *testing.T) {
-	db, mock := newIPSecMock(t)
-	defer func() { _ = db.Close() }()
-	mock.ExpectExec(`DELETE FROM ipsec_certificates WHERE ca_id`).
-		WithArgs(3).WillReturnResult(sqlmock.NewResult(0, 2))
-	if err := NewIPSecSQL(db).DeleteCertificatesByCAID(context.Background(), 3); err != nil {
-		t.Fatalf("DeleteCertificatesByCAID: %v", err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
-	}
-}
-
 func TestIPSecSQL_DeleteCertificateAuthority_Error(t *testing.T) {
 	db, mock := newIPSecMock(t)
 	defer func() { _ = db.Close() }()
@@ -224,16 +211,16 @@ func TestIPSecSQL_IncrementAndReturnCASerial(t *testing.T) {
 	}
 }
 
-// --- ListRevokedSerials + ListConnectionRemoteCertRefs row scanners --------
+// --- ListCertificateAuthorityUsers + ListConnectionRemoteCertRefs row scanners --------
 
-func TestIPSecSQL_ListRevokedSerials(t *testing.T) {
+func TestIPSecSQL_ListCertificateAuthorityUsers(t *testing.T) {
 	db, mock := newIPSecMock(t)
 	defer func() { _ = db.Close() }()
-	mock.ExpectQuery(`SELECT serial_number FROM ipsec_certificates WHERE ca_id`).
+	mock.ExpectQuery(`FROM ipsec_interfaces i`).
 		WithArgs(3).WillReturnRows(sqlmock.NewRows([]string{"serial"}).AddRow("AA").AddRow("BB"))
-	serials, err := NewIPSecSQL(db).ListRevokedSerials(context.Background(), 3)
+	serials, err := NewIPSecSQL(db).ListCertificateAuthorityUsers(context.Background(), 3)
 	if err != nil {
-		t.Fatalf("ListRevokedSerials: %v", err)
+		t.Fatalf("ListCertificateAuthorityUsers: %v", err)
 	}
 	if len(serials) != 2 || serials[0] != "AA" {
 		t.Errorf("got %v", serials)
@@ -243,12 +230,12 @@ func TestIPSecSQL_ListRevokedSerials(t *testing.T) {
 	}
 }
 
-func TestIPSecSQL_ListRevokedSerials_QueryError(t *testing.T) {
+func TestIPSecSQL_ListCertificateAuthorityUsers_QueryError(t *testing.T) {
 	db, mock := newIPSecMock(t)
 	defer func() { _ = db.Close() }()
-	mock.ExpectQuery(`SELECT serial_number FROM ipsec_certificates WHERE ca_id`).
+	mock.ExpectQuery(`FROM ipsec_interfaces i`).
 		WithArgs(3).WillReturnError(errIPSec5)
-	if _, err := NewIPSecSQL(db).ListRevokedSerials(context.Background(), 3); !errors.Is(err, errIPSec5) {
+	if _, err := NewIPSecSQL(db).ListCertificateAuthorityUsers(context.Background(), 3); !errors.Is(err, errIPSec5) {
 		t.Fatalf("expected error, got %v", err)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {

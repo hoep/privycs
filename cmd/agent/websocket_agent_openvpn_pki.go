@@ -28,6 +28,32 @@ import (
 // TODO-4.3.1: Create OpenVPN CA
 // ============================================================================
 
+// openVPNCASubject builds the subject of a new CA from the fields that were
+// given. A field nobody filled in stays out of the certificate.
+func openVPNCASubject(args map[string]interface{}, caName string) string {
+	field := func(name string) string {
+		value, _ := args[name].(string)
+		return strings.TrimSpace(value)
+	}
+	organization, commonName := field("organization"), field("common_name")
+	if organization == "" {
+		organization = "Privycs"
+	}
+	if commonName == "" {
+		commonName = caName
+	}
+	var subject strings.Builder
+	for _, part := range [][2]string{
+		{"C", field("country")}, {"ST", field("state")}, {"L", field("locality")}, {"O", organization},
+		{"OU", field("organizational_unit")}, {"CN", commonName}, {"emailAddress", field("email")},
+	} {
+		if part[1] != "" {
+			subject.WriteString("/" + part[0] + "=" + strings.NewReplacer(`\`, `\\`, "/", `\/`).Replace(part[1]))
+		}
+	}
+	return subject.String()
+}
+
 // createOpenVPNCACommand creates a new Certificate Authority
 func (w *WebSocketAgent) createOpenVPNCACommand(args map[string]interface{}) *CommandResult {
 	caName, _ := args["name"].(string)
@@ -62,25 +88,7 @@ func (w *WebSocketAgent) createOpenVPNCACommand(args map[string]interface{}) *Co
 	caKeyPath := filepath.Join(tmpDir, "ca.key")
 	caCertPath := filepath.Join(tmpDir, "ca.crt")
 
-	// Extract subject fields from args (optional)
-	country := "US"
-	if c, ok := args["country"].(string); ok && c != "" {
-		country = c
-	}
-	state := "California"
-	if s, ok := args["state"].(string); ok && s != "" {
-		state = s
-	}
-	locality := "San Francisco"
-	if l, ok := args["locality"].(string); ok && l != "" {
-		locality = l
-	}
-	organization := "Privycs"
-	if o, ok := args["organization"].(string); ok && o != "" {
-		organization = o
-	}
-
-	subject := fmt.Sprintf("/C=%s/ST=%s/L=%s/O=%s/CN=%s", country, state, locality, organization, caName)
+	subject := openVPNCASubject(args, caName)
 
 	// Generate CA key
 	cmd := execCommand("openssl", "genrsa", "-out", caKeyPath, strconv.Itoa(keySize))
@@ -94,7 +102,7 @@ func (w *WebSocketAgent) createOpenVPNCACommand(args map[string]interface{}) *Co
 	// Generate self-signed CA certificate
 	cmd = execCommand("openssl", "req", "-x509", "-new", "-nodes",
 		"-key", caKeyPath, "-sha256", "-days", strconv.Itoa(daysValid),
-		"-out", caCertPath, "-subj", subject)
+		"-out", caCertPath, "-utf8", "-subj", subject)
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,

@@ -25,7 +25,7 @@ import (
 func (g *Gateway) HandleGetOpenVPNCAs(w http.ResponseWriter, r *http.Request) {
 	agentID := r.URL.Query().Get("agent_id")
 
-	filters := &OpenVPNCAListFilters{}
+	filters := &OpenVPNCAListFilters{Limit: 1000}
 	if agentID != "" {
 		filters.AgentID = &agentID
 	}
@@ -54,6 +54,7 @@ func (g *Gateway) HandleGetOpenVPNCAs(w http.ResponseWriter, r *http.Request) {
 			InterfaceCount: ca.InterfaceCount,
 			ClientCount:    ca.ClientCount,
 			CreatedAt:      ca.CreatedAt,
+			ExpiresAt:      certificateExpiry(ca.CACert),
 		}
 
 		// Dereference pointer fields
@@ -127,6 +128,7 @@ func (g *Gateway) HandleGetOpenVPNCA(w http.ResponseWriter, r *http.Request) {
 		CertificatesRevoked: ca.CertificatesRevoked,
 		CreatedAt:           ca.CreatedAt,
 		UpdatedAt:           ca.UpdatedAt,
+		ExpiresAt:           certificateExpiry(ca.CACert),
 	}
 
 	// Dereference pointer fields from CA subject
@@ -207,68 +209,6 @@ func (g *Gateway) HandleDeleteOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 		"success": true,
 		"message": fmt.Sprintf("CA '%s' deleted successfully", ca.Name),
 	})
-}
-
-// HandleCreateOpenVPNCA creates a new OpenVPN certificate authority.
-// POST /api/v1/openvpn/cas
-func (g *Gateway) HandleCreateOpenVPNCA(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Name       string `json:"name"`
-		AgentID    string `json:"agent_id"`
-		CommonName string `json:"common_name"`
-		KeySize    int    `json:"key_size,omitempty"`
-		ValidDays  int    `json:"valid_days,omitempty"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
-		return
-	}
-
-	if req.Name == "" || req.AgentID == "" {
-		respondWithError(w, http.StatusBadRequest, "name and agent_id are required", nil)
-		return
-	}
-
-	agent := g.GetAgentByID(req.AgentID)
-	if agent == nil {
-		respondSiteOffline(w)
-		return
-	}
-
-	// Set defaults
-	if req.KeySize == 0 {
-		req.KeySize = 4096
-	}
-	if req.ValidDays == 0 {
-		req.ValidDays = 3650 // 10 years
-	}
-	if req.CommonName == "" {
-		req.CommonName = req.Name + " CA"
-	}
-
-	msg := GatewayMessage{
-		Type:      "openvpn_create_ca",
-		AgentID:   req.AgentID,
-		Timestamp: time.Now(),
-		RequestID: uuid.New().String(),
-		Data: map[string]interface{}{
-			"name":        req.Name,
-			"common_name": req.CommonName,
-			"key_size":    req.KeySize,
-			"valid_days":  req.ValidDays,
-		},
-	}
-
-	response, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
-	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Failed to create CA", err)
-		return
-	}
-
-	// CA creation is handled by agent, database entry is created via WebSocket update
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	g.respondJSON(w, response.Data)
 }
 
 // HandleRenameOpenVPNCA renames a CA (database-only operation).
@@ -607,6 +547,10 @@ func (g *Gateway) HandleGenerateDHParams(w http.ResponseWriter, r *http.Request)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate DH params", err)
 		return
 	}
+	if failure := agentFailure(response); failure != "" {
+		respondWithError(w, http.StatusBadGateway, "The site could not generate the DH parameters: "+failure, nil)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
@@ -657,6 +601,10 @@ func (g *Gateway) HandleGenerateTLSAuth(w http.ResponseWriter, r *http.Request) 
 	response, err := g.sendCommandWithTimeout(agent, msg, 10*time.Second)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate TLS auth key", err)
+		return
+	}
+	if failure := agentFailure(response); failure != "" {
+		respondWithError(w, http.StatusBadGateway, "The site could not generate the TLS-Auth key: "+failure, nil)
 		return
 	}
 

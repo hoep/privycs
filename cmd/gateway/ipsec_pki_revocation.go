@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -267,23 +268,43 @@ func (g *Gateway) HandleGetIPSecCRL(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Get revoked certificates
-	revokedCerts, err := g.getIPSecRevokedCertificates(r.Context(), caID)
+	// The same list the site refuses certificates with.
+	sites, err := g.ipsecSiteCRLs(r.Context(), ca.AgentID)
 	if err != nil {
 		logger.Error("Failed to get revoked certificates: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve revoked certificates", nil)
 		return
 	}
+	list := &ipsecSiteCRL{caPEM: ca.CACertificate, caKeyEncrypted: ca.CAKeyEncrypted}
+	for _, have := range sites[ca.AgentID] {
+		if strings.TrimSpace(have.caPEM) == strings.TrimSpace(ca.CACertificate) {
+			list = have
+		}
+	}
+	now := time.Now()
+	entries := list.entries(now)
+	serials := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		serials = append(serials, entry.SerialNumber.Text(16))
+	}
+	crlPEM, err := g.signIPSecCRL(ca.AgentID, list, entries, now)
+	if err != nil {
+		if !errors.Is(err, errIPSecCANoCRL) {
+			logger.Error("IPSec revocation list of CA %d: %v", caID, err)
+			respondWithError(w, http.StatusInternalServerError, "The revocation list could not be signed", nil)
+			return
+		}
+		crlPEM = ""
+	}
 
-	// Return revoked certificate list as JSON (CRL generation requires CA private key
-	// which is encrypted at rest -- full DER/PEM CRL generation is a future enhancement)
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
 		"ca_id":            ca.ID,
 		"ca_name":          ca.Name,
-		"revoked_count":    len(revokedCerts),
-		"revoked_serials":  revokedCerts,
-		"generated_at":     time.Now(),
+		"revoked_count":    len(entries),
+		"revoked_serials":  serials,
+		"crl_pem":          crlPEM,
+		"generated_at":     now,
 		"crl_distribution": ca.CRLDistributionPoints,
 	})
 }
@@ -318,8 +339,4 @@ func (g *Gateway) repointIPSecCertReferences(ctx context.Context, oldID, newID i
 
 func (g *Gateway) revokeIPSecCertificate(ctx context.Context, id int, reason string) error {
 	return repository.NewIPSecSQL(g.dbManager.GetDB()).RevokeCertificate(ctx, id, reason)
-}
-
-func (g *Gateway) getIPSecRevokedCertificates(ctx context.Context, caID int) ([]string, error) {
-	return repository.NewIPSecSQL(g.dbManager.GetDB()).ListRevokedSerials(ctx, caID)
 }

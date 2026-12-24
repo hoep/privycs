@@ -168,6 +168,11 @@ describe('UnifiedCertificatesView', () => {
 
   it('keySizeOptions swaps RSA bit sizes for ECDSA curves', async () => {
     const { wrapper } = await mountView()
+    // OpenVPN: RSA only.
+    expect(wrapper.vm.keyTypeOptions.map((o) => o.value)).toEqual(['rsa'])
+    expect(wrapper.vm.keySizeOptions.map((o) => o.value)).toEqual([2048, 4096])
+    wrapper.vm.caForm.protocol = 'ipsec'
+    await flushPromises()
     expect(wrapper.vm.keySizeOptions.map((o) => o.value)).toEqual([2048, 3072, 4096])
     wrapper.vm.caForm.key_type = 'ecdsa'
     await flushPromises()

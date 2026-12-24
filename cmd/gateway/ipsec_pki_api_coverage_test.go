@@ -14,11 +14,15 @@ package main
 
 import (
 	"bytes"
+	"crypto/x509"
 	"database/sql"
+	"encoding/json"
+	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/gorilla/mux"
@@ -27,10 +31,10 @@ import (
 // ===========================================================================
 // HandleGetIPSecCRL -- GET /api/v1/ipsec/ca/{id}/crl
 //
-// Flow: getIPSecCAByID -> getIPSecRevokedCertificates (ListRevokedSerials).
+// Flow: getIPSecCAByID -> ipsecSiteCRLs -> signIPSecCRL.
 // The bad-ID branch is already pinned elsewhere; here we cover the
 // CA-not-found 404, the revoked-serials DB-error 500, and the happy path
-// that returns the revoked serial list as JSON.
+// that returns the signed list and the serials in it.
 // ===========================================================================
 
 func TestHandleGetIPSecCRL_CANotFound_404_ipkiCov(t *testing.T) {
@@ -57,8 +61,8 @@ func TestHandleGetIPSecCRL_RevokedQueryError_500_ipkiCov(t *testing.T) {
 	t.Parallel()
 	g, mock := newIPSecPKITestGateway(t)
 	expectGetCAByID(mock, 6, "agent-x", "MyCA", testCAPEM, testCAKeyPEM)
-	mock.ExpectQuery(`SELECT serial_number FROM ipsec_certificates WHERE ca_id = \$1`).
-		WithArgs(6).
+	mock.ExpectQuery(`LEFT JOIN ipsec_certificates cert`).
+		WithArgs("agent-x").
 		WillReturnError(sqlmock.ErrCancelled)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/ipsec/ca/6/crl", nil)
@@ -71,37 +75,49 @@ func TestHandleGetIPSecCRL_RevokedQueryError_500_ipkiCov(t *testing.T) {
 	}
 }
 
-func TestHandleGetIPSecCRL_Success_ListsRevokedSerials_ipkiCov(t *testing.T) {
+func TestHandleGetIPSecCRL_SignedList_ipkiCov(t *testing.T) {
 	t.Parallel()
 	g, mock := newIPSecPKITestGateway(t)
-	expectGetCAByID(mock, 4, "agent-x", "RevCA", testCAPEM, testCAKeyPEM)
-	mock.ExpectQuery(`SELECT serial_number FROM ipsec_certificates WHERE ca_id = \$1`).
-		WithArgs(4).
-		WillReturnRows(sqlmock.NewRows([]string{"serial_number"}).
-			AddRow("SER-100").
-			AddRow("SER-200"))
+	caPEM, caKey := newTestCACov(t)
+	expectGetCAByID(mock, 4, "agent-x", "RevCA", caPEM, caKey)
+	// The CA certificate stands in for a revoked one: only its serial counts.
+	mock.ExpectQuery(`LEFT JOIN ipsec_certificates cert`).WithArgs("agent-x").
+		WillReturnRows(sqlmock.NewRows([]string{"agent", "ca", "key", "pem", "revoked", "at", "active", "expired"}).
+			AddRow("agent-x", caPEM, caKey, caPEM, true, time.Now(), false, false).
+			AddRow("agent-x", caPEM, caKey, "", false, time.Now(), false, false))
 
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/ipsec/ca/4/crl", nil)
-	req = mux.SetURLVars(req, map[string]string{"id": "4"})
+	req := mux.SetURLVars(httptest.NewRequest(http.MethodGet, "/", nil), map[string]string{"id": "4"})
 	w := httptest.NewRecorder()
 	g.HandleGetIPSecCRL(w, req)
-
 	if w.Code != http.StatusOK {
 		t.Fatalf("want 200, got %d (body=%s)", w.Code, w.Body.String())
 	}
-	// The handler reports the count and echoes the CA name + revoked serials.
-	if !pkiBodyContains(w, `"revoked_count":2`) {
-		t.Errorf("expected revoked_count 2, got %s", w.Body.String())
+	var got struct {
+		Count   int      `json:"revoked_count"`
+		Serials []string `json:"revoked_serials"`
+		PEM     string   `json:"crl_pem"`
 	}
-	if !pkiBodyContains(w, "SER-100") || !pkiBodyContains(w, "SER-200") {
-		t.Errorf("expected revoked serials echoed, got %s", w.Body.String())
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
 	}
-	if !pkiBodyContains(w, "RevCA") {
-		t.Errorf("expected CA name echoed, got %s", w.Body.String())
+	block, _ := pem.Decode([]byte(got.PEM))
+	if block == nil {
+		t.Fatalf("no signed list: %s", w.Body.String())
 	}
-	// SECURITY: a CRL listing must never serialize the CA private key.
-	if pkiBodyContains(w, "CAPRIVATEKEYSECRET") || pkiBodyContains(w, "ca_key") {
-		t.Fatalf("SECURITY LEAK: CA private key serialized in CRL response: %s", w.Body.String())
+	crl, err := x509.ParseRevocationList(block.Bytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ca := parseCertificatePEM(caPEM)
+	if err := crl.CheckSignatureFrom(ca); err != nil {
+		t.Errorf("list not signed by the CA: %v", err)
+	}
+	if got.Count != 1 || len(got.Serials) != 1 || got.Serials[0] != ca.SerialNumber.Text(16) ||
+		len(crl.RevokedCertificateEntries) != 1 {
+		t.Errorf("wrong entries: %+v", got)
+	}
+	if strings.Contains(w.Body.String(), "PRIVATE KEY") || pkiBodyContains(w, "ca_key") {
+		t.Fatal("the CA key left the gateway")
 	}
 }
 
