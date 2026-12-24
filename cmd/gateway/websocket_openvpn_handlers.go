@@ -108,18 +108,21 @@ func (g *Gateway) handleOpenVPNClientConnect(agent *AgentConnection, msg Gateway
 	// management interface), and again after every reconnect of the agent. Only
 	// the first report starts a session; the others add what was not known yet.
 	var err error
+	var sessionStart time.Time
+	if connectEvent.ConnectedSince > 0 {
+		sessionStart = time.Unix(connectEvent.ConnectedSince, 0)
+	}
 	if client.isConnected {
 		err = repository.NewOpenVPNSQL(g.dbManager.GetDB()).UpdateClientConnectionStatus(ctx, realAddress, connectEvent.VirtualAddress, client.id)
 	} else {
-		connectedSince := time.Now()
-		if connectEvent.ConnectedSince > 0 {
-			connectedSince = time.Unix(connectEvent.ConnectedSince, 0)
+		if sessionStart.IsZero() {
+			sessionStart = time.Now()
 		}
 		err = NewOpenVPNClientsRepository(g.dbManager.GetDB()).UpdateConnectionStatus(ctx, client.id, &ConnectionStatusUpdate{
 			IsConnected:    true,
 			RealAddress:    realAddress,
 			VirtualAddress: connectEvent.VirtualAddress,
-			ConnectedSince: &connectedSince,
+			ConnectedSince: &sessionStart,
 		})
 	}
 	if err != nil {
@@ -132,7 +135,7 @@ func (g *Gateway) handleOpenVPNClientConnect(agent *AgentConnection, msg Gateway
 	}
 
 	go func() {
-		if err := g.storeOpenVPNClientEvent("connected", clientName, realAddress, connectEvent.VirtualAddress, client.interfaceName, agent.ID); err != nil {
+		if err := g.storeOpenVPNClientEvent("connected", clientName, realAddress, connectEvent.VirtualAddress, client.interfaceName, agent.ID, sessionStart); err != nil {
 			logger.Warning("Failed to store OpenVPN client connect event: %v", err)
 		}
 	}()
@@ -241,7 +244,7 @@ func (g *Gateway) openvpnClientGone(agentID string, clientID, interfaceID int, i
 		g.broadcastOpenVPNClientDisconnected(interfaceID, interfaceName, clientName, bytesReceived, bytesSent)
 	}
 	go func() {
-		if err := g.storeOpenVPNClientEvent("disconnected", clientName, "", "", interfaceName, agentID); err != nil {
+		if err := g.storeOpenVPNClientEvent("disconnected", clientName, "", "", interfaceName, agentID, time.Time{}); err != nil {
 			logger.Warning("Failed to store OpenVPN client disconnect event: %v", err)
 		}
 	}()

@@ -35,40 +35,6 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 
 	db := g.dbManager.GetDB()
 
-	// Extract clean IP from OpenVPN real_address format
-	// OpenVPN sends various formats:
-	// - IPv4:port           -> "192.168.1.1:51820"
-	// - udp:[IPv4]:port     -> "udp:192.168.1.1:51820"
-	// - udp6:[IPv6]:port    -> "udp6:[2001:db8::1]:41813"
-	// - tcp:[IPv4]:port     -> "tcp:192.168.1.1:443"
-	// - tcp6:[IPv6]:port    -> "tcp6:[2001:db8::1]:443"
-	realAddressForDB := realAddress
-
-	// 1. Remove protocol prefix (udp4:, tcp4:, udp6:, tcp6:, udp:, tcp:)
-	if idx := strings.Index(realAddressForDB, ":"); idx != -1 {
-		prefix := realAddressForDB[:idx]
-		if prefix == "udp" || prefix == "udp4" || prefix == "udp6" || prefix == "tcp" || prefix == "tcp4" || prefix == "tcp6" {
-			realAddressForDB = realAddressForDB[idx+1:]
-		}
-	}
-
-	// 2. Handle IPv6 in brackets: [IPv6]:port -> IPv6
-	if strings.HasPrefix(realAddressForDB, "[") {
-		if endBracket := strings.Index(realAddressForDB, "]"); endBracket != -1 {
-			realAddressForDB = realAddressForDB[1:endBracket]
-		}
-	} else {
-		// 3. Handle IPv4:port format (no brackets)
-		if idx := strings.LastIndex(realAddressForDB, ":"); idx != -1 {
-			// Only strip if this is IPv4 (no other colons before the last one)
-			if !strings.Contains(realAddressForDB[:idx], ":") {
-				realAddressForDB = realAddressForDB[:idx]
-			}
-		}
-	}
-
-	logger.Debug("[OpenVPN] Extracted IP from real_address: '%s' -> '%s'", realAddress, realAddressForDB)
-
 	// 1. Get client and interface details from database. assigned_ip_ipv6
 	// is needed so we can emit IPv6 bypass rules later (rules must match
 	// the tunnel-assigned source address, not the client's WiFi SLAAC).
@@ -97,12 +63,8 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 
 	logger.Debug("Found OpenVPN client: id=%d, interface_id=%d, role=%s", clientID, interfaceID, interfaceRole)
 
-	// 2. Update client connection status
-	err = ovRepo.UpdateClientConnectionStatus(ctx, realAddressForDB, virtualAddress, clientID)
-
-	if err != nil {
-		logger.Error("Failed to update OpenVPN client status: %v", err)
-	}
+	// The connection status is not touched here: this runs in the background, and
+	// the client may be gone again by now.
 
 	// The connect line in the log comes before the client gets its address; the
 	// report with the address follows and sets up the routing.
@@ -111,7 +73,7 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 		return
 	}
 
-	// 3. Check if this is an overlay_clients interface
+	// 2. Check if this is an overlay_clients interface
 	if interfaceRole != "overlay_clients" {
 		logger.Debug("OpenVPN interface %s is not overlay_clients (role=%s), skipping auto-routing",
 			interfaceName, interfaceRole)
@@ -314,8 +276,13 @@ func (g *Gateway) getOpenVPNClientBypassNetworks(ctx context.Context, clientID i
 	return networks, nil
 }
 
-// storeOpenVPNClientEvent stores a client connection event
-func (g *Gateway) storeOpenVPNClientEvent(eventType, commonName, realAddress, virtualAddress, interfaceName, agentID string) error {
+// openvpnClockTolerance is how far the clocks of a site and the gateway may be
+// apart before one session is taken for two.
+const openvpnClockTolerance = 30 * time.Second
+
+// storeOpenVPNClientEvent stores a client connection event. sessionStart is when
+// the reported session began, zero when that is not known.
+func (g *Gateway) storeOpenVPNClientEvent(eventType, commonName, realAddress, virtualAddress, interfaceName, agentID string, sessionStart time.Time) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
@@ -323,15 +290,24 @@ func (g *Gateway) storeOpenVPNClientEvent(eventType, commonName, realAddress, vi
 	// re-report every currently-connected client on each reconnect/resync (and
 	// thus after every gateway restart), which previously produced a duplicate
 	// "connected" event for an already-connected client. Skip when the last
-	// recorded event for this client+interface is the same type (no transition).
+	// recorded event for this client+interface is the same type (no transition),
+	// unless it is older than the session: then the end of the previous session
+	// was never recorded and this is a new one.
 	if eventType == "connected" || eventType == "disconnected" {
+		g.openvpnEventMu.Lock() // reports of one connect arrive almost together
+		defer g.openvpnEventMu.Unlock()
 		var lastType string
+		var lastAt time.Time
 		err := g.dbManager.GetDB().QueryRowContext(ctx,
-			`SELECT event_type FROM openvpn_client_events
+			`SELECT event_type, created_at FROM openvpn_client_events
 			 WHERE common_name = $1 AND interface_name = $2
 			 ORDER BY created_at DESC LIMIT 1`,
-			commonName, interfaceName).Scan(&lastType)
-		if err == nil && lastType == eventType {
+			commonName, interfaceName).Scan(&lastType, &lastAt)
+		if err != nil && err != sql.ErrNoRows {
+			return fmt.Errorf("read the last event: %w", err)
+		}
+		sameSession := sessionStart.IsZero() || lastAt.After(sessionStart.Add(-openvpnClockTolerance))
+		if err == nil && lastType == eventType && sameSession {
 			logger.Debug("Skipping duplicate OpenVPN %s event for %s on %s (no transition)",
 				eventType, commonName, interfaceName)
 			return nil

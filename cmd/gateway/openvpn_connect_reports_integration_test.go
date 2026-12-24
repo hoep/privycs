@@ -56,6 +56,11 @@ func TestOpenVPNConnectReports_Integration(t *testing.T) {
 		t.Errorf("events %q, want %q", got, want)
 	}
 
+	// earlier versions stored no end of a session: the last event is an old connect
+	if _, err := db.Exec(`INSERT INTO openvpn_client_events (interface_name, agent_id, common_name, event_type, created_at)
+		VALUES ('ovpn-a','site-r','laptop-cn','connected', NOW()-interval '2 days')`); err != nil {
+		t.Fatal(err)
+	}
 	connect("unknown", "laptop-cn", "", 0)
 	if c, real, vip := state(900); !c || real != "198.51.100.7" || vip != "" {
 		t.Errorf("after the log line: %v %q %q", c, real, vip)
@@ -63,7 +68,7 @@ func TestOpenVPNConnectReports_Integration(t *testing.T) {
 	if c, _, _ := state(903); c {
 		t.Error("a client whose name equals the certificate name of another was marked connected")
 	}
-	events("connected@ovpn-a")
+	events("connected@ovpn-a connected@ovpn-a")
 
 	connect("ovpn-a", "laptop-cn", "10.70.0.2", started.Unix())
 	connect("unknown", "laptop-cn", "", 0)
@@ -76,10 +81,10 @@ func TestOpenVPNConnectReports_Integration(t *testing.T) {
 	if c, real, vip := state(900); c || real != "" || vip != "" {
 		t.Errorf("after the end: %v %q %q", c, real, vip)
 	}
-	events("connected@ovpn-a disconnected@ovpn-a")
+	events("connected@ovpn-a connected@ovpn-a disconnected@ovpn-a")
 
 	connect("ovpn-a", "laptop-cn", "10.70.0.2", started.Unix())
-	events("connected@ovpn-a disconnected@ovpn-a connected@ovpn-a")
+	events("connected@ovpn-a connected@ovpn-a disconnected@ovpn-a connected@ovpn-a")
 	var since time.Time
 	if err := db.QueryRow(`SELECT connected_since FROM openvpn_clients WHERE id=900`).Scan(&since); err != nil || since.Unix() != started.Unix() {
 		t.Errorf("session start %v (%v), want %v", since, err, started)

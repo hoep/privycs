@@ -40,7 +40,7 @@ func TestD1WebsOpenClieStoreOpenVPNClientEvent(t *testing.T) {
 	g := d1WebsOpenClieNewGateway(t)
 	// eventType other than connected/disconnected skips the dedup lookup
 	// and goes straight to the insert, which fails against the mock DB.
-	err := g.storeOpenVPNClientEvent("client_error", "cn-1", "10.0.0.1", "10.8.0.2", "wg0", "agent-1")
+	err := g.storeOpenVPNClientEvent("client_error", "cn-1", "10.0.0.1", "10.8.0.2", "wg0", "agent-1", time.Time{})
 	if err == nil {
 		t.Error("expected error from storeOpenVPNClientEvent against mock DB")
 	}
