@@ -134,7 +134,7 @@ func (w *WebSocketAgent) terminateIPSecSACommand(args map[string]interface{}) *C
 	if interfaceName == "" || client.empty() {
 		return &CommandResult{Success: false, Error: "interface_name and the client's identity are required"}
 	}
-	ended, err := terminateIPSecClientSessions(interfaceName, client)
+	ended, err := w.terminateIPSecClientSessions(interfaceName, client)
 	if err != nil {
 		return &CommandResult{
 			Success: false,

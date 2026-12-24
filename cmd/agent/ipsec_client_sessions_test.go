@@ -137,3 +137,26 @@ func TestIPSecLoadCRLCommand_RefusesBadInput(t *testing.T) {
 		}
 	}
 }
+
+// A session ended on purpose is forgotten at once: the client's next one must
+// be reported as a new connection.
+func TestReportIPSecSessionEnded(t *testing.T) {
+	alice := &ipsecSAState{ConnectionName: "ips0", RemoteID: "alice"}
+	bob := &ipsecSAState{ConnectionName: "ips0", RemoteID: "bob"}
+	elsewhere := &ipsecSAState{ConnectionName: "ips1", RemoteID: "alice"}
+	w := &WebSocketAgent{}
+	w.reportIPSecSessionEnded(ikeSession{Connection: "ips0", RemoteID: "alice"}) // no monitor yet
+	m := &ipsecSAMonitor{agent: w,
+		known:              map[string]*ipsecSAState{"ips0:alice": alice, "ips0:bob": bob, "ips1:alice": elsewhere},
+		pendingDisconnects: map[string]*pendingDisconnect{"ips0:bob": {SA: bob}},
+	}
+	w.ipsecSAMon = m
+	w.reportIPSecSessionEnded(ikeSession{Connection: "ips0", RemoteID: "alice"})
+	if len(m.known) != 2 || m.known["ips0:alice"] != nil || len(m.pendingDisconnects) != 1 {
+		t.Errorf("after alice: %v, pending %v", m.known, m.pendingDisconnects)
+	}
+	w.reportIPSecSessionEnded(ikeSession{Connection: "ips0", RemoteID: "bob"})
+	if len(m.known) != 1 || m.known["ips1:alice"] == nil || len(m.pendingDisconnects) != 0 {
+		t.Errorf("after bob: %v, pending %v", m.known, m.pendingDisconnects)
+	}
+}

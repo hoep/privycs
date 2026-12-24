@@ -274,6 +274,13 @@ func (c *ipsecSiteCRL) name() string {
 }
 
 func certificateSerial(certPEM string) *big.Int {
+	if cert := parseCertificatePEM(certPEM); cert != nil {
+		return cert.SerialNumber
+	}
+	return nil
+}
+
+func parseCertificatePEM(certPEM string) *x509.Certificate {
 	block, _ := pem.Decode([]byte(certPEM))
 	if block == nil {
 		return nil
@@ -282,7 +289,20 @@ func certificateSerial(certPEM string) *big.Int {
 	if err != nil {
 		return nil
 	}
-	return cert.SerialNumber
+	return cert
+}
+
+// certificateSANs returns the alternative names of a certificate.
+func certificateSANs(certPEM string) []string {
+	cert := parseCertificatePEM(certPEM)
+	if cert == nil {
+		return nil
+	}
+	sans := append(append([]string{}, cert.DNSNames...), cert.EmailAddresses...)
+	for _, ip := range cert.IPAddresses {
+		sans = append(sans, ip.String())
+	}
+	return sans
 }
 
 // ipsecSiteCRLs reads the revocation lists of one site, or of all sites when

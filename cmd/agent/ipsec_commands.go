@@ -1023,7 +1023,7 @@ func (w *WebSocketAgent) ipsecRemoveConnectionCommand(args map[string]interface{
 	}
 	// A road-warrior client's session carries the interface's name, not its own.
 	if client := ipsecClientMatchFromArgs(args); !client.empty() {
-		if _, err := terminateIPSecClientSessions(interfaceName, client); err != nil {
+		if _, err := w.terminateIPSecClientSessions(interfaceName, client); err != nil {
 			return &CommandResult{
 				Success: false,
 				Error:   fmt.Sprintf("failed to end the client's session on %s: %v", interfaceName, err),
@@ -1382,7 +1382,7 @@ func (w *WebSocketAgent) ipsecTerminateCommand(args map[string]interface{}) *Com
 		logger.Info("IPSec: Terminating child SA %s on interface %s", childName, interfaceName)
 		err = terminateChildSA(interfaceName, childName, getBoolArg(args, "force", false))
 	} else {
-		ended, err = terminateIPSecClientSessions(interfaceName, client)
+		ended, err = w.terminateIPSecClientSessions(interfaceName, client)
 	}
 	if err != nil {
 		return &CommandResult{

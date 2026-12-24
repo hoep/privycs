@@ -123,6 +123,12 @@ func (g *Gateway) HandleRegenerateIPSecCertificate(w http.ResponseWriter, r *htt
 		ValidityDays:    validityDays,
 	}
 
+	// The names are not stored next to the certificate. Without them a new server
+	// certificate is refused by every client of the interface.
+	if len(req.SubjectAltNames) == 0 {
+		req.SubjectAltNames = certificateSANs(existing.Certificate)
+	}
+
 	// Backfill SANs for pre-Issue-#9 client certs. Old client certs were
 	// issued with empty SubjectAltNames and Windows IKEv2 rejects them
 	// with error 13801. The connection that uses this cert carries the

@@ -240,6 +240,12 @@ func generateIPSecCertKeyPair(caCertPEM, caKeyPEM string, req *CreateIPSecCertif
 		certTemplate.CRLDistributionPoints = req.CRLDistributionPoints
 	}
 
+	// Clients check the server's name against these entries only, not against the
+	// common name.
+	if len(req.SubjectAltNames) == 0 && strings.EqualFold(req.CertificateType, "server") {
+		req.SubjectAltNames = []string{req.CommonName}
+	}
+
 	// Process Subject Alternative Names
 	if len(req.SubjectAltNames) > 0 {
 		for _, san := range req.SubjectAltNames {

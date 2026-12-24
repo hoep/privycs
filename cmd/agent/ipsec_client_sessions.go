@@ -138,7 +138,7 @@ func sessionsOfClient(sessions []ikeSession, interfaceName string, client ipsecC
 // terminateIPSecClientSessions ends every session of the client on
 // interfaceName and returns how many there were. No session is success: the
 // client is not connected.
-func terminateIPSecClientSessions(interfaceName string, client ipsecClientMatch) (int, error) {
+func (w *WebSocketAgent) terminateIPSecClientSessions(interfaceName string, client ipsecClientMatch) (int, error) {
 	output, err := execCommand("swanctl", "--list-sas").CombinedOutput() // #nosec G204 -- fixed arguments
 	if err != nil {
 		return 0, fmt.Errorf("swanctl --list-sas failed: %w - %s", err, strings.TrimSpace(string(output)))
@@ -149,9 +149,40 @@ func terminateIPSecClientSessions(interfaceName string, client ipsecClientMatch)
 			return ended, err
 		}
 		logger.Info("IPSec: ended session #%s of %s on %s", s.UniqueID, s.RemoteID, interfaceName)
+		w.reportIPSecSessionEnded(s)
 		ended++
 	}
 	return ended, nil
+}
+
+// reportIPSecSessionEnded reports a session that was ended on purpose at once.
+// The monitor would wait a few polls for it to come back and, if the client
+// does, treat the new session as the old one: the gateway would never learn
+// that the client is connected again.
+func (w *WebSocketAgent) reportIPSecSessionEnded(s ikeSession) {
+	w.ipsecSAMonMutex.Lock()
+	m := w.ipsecSAMon
+	w.ipsecSAMonMutex.Unlock()
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	is := func(sa *ipsecSAState) bool {
+		return sa.ConnectionName == s.Connection && sa.RemoteID == s.RemoteID
+	}
+	for key, sa := range m.known {
+		if is(sa) {
+			delete(m.known, key)
+			m.sendDisconnectedEvent(sa)
+		}
+	}
+	for key, pd := range m.pendingDisconnects {
+		if is(pd.SA) {
+			delete(m.pendingDisconnects, key)
+			m.sendDisconnectedEvent(pd.SA)
+		}
+	}
 }
 
 // ipsecCRLDir is where strongSwan reads certificate revocation lists from.
@@ -196,6 +227,11 @@ func (w *WebSocketAgent) ipsecLoadCRLCommand(args map[string]interface{}) *Comma
 	output, err := execCommand("swanctl", "--load-creds").CombinedOutput() // #nosec G204 -- fixed arguments
 	if err != nil {
 		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to load the revocation list: %v - %s", err, strings.TrimSpace(string(output)))}
+	}
+	// strongSwan keeps checking against lists it has used before, so a client
+	// that dropped off the list would stay refused.
+	if output, err := execCommand("swanctl", "--flush-certs", "--type", "x509_crl").CombinedOutput(); err != nil { // #nosec G204 -- fixed arguments
+		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to drop the previous revocation list: %v - %s", err, strings.TrimSpace(string(output)))}
 	}
 	logger.Info("IPSec: revocation list %s loaded (%d certificate(s) refused)", target, len(next.RevokedCertificateEntries))
 	return &CommandResult{Success: true, Result: map[string]interface{}{
