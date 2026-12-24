@@ -569,6 +569,16 @@ func TestRenderCustomDNSRecords(t *testing.T) {
 		}
 	})
 
+	t.Run("another order is not a change", func(t *testing.T) {
+		a := CustomDNSRecord{Domain: "a.lan", Type: "A", Value: "10.0.0.1"}
+		b := CustomDNSRecord{Domain: "b.lan", Type: "CNAME", Value: "a.lan"}
+		first, _, _, _ := renderCustomDNSRecords([]CustomDNSRecord{a, b})
+		second, _, _, _ := renderCustomDNSRecords([]CustomDNSRecord{b, a, b})
+		if first != second {
+			t.Errorf("%q and %q differ", first, second)
+		}
+	})
+
 	t.Run("all invalid yields empty body and zero counts", func(t *testing.T) {
 		body, a, aaaa, cname := renderCustomDNSRecords([]CustomDNSRecord{
 			{Domain: "x.lan", Type: "A", Value: "nope"},

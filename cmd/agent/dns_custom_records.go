@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -29,7 +30,7 @@ import (
 //   - Every record is validated/sanitized before rendering. A malformed entry is
 //     skipped + logged so one bad line can never take the whole dnsmasq config down.
 //   - The file is rendered deterministically (no timestamp in the body) so the
-//     change-detection compare is stable and avoids needless reloads.
+//     change-detection compare is stable and avoids needless restarts.
 
 // customDNSRecordsPath is the dnsmasq drop-in that holds Privycs custom DNS records.
 const customDNSRecordsPath = "/etc/dnsmasq.d/03-custom-records.conf"
@@ -130,25 +131,29 @@ func renderCustomDNSRecords(records []CustomDNSRecord) (body string, countA, cou
 	if len(lines) == 0 {
 		return "", 0, 0, 0
 	}
+	// The order of the records means nothing, but a different one looked like a
+	// change: dnsmasq dropped its cache and all clients asked upstream at once.
+	slices.Sort(lines)
+	lines = slices.Compact(lines)
 	// Trailing newline keeps the file POSIX-clean and deterministic.
 	return strings.Join(lines, "\n") + "\n", countA, countAAAA, countCNAME
 }
 
 // writeCustomDNSRecords renders the supplied records into the dnsmasq drop-in
-// /etc/dnsmasq.d/03-custom-records.conf and reloads dnsmasq ONLY if the content
+// /etc/dnsmasq.d/03-custom-records.conf and restarts dnsmasq ONLY if the content
 // changed. It is idempotent and safe to call on every config sync.
 //
 // An empty/absent record set writes a header-only file (clearing any previously
-// served custom records). The header is excluded from change-detection so a reload
+// served custom records). The header is excluded from change-detection so a restart
 // only happens when the actual directives differ from what is already on disk.
 func writeCustomDNSRecords(records []CustomDNSRecord) error {
 	body, countA, countAAAA, countCNAME := renderCustomDNSRecords(records)
 	desired := customDNSHeader + body
 
-	// Compare against the current on-disk file (body only) to avoid needless reloads.
+	// Compare against the current on-disk file (body only) to avoid needless restarts.
 	current, _ := readFileWithSudo(customDNSRecordsPath) // missing file -> empty, treated as "changed"
 	if string(current) == desired {
-		logger.Debug("Custom DNS records unchanged (%d total); skipping dnsmasq reload", countA+countAAAA+countCNAME)
+		logger.Debug("Custom DNS records unchanged (%d total); dnsmasq keeps running", countA+countAAAA+countCNAME)
 		return nil
 	}
 
@@ -164,26 +169,10 @@ func writeCustomDNSRecords(records []CustomDNSRecord) error {
 	logger.Info("Applied %d custom DNS records (A=%d AAAA=%d CNAME=%d) to %s",
 		countA+countAAAA+countCNAME, countA, countAAAA, countCNAME, customDNSRecordsPath)
 
-	if err := reloadDnsmasqForCustomRecords(); err != nil {
-		logger.Warning("Failed to reload dnsmasq after custom DNS record update: %v", err)
+	// host-record, cname and address are configuration lines. A reload only reads
+	// the hosts files again, so changed records stayed inactive.
+	if err := restartDnsmasq(); err != nil {
+		logger.Warning("Custom DNS records written but not active: %v", err)
 	}
-	return nil
-}
-
-// reloadDnsmasqForCustomRecords reloads dnsmasq so the new drop-in takes effect.
-// host-record/cname/address directives are picked up by a reload; we fall back to a
-// full restart if reload is unsupported by the running unit.
-func reloadDnsmasqForCustomRecords() error {
-	if output, err := dnsmasqService("reload"); err == nil {
-		logger.Debug("Reloaded dnsmasq for custom DNS records")
-		return nil
-	} else {
-		logger.Debug("dnsmasq reload unsupported (%s); falling back to restart", strings.TrimSpace(string(output)))
-	}
-
-	if output, err := dnsmasqService("restart"); err != nil {
-		return fmt.Errorf("failed to reload/restart dnsmasq: %w (output: %s)", err, strings.TrimSpace(string(output)))
-	}
-	logger.Debug("Restarted dnsmasq for custom DNS records")
 	return nil
 }

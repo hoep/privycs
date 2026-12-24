@@ -434,7 +434,8 @@ func (g *Gateway) getWebAccessDNSRecordsForSync(ctx context.Context) ([]map[stri
 		JOIN agent_configurations a ON a.public_fqdn = d.base_domain
 		WHERE r.is_active = true
 		  AND d.is_active = true
-		  AND COALESCE(a.dns_ipv4_primary, '') <> ''`)
+		  AND COALESCE(a.dns_ipv4_primary, '') <> ''
+		ORDER BY 2, 1, 3`)
 	if err = readRows(rows, err, func() error {
 		var subdomain, baseDomain, internalIP string
 		if err := rows.Scan(&subdomain, &baseDomain, &internalIP); err != nil {
