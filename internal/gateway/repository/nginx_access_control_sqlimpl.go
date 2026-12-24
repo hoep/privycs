@@ -184,7 +184,7 @@ func (r *NginxAccessControlSQL) ResolveServiceAccessIPsRows(ctx context.Context,
 // preserved verbatim.
 func (r *NginxAccessControlSQL) ListActiveServicesWithDNSRows(ctx context.Context) (*sql.Rows, error) {
 	return r.db.QueryContext(ctx, `
-		SELECT id, network_id::text
+		SELECT id, network_id::text, open_without_rules
 		FROM services
 		WHERE is_active = true AND dns_name IS NOT NULL AND dns_name != ''
 	`)

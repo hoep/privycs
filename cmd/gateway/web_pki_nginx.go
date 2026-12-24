@@ -149,7 +149,7 @@ func DeployWebPKINginx(ctx context.Context, db *sql.DB) error {
 			access = &ServiceAccessIPs{ServiceID: svc.ID, HasRules: true}
 		}
 		accessBlock := GenerateNginxAccessBlock(access)
-		if access.HasRules {
+		if !access.Open {
 			logger.Info("Web PKI: NGINX ACL for %s: %d allowed IPs", svc.DNSName, len(access.AllowedIPs))
 		}
 

@@ -29,6 +29,7 @@ type CreateServiceRequest struct {
 	HealthCheckIntervalSecs int      `json:"health_check_interval_seconds"`
 	HealthCheckTimeoutSecs  int      `json:"health_check_timeout_seconds"`
 	Tags                    []string `json:"tags"`
+	OpenWithoutRules        bool     `json:"open_without_rules"`
 }
 
 // UpdateServiceRequest is the request body for updating a service
@@ -45,6 +46,7 @@ type UpdateServiceRequest struct {
 	HealthCheckIntervalSecs int      `json:"health_check_interval_seconds"`
 	HealthCheckTimeoutSecs  int      `json:"health_check_timeout_seconds"`
 	Tags                    []string `json:"tags"`
+	OpenWithoutRules        *bool    `json:"open_without_rules"` // absent: unchanged
 }
 
 // handleListServices lists all services with optional filters
@@ -99,6 +101,7 @@ func (g *Gateway) handleCreateService(w http.ResponseWriter, r *http.Request) {
 		HealthCheckTimeoutSecs:  req.HealthCheckTimeoutSecs,
 		IsActive:                true,
 		Tags:                    req.Tags,
+		OpenWithoutRules:        req.OpenWithoutRules,
 	}
 
 	if err := normalizeService(svc); err != nil {
@@ -232,6 +235,10 @@ func (g *Gateway) handleUpdateService(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	svc.NetworkID = current.NetworkID
+	svc.OpenWithoutRules = current.OpenWithoutRules
+	if req.OpenWithoutRules != nil {
+		svc.OpenWithoutRules = *req.OpenWithoutRules
+	}
 	if svc.DNSName == "" {
 		svc.DNSName = repo.defaultDNSName(ctx, svc)
 	}

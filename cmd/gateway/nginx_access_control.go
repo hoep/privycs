@@ -26,9 +26,8 @@ import (
 //   - OpenVPN:    openvpn_clients.assigned_ip + assigned_ipv6 (non-revoked only)
 //   - Unified:    vpn_peers.vpn_ip (fallback for any protocol)
 //
-// If no access control rules exist for a service's network, the service is
-// left open (no allow/deny block) to avoid accidentally locking out services
-// that haven't been configured in the matrix yet.
+// If no access control rules exist for a service's network, nobody gets to the
+// service, unless it is marked as open without rules.
 
 // ServiceAccessIPs holds the resolved allow/deny IPs for a single service.
 type ServiceAccessIPs struct {
@@ -36,6 +35,7 @@ type ServiceAccessIPs struct {
 	NetworkID  string
 	AllowedIPs []string // VPN IPs of users with ALLOW access
 	HasRules   bool     // true if any ACM rules exist for this network
+	Open       bool     // no rules, and the service is open without them
 }
 
 // ResolveServiceAccessIPs resolves all VPN client IPs that should be allowed
@@ -54,7 +54,7 @@ func ResolveServiceAccessIPs(ctx context.Context, db *sql.DB, networkID string) 
 	}
 
 	if ruleCount == 0 {
-		// No rules configured for this network - leave service open
+		// The service decides whether that means open or closed
 		result.HasRules = false
 		return result, nil
 	}
@@ -88,9 +88,9 @@ func ResolveServiceAccessIPs(ctx context.Context, db *sql.DB, networkID string) 
 }
 
 // GenerateNginxAccessBlock generates NGINX allow/deny directives for a service.
-// Returns empty string if no ACM rules exist (service stays open).
+// Returns an empty string for a service that is open to everyone.
 func GenerateNginxAccessBlock(access *ServiceAccessIPs) string {
-	if access == nil || !access.HasRules {
+	if access != nil && access.Open {
 		return ""
 	}
 
@@ -101,7 +101,13 @@ func GenerateNginxAccessBlock(access *ServiceAccessIPs) string {
 	lines = append(lines, "    allow 127.0.0.1;")
 	lines = append(lines, "    allow ::1;")
 
-	if len(access.AllowedIPs) == 0 {
+	if access == nil {
+		access = &ServiceAccessIPs{}
+	}
+	switch {
+	case !access.HasRules:
+		lines = append(lines, "    # This network has no access rule")
+	case len(access.AllowedIPs) == 0:
 		lines = append(lines, "    # No users have VPN IPs assigned for this network")
 	}
 
@@ -127,12 +133,13 @@ func ResolveAllServiceAccessIPs(ctx context.Context, db *sql.DB) (map[int]*Servi
 	type svcNet struct {
 		id        int
 		networkID string
+		open      bool // without rules
 	}
 	var services []svcNet
 
 	for rows.Next() {
 		var s svcNet
-		if err := rows.Scan(&s.id, &s.networkID); err != nil {
+		if err := rows.Scan(&s.id, &s.networkID, &s.open); err != nil {
 			return nil, fmt.Errorf("failed to read a service for access resolution: %w", err)
 		}
 		services = append(services, s)
@@ -163,6 +170,7 @@ func ResolveAllServiceAccessIPs(ctx context.Context, db *sql.DB) (map[int]*Servi
 			NetworkID:  access.NetworkID,
 			AllowedIPs: access.AllowedIPs,
 			HasRules:   access.HasRules,
+			Open:       svc.open && !access.HasRules,
 		}
 		result[svc.id] = svcAccess
 	}

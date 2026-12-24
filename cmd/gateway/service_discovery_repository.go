@@ -35,9 +35,11 @@ type Service struct {
 	DNSName                   string     `json:"dns_name"`
 	IsActive                  bool       `json:"is_active"`
 	Tags                      []string   `json:"tags"`
-	CreatedAt                 time.Time  `json:"created_at"`
-	UpdatedAt                 time.Time  `json:"updated_at"`
-	CreatedBy                 *int       `json:"created_by,omitempty"`
+	// OpenWithoutRules lets everyone in while the network has no access rule.
+	OpenWithoutRules bool      `json:"open_without_rules"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
+	CreatedBy        *int      `json:"created_by,omitempty"`
 	// Joined fields
 	NetworkName string `json:"network_name,omitempty"`
 	NetworkCIDR string `json:"network_cidr,omitempty"`
@@ -89,13 +91,13 @@ func (r *ServiceDiscoveryRepository) CreateService(ctx context.Context, svc *Ser
 		INSERT INTO services (
 			network_id, service_name, description, protocol, port, internal_ip,
 			health_check_type, health_check_path, health_check_skip_tls, health_check_interval_seconds,
-			health_check_timeout_seconds, dns_name, is_active, tags, created_by
-		) VALUES ($1, $2, $3, $4, $5, $6::inet, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+			health_check_timeout_seconds, dns_name, is_active, tags, created_by, open_without_rules
+		) VALUES ($1, $2, $3, $4, $5, $6::inet, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
 		RETURNING id
 	`, svc.NetworkID, svc.ServiceName, svc.Description, svc.Protocol,
 		svc.Port, svc.InternalIP, svc.HealthCheckType, svc.HealthCheckPath, svc.HealthCheckSkipTLS,
 		svc.HealthCheckIntervalSecs, svc.HealthCheckTimeoutSecs,
-		svc.DNSName, svc.IsActive, pq.Array(svc.Tags), svc.CreatedBy,
+		svc.DNSName, svc.IsActive, pq.Array(svc.Tags), svc.CreatedBy, svc.OpenWithoutRules,
 	).Scan(&id)
 	if err != nil {
 		return 0, serviceWriteError("create", err)
@@ -132,7 +134,7 @@ func (r *ServiceDiscoveryRepository) GetService(ctx context.Context, id int) (*S
 		       s.health_check_interval_seconds, s.health_check_timeout_seconds,
 		       s.health_status, s.health_last_checked_at, s.health_last_error,
 		       s.health_consecutive_failures, s.dns_name, s.is_active, s.tags,
-		       s.created_at, s.updated_at, s.created_by,
+		       s.created_at, s.updated_at, s.created_by, s.open_without_rules,
 		       n.network_name, n.network_cidr::text
 		FROM services s
 		LEFT JOIN networks n ON s.network_id = n.id
@@ -143,7 +145,7 @@ func (r *ServiceDiscoveryRepository) GetService(ctx context.Context, id int) (*S
 		&svc.HealthCheckPath, &svc.HealthCheckSkipTLS, &svc.HealthCheckIntervalSecs, &svc.HealthCheckTimeoutSecs,
 		&svc.HealthStatus, &healthLastCheckedAt, &healthLastError,
 		&svc.HealthConsecutiveFailures, &svc.DNSName, &svc.IsActive, pq.Array(&tags),
-		&svc.CreatedAt, &svc.UpdatedAt, &createdBy,
+		&svc.CreatedAt, &svc.UpdatedAt, &createdBy, &svc.OpenWithoutRules,
 		&networkName, &networkCIDR,
 	)
 	if err != nil {
@@ -187,7 +189,7 @@ func (r *ServiceDiscoveryRepository) ListServices(ctx context.Context, networkID
 		       s.health_check_interval_seconds, s.health_check_timeout_seconds,
 		       s.health_status, s.health_last_checked_at, s.health_last_error,
 		       s.health_consecutive_failures, s.dns_name, s.is_active, s.tags,
-		       s.created_at, s.updated_at, s.created_by,
+		       s.created_at, s.updated_at, s.created_by, s.open_without_rules,
 		       n.network_name, n.network_cidr::text
 		FROM services s
 		LEFT JOIN networks n ON s.network_id = n.id
@@ -234,7 +236,7 @@ func (r *ServiceDiscoveryRepository) ListServices(ctx context.Context, networkID
 			&svc.HealthCheckPath, &svc.HealthCheckSkipTLS, &svc.HealthCheckIntervalSecs, &svc.HealthCheckTimeoutSecs,
 			&svc.HealthStatus, &healthLastCheckedAt, &healthLastError,
 			&svc.HealthConsecutiveFailures, &svc.DNSName, &svc.IsActive, pq.Array(&tags),
-			&svc.CreatedAt, &svc.UpdatedAt, &createdBy,
+			&svc.CreatedAt, &svc.UpdatedAt, &createdBy, &svc.OpenWithoutRules,
 			&networkName, &networkCIDR,
 		)
 		if err != nil {
@@ -287,7 +289,7 @@ func (r *ServiceDiscoveryRepository) UpdateService(ctx context.Context, id int, 
 			service_name = $2, description = $3, protocol = $4, port = $5,
 			internal_ip = $6::inet, health_check_type = $7, health_check_path = $8,
 			health_check_interval_seconds = $9, health_check_timeout_seconds = $10,
-			tags = $11, dns_name = $12, health_check_skip_tls = $13, updated_at = NOW(),
+			tags = $11, dns_name = $12, health_check_skip_tls = $13, open_without_rules = $14, updated_at = NOW(),
 			health_status = CASE WHEN c.changed THEN 'unknown' ELSE health_status END,
 			health_last_error = CASE WHEN c.changed THEN NULL ELSE health_last_error END,
 			health_consecutive_failures = CASE WHEN c.changed THEN 0 ELSE health_consecutive_failures END
@@ -301,7 +303,7 @@ func (r *ServiceDiscoveryRepository) UpdateService(ctx context.Context, id int, 
 	`, id, svc.ServiceName, svc.Description, svc.Protocol, svc.Port,
 		svc.InternalIP, svc.HealthCheckType, svc.HealthCheckPath,
 		svc.HealthCheckIntervalSecs, svc.HealthCheckTimeoutSecs,
-		pq.Array(svc.Tags), svc.DNSName, svc.HealthCheckSkipTLS,
+		pq.Array(svc.Tags), svc.DNSName, svc.HealthCheckSkipTLS, svc.OpenWithoutRules,
 	)
 	if err != nil {
 		return serviceWriteError("update", err)

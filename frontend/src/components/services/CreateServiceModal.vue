@@ -298,6 +298,21 @@
                     </div>
                   </div>
 
+                  <div v-if="!['tcp', 'udp'].includes(form.protocol)" class="flex items-center justify-between">
+                    <div>
+                      <p class="text-sm font-medium text-text">Open without an access rule</p>
+                      <p class="fhint" style="margin-top:3px">While the network has no rule in Access Control, everyone who reaches the gateway can open this service. Off: nobody can until there is a rule.</p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-label="Open without an access rule"
+                      :aria-checked="form.open_without_rules"
+                      :class="['tg', form.open_without_rules ? 'on' : '']"
+                      @click="form.open_without_rules = !form.open_without_rules"
+                    ></button>
+                  </div>
+
                   <div>
                     <label class="flabel">Tags <span class="opt">(optional, comma-separated)</span></label>
                     <input
@@ -362,6 +377,7 @@ const form = reactive({
   health_check_type: 'none',
   health_check_path: '/healthz',
   health_check_skip_tls: false,
+  open_without_rules: false,
   health_check_interval_seconds: 30,
   tagsInput: ''
 })
@@ -480,6 +496,7 @@ const handleSubmit = async () => {
         health_check_type: form.health_check_type,
         health_check_path: form.health_check_path,
         health_check_skip_tls: form.health_check_skip_tls,
+        open_without_rules: form.open_without_rules,
         health_check_interval_seconds: form.health_check_interval_seconds,
         health_check_timeout_seconds: 5,
         tags
@@ -500,6 +517,7 @@ const handleSubmit = async () => {
     form.tagsInput = ''
     form.health_check_type = 'none'
     form.health_check_skip_tls = false
+    form.open_without_rules = false
   } catch (err) {
     addToast(`Failed to create service: ${apiErrorText(err)}`, 'error')
   } finally {

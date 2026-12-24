@@ -20,7 +20,7 @@ type NginxAccessControlRepository interface {
 	// permitted on a network -- the full ACM allow/deny resolution CTE.
 	// Pattern-D row-handoff.
 	ResolveServiceAccessIPsRows(ctx context.Context, networkID string) (*sql.Rows, error)
-	// ListActiveServicesWithDNSRows returns (id, network_id::text) for every
+	// ListActiveServicesWithDNSRows returns (id, network_id::text, open_without_rules) for every
 	// active service that has a DNS name -- the per-service resolution driver.
 	// Pattern-D row-handoff.
 	ListActiveServicesWithDNSRows(ctx context.Context) (*sql.Rows, error)

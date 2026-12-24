@@ -27,7 +27,7 @@ var serviceColumns = []string{
 	"health_check_interval_seconds", "health_check_timeout_seconds",
 	"health_status", "health_last_checked_at", "health_last_error",
 	"health_consecutive_failures", "dns_name", "is_active", "tags",
-	"created_at", "updated_at", "created_by",
+	"created_at", "updated_at", "created_by", "open_without_rules",
 	"network_name", "network_cidr",
 }
 
@@ -45,7 +45,7 @@ func TestServiceDiscovery_GetService_Happy(t *testing.T) {
 			60, 5,
 			"healthy", now, nil,
 			0, "ssh.example.com", true, "{web,prod}",
-			now, now, int64(1),
+			now, now, int64(1), true,
 			"prod-net", "10.0.0.0/24",
 		))
 	got, err := r.GetService(context.Background(), 5)

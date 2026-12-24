@@ -201,6 +201,24 @@
                   </div>
                 </div>
 
+                <!-- Access: only what goes through the reverse proxy -->
+                <div v-if="!['tcp', 'udp'].includes(form.protocol)" class="dlg-sec" style="margin-top:26px;padding-top:26px;border-top:1px solid var(--line)">
+                  <div class="flex items-center justify-between">
+                    <div>
+                      <p class="text-sm font-medium text-text">Open without an access rule</p>
+                      <p class="fhint" style="margin-top:3px">While the network has no rule in Access Control, everyone who reaches the gateway can open this service. Off: nobody can until there is a rule.</p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-label="Open without an access rule"
+                      :aria-checked="form.open_without_rules"
+                      :class="['tg', form.open_without_rules ? 'on' : '']"
+                      @click="form.open_without_rules = !form.open_without_rules"
+                    ></button>
+                  </div>
+                </div>
+
                 <!-- Tags -->
                 <div class="dlg-sec" style="margin-top:26px;padding-top:26px;border-top:1px solid var(--line)">
                   <label class="flabel">Tags <span class="opt">(comma-separated)</span></label>
@@ -320,6 +338,7 @@ const form = reactive({
   health_check_type: 'none',
   health_check_path: '/healthz',
   health_check_skip_tls: false,
+  open_without_rules: false,
   health_check_interval_seconds: 30,
   health_check_timeout_seconds: 5,
   tagsInput: ''
@@ -384,6 +403,7 @@ const populateForm = () => {
   form.health_check_type = s.health_check_type || 'none'
   form.health_check_path = s.health_check_path || ''
   form.health_check_skip_tls = s.health_check_skip_tls || false
+  form.open_without_rules = s.open_without_rules || false
   form.health_check_interval_seconds = s.health_check_interval_seconds || 30
   form.health_check_timeout_seconds = s.health_check_timeout_seconds || 5
   form.tagsInput = (s.tags || []).join(', ')
@@ -416,6 +436,7 @@ const saveService = async () => {
         health_check_type: form.health_check_type,
         health_check_path: form.health_check_path,
         health_check_skip_tls: form.health_check_skip_tls,
+        open_without_rules: form.open_without_rules,
         health_check_interval_seconds: form.health_check_interval_seconds,
         health_check_timeout_seconds: form.health_check_timeout_seconds,
         tags

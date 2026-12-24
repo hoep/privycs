@@ -225,7 +225,7 @@ func serviceListCols() []string {
 		"health_check_skip_tls", "health_check_interval_seconds",
 		"health_check_timeout_seconds", "health_status", "health_last_checked_at",
 		"health_last_error", "health_consecutive_failures", "dns_name",
-		"is_active", "tags", "created_at", "updated_at", "created_by",
+		"is_active", "tags", "created_at", "updated_at", "created_by", "open_without_rules",
 		"network_name", "network_cidr",
 	}
 }
@@ -238,7 +238,7 @@ func TestHandleListServices_Happy_ReturnsServices(t *testing.T) {
 		false, 30,
 		5, "healthy", nil,
 		nil, 0, "api.svc.internal",
-		true, "{web,prod}", time.Now(), time.Now(), nil,
+		true, "{web,prod}", time.Now(), time.Now(), nil, false,
 		"core-net", "10.0.0.0/24",
 	)
 	mock.ExpectQuery("FROM services s").WillReturnRows(rows)

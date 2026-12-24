@@ -28,7 +28,7 @@ func TestServiceDiscovery_CreateService_PreSetDNS(t *testing.T) {
 	mock.ExpectQuery(`INSERT INTO services`).
 		WithArgs("net-1", "myservice", "desc", "http", 8080, "10.0.0.1",
 			"http", "/health", false, 30, 5,
-			"pre.set.dns", true, sqlmock.AnyArg(), (*int)(nil),
+			"pre.set.dns", true, sqlmock.AnyArg(), (*int)(nil), false,
 		).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(7))
 	svc := &Service{
@@ -70,7 +70,7 @@ func TestServiceDiscovery_CreateService_AutoGenDNS(t *testing.T) {
 	mock.ExpectQuery(`INSERT INTO services`).
 		WithArgs("net-1", "MyService", "", "http", 80, "10.0.0.1",
 			"none", "", false, 30, 5,
-			"myservice.main-net.privycs.internal", true, sqlmock.AnyArg(), (*int)(nil),
+			"myservice.main-net.privycs.internal", true, sqlmock.AnyArg(), (*int)(nil), false,
 		).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(8))
 
@@ -106,7 +106,7 @@ func TestServiceDiscovery_CreateService_AutoGenDNS_NetworkLookupFails(t *testing
 	mock.ExpectQuery(`INSERT INTO services`).
 		WithArgs("net-1", "myservice", "", "http", 80, "10.0.0.1",
 			"none", "", false, 30, 5,
-			"myservice.default.privycs.internal", true, sqlmock.AnyArg(), (*int)(nil),
+			"myservice.default.privycs.internal", true, sqlmock.AnyArg(), (*int)(nil), false,
 		).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(9))
 

@@ -61,8 +61,8 @@ func TestNginxAccessControlSQL_ListActiveServicesWithDNSRows(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectQuery(`(?s)SELECT id, network_id::text\s+FROM services\s+WHERE is_active = true AND dns_name IS NOT NULL`).
-		WillReturnRows(sqlmock.NewRows([]string{"id", "network_id"}).AddRow(1, "net-1"))
+	mock.ExpectQuery(`(?s)SELECT id, network_id::text, open_without_rules\s+FROM services\s+WHERE is_active = true AND dns_name IS NOT NULL`).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "network_id", "open_without_rules"}).AddRow(1, "net-1", false))
 
 	rows, err := NewNginxAccessControlSQL(db).ListActiveServicesWithDNSRows(context.Background())
 	if err != nil {
