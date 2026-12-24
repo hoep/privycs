@@ -382,6 +382,7 @@ func handleTriggerAgentPortForwardsSync(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 
+	go gw.pushPortForwardsToLinkedSites(agentID)
 	if err := gw.triggerPortForwardResync(agentID); err != nil {
 		if err == ErrAgentNotFound {
 			respondSiteOffline(w)

@@ -205,7 +205,7 @@ func (w *WebSocketAgent) pfEnsureTunnel(tunnel portForwardTunnel) error {
 	}
 	table := strconv.Itoa(tunnel.table())
 	for _, step := range [][]string{
-		{"ip", "addr", "add", pfTunnelInnerAddress, "dev", dev, "scope", "link"},
+		{"ip", "addr", "replace", pfTunnelInnerAddress, "dev", dev, "scope", "link"},
 		{"ip", "link", "set", dev, "up"},
 		{"sysctl", "-q", "-w", "net.ipv4.conf." + dev + ".rp_filter=2"}, // visitors are reached through the internet connection
 		{"ip", "route", "replace", "default", "dev", dev, "table", table},

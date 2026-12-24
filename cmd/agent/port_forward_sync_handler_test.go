@@ -259,7 +259,7 @@ func TestPortForwardTunnelToTheSiteOfTheTarget(t *testing.T) {
 	}
 	for _, want := range []string{
 		"link add pfgre5 type gre local 10.99.0.1 remote 10.99.0.0",
-		"addr add 169.254.244.1/32 dev pfgre5",
+		"addr replace 169.254.244.1/32 dev pfgre5",
 		"route replace default dev pfgre5 table 60005",
 		"rule add priority 90 from all to 192.168.50.10 iif eth0 ipproto tcp dport 443 lookup 60005",
 	} {
