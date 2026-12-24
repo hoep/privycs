@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"errors"
 )
 
 // DomainRoutingSyncSQL is the production *sql.DB-backed
@@ -31,10 +32,47 @@ func (r *DomainRoutingSyncSQL) GetGroupIDByRuleRow(ctx context.Context, ruleID i
 		"SELECT group_id FROM domain_routing_rules WHERE id = $1", ruleID)
 }
 
-// UpdateLearnedIPsUnion -- learned-IPs jsonb set-union merge. SQL preserved
-// verbatim.
-func (r *DomainRoutingSyncSQL) UpdateLearnedIPsUnion(ctx context.Context, newIPsJSON string, groupID int, agentID string) error {
-	_, err := r.db.ExecContext(ctx, `
+// StoreLearnedIPs adds learned addresses to a group. The row stays locked in
+// between, so a domain removed at the same time cannot get its addresses back.
+func (r *DomainRoutingSyncSQL) StoreLearnedIPs(ctx context.Context, ipsJSON string, groupID int, agentID, rulesKey string) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var id int
+	err = tx.QueryRowContext(ctx,
+		`SELECT id FROM domain_routing_groups WHERE id = $1 AND agent_id = $2 FOR UPDATE`, groupID, agentID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil // deleted in the meantime
+	}
+	if err != nil {
+		return err
+	}
+	if rulesKey != "" {
+		rows, err := tx.QueryContext(ctx,
+			`SELECT domain_pattern FROM domain_routing_rules WHERE group_id = $1 AND enabled AND rule_type <> 'ip_range'`, groupID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		var rules []DomainRoutingRule
+		for rows.Next() {
+			rule := DomainRoutingRule{RuleType: "domain", Enabled: true}
+			if err := rows.Scan(&rule.DomainPattern); err != nil {
+				return err
+			}
+			rules = append(rules, rule)
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		if DomainRulesKey(rules) != rulesKey {
+			return nil
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `
 			UPDATE domain_routing_groups
 			SET learned_ips = (
 				SELECT jsonb_agg(DISTINCT val)
@@ -44,7 +82,8 @@ func (r *DomainRoutingSyncSQL) UpdateLearnedIPsUnion(ctx context.Context, newIPs
 					SELECT val FROM jsonb_array_elements_text($1::jsonb) AS val
 				) combined
 			)
-			WHERE id = $2 AND agent_id = $3`,
-		newIPsJSON, groupID, agentID)
-	return err
+			WHERE id = $2`, ipsJSON, groupID); err != nil {
+		return err
+	}
+	return tx.Commit()
 }

@@ -51,6 +51,9 @@ func (g *Gateway) HandleTestDomainRoutingGroup(w http.ResponseWriter, r *http.Re
 	domains := make([]string, 0)
 	cidrs := make([]string, 0)
 	for _, rule := range group.Rules {
+		if !rule.Enabled {
+			continue
+		}
 		if rule.RuleType == "ip_range" {
 			cidrs = append(cidrs, rule.DomainPattern)
 		} else {
@@ -130,6 +133,8 @@ func (g *Gateway) handleDomainRoutingLearnedIPs(agent *AgentConnection, msg Gate
 		return
 	}
 
+	keys, _ := msg.Data["rules_keys"].(map[string]interface{})
+
 	db := g.dbManager.GetDB()
 	for groupIDStr, ipsRaw := range groups {
 		var groupID int
@@ -156,9 +161,10 @@ func (g *Gateway) handleDomainRoutingLearnedIPs(agent *AgentConnection, msg Gate
 		// Merge with existing learned_ips to avoid losing IPs that aren't
 		// currently in the ipset (e.g. after restart when ipsets are still filling up).
 		// Uses jsonb set-union: existing IPs + new IPs, deduplicated.
+		rulesKey, _ := keys[groupIDStr].(string)
 		ipsJSON, _ := json.Marshal(ips)
 		err := repository.NewDomainRoutingSyncSQL(db).
-			UpdateLearnedIPsUnion(context.Background(), string(ipsJSON), groupID, agent.ID)
+			StoreLearnedIPs(context.Background(), string(ipsJSON), groupID, agent.ID, rulesKey)
 		if err != nil {
 			logger.Warning("Failed to store learned IPs for group %d: %v", groupID, err)
 		}

@@ -16,9 +16,10 @@ type DomainRoutingSyncRepository interface {
 	// Pattern-D row-handoff (caller scans an int, treats no-rows as 404).
 	GetGroupIDByRuleRow(ctx context.Context, ruleID int) *sql.Row
 
-	// UpdateLearnedIPsUnion merges newIPsJSON into a group's learned_ips via a
-	// jsonb set-union (dedup), scoped to id + agent_id so a stale partial
-	// ipset never drops previously-learned IPs. newIPsJSON is the marshalled
-	// []string the caller already produced.
-	UpdateLearnedIPsUnion(ctx context.Context, newIPsJSON string, groupID int, agentID string) error
+	// StoreLearnedIPs adds addresses a site learned to those of a group.
+	// ipsJSON is an array of strings. rulesKey is what the site got with the
+	// domains it learned them for, see DomainRulesKey; when the group has other
+	// domains by now, nothing is stored. It is empty for a site that is too old to
+	// send it.
+	StoreLearnedIPs(ctx context.Context, ipsJSON string, groupID int, agentID, rulesKey string) error
 }

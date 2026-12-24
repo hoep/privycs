@@ -129,6 +129,9 @@ func uc5domrouteResetState() {
 	drState.ipsetBridgeIPs = make(map[string]map[string]bool)
 	drState.ipsetToTable = make(map[string]string)
 	drState.ipsetDomains = make(map[string][]string)
+	drState.rulesKeys = make(map[string]string)
+	drState.reported = make(map[string]string)
+	drState.synced, drState.results, drState.revision = nil, make(map[int]map[string]interface{}), 0
 	drState.tableExitInfo = make(map[string]tableExitEntry)
 	drState.mu.Unlock()
 }
@@ -329,34 +332,6 @@ func TestUc5DomRouteEnsureIpset(t *testing.T) {
 	}
 }
 
-func TestUc5DomRouteAddDelIpsetIP(t *testing.T) {
-	w := uc5domrouteAgent()
-	uc5domrouteSwapExec(t, uc5domrouteHandler())
-
-	if err := w.addIPToDomainRoutingIpset("", 1); err == nil {
-		t.Fatalf("empty ip should error")
-	}
-	if err := w.addIPToDomainRoutingIpset("not-an-ip", 1); err == nil {
-		t.Fatalf("invalid ip should error")
-	}
-	if err := w.addIPToDomainRoutingIpset("1.2.3.4/32", 1); err != nil {
-		t.Fatalf("valid ip errored: %v", err)
-	}
-
-	// add failure -> error
-	uc5domrouteSwapExec(t, uc5domrouteHandler(
-		uc5domrouteRoute{contains: "add dr-1", fail: true},
-	))
-	if err := w.addIPToDomainRoutingIpset("9.9.9.9", 1); err == nil {
-		t.Fatalf("add failure should error")
-	}
-
-	// del: invalid silently ignored, valid runs
-	uc5domrouteSwapExec(t, uc5domrouteHandler())
-	w.delIPFromDomainRoutingIpset("bad", 1)
-	w.delIPFromDomainRoutingIpset("1.2.3.4", 1)
-}
-
 // ---------------------------------------------------------------------------
 // fwmark infra
 // ---------------------------------------------------------------------------
@@ -490,7 +465,7 @@ func TestUc5DomRouteCleanupLegacyPerIPRules(t *testing.T) {
 	uc5domrouteSwapExec(t, uc5domrouteHandler(
 		uc5domrouteRoute{contains: "rule show priority 750", out: listOut},
 	))
-	w.cleanupLegacyPerIPDomainRoutingRules()
+	w.cleanupLegacyPerIPDomainRoutingRules(nil)
 }
 
 func TestUc5DomRouteCleanupLegacyArtifacts(t *testing.T) {
@@ -537,18 +512,19 @@ func TestUc5DomRouteConfigureDnsmasqIpsets(t *testing.T) {
 	if !strings.Contains(wrote, "privycs-domain-routing.conf") {
 		t.Fatalf("expected dnsmasq config write, got %q", wrote)
 	}
-	drState.mu.Lock()
-	_, mapped := drState.ipsetToTable["dr-5"]
-	drState.mu.Unlock()
-	if !mapped {
-		t.Fatalf("ipsetToTable mapping not registered for dr-5")
-	}
 
-	// No active groups -> empty config path.
+	// No active groups -> the directives go, and dnsmasq is restarted for that.
 	wrote = ""
+	current := "server=/netflix.com/8.8.8.8\n"
+	uc5domrouteSwapRead(t, func(string) ([]byte, error) { return []byte(current), nil })
 	w.configureDnsmasqIpsets(nil)
 	if !strings.Contains(wrote, "privycs-domain-routing.conf") {
 		t.Fatalf("expected empty-config write, got %q", wrote)
+	}
+	wrote, current = "", "# Privycs Domain Routing - no active domain groups\n"
+	w.configureDnsmasqIpsets(nil)
+	if wrote != "" {
+		t.Fatal("written again without a change")
 	}
 }
 
@@ -561,6 +537,7 @@ func TestUc5DomRouteScanIpsets(t *testing.T) {
 	uc5domrouteResetState()
 	drState.mu.Lock()
 	drState.ipsetToTable["dr-1"] = "domain_route_1"
+	drState.rulesKeys["dr-1"] = "k"
 	drState.mu.Unlock()
 
 	uc5domrouteSwapExec(t, uc5domrouteHandler(
@@ -933,7 +910,6 @@ func TestUc5DomRouteResolveDomains(t *testing.T) {
 	w := uc5domrouteAgent()
 	// No execCommand involved; resolves against 127.0.0.1:53 (may or may not be
 	// up in the test env). Exercises the wildcard-strip + parse loop either way.
-	_ = w.resolveDomainRoutingDomains([]string{"*.example.com", ""})
 	_ = w.resolveDomainRoutingDomainsGrouped([]string{"example.com", "  "})
 }
 
@@ -957,7 +933,7 @@ func TestUc5DomRouteRemoveGroupFull(t *testing.T) {
 	uc5domrouteResetState()
 	drState.mu.Lock()
 	drState.ipsetToTable["dr-3"] = "domain_route_3"
-	drState.tableExitInfo["503"] = tableExitEntry{GatewayIP: "10.0.0.1", VethDev: "v0-3"}
+	drState.tableExitInfo["2000000003"] = tableExitEntry{GatewayIP: "10.0.0.1", VethDev: "v0-3"}
 	drState.mu.Unlock()
 
 	uc5domrouteSwapExec(t, uc5domrouteHandler(
@@ -967,7 +943,7 @@ func TestUc5DomRouteRemoveGroupFull(t *testing.T) {
 
 	drState.mu.Lock()
 	_, stillMapped := drState.ipsetToTable["dr-3"]
-	_, stillExit := drState.tableExitInfo["503"]
+	_, stillExit := drState.tableExitInfo["2000000003"]
 	drState.mu.Unlock()
 	if stillMapped || stillExit {
 		t.Fatalf("group state not cleaned up: mapped=%v exit=%v", stillMapped, stillExit)
@@ -1018,7 +994,7 @@ func TestUc5DomRouteHandleSync(t *testing.T) {
 
 	uc5domrouteSwapExec(t, uc5domrouteHandler(
 		uc5domrouteRoute{contains: "route show default", out: "default via 10.0.0.1 dev eth0\n"},
-		uc5domrouteRoute{contains: "route show table 500 default", out: "default via 10.0.0.1 dev eth0\n"},
+		uc5domrouteRoute{contains: "route show table 2000000000 default", out: "default via 10.0.0.1 dev eth0\n"},
 		uc5domrouteRoute{contains: "route show table main", out: "10.20.0.0/24 dev eth1 scope link\n"},
 		uc5domrouteRoute{contains: "rule show priority 750", out: ""},
 		uc5domrouteRoute{contains: "rule show priority 800", out: ""},
@@ -1068,18 +1044,18 @@ func TestUc5DomRouteTestChecks(t *testing.T) {
 	w := uc5domrouteAgent()
 
 	uc5domrouteSwapExec(t, uc5domrouteHandler(
-		uc5domrouteRoute{contains: "route show table 500", out: "default via 192.0.2.1 dev eth0\n"},
+		uc5domrouteRoute{contains: "route show table 2000000000", out: "default via 192.0.2.1 dev eth0\n"},
 		uc5domrouteRoute{contains: "rule list", out: "750:\tfrom all to 1.2.3.0/24 lookup domain_route_0\n"},
 		uc5domrouteRoute{contains: "ipset list dr-0", out: "Name: dr-0\nType: hash:ip\nMembers:\n1.2.3.4\n"},
 	))
 
-	if p, _ := w.testRoutingTableExists(500, "domain_route_0")["passed"].(bool); !p {
+	if p, _ := w.testRoutingTableExists(2000000000, "domain_route_0")["passed"].(bool); !p {
 		t.Fatalf("testRoutingTableExists should pass")
 	}
 	if p, _ := w.testIPRuleExists("1.2.3.0/24", "domain_route_0")["passed"].(bool); !p {
 		t.Fatalf("testIPRuleExists should pass")
 	}
-	if p, _ := w.testExitReachable(500)["passed"].(bool); !p {
+	if p, _ := w.testExitReachable(2000000000)["passed"].(bool); !p {
 		t.Fatalf("testExitReachable should pass")
 	}
 	if p, _ := w.testDnsmasqIpset(0)["passed"].(bool); !p {
@@ -1095,7 +1071,7 @@ func TestUc5DomRouteTestChecks(t *testing.T) {
 func TestUc5DomRouteTestChecksFailures(t *testing.T) {
 	w := uc5domrouteAgent()
 	uc5domrouteSwapExec(t, uc5domrouteHandler(
-		uc5domrouteRoute{contains: "route show table 500", out: ""},
+		uc5domrouteRoute{contains: "route show table 2000000000", out: ""},
 		uc5domrouteRoute{contains: "rule list", out: "750:\tfrom all to 9.9.9.9 lookup other\n"},
 		uc5domrouteRoute{contains: "ipset list dr-0", fail: true},
 	))
@@ -1105,7 +1081,7 @@ func TestUc5DomRouteTestChecksFailures(t *testing.T) {
 	if p, _ := w.testIPRuleExists("1.2.3.0/24", "domain_route_0")["passed"].(bool); p {
 		t.Fatalf("missing rule should fail")
 	}
-	if p, _ := w.testExitReachable(500)["passed"].(bool); p {
+	if p, _ := w.testExitReachable(2000000000)["passed"].(bool); p {
 		t.Fatalf("no route should fail")
 	}
 	if p, _ := w.testDnsmasqIpset(0)["passed"].(bool); p {
@@ -1113,31 +1089,10 @@ func TestUc5DomRouteTestChecksFailures(t *testing.T) {
 	}
 }
 
-func TestUc5DomRouteTestTraceroute(t *testing.T) {
-	w := uc5domrouteAgent()
-	// Gateway matches first hop -> passed.
-	uc5domrouteSwapExec(t, uc5domrouteHandler(
-		uc5domrouteRoute{contains: "route show table 500", out: "default via 10.200.32.98 dev v0-1\n"},
-		uc5domrouteRoute{contains: "traceroute", out: " 1  10.200.32.98  0.456 ms\n 2  185.1.2.3  1.0 ms\n"},
-	))
-	if p, _ := w.testTraceroute("185.1.2.3", 500)["passed"].(bool); !p {
-		t.Fatalf("matching first hop should pass")
-	}
-
-	// No hops respond -> failed.
-	uc5domrouteSwapExec(t, uc5domrouteHandler(
-		uc5domrouteRoute{contains: "route show table 500", out: "default via 10.200.32.98 dev v0-1\n"},
-		uc5domrouteRoute{contains: "traceroute", out: " 1  * * *\n"},
-	))
-	if p, _ := w.testTraceroute("185.1.2.3", 500)["passed"].(bool); p {
-		t.Fatalf("no responding hops should fail")
-	}
-}
-
 func TestUc5DomRouteHandleDomainRoutingTest(t *testing.T) {
 	w := uc5domrouteAgent()
 	uc5domrouteSwapExec(t, uc5domrouteHandler(
-		uc5domrouteRoute{contains: "route show table 500", out: "default via 192.0.2.1 dev eth0\n"},
+		uc5domrouteRoute{contains: "route show table 2000000000", out: "default via 192.0.2.1 dev eth0\n"},
 		uc5domrouteRoute{contains: "rule list", out: "750:\tfrom all to 1.2.3.0/24 lookup domain_route_0\n"},
 		uc5domrouteRoute{contains: "ipset list dr-0", out: "Name: dr-0\nMembers:\n1.2.3.4\n"},
 	))

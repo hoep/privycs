@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -124,6 +125,10 @@ func (g *Gateway) HandleSyncLearnedDomainRouting(w http.ResponseWriter, r *http.
 	}
 
 	changed, mergedCount, err := repo.MergeLearnedIPsFromSource(ctx, targetGroupID)
+	if errors.Is(err, repository.ErrDomainsDiffer) {
+		respondWithError(w, http.StatusConflict, "This rule no longer has all domains of the original, so its addresses are not taken over", nil)
+		return
+	}
 	if err != nil {
 		logger.Error("Failed to merge learned IPs for group %d: %v", targetGroupID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to merge learned IPs", nil)
@@ -133,7 +138,7 @@ func (g *Gateway) HandleSyncLearnedDomainRouting(w http.ResponseWriter, r *http.
 	if changed {
 		logger.Info("Learned-IP sync: merged into group %d (agent %s), now %d IPs; re-syncing",
 			targetGroupID, target.AgentID, mergedCount)
-		go g.syncDomainRoutingToAgent(target.AgentID)
+		g.pushDomainRouting(target.AgentID)
 	}
 
 	g.respondJSON(w, map[string]interface{}{

@@ -568,9 +568,9 @@ func TestDrCovHandleAddDomainServiceTemplateDomain_RoundTrip_200(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows(drCovTemplateDomainColumns))
 	// AddTemplateDomain insert.
 	mock.ExpectQuery(`INSERT INTO domain_service_template_domains`).
-		WithArgs(9, "example.com").
-		WillReturnRows(sqlmock.NewRows([]string{"id", "template_id", "domain_pattern", "created_at"}).
-			AddRow(33, 9, "example.com", now))
+		WithArgs(9, "example.com", "domain").
+		WillReturnRows(sqlmock.NewRows([]string{"id", "template_id", "domain_pattern", "entry_type", "created_at"}).
+			AddRow(33, 9, "example.com", "domain", now))
 
 	req := httptest.NewRequest(http.MethodPost, "/x",
 		bytes.NewBufferString(`{"domain_pattern":"Example.com"}`))

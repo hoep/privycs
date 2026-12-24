@@ -3,7 +3,10 @@ package services
 import (
 	"context"
 	"fmt"
+	"net/netip"
+	"regexp"
 	"strings"
+	"unicode"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
 )
@@ -24,6 +27,9 @@ type DomainRoutingGroupStore interface {
 // untouched.
 type DomainRoutingService struct {
 	store DomainRoutingGroupStore
+	// ExitExists, if set, tells whether a site has the exit. Without the check a
+	// rule could name an exit that is not there and would never route anything.
+	ExitExists func(ctx context.Context, agentID, exitProtocol string, exitID int) (bool, error)
 }
 
 // NewDomainRoutingService constructs the service from a store
@@ -47,6 +53,45 @@ type CreateGroupInput struct {
 	ConntrackDiscoveryEnabled *bool
 }
 
+// DomainRoutingGroupName checks the name of a rule and returns it trimmed.
+func DomainRoutingGroupName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "", &ValidationError{Msg: "group_name is required"}
+	}
+	if strings.ContainsFunc(name, unicode.IsControl) {
+		return "", &ValidationError{Msg: "The name must not contain line breaks or control characters"}
+	}
+	return name, nil
+}
+
+// CheckExit checks the exit of a rule and returns it the way it is stored.
+func (s *DomainRoutingService) CheckExit(ctx context.Context, agentID, exitProtocol string, exitID int) (string, int, error) {
+	exitProtocol = strings.ToLower(strings.TrimSpace(exitProtocol))
+	if exitProtocol == "" {
+		return "", 0, &ValidationError{Msg: "exit_protocol is required"}
+	}
+	if !validExitProtocols[exitProtocol] {
+		return "", 0, &ValidationError{Msg: "exit_protocol must be wireguard, openvpn, ipsec, or default"}
+	}
+	if exitProtocol == "default" {
+		return exitProtocol, 0, nil
+	}
+	if exitID == 0 {
+		return "", 0, &ValidationError{Msg: "exit_id is required for VPN protocols"}
+	}
+	if s.ExitExists != nil {
+		found, err := s.ExitExists(ctx, agentID, exitProtocol, exitID)
+		if err != nil {
+			return "", 0, err
+		}
+		if !found {
+			return "", 0, &ValidationError{Msg: "The selected exit does not exist on this site"}
+		}
+	}
+	return exitProtocol, exitID, nil
+}
+
 var validExitProtocols = map[string]bool{"wireguard": true, "openvpn": true, "ipsec": true, "default": true}
 
 // CreateGroup validates the input, applies layer-option defaults (enabled/
@@ -55,18 +100,13 @@ var validExitProtocols = map[string]bool{"wireguard": true, "openvpn": true, "ip
 // Returns a *ValidationError for bad input, a *ConflictError when the group name
 // already exists for the agent, or the raw store error otherwise.
 func (s *DomainRoutingService) CreateGroup(ctx context.Context, in CreateGroupInput) (*repository.DomainRoutingGroup, error) {
-	if in.GroupName == "" {
-		return nil, &ValidationError{Msg: "group_name is required"}
+	name, err := DomainRoutingGroupName(in.GroupName)
+	if err != nil {
+		return nil, err
 	}
-	if in.ExitProtocol == "" {
-		return nil, &ValidationError{Msg: "exit_protocol is required"}
-	}
-	if !validExitProtocols[strings.ToLower(in.ExitProtocol)] {
-		return nil, &ValidationError{Msg: "exit_protocol must be wireguard, openvpn, ipsec, or default"}
-	}
-	// exit_id is required for VPN protocols, optional (0) for the default gateway.
-	if in.ExitID == 0 && strings.ToLower(in.ExitProtocol) != "default" {
-		return nil, &ValidationError{Msg: "exit_id is required for VPN protocols"}
+	exitProtocol, exitID, err := s.CheckExit(ctx, in.AgentID, in.ExitProtocol, in.ExitID)
+	if err != nil {
+		return nil, err
 	}
 
 	enabled := true
@@ -88,10 +128,10 @@ func (s *DomainRoutingService) CreateGroup(ctx context.Context, in CreateGroupIn
 
 	group := &repository.DomainRoutingGroup{
 		AgentID:                   in.AgentID,
-		GroupName:                 in.GroupName,
+		GroupName:                 name,
 		Description:               in.Description,
-		ExitProtocol:              strings.ToLower(in.ExitProtocol),
-		ExitID:                    in.ExitID,
+		ExitProtocol:              exitProtocol,
+		ExitID:                    exitID,
 		Enabled:                   enabled,
 		DnsInterceptEnabled:       dnsIntercept,
 		AutoResolveEnabled:        autoResolve,
@@ -100,7 +140,7 @@ func (s *DomainRoutingService) CreateGroup(ctx context.Context, in CreateGroupIn
 
 	if err := s.store.CreateGroup(ctx, group); err != nil {
 		if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "unique") {
-			return nil, &ConflictError{Msg: fmt.Sprintf("Group '%s' already exists for this agent", in.GroupName)}
+			return nil, &ConflictError{Msg: fmt.Sprintf("Group '%s' already exists for this agent", name)}
 		}
 		return nil, err
 	}
@@ -112,7 +152,7 @@ func (s *DomainRoutingService) CreateGroup(ctx context.Context, in CreateGroupIn
 // string / zero / nil-pointer fields fall back to the existing group's value.
 type UpdateGroupInput struct {
 	GroupName                 string
-	Description               string
+	Description               *string
 	ExitProtocol              string
 	ExitID                    int
 	Enabled                   *bool
@@ -126,18 +166,30 @@ type UpdateGroupInput struct {
 // `existing` (so its own not-found / read-error handling is preserved) and runs
 // the post-update agent sync. A not-found on write yields a *NotFoundError.
 func (s *DomainRoutingService) MergeAndUpdateGroup(ctx context.Context, groupID int, existing *repository.DomainRoutingGroup, in UpdateGroupInput) error {
-	groupName := in.GroupName
-	if groupName == "" {
-		groupName = existing.GroupName
+	groupName := existing.GroupName
+	if in.GroupName != "" {
+		var err error
+		if groupName, err = DomainRoutingGroupName(in.GroupName); err != nil {
+			return err
+		}
 	}
-	description := in.Description
-	exitProtocol := in.ExitProtocol
-	if exitProtocol == "" {
-		exitProtocol = existing.ExitProtocol
+	description := existing.Description
+	if in.Description != nil {
+		description = *in.Description
 	}
-	exitID := in.ExitID
-	if exitID == 0 {
-		exitID = existing.ExitID
+	exitProtocol, exitID := existing.ExitProtocol, existing.ExitID
+	if in.ExitProtocol != "" {
+		exitProtocol = strings.ToLower(strings.TrimSpace(in.ExitProtocol))
+	}
+	if in.ExitID != 0 {
+		exitID = in.ExitID
+	}
+	// A rule whose exit is gone can still be renamed or switched off.
+	if exitProtocol != existing.ExitProtocol || exitID != existing.ExitID {
+		var err error
+		if exitProtocol, exitID, err = s.CheckExit(ctx, existing.AgentID, exitProtocol, exitID); err != nil {
+			return err
+		}
 	}
 	enabled := existing.Enabled
 	if in.Enabled != nil {
@@ -160,26 +212,51 @@ func (s *DomainRoutingService) MergeAndUpdateGroup(ctx context.Context, groupID 
 		if err.Error() == "not found" {
 			return &NotFoundError{Msg: "Group not found"}
 		}
+		if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "unique") {
+			return &ConflictError{Msg: fmt.Sprintf("Group '%s' already exists for this agent", groupName)}
+		}
 		return err
 	}
 
 	return nil
 }
 
-// NormalizeRulePattern validates and normalizes a domain-routing rule pattern:
-// it must be non-empty and, after trimming + lower-casing, contain no internal
-// whitespace. Returns the normalized pattern or a *ValidationError. It is a pure
-// function (no store) -- the group-existence check and the insert stay in the
-// handler so its distinct error messages are preserved.
-func NormalizeRulePattern(domainPattern string) (string, error) {
-	if domainPattern == "" {
-		return "", &ValidationError{Msg: "domain_pattern is required"}
+// routedDomain is a domain name with at least one dot, in lower case. The last
+// part starts with a letter, so a mistyped address is not taken for a name.
+var routedDomain = regexp.MustCompile(`^([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$`)
+
+// NormalizeRulePattern checks what the user entered for a rule and returns it
+// the way it is stored, with its type: "domain", or "ip_range" for an address or
+// a network. The type is found out here, because a network stored as a domain
+// ends up in the DNS configuration and is never routed.
+func NormalizeRulePattern(pattern string) (normalized, ruleType string, err error) {
+	pattern = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(pattern)), ".")
+	if pattern == "" {
+		return "", "", &ValidationError{Msg: "domain_pattern is required"}
+	}
+	if strings.ContainsFunc(pattern, unicode.IsSpace) {
+		return "", "", &ValidationError{Msg: "domain_pattern must not contain whitespace"}
 	}
 
-	domainPattern = strings.TrimSpace(strings.ToLower(domainPattern))
-	if strings.ContainsAny(domainPattern, " \t\n\r") {
-		return "", &ValidationError{Msg: "domain_pattern must not contain whitespace"}
+	prefix, prefixErr := netip.ParsePrefix(pattern)
+	if addr, addrErr := netip.ParseAddr(pattern); addrErr == nil && addr.Zone() == "" {
+		prefix, prefixErr = netip.PrefixFrom(addr, addr.BitLen()), nil
+	}
+	if prefixErr == nil {
+		switch {
+		case !prefix.Addr().Is4():
+			return "", "", &ValidationError{Msg: "IPv6 networks cannot be routed by these rules; enter an IPv4 network or a domain"}
+		case prefix.Bits() == 0:
+			return "", "", &ValidationError{Msg: "0.0.0.0/0 would send all traffic through the exit; assign the exit to the users instead"}
+		}
+		return prefix.Masked().String(), "ip_range", nil
 	}
 
-	return domainPattern, nil
+	if strings.Contains(pattern, "/") {
+		return "", "", &ValidationError{Msg: "Enter only the domain, such as example.com, without https:// or a path"}
+	}
+	if len(pattern) > 253 || !routedDomain.MatchString(strings.TrimPrefix(pattern, "*.")) {
+		return "", "", &ValidationError{Msg: fmt.Sprintf("'%s' is neither a domain such as example.com nor an IPv4 network such as 192.0.2.0/24", pattern)}
+	}
+	return pattern, "domain", nil
 }

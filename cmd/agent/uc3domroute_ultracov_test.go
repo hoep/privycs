@@ -58,6 +58,8 @@ func uc3domResetState() {
 	drState.ipsetBridgeIPs = make(map[string]map[string]bool)
 	drState.ipsetToTable = make(map[string]string)
 	drState.ipsetDomains = make(map[string][]string)
+	drState.rulesKeys = make(map[string]string)
+	drState.reported = make(map[string]string)
 	drState.tableExitInfo = make(map[string]tableExitEntry)
 	drState.mu.Unlock()
 }
@@ -432,50 +434,6 @@ func TestUc3DomRouteEnsureDomainRoutingIpset(t *testing.T) {
 // addIPToDomainRoutingIpset / delIPFromDomainRoutingIpset
 // ---------------------------------------------------------------------------
 
-func TestUc3DomRouteAddIPToIpset(t *testing.T) {
-	w := &WebSocketAgent{}
-
-	t.Run("empty_ip", func(t *testing.T) {
-		if err := w.addIPToDomainRoutingIpset("   ", 6); err == nil {
-			t.Error("expected error on empty ip")
-		}
-	})
-
-	t.Run("invalid_ip", func(t *testing.T) {
-		if err := w.addIPToDomainRoutingIpset("not-an-ip", 6); err == nil {
-			t.Error("expected error on invalid ip")
-		}
-	})
-
-	t.Run("success", func(t *testing.T) {
-		uc3domSwapExec(t, func(_ string, _ []string) *exec.Cmd { return uc3domTrue() })
-		if err := w.addIPToDomainRoutingIpset("1.2.3.4/32", 6); err != nil {
-			t.Errorf("unexpected error: %v", err)
-		}
-	})
-
-	t.Run("exec_failure", func(t *testing.T) {
-		uc3domSwapExec(t, func(_ string, _ []string) *exec.Cmd { return uc3domFail() })
-		if err := w.addIPToDomainRoutingIpset("1.2.3.4", 6); err == nil {
-			t.Error("expected error when ipset add fails")
-		}
-	})
-}
-
-func TestUc3DomRouteDelIPFromIpset(t *testing.T) {
-	w := &WebSocketAgent{}
-	// invalid ip is a silent no-op (must not panic, must not exec)
-	uc3domSwapExec(t, func(_ string, _ []string) *exec.Cmd {
-		t.Errorf("exec must not run for invalid ip")
-		return uc3domTrue()
-	})
-	w.delIPFromDomainRoutingIpset("garbage", 6)
-
-	// valid ip triggers ipset del
-	uc3domSwapExec(t, func(_ string, _ []string) *exec.Cmd { return uc3domTrue() })
-	w.delIPFromDomainRoutingIpset("5.6.7.8/32", 6)
-}
-
 // ---------------------------------------------------------------------------
 // domainRoutingFwmarkRuleExists
 // ---------------------------------------------------------------------------
@@ -632,6 +590,7 @@ func TestUc3DomRouteScanIpsets(t *testing.T) {
 
 	drState.mu.Lock()
 	drState.ipsetToTable["dr-6"] = "domain_route_6"
+	drState.rulesKeys["dr-6"] = ""
 	drState.ipsetBridgeIPs["dr-6"] = make(map[string]bool)
 	drState.mu.Unlock()
 
@@ -749,7 +708,7 @@ func TestUc3DomRouteRuleRemovers(t *testing.T) {
 			}
 			return uc3domTrue()
 		})
-		w.cleanupLegacyPerIPDomainRoutingRules()
+		w.cleanupLegacyPerIPDomainRoutingRules(nil)
 	})
 }
 
@@ -931,15 +890,15 @@ func TestUc3DomRouteConfigureDnsmasqIpsets(t *testing.T) {
 		w.configureDnsmasqIpsets([]DomainRoutingSyncGroupAgent{
 			{ID: 6, GroupName: "streaming", Enabled: true, Domains: []string{"*.netflix.com"}},
 		})
-		drState.mu.Lock()
-		_, ok := drState.ipsetToTable["dr-6"]
-		drState.mu.Unlock()
-		if !ok {
-			t.Error("expected dr-6 bridge mapping registered")
+		if written == 0 {
+			t.Error("expected the directives to be written")
 		}
 	})
 
 	t.Run("no_active_groups_writes_empty", func(t *testing.T) {
+		origRead := readFileWithSudo
+		defer func() { readFileWithSudo = origRead }()
+		readFileWithSudo = func(string) ([]byte, error) { return []byte("server=/netflix.com/8.8.8.8\n"), nil }
 		before := written
 		w.configureDnsmasqIpsets(nil)
 		if written == before {
@@ -987,7 +946,9 @@ func TestUc3DomRouteEnsureDNSFirewallProtection(t *testing.T) {
 			if uc3domHas(args, "-C") {
 				return uc3domTrue() // rule already exists -> skip add
 			}
-			t.Errorf("no add should run when all rules exist: %v", args)
+			if uc3domHas(args, "-I") {
+				t.Errorf("no add should run when all rules exist: %v", args)
+			}
 			return uc3domTrue()
 		})
 		w.ensureDNSFirewallProtection()

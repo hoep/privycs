@@ -340,13 +340,7 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 	case "domain_routing_learned_ips":
 		g.handleDomainRoutingLearnedIPs(agent, msg)
 	case "domain_routing_ack":
-		success, _ := msg.Data["success"].(bool)
-		if success {
-			logger.Debug("Domain routing sync acknowledged by agent %s", agent.ID)
-		} else {
-			errMsg, _ := msg.Data["error"].(string)
-			logger.Warning("Domain routing sync failed on agent %s: %s", agent.ID, errMsg)
-		}
+		g.handleDomainRoutingAck(agent, msg)
 
 	case "network_access_ack":
 		g.handleNetworkAccessAck(agent, msg)

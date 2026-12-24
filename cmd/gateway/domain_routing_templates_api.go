@@ -11,6 +11,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -228,12 +229,11 @@ func (g *Gateway) HandleAddDomainServiceTemplateDomain(w http.ResponseWriter, r 
 		return
 	}
 
-	if req.DomainPattern == "" {
-		respondWithError(w, http.StatusBadRequest, "domain_pattern is required", nil)
+	pattern, entryType, err := services.NormalizeRulePattern(req.DomainPattern)
+	if err != nil {
+		respondDomainRoutingError(w, err, "Failed to validate domain")
 		return
 	}
-
-	req.DomainPattern = strings.TrimSpace(strings.ToLower(req.DomainPattern))
 
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
@@ -250,7 +250,7 @@ func (g *Gateway) HandleAddDomainServiceTemplateDomain(w http.ResponseWriter, r 
 		return
 	}
 
-	domain, err := repo.AddTemplateDomain(ctx, templateID, req.DomainPattern)
+	domain, err := repo.AddTemplateDomain(ctx, templateID, pattern, entryType)
 	if err != nil {
 		if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "unique") {
 			respondWithError(w, http.StatusConflict, "Domain already exists in template", nil)

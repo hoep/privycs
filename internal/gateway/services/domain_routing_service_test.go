@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -219,27 +220,91 @@ func TestDomainRoutingService_MergeAndUpdateGroup_NotFound(t *testing.T) {
 }
 
 func TestNormalizeRulePattern(t *testing.T) {
-	t.Run("empty", func(t *testing.T) {
-		_, err := NormalizeRulePattern("")
+	good := map[string][2]string{
+		"  Example.COM  ":     {"example.com", "domain"},
+		"*.cdn.example.com":   {"*.cdn.example.com", "domain"},
+		"example.com.":        {"example.com", "domain"},
+		"_dmarc.a-b.example":  {"_dmarc.a-b.example", "domain"},
+		"xn--bcher-kva.de":    {"xn--bcher-kva.de", "domain"},
+		"192.0.2.7":           {"192.0.2.7/32", "ip_range"},
+		"192.0.2.7/24":        {"192.0.2.0/24", "ip_range"},
+		"dmqdd6h.example.net": {"dmqdd6h.example.net", "domain"},
+	}
+	for in, want := range good {
+		got, kind, err := NormalizeRulePattern(in)
+		if err != nil || got != want[0] || kind != want[1] {
+			t.Errorf("%q: got %q %q %v", in, got, kind, err)
+		}
+	}
+	bad := map[string]string{
+		"":                       "domain_pattern is required",
+		"foo bar.com":            "whitespace",
+		"a.com\nserver=/b.com/1": "whitespace",
+		"https://example.com/x":  "without https://",
+		"example.com/path":       "without https://",
+		"localhost":              "neither a domain",
+		"exam*ple.com":           "neither a domain",
+		"-a.example.com":         "neither a domain",
+		"192.0.2.300":            "neither a domain",
+		"0.0.0.0/0":              "all traffic",
+		"2001:db8::/32":          "IPv6",
+		"2001:db8::1":            "IPv6",
+	}
+	for in, want := range bad {
+		got, _, err := NormalizeRulePattern(in)
 		var ve *ValidationError
-		if !errors.As(err, &ve) || ve.Msg != "domain_pattern is required" {
-			t.Errorf("got %v, want 'domain_pattern is required' ValidationError", err)
+		if !errors.As(err, &ve) || !strings.Contains(ve.Msg, want) {
+			t.Errorf("%q: got %q %v, want %q", in, got, err, want)
 		}
-	})
-	t.Run("internal whitespace", func(t *testing.T) {
-		_, err := NormalizeRulePattern("foo bar.com")
-		var ve *ValidationError
-		if !errors.As(err, &ve) || ve.Msg != "domain_pattern must not contain whitespace" {
-			t.Errorf("got %v, want whitespace ValidationError", err)
+	}
+}
+
+func TestDomainRoutingService_ExitAndName(t *testing.T) {
+	ctx := context.Background()
+	store := &fakeDomainRoutingStore{}
+	svc := NewDomainRoutingService(store)
+	svc.ExitExists = func(_ context.Context, _, protocol string, id int) (bool, error) {
+		if id == 99 {
+			return false, errors.New("boom")
 		}
-	})
-	t.Run("trims and lowercases", func(t *testing.T) {
-		got, err := NormalizeRulePattern("  Example.COM  ")
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if got != "example.com" {
-			t.Errorf("normalized = %q, want example.com", got)
-		}
-	})
+		return protocol == "openvpn" && id == 9, nil
+	}
+	var ve *ValidationError
+	if _, err := svc.CreateGroup(ctx, CreateGroupInput{AgentID: "a", GroupName: "x", ExitProtocol: "wireguard", ExitID: 9}); !errors.As(err, &ve) {
+		t.Errorf("exit of another protocol accepted: %v", err)
+	}
+	if _, err := svc.CreateGroup(ctx, CreateGroupInput{AgentID: "a", GroupName: "x", ExitProtocol: "wireguard", ExitID: 99}); err == nil || errors.As(err, &ve) {
+		t.Errorf("a failed check is not the user's fault: %v", err)
+	}
+	if _, err := svc.CreateGroup(ctx, CreateGroupInput{AgentID: "a", GroupName: "x\ny", ExitProtocol: "default"}); !errors.As(err, &ve) {
+		t.Errorf("line break in the name accepted: %v", err)
+	}
+	if g, err := svc.CreateGroup(ctx, CreateGroupInput{AgentID: "a", GroupName: " x ", ExitProtocol: "OpenVPN", ExitID: 9}); err != nil || g.GroupName != "x" || g.ExitProtocol != "openvpn" {
+		t.Errorf("got %+v %v", g, err)
+	}
+
+	existing := &repository.DomainRoutingGroup{GroupName: "x", Description: "d", ExitProtocol: "wireguard", ExitID: 3}
+	// The exit is gone; the rule can still be switched off, but not moved to
+	// another one that is not there.
+	if err := svc.MergeAndUpdateGroup(ctx, 1, existing, UpdateGroupInput{Enabled: boolPtr(false)}); err != nil {
+		t.Errorf("%v", err)
+	}
+	if store.updateArgs.description != "d" {
+		t.Errorf("description lost: %+v", store.updateArgs)
+	}
+	if err := svc.MergeAndUpdateGroup(ctx, 1, existing, UpdateGroupInput{ExitID: 4}); !errors.As(err, &ve) {
+		t.Errorf("got %v", err)
+	}
+	empty := ""
+	if err := svc.MergeAndUpdateGroup(ctx, 1, existing, UpdateGroupInput{ExitProtocol: "default", Description: &empty}); err != nil {
+		t.Errorf("%v", err)
+	}
+	if u := store.updateArgs; u.exitProtocol != "default" || u.exitID != 0 || u.description != "" {
+		t.Errorf("got %+v", u)
+	}
+	store.updateErr = errors.New("duplicate key value")
+	var ce *ConflictError
+	if err := svc.MergeAndUpdateGroup(ctx, 1, existing, UpdateGroupInput{GroupName: "y"}); !errors.As(err, &ce) {
+		t.Errorf("got %v", err)
+	}
 }

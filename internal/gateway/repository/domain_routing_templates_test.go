@@ -79,7 +79,7 @@ func TestDomainRoutingRepo_CreateGroupFromPreset_DBTemplatePath(t *testing.T) {
 	// Step 4: tx Begin + INSERT group + Commit
 	mock.ExpectBegin()
 	mock.ExpectQuery(`INSERT INTO domain_routing_groups`).
-		WithArgs("agent-1", "Netflix", "Streaming", "wireguard", 7, 42).
+		WithArgs("agent-1", "Netflix", "Streaming", "wireguard", 7, 42, true, true, false).
 		WillReturnRows(sqlmock.NewRows(drGroupColsFull).AddRow(
 			100, "agent-1", "Netflix", "Streaming",
 			"wireguard", 7, true, 42,
@@ -92,7 +92,7 @@ func TestDomainRoutingRepo_CreateGroupFromPreset_DBTemplatePath(t *testing.T) {
 		WithArgs(100).
 		WillReturnRows(sqlmock.NewRows(drRuleCols))
 
-	got, err := r.CreateGroupFromPreset(context.Background(), "agent-1", "netflix", "wireguard", 7)
+	got, err := r.CreateGroupFromPreset(context.Background(), "agent-1", "netflix", "wireguard", 7, NewGroupOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestDomainRoutingRepo_CreateGroupFromPreset_HardcodedFallback(t *testing.T)
 		WithArgs(200).
 		WillReturnRows(sqlmock.NewRows(drRuleCols))
 
-	got, err := r.CreateGroupFromPreset(context.Background(), "agent-1", "youtube", "wireguard", 7)
+	got, err := r.CreateGroupFromPreset(context.Background(), "agent-1", "youtube", "wireguard", 7, NewGroupOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +174,7 @@ func TestDomainRoutingRepo_CreateGroupFromPreset_NetflixWithCIDRs(t *testing.T) 
 	mock.ExpectQuery(`FROM domain_routing_rules\s+WHERE group_id = \$1`).
 		WillReturnRows(sqlmock.NewRows(drRuleCols))
 
-	got, err := r.CreateGroupFromPreset(context.Background(), "agent-1", "netflix", "wireguard", 1)
+	got, err := r.CreateGroupFromPreset(context.Background(), "agent-1", "netflix", "wireguard", 1, NewGroupOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +189,7 @@ func TestDomainRoutingRepo_CreateGroupFromPreset_UnknownPreset(t *testing.T) {
 	r := NewDomainRoutingRepository(db)
 	// Template lookup fails AND preset name doesn't match any hardcoded one -> error.
 	mock.ExpectQuery(`FROM domain_service_templates`).WillReturnError(sql.ErrNoRows)
-	_, err := r.CreateGroupFromPreset(context.Background(), "agent-1", "definitely-not-a-preset", "wireguard", 1)
+	_, err := r.CreateGroupFromPreset(context.Background(), "agent-1", "definitely-not-a-preset", "wireguard", 1, NewGroupOptions{})
 	if err == nil {
 		t.Fatal("expected 'unknown preset' error")
 	}
@@ -201,7 +201,7 @@ func TestDomainRoutingRepo_CreateGroupFromPreset_BeginError(t *testing.T) {
 	r := NewDomainRoutingRepository(db)
 	mock.ExpectQuery(`FROM domain_service_templates`).WillReturnError(sql.ErrNoRows)
 	mock.ExpectBegin().WillReturnError(errors.New("begin boom"))
-	if _, err := r.CreateGroupFromPreset(context.Background(), "agent-1", "youtube", "wireguard", 1); err == nil {
+	if _, err := r.CreateGroupFromPreset(context.Background(), "agent-1", "youtube", "wireguard", 1, NewGroupOptions{}); err == nil {
 		t.Fatal("expected begin error")
 	}
 }
@@ -244,7 +244,7 @@ func TestDomainRoutingRepo_CreateGroupFromTemplate_Happy(t *testing.T) {
 	// tx Begin + INSERT group
 	mock.ExpectBegin()
 	mock.ExpectQuery(`INSERT INTO domain_routing_groups.*template_id`).
-		WithArgs("agent-1", "Custom Template", "desc", "wireguard", 5, 42).
+		WithArgs("agent-1", "Custom Template", "desc", "wireguard", 5, 42, true, true, false).
 		WillReturnRows(sqlmock.NewRows(drGroupColsFull).AddRow(
 			999, "agent-1", "Custom Template", "desc",
 			"wireguard", 5, true, 42,
@@ -262,7 +262,7 @@ func TestDomainRoutingRepo_CreateGroupFromTemplate_Happy(t *testing.T) {
 		WithArgs(999).
 		WillReturnRows(sqlmock.NewRows(drRuleCols))
 
-	got, err := r.CreateGroupFromTemplate(context.Background(), "agent-1", 42, "wireguard", 5)
+	got, err := r.CreateGroupFromTemplate(context.Background(), "agent-1", 42, "wireguard", 5, NewGroupOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,7 +276,7 @@ func TestDomainRoutingRepo_CreateGroupFromTemplate_TemplateNotFound(t *testing.T
 	db, mock := testutil.NewSQLMock(t)
 	r := NewDomainRoutingRepository(db)
 	mock.ExpectQuery(`FROM domain_service_templates`).WillReturnError(sql.ErrNoRows)
-	if _, err := r.CreateGroupFromTemplate(context.Background(), "agent-1", 99, "wireguard", 1); err == nil {
+	if _, err := r.CreateGroupFromTemplate(context.Background(), "agent-1", 99, "wireguard", 1, NewGroupOptions{}); err == nil {
 		t.Fatal("expected template-not-found error")
 	}
 }
@@ -290,10 +290,10 @@ func TestDomainRoutingRepo_ListAllGroups_Happy(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 	r := NewDomainRoutingRepository(db)
 	mock.ExpectQuery(`FROM domain_routing_groups\s+ORDER BY agent_id, group_name`).
-		WillReturnRows(drGroupRow(1, "netflix").AddRow(
+		WillReturnRows(drGroupRowGet(1, "netflix").AddRow(
 			2, "agent-2", "spotify", "",
 			"wireguard", 8, false, nil,
-			false, false, false, time.Now(), time.Now(),
+			false, false, false, nil, nil, time.Now(), time.Now(),
 		))
 	mock.ExpectQuery(`FROM domain_routing_rules\s+WHERE group_id = \$1`).
 		WithArgs(1).WillReturnRows(drRuleRow(10, 1, "netflix.com"))
@@ -322,7 +322,7 @@ func TestDomainRoutingRepo_ListAllGroups_RulesError(t *testing.T) {
 	t.Parallel()
 	db, mock := testutil.NewSQLMock(t)
 	r := NewDomainRoutingRepository(db)
-	mock.ExpectQuery(`FROM domain_routing_groups`).WillReturnRows(drGroupRow(1, "x"))
+	mock.ExpectQuery(`FROM domain_routing_groups`).WillReturnRows(drGroupRowGet(1, "x"))
 	mock.ExpectQuery(`FROM domain_routing_rules`).WillReturnError(errors.New("rules boom"))
 	if _, err := r.ListAllGroups(context.Background()); err == nil {
 		t.Fatal("expected error from nested ListRules")
@@ -737,11 +737,11 @@ func TestDomainRoutingRepo_AddTemplateDomain_Happy(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 	r := NewDomainRoutingRepository(db)
 	now := time.Now()
-	mock.ExpectQuery(`INSERT INTO domain_service_template_domains.*VALUES \(\$1, \$2\).*RETURNING`).
-		WithArgs(1, "example.com").
-		WillReturnRows(sqlmock.NewRows([]string{"id", "template_id", "domain_pattern", "created_at"}).
-			AddRow(10, 1, "example.com", now))
-	got, err := r.AddTemplateDomain(context.Background(), 1, "example.com")
+	mock.ExpectQuery(`INSERT INTO domain_service_template_domains.*VALUES \(\$1, \$2, \$3\).*RETURNING`).
+		WithArgs(1, "example.com", "domain").
+		WillReturnRows(sqlmock.NewRows(drTemplateDomainCols).
+			AddRow(10, 1, "example.com", "domain", now))
+	got, err := r.AddTemplateDomain(context.Background(), 1, "example.com", "domain")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -755,7 +755,7 @@ func TestDomainRoutingRepo_AddTemplateDomain_DBError(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 	r := NewDomainRoutingRepository(db)
 	mock.ExpectQuery(`INSERT INTO domain_service_template_domains`).WillReturnError(errors.New("boom"))
-	if _, err := r.AddTemplateDomain(context.Background(), 1, "x"); err == nil {
+	if _, err := r.AddTemplateDomain(context.Background(), 1, "x", "domain"); err == nil {
 		t.Fatal("expected error")
 	}
 }

@@ -37,6 +37,7 @@ type Gateway struct {
 	agentsMutex          sync.RWMutex
 	ipRulesSync          ipRulesSyncStates
 	assignedRoutes       assignedRouteStates
+	domainRouting        domainRoutingStates
 	agentConns           agentConnTracker // running agent connection handlers, see Stop
 	dbManager            *DatabaseManager
 	config               *GatewayConfig

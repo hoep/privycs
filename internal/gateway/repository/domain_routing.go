@@ -2,8 +2,13 @@ package repository
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
+	"errors"
 	"fmt"
+	"sort"
+	"strings"
 	"time"
 )
 
@@ -103,6 +108,7 @@ func (r *DomainRoutingRepository) ListGroups(ctx context.Context, agentID string
 	query := `
 		SELECT id, agent_id, group_name, description, exit_protocol, exit_id, enabled, template_id,
 		       dns_intercept_enabled, auto_resolve_enabled, conntrack_discovery_enabled,
+		       source_group_id, learned_ips_synced_at,
 		       created_at, updated_at
 		FROM domain_routing_groups
 		WHERE agent_id = $1
@@ -120,10 +126,14 @@ func (r *DomainRoutingRepository) ListGroups(ctx context.Context, agentID string
 		if err := rows.Scan(&g.ID, &g.AgentID, &g.GroupName, &g.Description,
 			&g.ExitProtocol, &g.ExitID, &g.Enabled, &g.TemplateID,
 			&g.DnsInterceptEnabled, &g.AutoResolveEnabled, &g.ConntrackDiscoveryEnabled,
+			&g.SourceGroupID, &g.LearnedIPsSyncedAt,
 			&g.CreatedAt, &g.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("failed to scan group: %w", err)
 		}
 		groups = append(groups, g)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to list groups: %w", err)
 	}
 
 	// Load rules for each group
@@ -246,8 +256,28 @@ func (r *DomainRoutingRepository) ListRules(ctx context.Context, groupID int) ([
 		}
 		rules = append(rules, rule)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to list rules: %w", err)
+	}
 
 	return rules, nil
+}
+
+// ErrDomainRuleExists is returned when a rule already has the domain or network.
+var ErrDomainRuleExists = errors.New("already in this rule")
+
+// DomainRulesKey stands for the domains of a rule. The site sends it back with
+// the addresses it learned, which tells what domains they belong to.
+func DomainRulesKey(rules []DomainRoutingRule) string {
+	domains := []string{}
+	for _, rule := range rules {
+		if rule.Enabled && rule.RuleType != "ip_range" {
+			domains = append(domains, rule.DomainPattern)
+		}
+	}
+	sort.Strings(domains)
+	sum := sha256.Sum256([]byte(strings.Join(domains, "\n")))
+	return hex.EncodeToString(sum[:8])
 }
 
 // AddRule adds a domain pattern to a group
@@ -258,21 +288,41 @@ func (r *DomainRoutingRepository) AddRule(ctx context.Context, groupID int, doma
 
 	query := `
 		INSERT INTO domain_routing_rules (group_id, domain_pattern, rule_type)
-		VALUES ($1, $2, $3)
+		SELECT $1::integer, $2::text, $3::text
+		WHERE NOT EXISTS (
+			SELECT 1 FROM domain_routing_rules WHERE group_id = $1 AND domain_pattern = $2
+		)
 		RETURNING id, group_id, domain_pattern, rule_type, enabled, created_at`
 
 	var rule DomainRoutingRule
 	err := r.db.QueryRowContext(ctx, query, groupID, domainPattern, ruleType).Scan(
 		&rule.ID, &rule.GroupID, &rule.DomainPattern, &rule.RuleType, &rule.Enabled, &rule.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrDomainRuleExists
+	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to add rule: %w", err)
 	}
 	return &rule, nil
 }
 
-// RemoveRule removes a domain rule by ID
+// RemoveRule removes a domain rule by ID, along with any double of it: older
+// data has some, and one left over would keep the domain routed. The learned
+// addresses are not kept per domain, so all of them go; the site finds those of
+// the remaining domains again.
 func (r *DomainRoutingRepository) RemoveRule(ctx context.Context, ruleID int) error {
-	result, err := r.db.ExecContext(ctx, "DELETE FROM domain_routing_rules WHERE id = $1", ruleID)
+	result, err := r.db.ExecContext(ctx, `
+		WITH target AS (
+			SELECT group_id, domain_pattern, rule_type FROM domain_routing_rules WHERE id = $1
+		), gone AS (
+			DELETE FROM domain_routing_rules r USING target t
+			WHERE r.group_id = t.group_id AND r.domain_pattern = t.domain_pattern
+		)
+		UPDATE domain_routing_groups g
+		SET learned_ips = CASE WHEN t.rule_type = 'ip_range' THEN g.learned_ips ELSE '[]'::jsonb END,
+		    updated_at = NOW()
+		FROM target t
+		WHERE g.id = t.group_id`, ruleID)
 	if err != nil {
 		return fmt.Errorf("failed to remove rule: %w", err)
 	}
@@ -968,13 +1018,41 @@ func GetPresetServiceGroups() []DomainRoutingPreset {
 	}
 }
 
+// NewGroupOptions are the fields of a rule made from a template that need not
+// come from the template. An empty or nil one does.
+type NewGroupOptions struct {
+	GroupName                 string
+	Description               *string
+	DnsInterceptEnabled       *bool
+	AutoResolveEnabled        *bool
+	ConntrackDiscoveryEnabled *bool
+}
+
+// apply returns name and description, falling back to those of the template,
+// and the switches with the defaults of a new rule.
+func (o NewGroupOptions) apply(name, description string) (string, string, bool, bool, bool) {
+	if o.GroupName != "" {
+		name = o.GroupName
+	}
+	if o.Description != nil {
+		description = *o.Description
+	}
+	or := func(v *bool, otherwise bool) bool {
+		if v != nil {
+			return *v
+		}
+		return otherwise
+	}
+	return name, description, or(o.DnsInterceptEnabled, true), or(o.AutoResolveEnabled, true), or(o.ConntrackDiscoveryEnabled, false)
+}
+
 // CreateGroupFromPreset creates a domain routing group from a preset template.
 // First tries DB-backed templates, falls back to hardcoded presets for backwards compat.
-func (r *DomainRoutingRepository) CreateGroupFromPreset(ctx context.Context, agentID, presetName, exitProtocol string, exitID int) (*DomainRoutingGroup, error) {
+func (r *DomainRoutingRepository) CreateGroupFromPreset(ctx context.Context, agentID, presetName, exitProtocol string, exitID int, opts NewGroupOptions) (*DomainRoutingGroup, error) {
 	// Try DB-backed template first
 	tmpl, err := r.GetTemplateByName(ctx, presetName)
 	if err == nil && tmpl != nil {
-		return r.CreateGroupFromTemplate(ctx, agentID, tmpl.ID, exitProtocol, exitID)
+		return r.CreateGroupFromTemplate(ctx, agentID, tmpl.ID, exitProtocol, exitID, opts)
 	}
 
 	// Fallback to hardcoded presets
@@ -988,6 +1066,7 @@ func (r *DomainRoutingRepository) CreateGroupFromPreset(ctx context.Context, age
 	if preset == nil {
 		return nil, fmt.Errorf("unknown preset: %s", presetName)
 	}
+	name, description, dnsIntercept, autoResolve, conntrack := opts.apply(preset.DisplayName, preset.Description)
 
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -997,12 +1076,13 @@ func (r *DomainRoutingRepository) CreateGroupFromPreset(ctx context.Context, age
 
 	var group DomainRoutingGroup
 	err = tx.QueryRowContext(ctx,
-		`INSERT INTO domain_routing_groups (agent_id, group_name, description, exit_protocol, exit_id, enabled)
-		 VALUES ($1, $2, $3, $4, $5, true)
+		`INSERT INTO domain_routing_groups (agent_id, group_name, description, exit_protocol, exit_id, enabled,
+		            dns_intercept_enabled, auto_resolve_enabled, conntrack_discovery_enabled)
+		 VALUES ($1, $2, $3, $4, $5, true, $6, $7, $8)
 		 RETURNING id, agent_id, group_name, description, exit_protocol, exit_id, enabled, template_id,
 		           dns_intercept_enabled, auto_resolve_enabled, conntrack_discovery_enabled,
 		           created_at, updated_at`,
-		agentID, preset.DisplayName, preset.Description, exitProtocol, exitID,
+		agentID, name, description, exitProtocol, exitID, dnsIntercept, autoResolve, conntrack,
 	).Scan(&group.ID, &group.AgentID, &group.GroupName, &group.Description,
 		&group.ExitProtocol, &group.ExitID, &group.Enabled, &group.TemplateID,
 		&group.DnsInterceptEnabled, &group.AutoResolveEnabled, &group.ConntrackDiscoveryEnabled,
@@ -1044,11 +1124,12 @@ func (r *DomainRoutingRepository) CreateGroupFromPreset(ctx context.Context, age
 }
 
 // CreateGroupFromTemplate creates a domain routing group from a DB-backed template
-func (r *DomainRoutingRepository) CreateGroupFromTemplate(ctx context.Context, agentID string, templateID int, exitProtocol string, exitID int) (*DomainRoutingGroup, error) {
+func (r *DomainRoutingRepository) CreateGroupFromTemplate(ctx context.Context, agentID string, templateID int, exitProtocol string, exitID int, opts NewGroupOptions) (*DomainRoutingGroup, error) {
 	tmpl, err := r.GetTemplate(ctx, templateID)
 	if err != nil {
 		return nil, fmt.Errorf("template not found: %w", err)
 	}
+	name, description, dnsIntercept, autoResolve, conntrack := opts.apply(tmpl.DisplayName, tmpl.Description)
 
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -1058,12 +1139,13 @@ func (r *DomainRoutingRepository) CreateGroupFromTemplate(ctx context.Context, a
 
 	var group DomainRoutingGroup
 	err = tx.QueryRowContext(ctx,
-		`INSERT INTO domain_routing_groups (agent_id, group_name, description, exit_protocol, exit_id, enabled, template_id)
-		 VALUES ($1, $2, $3, $4, $5, true, $6)
+		`INSERT INTO domain_routing_groups (agent_id, group_name, description, exit_protocol, exit_id, enabled, template_id,
+		            dns_intercept_enabled, auto_resolve_enabled, conntrack_discovery_enabled)
+		 VALUES ($1, $2, $3, $4, $5, true, $6, $7, $8, $9)
 		 RETURNING id, agent_id, group_name, description, exit_protocol, exit_id, enabled, template_id,
 		           dns_intercept_enabled, auto_resolve_enabled, conntrack_discovery_enabled,
 		           created_at, updated_at`,
-		agentID, tmpl.DisplayName, tmpl.Description, exitProtocol, exitID, templateID,
+		agentID, name, description, exitProtocol, exitID, templateID, dnsIntercept, autoResolve, conntrack,
 	).Scan(&group.ID, &group.AgentID, &group.GroupName, &group.Description,
 		&group.ExitProtocol, &group.ExitID, &group.Enabled, &group.TemplateID,
 		&group.DnsInterceptEnabled, &group.AutoResolveEnabled, &group.ConntrackDiscoveryEnabled,
@@ -1188,6 +1270,9 @@ func (r *DomainRoutingRepository) CopyGroupToAgent(ctx context.Context, sourceGr
 	return &group, nil
 }
 
+// ErrDomainsDiffer is returned when a synced copy lacks domains of its source.
+var ErrDomainsDiffer = errors.New("the copy no longer has all domains of the original")
+
 // SyncedTargetGroup is a lightweight view of a group that is kept synced to a
 // source group, used by the learned-rules sync worker.
 type SyncedTargetGroup struct {
@@ -1223,13 +1308,16 @@ func (r *DomainRoutingRepository) ListSyncedTargetGroups(ctx context.Context) ([
 // MergeLearnedIPsFromSource merges the source group's learned_ips (JSONB array)
 // into the target group identified by targetGroupID, deduplicating via set
 // union. The source is resolved through the target's own source_group_id so the
-// caller only needs the target id. When the merge actually adds new IPs the
+// caller only needs the target id. The copy must still have all domains of the
+// source: the addresses are not kept per domain, and those of a domain removed
+// from the copy would come back; ErrDomainsDiffer otherwise. When the merge actually adds new IPs the
 // target's learned_ips_synced_at is bumped and changed=true is returned;
 // otherwise the row is left untouched (changed=false) to avoid a needless
 // re-sync. mergedCount is the resulting total number of learned IPs on the
 // target. The whole operation runs in one statement so it is race-free against
 // concurrent agent learned-IP reports.
 func (r *DomainRoutingRepository) MergeLearnedIPsFromSource(ctx context.Context, targetGroupID int) (changed bool, mergedCount int, err error) {
+	var complete bool
 	// CTEs:
 	//   src    -> source group's learned_ips (via the target's source_group_id)
 	//   merged -> set-union of target + source IPs
@@ -1258,12 +1346,24 @@ func (r *DomainRoutingRepository) MergeLearnedIPsFromSource(ctx context.Context,
 				 ) u),
 				'[]'::jsonb) AS ips
 		),
+		domains AS (
+			SELECT NOT EXISTS (
+				SELECT 1 FROM tgt
+				JOIN domain_routing_rules sr ON sr.group_id = tgt.source_group_id
+				WHERE sr.enabled AND sr.rule_type <> 'ip_range'
+				  AND NOT EXISTS (
+					SELECT 1 FROM domain_routing_rules tr
+					WHERE tr.group_id = tgt.id AND tr.enabled AND tr.domain_pattern = sr.domain_pattern
+				  )
+			) AS complete
+		),
 		upd AS (
 			UPDATE domain_routing_groups g
 			SET learned_ips = merged.ips,
 			    learned_ips_synced_at = NOW()
 			FROM merged, tgt
 			WHERE g.id = tgt.id
+			  AND (SELECT complete FROM domains)
 			  AND (
 				SELECT count(*) FROM jsonb_array_elements_text(merged.ips)
 			  ) <> (
@@ -1273,11 +1373,15 @@ func (r *DomainRoutingRepository) MergeLearnedIPsFromSource(ctx context.Context,
 		)
 		SELECT
 			EXISTS(SELECT 1 FROM upd) AS changed,
-			(SELECT count(*) FROM jsonb_array_elements_text((SELECT ips FROM merged))) AS merged_count
+			(SELECT count(*) FROM jsonb_array_elements_text((SELECT ips FROM merged))) AS merged_count,
+			(SELECT complete FROM domains) AS complete
 	`, targetGroupID)
 
-	if err = row.Scan(&changed, &mergedCount); err != nil {
+	if err = row.Scan(&changed, &mergedCount, &complete); err != nil {
 		return false, 0, fmt.Errorf("failed to merge learned IPs: %w", err)
+	}
+	if !complete {
+		return false, 0, ErrDomainsDiffer
 	}
 	return changed, mergedCount, nil
 }
@@ -1287,6 +1391,7 @@ func (r *DomainRoutingRepository) ListAllGroups(ctx context.Context) ([]DomainRo
 	query := `
 		SELECT id, agent_id, group_name, description, exit_protocol, exit_id, enabled, template_id,
 		       dns_intercept_enabled, auto_resolve_enabled, conntrack_discovery_enabled,
+		       source_group_id, learned_ips_synced_at,
 		       created_at, updated_at
 		FROM domain_routing_groups
 		ORDER BY agent_id, group_name`
@@ -1303,10 +1408,14 @@ func (r *DomainRoutingRepository) ListAllGroups(ctx context.Context) ([]DomainRo
 		if err := rows.Scan(&g.ID, &g.AgentID, &g.GroupName, &g.Description,
 			&g.ExitProtocol, &g.ExitID, &g.Enabled, &g.TemplateID,
 			&g.DnsInterceptEnabled, &g.AutoResolveEnabled, &g.ConntrackDiscoveryEnabled,
+			&g.SourceGroupID, &g.LearnedIPsSyncedAt,
 			&g.CreatedAt, &g.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("failed to scan group: %w", err)
 		}
 		groups = append(groups, g)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to list groups: %w", err)
 	}
 
 	for i := range groups {
@@ -1556,15 +1665,15 @@ func (r *DomainRoutingRepository) ListTemplateDomains(ctx context.Context, templ
 }
 
 // AddTemplateDomain adds a domain to a template
-func (r *DomainRoutingRepository) AddTemplateDomain(ctx context.Context, templateID int, domainPattern string) (*DomainServiceTemplateDomain, error) {
+func (r *DomainRoutingRepository) AddTemplateDomain(ctx context.Context, templateID int, domainPattern, entryType string) (*DomainServiceTemplateDomain, error) {
 	query := `
-		INSERT INTO domain_service_template_domains (template_id, domain_pattern)
-		VALUES ($1, $2)
-		RETURNING id, template_id, domain_pattern, created_at`
+		INSERT INTO domain_service_template_domains (template_id, domain_pattern, entry_type)
+		VALUES ($1, $2, $3)
+		RETURNING id, template_id, domain_pattern, entry_type, created_at`
 
 	var d DomainServiceTemplateDomain
-	err := r.db.QueryRowContext(ctx, query, templateID, domainPattern).Scan(
-		&d.ID, &d.TemplateID, &d.DomainPattern, &d.CreatedAt)
+	err := r.db.QueryRowContext(ctx, query, templateID, domainPattern, entryType).Scan(
+		&d.ID, &d.TemplateID, &d.DomainPattern, &d.EntryType, &d.CreatedAt)
 	if err != nil {
 		return nil, fmt.Errorf("failed to add template domain: %w", err)
 	}

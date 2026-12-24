@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -100,6 +101,10 @@ func (w *LearnedRulesSyncWorker) runOnce() {
 	changedAgents := make(map[string]struct{})
 	for _, t := range targets {
 		changed, mergedCount, err := repo.MergeLearnedIPsFromSource(ctx, t.ID)
+		if errors.Is(err, repository.ErrDomainsDiffer) {
+			logger.Debug("[LearnedRulesSyncWorker] Group %d: %v", t.ID, err)
+			continue
+		}
 		if err != nil {
 			logger.Warning("[LearnedRulesSyncWorker] Merge failed for group %d (source %d): %v",
 				t.ID, t.SourceGroupID, err)
@@ -113,6 +118,6 @@ func (w *LearnedRulesSyncWorker) runOnce() {
 	}
 
 	for agentID := range changedAgents {
-		w.gateway.syncDomainRoutingToAgent(agentID)
+		_ = w.gateway.syncDomainRoutingToAgent(agentID) // logs its errors
 	}
 }

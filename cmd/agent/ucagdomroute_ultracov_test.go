@@ -186,12 +186,6 @@ func TestUcAgDomRouteSyncPayloadUnmarshal(t *testing.T) {
 	if len(g.LearnedIPs) != 2 {
 		t.Errorf("LearnedIPs len = %d, want 2", len(g.LearnedIPs))
 	}
-
-	// The Table value the sync advertises must equal the agent-side derivation
-	// (base + group ID) used throughout applyDomainRoutingGroup.
-	if got := domainRoutingTableBase + g.ID; got != g.Table {
-		t.Errorf("derived table %d != advertised table %d", got, g.Table)
-	}
 }
 
 // TestUcAgDomRouteSyncGroupOmitEmpty verifies that optional slice fields decode

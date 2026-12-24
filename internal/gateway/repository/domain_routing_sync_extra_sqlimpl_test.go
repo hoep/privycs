@@ -32,24 +32,61 @@ func TestDomainRoutingSyncSQL_GetGroupIDByRuleRow(t *testing.T) {
 	}
 }
 
-// TestDomainRoutingSyncSQL_UpdateLearnedIPsUnion verifies the jsonb set-union
-// update binds the json, group id and agent id.
-func TestDomainRoutingSyncSQL_UpdateLearnedIPsUnion(t *testing.T) {
-	db, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatalf("sqlmock.New: %v", err)
+func TestDomainRulesKey(t *testing.T) {
+	a := DomainRoutingRule{DomainPattern: "a.example", RuleType: "domain", Enabled: true}
+	b := DomainRoutingRule{DomainPattern: "b.example", RuleType: "domain", Enabled: true}
+	network := DomainRoutingRule{DomainPattern: "192.0.2.0/24", RuleType: "ip_range", Enabled: true}
+	off := DomainRoutingRule{DomainPattern: "c.example", RuleType: "domain"}
+	key := DomainRulesKey([]DomainRoutingRule{a, b})
+	if key != DomainRulesKey([]DomainRoutingRule{network, b, off, a}) {
+		t.Error("order, networks and disabled entries must not matter")
 	}
-	defer func() { _ = db.Close() }()
-
-	mock.ExpectExec(`(?s)UPDATE domain_routing_groups\s+SET learned_ips = .*jsonb_agg\(DISTINCT val\).*WHERE id = \$2 AND agent_id = \$3`).
-		WithArgs(`["1.2.3.4"]`, 42, "agent-x").
-		WillReturnResult(sqlmock.NewResult(0, 1))
-
-	err = NewDomainRoutingSyncSQL(db).UpdateLearnedIPsUnion(context.Background(), `["1.2.3.4"]`, 42, "agent-x")
-	if err != nil {
-		t.Fatalf("UpdateLearnedIPsUnion: %v", err)
+	if key == DomainRulesKey([]DomainRoutingRule{a}) {
+		t.Error("another list of domains has the same key")
 	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
+}
+
+func TestDomainRoutingSyncSQL_StoreLearnedIPs(t *testing.T) {
+	key := DomainRulesKey([]DomainRoutingRule{{DomainPattern: "a.example", RuleType: "domain", Enabled: true}})
+	cases := map[string]struct {
+		key                  string
+		found, reads, stores bool
+	}{
+		"same domains":     {key, true, true, true},
+		"other domains":    {"old", true, true, false},
+		"site without key": {"", true, false, true},
+		"group deleted":    {key, false, false, false},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			db, mock, err := sqlmock.New()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = db.Close() }()
+			mock.ExpectBegin()
+			ids := sqlmock.NewRows([]string{"id"})
+			if c.found {
+				ids.AddRow(42)
+			}
+			mock.ExpectQuery(`FROM domain_routing_groups .* FOR UPDATE`).WithArgs(42, "agent-x").WillReturnRows(ids)
+			if c.reads {
+				mock.ExpectQuery(`SELECT domain_pattern FROM domain_routing_rules`).WithArgs(42).
+					WillReturnRows(sqlmock.NewRows([]string{"domain_pattern"}).AddRow("a.example"))
+			}
+			if c.stores {
+				mock.ExpectExec(`(?s)UPDATE domain_routing_groups.*jsonb_agg\(DISTINCT val\)`).
+					WithArgs(`["192.0.2.1"]`, 42).WillReturnResult(sqlmock.NewResult(0, 1))
+				mock.ExpectCommit()
+			} else {
+				mock.ExpectRollback()
+			}
+			if err := NewDomainRoutingSyncSQL(db).StoreLearnedIPs(context.Background(), `["192.0.2.1"]`, 42, "agent-x", c.key); err != nil {
+				t.Fatal(err)
+			}
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Error(err)
+			}
+		})
 	}
 }

@@ -165,7 +165,7 @@ func (g *Gateway) syncDohProvidersToAllAgents() {
 	g.agentsMutex.RUnlock()
 
 	for _, agentID := range agentIDs {
-		g.syncDomainRoutingToAgent(agentID)
+		_ = g.syncDomainRoutingToAgent(agentID) // logs its errors
 	}
 
 	logger.Info("DoH providers sync triggered for %d agents", len(agentIDs))

@@ -38,14 +38,14 @@ import (
 
 // DomainRoutingGroupRequest represents a create/update request
 type DomainRoutingGroupRequest struct {
-	GroupName                 string `json:"group_name"`
-	Description               string `json:"description"`
-	ExitProtocol              string `json:"exit_protocol"`
-	ExitID                    int    `json:"exit_id"`
-	Enabled                   *bool  `json:"enabled,omitempty"`
-	DnsInterceptEnabled       *bool  `json:"dns_intercept_enabled,omitempty"`
-	AutoResolveEnabled        *bool  `json:"auto_resolve_enabled,omitempty"`
-	ConntrackDiscoveryEnabled *bool  `json:"conntrack_discovery_enabled,omitempty"`
+	GroupName                 string  `json:"group_name"`
+	Description               *string `json:"description"`
+	ExitProtocol              string  `json:"exit_protocol"`
+	ExitID                    int     `json:"exit_id"`
+	Enabled                   *bool   `json:"enabled,omitempty"`
+	DnsInterceptEnabled       *bool   `json:"dns_intercept_enabled,omitempty"`
+	AutoResolveEnabled        *bool   `json:"auto_resolve_enabled,omitempty"`
+	ConntrackDiscoveryEnabled *bool   `json:"conntrack_discovery_enabled,omitempty"`
 }
 
 // DomainRoutingRuleRequest represents a domain rule add request
@@ -60,6 +60,49 @@ type DomainRoutingPresetRequest struct {
 	TemplateID   int    `json:"template_id,omitempty"`
 	ExitProtocol string `json:"exit_protocol"`
 	ExitID       int    `json:"exit_id"`
+	// What is left out comes from the template.
+	GroupName                 string  `json:"group_name,omitempty"`
+	Description               *string `json:"description,omitempty"`
+	DnsInterceptEnabled       *bool   `json:"dns_intercept_enabled,omitempty"`
+	AutoResolveEnabled        *bool   `json:"auto_resolve_enabled,omitempty"`
+	ConntrackDiscoveryEnabled *bool   `json:"conntrack_discovery_enabled,omitempty"`
+}
+
+// domainRoutingService returns the service with the check of the exit wired up.
+func (g *Gateway) domainRoutingService(repo *repository.DomainRoutingRepository) *services.DomainRoutingService {
+	svc := services.NewDomainRoutingService(repo)
+	svc.ExitExists = func(ctx context.Context, agentID, exitProtocol string, exitID int) (bool, error) {
+		exits, err := NewUnifiedRoutingEngine(g.dbManager.GetDB).GetAllExitsForUI(ctx, agentID)
+		if err != nil {
+			return false, err
+		}
+		for _, exit := range exits {
+			if exit != nil && exit.ExitID == exitID && string(exit.Protocol) == exitProtocol {
+				return true, nil
+			}
+		}
+		return false, nil
+	}
+	return svc
+}
+
+// respondDomainRoutingError answers with the reason a rule was refused, or with
+// failed if that is not up to the user.
+func respondDomainRoutingError(w http.ResponseWriter, err error, failed string) {
+	var ve *services.ValidationError
+	var ce *services.ConflictError
+	var nfe *services.NotFoundError
+	switch {
+	case errors.As(err, &ve):
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
+	case errors.As(err, &ce):
+		respondWithError(w, http.StatusConflict, ce.Msg, nil)
+	case errors.As(err, &nfe):
+		respondWithError(w, http.StatusNotFound, nfe.Msg, nil)
+	default:
+		logger.Error("%s: %v", failed, err)
+		respondWithError(w, http.StatusInternalServerError, failed, nil)
+	}
 }
 
 // DomainServiceTemplateRequest represents a template create/update request
@@ -89,12 +132,8 @@ func (g *Gateway) HandleListAllDomainRoutingGroups(w http.ResponseWriter, r *htt
 		return
 	}
 
-	if groups == nil {
-		groups = []repository.DomainRoutingGroup{}
-	}
-
 	g.respondJSON(w, map[string]interface{}{
-		"groups": groups,
+		"groups": g.domainRoutingGroupViews(groups),
 		"total":  len(groups),
 	})
 }
@@ -119,12 +158,8 @@ func (g *Gateway) HandleListDomainRoutingGroups(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	if groups == nil {
-		groups = []repository.DomainRoutingGroup{}
-	}
-
 	g.respondJSON(w, map[string]interface{}{
-		"groups": groups,
+		"groups": g.domainRoutingGroupViews(groups),
 		"total":  len(groups),
 	})
 }
@@ -147,11 +182,15 @@ func (g *Gateway) HandleCreateDomainRoutingGroup(w http.ResponseWriter, r *http.
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	svc := services.NewDomainRoutingService(repository.NewDomainRoutingRepository(g.dbManager.GetDB()))
+	description := ""
+	if req.Description != nil {
+		description = *req.Description
+	}
+	svc := g.domainRoutingService(repository.NewDomainRoutingRepository(g.dbManager.GetDB()))
 	group, err := svc.CreateGroup(ctx, services.CreateGroupInput{
 		AgentID:                   agentID,
 		GroupName:                 req.GroupName,
-		Description:               req.Description,
+		Description:               description,
 		ExitProtocol:              req.ExitProtocol,
 		ExitID:                    req.ExitID,
 		Enabled:                   req.Enabled,
@@ -160,28 +199,19 @@ func (g *Gateway) HandleCreateDomainRoutingGroup(w http.ResponseWriter, r *http.
 		ConntrackDiscoveryEnabled: req.ConntrackDiscoveryEnabled,
 	})
 	if err != nil {
-		var ve *services.ValidationError
-		var ce *services.ConflictError
-		switch {
-		case errors.As(err, &ve):
-			respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
-		case errors.As(err, &ce):
-			respondWithError(w, http.StatusConflict, ce.Msg, nil)
-		default:
-			logger.Error("Failed to create domain routing group: %v", err)
-			respondWithError(w, http.StatusInternalServerError, "Failed to create group", nil)
-		}
+		respondDomainRoutingError(w, err, "Failed to create group")
 		return
 	}
 
 	logger.Info("Created domain routing group '%s' for agent %s", group.GroupName, agentID)
 
 	// Trigger sync to agent
-	go g.syncDomainRoutingToAgent(agentID)
+	connected := g.pushDomainRouting(agentID)
 
 	g.respondJSON(w, map[string]interface{}{
-		"success": true,
-		"group":   group,
+		"success":      true,
+		"site_offline": !connected,
+		"group":        group,
 	})
 }
 
@@ -226,13 +256,9 @@ func (g *Gateway) HandleCopyDomainRoutingGroupToAgent(w http.ResponseWriter, r *
 		return
 	}
 
-	exitProtocol := strings.ToLower(strings.TrimSpace(req.ExitProtocol))
-	if exitProtocol == "" {
-		respondWithError(w, http.StatusBadRequest, "exit_protocol is required", nil)
-		return
-	}
-	if exitProtocol != "default" && req.ExitID == 0 {
-		respondWithError(w, http.StatusBadRequest, "exit_id is required for VPN protocols", nil)
+	// What can be said without the database is said first.
+	if _, _, err := services.NewDomainRoutingService(nil).CheckExit(r.Context(), req.TargetAgentID, req.ExitProtocol, req.ExitID); err != nil {
+		respondDomainRoutingError(w, err, "Failed to check the exit")
 		return
 	}
 
@@ -255,25 +281,10 @@ func (g *Gateway) HandleCopyDomainRoutingGroupToAgent(w http.ResponseWriter, r *
 
 	// Validate the chosen exit actually belongs to the target agent (unless it
 	// is the system default gateway, which needs no exit).
-	if exitProtocol != "default" {
-		engine := NewUnifiedRoutingEngine(g.dbManager.GetDB)
-		exits, err := engine.GetAllExitsForUI(ctx, req.TargetAgentID)
-		if err != nil {
-			logger.Error("Failed to list exits for target agent %s: %v", req.TargetAgentID, err)
-			respondWithError(w, http.StatusInternalServerError, "Failed to list exits for target agent", nil)
-			return
-		}
-		valid := false
-		for _, ex := range exits {
-			if ex != nil && ex.ExitID == req.ExitID && string(ex.Protocol) == exitProtocol {
-				valid = true
-				break
-			}
-		}
-		if !valid {
-			respondWithError(w, http.StatusBadRequest, "Selected exit does not exist on the target agent", nil)
-			return
-		}
+	exitProtocol, exitID, err := g.domainRoutingService(repo).CheckExit(ctx, req.TargetAgentID, req.ExitProtocol, req.ExitID)
+	if err != nil {
+		respondDomainRoutingError(w, err, "Failed to list exits for target agent")
+		return
 	}
 
 	// Idempotency: do not create a duplicate group on the target agent.
@@ -288,7 +299,7 @@ func (g *Gateway) HandleCopyDomainRoutingGroupToAgent(w http.ResponseWriter, r *
 		return
 	}
 
-	group, err := repo.CopyGroupToAgent(ctx, sourceGroupID, req.TargetAgentID, exitProtocol, req.ExitID, req.KeepSynced)
+	group, err := repo.CopyGroupToAgent(ctx, sourceGroupID, req.TargetAgentID, exitProtocol, exitID, req.KeepSynced)
 	if err != nil {
 		if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "unique") {
 			respondWithError(w, http.StatusConflict, fmt.Sprintf("Target agent already has a routing rule named '%s'", source.GroupName), nil)
@@ -300,14 +311,15 @@ func (g *Gateway) HandleCopyDomainRoutingGroupToAgent(w http.ResponseWriter, r *
 	}
 
 	logger.Info("Copied domain routing group '%s' (id %d) to agent %s with exit %s:%d",
-		group.GroupName, sourceGroupID, req.TargetAgentID, exitProtocol, req.ExitID)
+		group.GroupName, sourceGroupID, req.TargetAgentID, exitProtocol, exitID)
 
 	// Apply the copied rules on the target agent the same way create does.
-	go g.syncDomainRoutingToAgent(req.TargetAgentID)
+	connected := g.pushDomainRouting(req.TargetAgentID)
 
 	g.respondJSON(w, map[string]interface{}{
-		"success": true,
-		"group":   group,
+		"success":      true,
+		"site_offline": !connected,
+		"group":        group,
 	})
 }
 
@@ -335,7 +347,7 @@ func (g *Gateway) HandleGetDomainRoutingGroup(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	g.respondJSON(w, group)
+	g.respondJSON(w, g.domainRoutingGroupViews([]repository.DomainRoutingGroup{*group})[0])
 }
 
 // HandleUpdateDomainRoutingGroup updates a group
@@ -370,7 +382,7 @@ func (g *Gateway) HandleUpdateDomainRoutingGroup(w http.ResponseWriter, r *http.
 		return
 	}
 
-	svc := services.NewDomainRoutingService(repo)
+	svc := g.domainRoutingService(repo)
 	if err := svc.MergeAndUpdateGroup(ctx, groupID, existing, services.UpdateGroupInput{
 		GroupName:                 req.GroupName,
 		Description:               req.Description,
@@ -381,24 +393,19 @@ func (g *Gateway) HandleUpdateDomainRoutingGroup(w http.ResponseWriter, r *http.
 		AutoResolveEnabled:        req.AutoResolveEnabled,
 		ConntrackDiscoveryEnabled: req.ConntrackDiscoveryEnabled,
 	}); err != nil {
-		var nfe *services.NotFoundError
-		if errors.As(err, &nfe) {
-			respondWithError(w, http.StatusNotFound, nfe.Msg, nil)
-			return
-		}
-		logger.Error("Failed to update domain routing group: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to update group", nil)
+		respondDomainRoutingError(w, err, "Failed to update group")
 		return
 	}
 
 	logger.Info("Updated domain routing group %d", groupID)
 
 	// Trigger sync to agent
-	go g.syncDomainRoutingToAgent(existing.AgentID)
+	connected := g.pushDomainRouting(existing.AgentID)
 
 	g.respondJSON(w, map[string]interface{}{
-		"success": true,
-		"message": "Group updated successfully",
+		"success":      true,
+		"site_offline": !connected,
+		"message":      "Group updated successfully",
 	})
 }
 
@@ -439,11 +446,12 @@ func (g *Gateway) HandleDeleteDomainRoutingGroup(w http.ResponseWriter, r *http.
 	logger.Info("Deleted domain routing group %d from agent %s", groupID, agentID)
 
 	// Trigger sync to agent (will remove the deleted group's routing)
-	go g.syncDomainRoutingToAgent(agentID)
+	connected := g.pushDomainRouting(agentID)
 
 	g.respondJSON(w, map[string]interface{}{
-		"success": true,
-		"message": "Group deleted successfully",
+		"success":      true,
+		"site_offline": !connected,
+		"message":      "Group deleted successfully",
 	})
 }
 
@@ -462,17 +470,11 @@ func (g *Gateway) HandleAddDomainRoutingRule(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	normalizedPattern, err := services.NormalizeRulePattern(req.DomainPattern)
+	pattern, ruleType, err := services.NormalizeRulePattern(req.DomainPattern)
 	if err != nil {
-		var ve *services.ValidationError
-		if errors.As(err, &ve) {
-			respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
-			return
-		}
-		respondWithError(w, http.StatusInternalServerError, "Failed to validate rule", nil)
+		respondDomainRoutingError(w, err, "Failed to validate rule")
 		return
 	}
-	req.DomainPattern = normalizedPattern
 
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
@@ -491,21 +493,26 @@ func (g *Gateway) HandleAddDomainRoutingRule(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	rule, err := repo.AddRule(ctx, groupID, req.DomainPattern, req.RuleType)
+	rule, err := repo.AddRule(ctx, groupID, pattern, ruleType)
+	if errors.Is(err, repository.ErrDomainRuleExists) {
+		respondWithError(w, http.StatusConflict, fmt.Sprintf("'%s' is already in this rule", pattern), nil)
+		return
+	}
 	if err != nil {
 		logger.Error("Failed to add domain routing rule: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to add rule", nil)
 		return
 	}
 
-	logger.Info("Added domain rule '%s' to group %d", req.DomainPattern, groupID)
+	logger.Info("Added domain rule '%s' to group %d", pattern, groupID)
 
 	// Trigger sync
-	go g.syncDomainRoutingToAgent(group.AgentID)
+	connected := g.pushDomainRouting(group.AgentID)
 
 	g.respondJSON(w, map[string]interface{}{
-		"success": true,
-		"rule":    rule,
+		"success":      true,
+		"site_offline": !connected,
+		"rule":         rule,
 	})
 }
 
@@ -550,11 +557,12 @@ func (g *Gateway) HandleRemoveDomainRoutingRule(w http.ResponseWriter, r *http.R
 
 	logger.Info("Removed domain routing rule %d from group %d", ruleID, groupID)
 
-	go g.syncDomainRoutingToAgent(group.AgentID)
+	connected := g.pushDomainRouting(group.AgentID)
 
 	g.respondJSON(w, map[string]interface{}{
-		"success": true,
-		"message": "Rule removed successfully",
+		"success":      true,
+		"site_offline": !connected,
+		"message":      "Rule removed successfully",
 	})
 }
 
@@ -581,7 +589,14 @@ func (g *Gateway) HandleForceSyncDomainRouting(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	g.syncDomainRoutingToAgent(group.AgentID)
+	if err := g.syncDomainRoutingToAgent(group.AgentID); err != nil {
+		if err.Error() == siteOfflineMessage || isAgentOffline(err) {
+			respondSiteOffline(w)
+			return
+		}
+		respondWithError(w, http.StatusInternalServerError, "The rules could not be sent to the site", nil)
+		return
+	}
 
 	g.respondJSON(w, map[string]interface{}{
 		"success": true,
@@ -646,13 +661,17 @@ func (g *Gateway) HandleCreateDomainRoutingFromPreset(w http.ResponseWriter, r *
 		respondWithError(w, http.StatusBadRequest, "preset or template_id is required", nil)
 		return
 	}
-	if req.ExitProtocol == "" {
-		respondWithError(w, http.StatusBadRequest, "exit_protocol is required", nil)
+	if _, _, err := services.NewDomainRoutingService(nil).CheckExit(r.Context(), agentID, req.ExitProtocol, req.ExitID); err != nil {
+		respondDomainRoutingError(w, err, "Failed to check the exit")
 		return
 	}
-	if req.ExitID == 0 && strings.ToLower(req.ExitProtocol) != "default" {
-		respondWithError(w, http.StatusBadRequest, "exit_id is required for VPN protocols", nil)
-		return
+	if req.GroupName != "" {
+		name, err := services.DomainRoutingGroupName(req.GroupName)
+		if err != nil {
+			respondDomainRoutingError(w, err, "Failed to check the name")
+			return
+		}
+		req.GroupName = name
 	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
@@ -660,21 +679,36 @@ func (g *Gateway) HandleCreateDomainRoutingFromPreset(w http.ResponseWriter, r *
 
 	repo := repository.NewDomainRoutingRepository(g.dbManager.GetDB())
 
-	var group *repository.DomainRoutingGroup
-	var err error
+	exitProtocol, exitID, err := g.domainRoutingService(repo).CheckExit(ctx, agentID, req.ExitProtocol, req.ExitID)
+	if err != nil {
+		respondDomainRoutingError(w, err, "Failed to list the exits of the site")
+		return
+	}
+	options := repository.NewGroupOptions{
+		GroupName:                 req.GroupName,
+		Description:               req.Description,
+		DnsInterceptEnabled:       req.DnsInterceptEnabled,
+		AutoResolveEnabled:        req.AutoResolveEnabled,
+		ConntrackDiscoveryEnabled: req.ConntrackDiscoveryEnabled,
+	}
 
+	var group *repository.DomainRoutingGroup
 	if req.TemplateID > 0 {
-		group, err = repo.CreateGroupFromTemplate(ctx, agentID, req.TemplateID, strings.ToLower(req.ExitProtocol), req.ExitID)
+		group, err = repo.CreateGroupFromTemplate(ctx, agentID, req.TemplateID, exitProtocol, exitID, options)
 	} else {
-		group, err = repo.CreateGroupFromPreset(ctx, agentID, req.Preset, strings.ToLower(req.ExitProtocol), req.ExitID)
+		group, err = repo.CreateGroupFromPreset(ctx, agentID, req.Preset, exitProtocol, exitID, options)
 	}
 	if err != nil {
+		if strings.Contains(err.Error(), "template not found") {
+			respondWithError(w, http.StatusNotFound, "Template not found", nil)
+			return
+		}
 		if strings.Contains(err.Error(), "unknown preset") {
 			respondWithError(w, http.StatusBadRequest, err.Error(), err)
 			return
 		}
 		if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "unique") {
-			respondWithError(w, http.StatusConflict, "A group with this preset name already exists for this agent", nil)
+			respondWithError(w, http.StatusConflict, "A rule with this name already exists on this site", nil)
 			return
 		}
 		logger.Error("Failed to create group from preset: %v", err)
@@ -688,10 +722,11 @@ func (g *Gateway) HandleCreateDomainRoutingFromPreset(w http.ResponseWriter, r *
 	}
 	logger.Info("Created domain routing group from %s for agent %s", presetLabel, agentID)
 
-	go g.syncDomainRoutingToAgent(agentID)
+	connected := g.pushDomainRouting(agentID)
 
 	g.respondJSON(w, map[string]interface{}{
-		"success": true,
-		"group":   group,
+		"success":      true,
+		"site_offline": !connected,
+		"group":        group,
 	})
 }

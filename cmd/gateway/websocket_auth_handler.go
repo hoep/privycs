@@ -261,7 +261,7 @@ func (g *Gateway) sendAuthResponse(agent *AgentConnection, success bool, message
 
 			// Domain Routing Sync: Push domain routing groups + DoH block list on connect
 			time.Sleep(50 * time.Millisecond)
-			g.syncDomainRoutingToAgent(agent.ID)
+			_ = g.syncDomainRoutingToAgent(agent.ID) // logs its errors
 
 			// Network Access Enforcement Sync: Push per-client iptables rules on connect
 			time.Sleep(50 * time.Millisecond)
@@ -784,7 +784,7 @@ func (g *Gateway) handleAgentEnrollment(agent *AgentConnection, msg GatewayMessa
 		g.ReplayAgentConfigOnConnect(agent.ID)
 		go g.repairS2SAutostartOnAgentConnect(agent.ID)
 		time.Sleep(50 * time.Millisecond)
-		g.syncDomainRoutingToAgent(agent.ID)
+		_ = g.syncDomainRoutingToAgent(agent.ID) // logs its errors
 		time.Sleep(50 * time.Millisecond)
 		g.syncNetworkAccessToAgent(agent.ID)
 		// Port-forward sync last (after network-access), same H2/H5 contract as the

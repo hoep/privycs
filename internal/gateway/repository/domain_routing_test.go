@@ -80,10 +80,11 @@ func TestDomainRoutingRepo_ListGroups_Happy(t *testing.T) {
 
 	mock.ExpectQuery(`FROM domain_routing_groups\s+WHERE agent_id = \$1`).
 		WithArgs("agent-1").
-		WillReturnRows(drGroupRow(1, "netflix").AddRow(
+		WillReturnRows(drGroupRowGet(1, "netflix").AddRow(
 			2, "agent-1", "youtube", "desc",
 			"wireguard", 7, true, nil,
 			true, true, false,
+			nil, nil,
 			time.Now(), time.Now(),
 		))
 	// ListGroups loops groups and calls ListRules for each in order.
@@ -131,7 +132,7 @@ func TestDomainRoutingRepo_ListGroups_RulesError(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 	r := NewDomainRoutingRepository(db)
 	mock.ExpectQuery(`FROM domain_routing_groups`).
-		WillReturnRows(drGroupRow(1, "netflix"))
+		WillReturnRows(drGroupRowGet(1, "netflix"))
 	mock.ExpectQuery(`FROM domain_routing_rules`).
 		WillReturnError(errors.New("rules boom"))
 	if _, err := r.ListGroups(context.Background(), "a"); err == nil {
@@ -387,6 +388,15 @@ func TestDomainRoutingRepo_AddRule_EmptyTypeDefaults(t *testing.T) {
 	}
 }
 
+func TestDomainRoutingRepo_AddRule_Exists(t *testing.T) {
+	t.Parallel()
+	db, mock := testutil.NewSQLMock(t)
+	mock.ExpectQuery(`(?s)INSERT INTO domain_routing_rules.*WHERE NOT EXISTS`).WillReturnRows(sqlmock.NewRows(drRuleCols))
+	if _, err := NewDomainRoutingRepository(db).AddRule(context.Background(), 1, "x.com", "domain"); !errors.Is(err, ErrDomainRuleExists) {
+		t.Fatalf("got %v", err)
+	}
+}
+
 func TestDomainRoutingRepo_AddRule_DBError(t *testing.T) {
 	t.Parallel()
 	db, mock := testutil.NewSQLMock(t)
@@ -406,7 +416,7 @@ func TestDomainRoutingRepo_RemoveRule_Happy(t *testing.T) {
 	t.Parallel()
 	db, mock := testutil.NewSQLMock(t)
 	r := NewDomainRoutingRepository(db)
-	mock.ExpectExec(`DELETE FROM domain_routing_rules WHERE id = \$1`).
+	mock.ExpectExec(`(?s)DELETE FROM domain_routing_rules.*UPDATE domain_routing_groups`).
 		WithArgs(10).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	if err := r.RemoveRule(context.Background(), 10); err != nil {

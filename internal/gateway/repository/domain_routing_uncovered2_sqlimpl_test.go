@@ -148,7 +148,7 @@ func TestDomainRoutingRepository_MergeLearnedIPsFromSource(t *testing.T) {
 	defer func() { _ = db.Close() }()
 	mock.ExpectQuery(`WITH tgt AS`).
 		WithArgs(5).
-		WillReturnRows(sqlmock.NewRows([]string{"changed", "merged_count"}).AddRow(true, 7))
+		WillReturnRows(sqlmock.NewRows([]string{"changed", "merged_count", "complete"}).AddRow(true, 7, true))
 	changed, count, err := NewDomainRoutingRepository(db).MergeLearnedIPsFromSource(context.Background(), 5)
 	if err != nil {
 		t.Fatalf("MergeLearnedIPsFromSource: %v", err)
@@ -178,5 +178,15 @@ func TestDomainRoutingRepository_MergeLearnedIPsFromSource_Error(t *testing.T) {
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("expectations: %v", err)
+	}
+}
+
+func TestDomainRoutingRepository_MergeLearnedIPsFromSource_DomainsDiffer(t *testing.T) {
+	db, mock := newIPSecMock(t)
+	defer func() { _ = db.Close() }()
+	mock.ExpectQuery(`WITH tgt AS`).
+		WillReturnRows(sqlmock.NewRows([]string{"changed", "merged_count", "complete"}).AddRow(false, 7, false))
+	if _, _, err := NewDomainRoutingRepository(db).MergeLearnedIPsFromSource(context.Background(), 5); !errors.Is(err, ErrDomainsDiffer) {
+		t.Fatalf("got %v", err)
 	}
 }

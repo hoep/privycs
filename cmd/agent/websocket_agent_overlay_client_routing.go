@@ -309,8 +309,14 @@ func (w *WebSocketAgent) getClientWireGuardIP(interfaceName string, peerID int) 
 //  3. Use Gateway-allocated VethSubnet from overlay state (may be stale after restart)
 //  4. Last resort: calculate from peer ID (may be wrong)
 func (w *WebSocketAgent) getVethGatewayIP(exitPeerID int) (string, error) {
-	veth0 := fmt.Sprintf("v0-%d", exitPeerID)
-	veth1 := fmt.Sprintf("v1-%d", exitPeerID)
+	return w.getExitVethGatewayIP("wireguard", exitPeerID)
+}
+
+// getExitVethGatewayIP is getVethGatewayIP for an exit of any protocol. The ids
+// of OpenVPN and WireGuard exits overlap, so without the protocol the address of
+// another exit could come back.
+func (w *WebSocketAgent) getExitVethGatewayIP(exitProtocol string, exitPeerID int) (string, error) {
+	veth0, veth1 := exitVethNames(exitProtocol, exitPeerID)
 
 	// Step 1: Read the actual namespace-side veth IP directly from the namespace.
 	// This is the most reliable source because it reflects the running system state,
@@ -362,6 +368,10 @@ func (w *WebSocketAgent) getVethGatewayIP(exitPeerID int) (string, error) {
 				}
 			}
 		}
+	}
+
+	if exitProtocol == "openvpn" {
+		return "", fmt.Errorf("no address on %s", veth0)
 	}
 
 	// Step 3: Try overlay state (Gateway-allocated subnet). This is less reliable than
@@ -1332,7 +1342,8 @@ func (w *WebSocketAgent) ensureRoutingTableDefined(tableNum int, tableName strin
 	}
 
 	// Check if entry already defined (using sudo grep)
-	checkCmd := execCommand("grep", "-q", tableName, rtTablesPath) // #nosec G204
+	// As a whole word: domain_route_1 is not defined by domain_route_10.
+	checkCmd := execCommand("grep", "-qw", tableName, rtTablesPath) // #nosec G204
 	if checkCmd.Run() == nil {
 		return // Already defined
 	}
