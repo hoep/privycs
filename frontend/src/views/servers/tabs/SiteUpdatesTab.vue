@@ -346,6 +346,15 @@ const terminalRef = ref<HTMLElement | null>(null)
 
 // WebSocket connection
 let ws: WebSocket | null = null
+let unmounted = false
+let reconnectTimer: ReturnType<typeof setTimeout> | undefined
+let checkTimer: ReturnType<typeof setTimeout> | undefined
+const CHECK_TIMEOUT_MS = 5 * 60 * 1000
+
+const checkEnded = () => {
+  clearTimeout(checkTimer)
+  isCheckingUpdates.value = false
+}
 
 // Storage key for persistence
 const storageKey = `updates-site-${props.serverId}`
@@ -429,21 +438,34 @@ const connectWebSocket = () => {
     console.error('[SiteUpdates] WebSocket error:', error)
   }
 
-  ws.onclose = (event) => {
-    // Reconnect after 5 seconds if still on the page
-    setTimeout(() => {
-      if (!isUpgrading.value) {
-        connectWebSocket()
-      }
-    }, 5000)
+  ws.onclose = () => {
+    // Also during an upgrade: the gateway tells on connect how it went.
+    if (!unmounted) reconnectTimer = setTimeout(connectWebSocket, 5000)
   }
 }
 
 // Handle WebSocket messages
 const handleWebSocketMessage = (data: any) => {
   switch (data.type) {
+    case 'upgrade_state':
+      if (data.running) {
+        isUpgrading.value = true
+      } else if (isUpgrading.value) {
+        // The end was missed while the connection was down.
+        if (data.finished) {
+          handleWebSocketMessage({ ...data, type: 'upgrade_complete' })
+        } else {
+          isUpgrading.value = false
+          const text = 'The connection was lost during the upgrade and its result is not known. Check for updates to see what is left.'
+          upgradeOutput.value.push({ text, type: 'warning' })
+          showToast(text, 'warning')
+        }
+      }
+      break
+
     case 'update_check_result':
-      isCheckingUpdates.value = false
+      checkEnded()
+      if (data.warning) showToast(data.warning, 'warning')
       lastCheckTime.value = new Date()
       osInfo.value = data.os_info || ''
       upgradablePackages.value = data.packages || []
@@ -451,7 +473,7 @@ const handleWebSocketMessage = (data: any) => {
       break
 
     case 'update_check_error':
-      isCheckingUpdates.value = false
+      checkEnded()
       showToast(data.error || 'Failed to check for updates', 'error')
       break
 
@@ -498,6 +520,11 @@ const handleWebSocketMessage = (data: any) => {
 // Check for updates via API (which sends command to agent via WebSocket)
 const checkForUpdates = async () => {
   isCheckingUpdates.value = true
+  clearTimeout(checkTimer)
+  checkTimer = setTimeout(() => {
+    checkEnded()
+    showToast('The site did not answer the update check', 'error')
+  }, CHECK_TIMEOUT_MS)
   upgradeOutput.value = []
 
   try {
@@ -507,7 +534,7 @@ const checkForUpdates = async () => {
 
     // Result will come via WebSocket
   } catch (error: any) {
-    isCheckingUpdates.value = false
+    checkEnded()
     showToast(error.message || 'Failed to check for updates', 'error')
   }
 }
@@ -543,6 +570,9 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  unmounted = true
+  clearTimeout(reconnectTimer)
+  clearTimeout(checkTimer)
   if (ws) {
     ws.close()
   }

@@ -20,6 +20,44 @@ type AgentUpdatesAPIHandler struct {
 	// Track pending update operations per agent
 	pendingOps map[string]*UpdateOperation
 	opMutex    sync.RWMutex
+	upgrades   map[string]siteUpgrade // by site, guarded by opMutex
+}
+
+// siteUpgrade is the last upgrade of a site as far as this gateway saw it.
+type siteUpgrade struct {
+	lastSign time.Time
+	result   map[string]interface{} // nil while it runs
+}
+
+// upgradeSilence is how long an upgrade counts as running without a sign from
+// the site. The site gives one at least every 30 minutes.
+const upgradeSilence = 40 * time.Minute
+
+// noteUpgrade records a sign of a site's upgrade; result is nil until it ends.
+func (h *AgentUpdatesAPIHandler) noteUpgrade(agentID string, result map[string]interface{}) {
+	h.opMutex.Lock()
+	defer h.opMutex.Unlock()
+	if h.upgrades == nil {
+		h.upgrades = make(map[string]siteUpgrade)
+	}
+	h.upgrades[agentID] = siteUpgrade{lastSign: time.Now(), result: result}
+}
+
+// upgradeState is what a page has to know that connects during or after an
+// upgrade.
+func (h *AgentUpdatesAPIHandler) upgradeState(agentID string) map[string]interface{} {
+	h.opMutex.RLock()
+	defer h.opMutex.RUnlock()
+	upgrade, known := h.upgrades[agentID]
+	state := map[string]interface{}{
+		"type":     "upgrade_state",
+		"running":  known && upgrade.result == nil && time.Since(upgrade.lastSign) < upgradeSilence,
+		"finished": upgrade.result != nil,
+	}
+	if upgrade.result != nil {
+		state["success"], state["error"] = upgrade.result["success"], upgrade.result["error"]
+	}
+	return state
 }
 
 // UpdateOperation tracks a pending update operation
@@ -138,6 +176,7 @@ func (h *AgentUpdatesAPIHandler) HandleUpgradeAgent(w http.ResponseWriter, r *ht
 	select {
 	case agent.commandChannel <- command:
 		logger.Info("[AgentUpdates] Sent upgrade command to agent %s", agentID)
+		h.noteUpgrade(agentID, nil)
 	default:
 		respondWithError(w, http.StatusServiceUnavailable, "Agent command channel full", nil)
 		return
@@ -177,6 +216,8 @@ func (h *AgentUpdatesAPIHandler) HandleUpdateWebSocket(w http.ResponseWriter, r 
 	wsID := uuid.New().String()
 	h.gateway.registerUpdateListener(agentID, wsID, conn)
 	defer h.gateway.unregisterUpdateListener(agentID, wsID)
+	// What the page missed while it was not connected.
+	h.gateway.sendUpdateEventTo(agentID, wsID, h.upgradeState(agentID))
 
 	// Keep connection alive and handle client messages
 	for {
@@ -200,6 +241,7 @@ func (h *AgentUpdatesAPIHandler) HandleAgentUpdateResult(agentID string, data ma
 			"type":     "update_check_result",
 			"packages": data["packages"],
 			"os_info":  data["os_info"],
+			"warning":  data["warning"],
 		})
 
 	case "update_check_error":
@@ -209,6 +251,7 @@ func (h *AgentUpdatesAPIHandler) HandleAgentUpdateResult(agentID string, data ma
 		})
 
 	case "upgrade_output":
+		h.noteUpgrade(agentID, nil)
 		h.gateway.broadcastUpdateEvent(agentID, map[string]interface{}{
 			"type":      "upgrade_output",
 			"line":      data["line"],
@@ -216,6 +259,7 @@ func (h *AgentUpdatesAPIHandler) HandleAgentUpdateResult(agentID string, data ma
 		})
 
 	case "upgrade_complete":
+		h.noteUpgrade(agentID, data)
 		h.gateway.broadcastUpdateEvent(agentID, map[string]interface{}{
 			"type":    "upgrade_complete",
 			"success": data["success"],
@@ -311,6 +355,19 @@ func (g *Gateway) broadcastUpdateEvent(agentID string, event map[string]interfac
 		} else {
 			logger.Info("[AgentUpdates] Successfully sent event to listener %s", wsID)
 		}
+	}
+}
+
+// sendUpdateEventTo sends an event to one listener.
+func (g *Gateway) sendUpdateEventTo(agentID, wsID string, event map[string]interface{}) {
+	g.updateListenersMutex.RLock()
+	conn := g.updateListeners[agentID][wsID]
+	g.updateListenersMutex.RUnlock()
+	if conn == nil {
+		return
+	}
+	if err := conn.WriteJSON(event); err != nil {
+		logger.Info("[AgentUpdates] Failed to send the state to listener %s: %v", wsID, err)
 	}
 }
 

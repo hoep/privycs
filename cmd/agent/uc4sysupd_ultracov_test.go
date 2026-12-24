@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os/exec"
 	"testing"
+	"time"
 )
 
 // ============================================================================
@@ -230,5 +231,22 @@ func TestUc4SysUpdSystemCheckUpdates(t *testing.T) {
 	res := w.systemCheckUpdates(map[string]interface{}{})
 	if res == nil {
 		t.Fatal("systemCheckUpdates returned nil result")
+	}
+}
+
+// A slow upgrade is announced and awaited, never killed.
+func TestSystemUpgrade_SlowIsNotKilled(t *testing.T) {
+	if detectPackageManager() == PackageManagerUnknown {
+		t.Skip("no package manager")
+	}
+	old := upgradeSlowNotice
+	upgradeSlowNotice = 50 * time.Millisecond
+	t.Cleanup(func() { upgradeSlowNotice = old })
+	Uc4SysUpdSwapExec(t, func(_ string, _ ...string) *exec.Cmd {
+		return exec.Command("sleep", "0.3")
+	})
+	w := Uc4SysUpdNewAgent(256)
+	if res := w.systemUpgrade(map[string]interface{}{}); !res.Success {
+		t.Fatalf("slow upgrade failed: %s", res.Error)
 	}
 }

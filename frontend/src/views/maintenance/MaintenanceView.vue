@@ -1632,15 +1632,15 @@ const loadMaintenanceOperations = async (isInitialLoad = false) => {
           addToast(`${displayName} completed successfully: ${op.message}`, 'success')
           // Refresh DB health to show updated stats
           await loadDBHealth()
-          operationLoading.value[opKey] = false
+          clearOperationLoading(opKey)
         } else if (op.status === 'failed' && !shownOperationToasts.value.has(op.id)) {
           shownOperationToasts.value.add(op.id)
           addToast(`${displayName} failed: ${op.error}`, 'error')
-          operationLoading.value[opKey] = false
+          clearOperationLoading(opKey)
         }
       } else {
         // No operation - ensure loading state is cleared
-        operationLoading.value[opKey] = false
+        clearOperationLoading(opKey)
       }
     }
 
@@ -1726,11 +1726,21 @@ const getOperationWarning = (operation) => {
   }
 }
 
+// The buttons of single tables have their own flags ("vacuum-peers"); the
+// gateway reports the operation as a whole.
+const clearOperationLoading = (type) => {
+  for (const key of Object.keys(operationLoading.value)) {
+    const base = key.split('-')[0]
+    if (base === type || (type === 'vacuum' && base === 'vacuum_analyze')) delete operationLoading.value[key]
+  }
+}
+
 const executeOperation = async () => {
   const { operation, tableName } = confirmOperationModal.value
   confirmOperationModal.value.show = false
 
   const opKey = tableName ? `${operation}-${tableName}` : operation
+  let runsInBackground = false
   operationLoading.value[opKey] = true
 
   try {
@@ -1758,6 +1768,7 @@ const executeOperation = async () => {
 
     // All operations now run asynchronously - start polling for status
     if (result?.async) {
+      runsInBackground = true
       const opNames = {
         'vacuum': 'VACUUM',
         'vacuum_full': 'VACUUM FULL',
@@ -1781,8 +1792,8 @@ const executeOperation = async () => {
   } catch (error) {
     addToast(error.message || `${operation} failed`, 'error')
   } finally {
-    // Don't clear loading for async operations - polling will do it
-    if (!operationLoading.value[opKey]) {
+    // A running operation is cleared by polling
+    if (!runsInBackground) {
       delete operationLoading.value[opKey]
     }
   }
@@ -1790,12 +1801,14 @@ const executeOperation = async () => {
 
 const runQuickVacuum = async (tableName = null) => {
   const opKey = tableName ? `vacuum-${tableName}` : 'vacuum'
+  let runsInBackground = false
   operationLoading.value[opKey] = true
 
   try {
     const result = await runVacuum({ tableName, analyze: true })
     // VACUUM now runs asynchronously
     if (result?.async) {
+      runsInBackground = true
       addToast('VACUUM ANALYZE started in background...', 'info')
       startOperationsPolling()
       return
@@ -1809,8 +1822,8 @@ const runQuickVacuum = async (tableName = null) => {
   } catch (error) {
     addToast(error.message || 'VACUUM failed', 'error')
   } finally {
-    // Don't clear if async - polling will do it
-    if (!operationLoading.value[opKey]?.async) {
+    // A running operation is cleared by polling
+    if (!runsInBackground) {
       delete operationLoading.value[opKey]
     }
   }
@@ -1818,12 +1831,14 @@ const runQuickVacuum = async (tableName = null) => {
 
 const runQuickAnalyze = async (tableName = null) => {
   const opKey = tableName ? `analyze-${tableName}` : 'analyze'
+  let runsInBackground = false
   operationLoading.value[opKey] = true
 
   try {
     const result = await runAnalyze(tableName)
     // ANALYZE now runs asynchronously
     if (result?.async) {
+      runsInBackground = true
       addToast('ANALYZE started in background...', 'info')
       startOperationsPolling()
       return
@@ -1837,8 +1852,8 @@ const runQuickAnalyze = async (tableName = null) => {
   } catch (error) {
     addToast(error.message || 'ANALYZE failed', 'error')
   } finally {
-    // Don't clear if async - polling will do it
-    if (!operationLoading.value[opKey]?.async) {
+    // A running operation is cleared by polling
+    if (!runsInBackground) {
       delete operationLoading.value[opKey]
     }
   }

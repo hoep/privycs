@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gorilla/mux"
 )
@@ -144,4 +145,27 @@ func TestBroadcastUpdateEvent_NoListenersIsNoOp(t *testing.T) {
 	gw.broadcastUpdateEvent("agent-nobody", map[string]interface{}{
 		"type": "test",
 	})
+}
+
+// A page that connects late learns whether an upgrade runs or how it ended.
+func TestUpgradeState(t *testing.T) {
+	g := &Gateway{}
+	g.InitAgentUpdatesHandler()
+	h := g.GetAgentUpdatesHandler()
+	check := func(when string, running, finished bool) {
+		t.Helper()
+		if s := h.upgradeState("site"); s["running"] != running || s["finished"] != finished {
+			t.Errorf("%s: %v", when, s)
+		}
+	}
+	check("never", false, false)
+	h.HandleAgentUpdateResult("site", map[string]interface{}{"result_type": "upgrade_output", "line": "x"})
+	check("running", true, false)
+	h.HandleAgentUpdateResult("site", map[string]interface{}{"result_type": "upgrade_complete", "success": false, "error": "dpkg"})
+	check("ended", false, true)
+	if s := h.upgradeState("site"); s["error"] != "dpkg" || s["success"] != false {
+		t.Errorf("result: %v", s)
+	}
+	h.upgrades["site"] = siteUpgrade{lastSign: time.Now().Add(-2 * upgradeSilence)}
+	check("silent", false, false)
 }

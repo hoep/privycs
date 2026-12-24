@@ -321,8 +321,8 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 	case "updates_summary":
 		logger.Debug("Received updates_summary from agent %s", agent.ID)
 		g.handleUpdatesSummary(agent, msg)
-	case "update_check_result":
-		logger.Debug("Received update_check_result from agent %s", agent.ID)
+	case "update_check_result", "update_check_error":
+		logger.Debug("Received update check answer from agent %s", agent.ID)
 		g.handleSystemUpdateResult(agent, msg)
 	case "upgrade_output":
 		logger.Debug("Received upgrade_output from agent %s", agent.ID)

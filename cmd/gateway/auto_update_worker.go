@@ -54,7 +54,9 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -263,20 +265,38 @@ func (w *AutoUpdateWorker) runRollout(trigger string, forceEnabled bool) {
 		}
 	}
 
-	// Persist telemetry on the config row.
-	now := time.Now()
-	cfg.LastRolloutAt = &now
-	cfg.LastRolloutVersion = localVersion
-	cfg.LastRolloutSucceeded = succeeded
-	cfg.LastRolloutFailed = failed
-	cfg.LastRolloutSkipped = len(skipped)
-	cfg.LastSkippedAgentIDs = skipped
-	if err := saveAutoUpdateConfig(context.Background(), db, cfg); err != nil {
+	if err := recordRollout(context.Background(), db, localVersion, succeeded, failed, skipped, forceEnabled); err != nil {
 		logger.Warning("[AutoUpdate] failed to persist rollout telemetry: %v", err)
 	}
 
 	logger.Info("[AutoUpdate] rollout complete: succeeded=%d failed=%d skipped=%d (skip-ids=%v)",
 		succeeded, failed, len(skipped), skipped)
+}
+
+// recordRollout stores the outcome of a rollout. It reads the settings again
+// and changes only the outcome: a rollout takes minutes, and writing back the
+// settings it started with would undo what was changed meanwhile, such as
+// switching auto-update off. A periodic run that had nothing to push keeps the
+// outcome of the last real one.
+func recordRollout(ctx context.Context, db *sql.DB, version string, succeeded, failed int, skipped []string, always bool) error {
+	cfg, err := loadAutoUpdateConfig(ctx, db)
+	if err != nil {
+		return err
+	}
+	if succeeded+failed == 0 && !always {
+		if slices.Equal(cfg.LastSkippedAgentIDs, skipped) {
+			return nil
+		}
+	} else {
+		now := time.Now()
+		cfg.LastRolloutAt = &now
+		cfg.LastRolloutVersion = version
+		cfg.LastRolloutSucceeded = succeeded
+		cfg.LastRolloutFailed = failed
+	}
+	cfg.LastRolloutSkipped = len(skipped)
+	cfg.LastSkippedAgentIDs = skipped
+	return saveAutoUpdateConfig(ctx, db, cfg)
 }
 
 // pushAndWait fires an agent_binary_update for the agent and waits up to

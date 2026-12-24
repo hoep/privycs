@@ -85,29 +85,31 @@ func (w *WebSocketAgent) systemCheckUpdates(args map[string]interface{}) *Comman
 	pm := detectPackageManager()
 	logger.Info("Detected package manager: %s", pm)
 
+	// The page waits for a message, not for the command's result.
+	fail := func(reason string) *CommandResult {
+		w.sendUpdateResult("update_check_error", map[string]interface{}{"error": reason})
+		return &CommandResult{Success: false, Error: reason}
+	}
+
 	if pm == PackageManagerUnknown {
-		return &CommandResult{
-			Success: false,
-			Error:   "No supported package manager found (apt, pacman, dnf, yum, zypper, apk)",
-		}
+		return fail("No supported package manager found (apt, pacman, dnf, yum, zypper, apk)")
 	}
 
 	// Get OS info
 	osInfo := getAgentOSInfo()
 
-	// Update package lists first
+	// Update package lists first. A failure still shows the cached results, but
+	// says that they can be old.
+	var warning string
 	if err := updatePackageDatabase(pm); err != nil {
 		logger.Warning("Package database update failed: %v", err)
-		// Continue anyway to show cached results
+		warning = "The package lists could not be refreshed. The list below can be out of date."
 	}
 
 	// Get upgradable packages
 	packages, err := getUpgradablePackages(pm)
 	if err != nil {
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("Failed to check updates: %v", err),
-		}
+		return fail(fmt.Sprintf("Failed to check updates: %v", err))
 	}
 
 	// Send result back to gateway
@@ -116,6 +118,7 @@ func (w *WebSocketAgent) systemCheckUpdates(args map[string]interface{}) *Comman
 		"os_info":         osInfo,
 		"count":           len(packages),
 		"package_manager": string(pm),
+		"warning":         warning,
 	})
 
 	return &CommandResult{
@@ -125,9 +128,14 @@ func (w *WebSocketAgent) systemCheckUpdates(args map[string]interface{}) *Comman
 			"os_info":         osInfo,
 			"count":           len(packages),
 			"package_manager": string(pm),
+			"warning":         warning,
 		},
 	}
 }
+
+// upgradeSlowNotice is how long an upgrade may run before the page is told
+// that it takes unusually long.
+var upgradeSlowNotice = 30 * time.Minute
 
 // systemUpgrade performs a full system upgrade with real-time output streaming
 func (w *WebSocketAgent) systemUpgrade(args map[string]interface{}) *CommandResult {
@@ -215,31 +223,38 @@ func (w *WebSocketAgent) systemUpgrade(args map[string]interface{}) *CommandResu
 		}
 	}()
 
-	// Wait for completion with timeout
+	// Wait for completion
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
 
-	select {
-	case err := <-done:
-		// exec.ErrWaitDelay means the process exited cleanly but a child/daemon kept
-		// an I/O pipe open past WaitDelay (e.g. a service the upgrade restarted
-		// inherited our stdout/stderr). That is not an upgrade failure.
-		if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
-			errMsg := fmt.Sprintf("Upgrade failed: %v", err)
-			w.sendUpgradeOutput("error", errMsg)
-			w.sendUpgradeComplete(false, errMsg)
-			return &CommandResult{Success: false, Error: errMsg}
+	// The package manager is never killed: that can leave packages half
+	// configured.
+	slow := time.NewTicker(upgradeSlowNotice)
+	defer slow.Stop()
+	for {
+		select {
+		case err := <-done:
+			return w.finishUpgrade(err)
+		case <-slow.C:
+			w.sendUpgradeOutput("warning", "The upgrade is still running. It takes unusually long.")
 		}
-		w.sendUpgradeOutput("success", "System upgrade completed successfully!")
-		w.sendUpgradeComplete(true, "")
-		return &CommandResult{Success: true, Result: "System upgrade completed successfully"}
-	case <-time.After(30 * time.Minute):
-		_ = cmd.Process.Kill()
-		errMsg := "Upgrade timed out after 30 minutes"
+	}
+}
+
+// finishUpgrade reports the end of the package manager.
+func (w *WebSocketAgent) finishUpgrade(err error) *CommandResult {
+	// exec.ErrWaitDelay means the process exited cleanly but a child/daemon kept
+	// an I/O pipe open past WaitDelay (e.g. a service the upgrade restarted
+	// inherited our stdout/stderr). That is not an upgrade failure.
+	if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
+		errMsg := fmt.Sprintf("Upgrade failed: %v", err)
 		w.sendUpgradeOutput("error", errMsg)
 		w.sendUpgradeComplete(false, errMsg)
 		return &CommandResult{Success: false, Error: errMsg}
 	}
+	w.sendUpgradeOutput("success", "System upgrade completed successfully!")
+	w.sendUpgradeComplete(true, "")
+	return &CommandResult{Success: true, Result: "System upgrade completed successfully"}
 }
 
 // sendUpdateResult sends an update result message to the gateway
