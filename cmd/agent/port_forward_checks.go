@@ -22,6 +22,7 @@ var pfRuntime struct {
 	mu       sync.Mutex
 	revision int64
 	desired  []portForwardSpec
+	returns  []portForwardReturn
 	report   *portForwardApplyReport
 	checking bool
 }
@@ -45,12 +46,17 @@ func (w *WebSocketAgent) recheckPortForwards() {
 	pfRuntime.mu.Lock()
 	defer pfRuntime.mu.Unlock()
 	last := pfRuntime.report
-	if last == nil || len(pfRuntime.desired) == 0 {
+	if last == nil || len(pfRuntime.desired)+len(pfRuntime.returns) == 0 {
 		return
 	}
 	report := newPortForwardApplyReport()
 	changed := false
+	tunnels := w.applyPortForwardTunnels(pfRuntime.desired, pfRuntime.returns)
+	for _, ret := range pfRuntime.returns {
+		w.applyPortForwardReturn(ret, tunnels, report)
+	}
 	for _, fw := range pfRuntime.desired {
+		fw.tunnelErrors = tunnels
 		switch {
 		case last.hasFailed(fw.ID):
 			changed = w.applyPortForward(fw, report) || changed
@@ -95,7 +101,11 @@ func (w *WebSocketAgent) portForwardNote(fw portForwardSpec) string {
 	switch {
 	case dev == "":
 		return fmt.Sprintf("this site has no route to %s", fw.DestIP)
-	case dev != fw.WGInterface && !fw.PreserveSource:
+	case fw.PreserveSource:
+		if _, ok := fw.tunnelFor(fw.DestIP); !ok && dev == fw.WGInterface {
+			return fmt.Sprintf("%s is not at a connected site; its replies only come back if it sends all its traffic through this site", fw.DestIP)
+		}
+	case dev != fw.WGInterface:
 		return fmt.Sprintf("%s is reached through %s, not through %s, so replies may not come back",
 			fw.DestIP, dev, fw.WGInterface)
 	}

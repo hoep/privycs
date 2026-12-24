@@ -275,7 +275,7 @@
                       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px">
                         <div>
                           <label class="flabel" style="margin-bottom:2px">Preserve Source IP</label>
-                          <div class="fhint" style="margin-top:0">Keep the client's original IP. Works only if the target sends its replies back through this site.</div>
+                          <div class="fhint" style="margin-top:0">The target sees the visitor's real IP. At a connected site, Privycs sets up the way back; a server behind that site must use it as its gateway. Any other target must send its replies through this site.</div>
                         </div>
                         <AppSwitch v-model="form.preserve_source" size="md" />
                       </div>

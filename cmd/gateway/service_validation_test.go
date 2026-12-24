@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net"
 	"strings"
 	"testing"
 	"time"
@@ -120,7 +121,7 @@ func TestPortForwardStateFromTheAnswerOfTheSite(t *testing.T) {
 	}})
 	views := g.portForwardViews([]AgentPortForward{
 		{ID: 1, AgentID: "site", Enabled: true}, {ID: 2, AgentID: "site", Enabled: true},
-		{ID: 3, AgentID: "site", Enabled: true}, {ID: 4, AgentID: "site", Enabled: true}, {ID: 1, AgentID: "site"}})
+		{ID: 3, AgentID: "site", Enabled: true}, {ID: 4, AgentID: "site", Enabled: true}, {ID: 1, AgentID: "site"}}, nil)
 	if s := views[0].ApplyState; s == nil || !s.Success || s.Note != "" {
 		t.Errorf("applied: %+v", s)
 	}
@@ -132,5 +133,36 @@ func TestPortForwardStateFromTheAnswerOfTheSite(t *testing.T) {
 	}
 	if views[3].ApplyState != nil || views[4].ApplyState != nil {
 		t.Error("a state for a service that is new or off")
+	}
+}
+
+// With "Preserve Source IP" the site of the target has a say too.
+func TestPortForwardStateIncludesTheWayBack(t *testing.T) {
+	g := &Gateway{}
+	_, lan, _ := net.ParseCIDR("192.168.50.0/24")
+	links := []portForwardLink{{Remote: "far", farLANs: []*net.IPNet{lan}}}
+	forward := AgentPortForward{ID: 1, AgentID: "near", Enabled: true, PreserveSource: true, DestIP: "192.168.50.10"}
+	state := func() portForwardState {
+		return *g.portForwardViews([]AgentPortForward{forward}, links)[0].ApplyState
+	}
+	answer := func(site string, data map[string]interface{}) {
+		g.handlePortForwardSyncResponse(&AgentConnection{ID: site}, GatewayMessage{Data: data})
+	}
+	answer("near", map[string]interface{}{"applied": []interface{}{1.0}})
+	if s := state(); !s.Success || !strings.Contains(s.Note, "waiting for far") {
+		t.Errorf("silent target site: %+v", s)
+	}
+	answer("far", map[string]interface{}{"failed": []interface{}{map[string]interface{}{"id": 1.0, "reason": "no gre"}}})
+	if s := state(); s.Success || !strings.Contains(s.Error, "far") || !strings.Contains(s.Error, "no gre") {
+		t.Errorf("failed at the target site: %+v", s)
+	}
+	answer("far", map[string]interface{}{"applied": []interface{}{1.0}})
+	if s := state(); !s.Success || s.Note != "" {
+		t.Errorf("in place at both sites: %+v", s)
+	}
+	forward.DestIP = "10.0.0.9" // not at a linked site
+	answer("far", nil)
+	if s := state(); !s.Success || s.Note != "" {
+		t.Errorf("no way back needed: %+v", s)
 	}
 }

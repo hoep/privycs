@@ -44,6 +44,8 @@ type portForwardSyncItem struct {
 	WGInterface    string `json:"wg_interface"`
 	PreserveSource bool   `json:"preserve_source"`
 	Enabled        bool   `json:"enabled"`
+	// Tunnels holds, by target address, the way to a target at another site.
+	Tunnels map[string]portForwardTunnel `json:"tunnels,omitempty"`
 }
 
 // portForwardState is what a site last said about a published service.
@@ -61,12 +63,12 @@ type portForwardView struct {
 	ApplyState *portForwardState `json:"apply_state"`
 }
 
-func (g *Gateway) portForwardViews(forwards []AgentPortForward) []portForwardView {
+func (g *Gateway) portForwardViews(forwards []AgentPortForward, links []portForwardLink) []portForwardView {
 	views := make([]portForwardView, 0, len(forwards))
 	for _, fwd := range forwards {
 		view := portForwardView{AgentPortForward: fwd}
 		if g != nil && fwd.Enabled {
-			view.ApplyState = g.portForwards.get(fwd.AgentID, fwd.ID)
+			view.ApplyState = g.addReturnState(g.portForwards.get(fwd.AgentID, fwd.ID), fwd, links)
 		}
 		views = append(views, view)
 	}
@@ -110,6 +112,17 @@ func (g *Gateway) sendPortForwardSyncToAgent(agent *AgentConnection) {
 		return
 	}
 
+	links, err := portForwardLinks(ctx, g.connectionPool.GetDB(), agent.ID)
+	if err != nil {
+		logger.Error("Cannot send port-forward sync to agent %s: %v", agent.ID, err)
+		return
+	}
+	returns, err := portForwardReturns(ctx, g.connectionPool.GetDB(), repo, agent.ID, links)
+	if err != nil {
+		logger.Error("Cannot send port-forward sync to agent %s: %v", agent.ID, err)
+		return
+	}
+
 	items := make([]portForwardSyncItem, 0, len(forwards))
 	for _, f := range forwards {
 		src := ""
@@ -120,7 +133,12 @@ func (g *Gateway) sendPortForwardSyncToAgent(agent *AgentConnection) {
 		if f.DestIPv6 != nil {
 			dst6 = *f.DestIPv6
 		}
+		tunnels := map[string]portForwardTunnel{}
+		for target, link := range tunnelsOf(f, links) {
+			tunnels[target] = link.near
+		}
 		items = append(items, portForwardSyncItem{
+			Tunnels:        tunnels,
 			ID:             f.ID,
 			Protocol:       f.Protocol,
 			ListenPort:     f.ListenPort,
@@ -141,6 +159,7 @@ func (g *Gateway) sendPortForwardSyncToAgent(agent *AgentConnection) {
 		Timestamp: time.Now(),
 		Data: map[string]interface{}{
 			"forwards":  items,
+			"returns":   returns,
 			"count":     len(items),
 			"sync_time": time.Now().Unix(),
 			"revision":  revision,
@@ -208,7 +227,11 @@ func (g *Gateway) triggerPortForwardResync(agentID string) error {
 // pushPortForwards sends the forwards to a site in the background. It returns
 // false if the site is offline; it gets them when it connects.
 func pushPortForwards(gw *Gateway, agentID string) bool {
-	return gw != nil && gw.triggerPortForwardResync(agentID) == nil
+	if gw == nil {
+		return false
+	}
+	go gw.pushPortForwardsToLinkedSites(agentID)
+	return gw.triggerPortForwardResync(agentID) == nil
 }
 
 // syncPortForwardsToAgent is the thin on-connect wrapper wired into the

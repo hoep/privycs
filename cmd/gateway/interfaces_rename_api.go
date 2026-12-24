@@ -142,7 +142,7 @@ func renameWireGuardReferences(ctx context.Context, db *sql.DB, id int, agentID,
 // name into agent-side rules again, so nothing keeps pointing at the old name.
 func (g *Gateway) resyncAfterWireGuardRename(agentID string, id int) {
 	g.syncNetworkAccessToAgent(agentID)
-	g.syncPortForwardsToAgent(agentID)
+	pushPortForwards(g, agentID)
 	g.pushTCPTunnelsToAgent(agentID)
 	rows, err := g.dbManager.GetDB().Query(
 		`SELECT id FROM overlay_shield_provider_links WHERE shield_interface_type = 'wireguard' AND shield_interface_id = $1 AND link_status = 'active'`, id)

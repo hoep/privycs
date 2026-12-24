@@ -54,29 +54,13 @@ const (
 	// builtin chains to ownerPortForward (H4).
 	portForwardCommentPrefix = "privycs-portfwd:"
 
-	// portForwardIPRulePriority sits ABOVE the ip_rules_sync claimed window
-	// (1..32765), so that reconciler never touches our policy rules (H8).
-	portForwardIPRulePriority = 33000
-
-	// portForwardTableBase + forwardID is the per-forward routing table used by
-	// the target-side return path. 60000 clears every growing table band in use.
+	// portForwardTableBase + the id of a tunnel is its routing table, see
+	// port_forward_return_tunnel.go. 60000 clears every growing table band in use.
 	portForwardTableBase = 60000
-
-	// portForwardConnmark is the masked conntrack mark (bit 30) used to steer the
-	// return path without clobbering any fwmark (H7). Always set/read masked.
-	portForwardConnmark    = "0x40000000/0x40000000"
-	portForwardConnmarkBit = "0x40000000"
-
-	// portForwardRestoreComment tags the single shared OUTPUT restore-mark rule on
-	// a target host (not per-forward -- one rule serves every target-side forward).
-	portForwardRestoreComment = "privycs-portfwd:restore"
 )
 
 // portForwardSpec is the parsed form of one entry in the sync payload's
-// "forwards" array. It mirrors the SHARED CONTRACT wire shape. RelayWGIP is an
-// OPTIONAL, defensively-parsed extension used only by the target-side return
-// route; it is not part of the mandatory contract and, when absent, the route
-// is skipped rather than guessed.
+// "forwards" array. It mirrors the SHARED CONTRACT wire shape.
 type portForwardSpec struct {
 	ID             int    `json:"id"`
 	Protocol       string `json:"protocol"`
@@ -89,7 +73,20 @@ type portForwardSpec struct {
 	WGInterface    string `json:"wg_interface"`
 	PreserveSource bool   `json:"preserve_source"`
 	Enabled        bool   `json:"enabled"`
-	RelayWGIP      string `json:"relay_wg_ip,omitempty"`
+	// Tunnels holds, by target address, the way to a target at another site.
+	Tunnels map[string]portForwardTunnel `json:"tunnels,omitempty"`
+
+	tunnelErrors map[int]error // of applyPortForwardTunnels
+}
+
+// legs returns the targets. dest_ip carries the primary target (any family) and
+// the optional dest_ipv6 adds the IPv6 leg of a dual-stack service.
+func (fw portForwardSpec) legs() []string {
+	legs := []string{fw.DestIP}
+	if fw.DestIPv6 != "" && !isIPv6(fw.DestIP) {
+		legs = append(legs, fw.DestIPv6)
+	}
+	return legs
 }
 
 // portForwardApplyReport records, forward by forward, what actually landed in
@@ -236,13 +233,28 @@ func (w *WebSocketAgent) handlePortForwardSync(msg GatewayMessage) {
 	for _, fw := range desired {
 		desiredIDs[fw.ID] = true
 	}
+	returns := parsePortForwardReturns(msg.Data["returns"])
+	for _, ret := range returns {
+		desiredIDs[ret.ID] = true
+	}
 	changed := w.teardownAbsentPortForwards(desiredIDs)
 
 	report := newPortForwardApplyReport()
-	for _, fw := range desired {
-		if w.applyPortForward(fw, report) {
+	tunnels := w.applyPortForwardTunnels(desired, returns)
+	for i := range desired {
+		desired[i].tunnelErrors = tunnels
+		if w.applyPortForward(desired[i], report) {
 			changed = true
 		}
+	}
+	seen := map[int]bool{}
+	for _, ret := range returns {
+		if !seen[ret.ID] { // the two families of a service share the id
+			w.removePortForwardRulesByID(ret.ID)
+		}
+		seen[ret.ID] = true
+		w.applyPortForwardReturn(ret, tunnels, report)
+		changed = true
 	}
 
 	// Without this a reboot would bring back a forward that was just removed.
@@ -251,7 +263,7 @@ func (w *WebSocketAgent) handlePortForwardSync(msg GatewayMessage) {
 	}
 
 	w.addPortForwardNotes(desired, report)
-	pfRuntime.desired, pfRuntime.report = desired, report
+	pfRuntime.desired, pfRuntime.returns, pfRuntime.report = desired, returns, report
 	w.startPortForwardRecheck()
 
 	logger.Info("Port-forward sync done -- applied=%d failed=%d skipped=%d",
@@ -284,12 +296,8 @@ func (w *WebSocketAgent) sendPortForwardSyncResponse(report *portForwardApplyRep
 // applyPortForward reconciles one forward and records the outcome in report.
 // Returns true when it made (or verified) kernel changes worth persisting.
 //
-// Role determination is a pure function of the payload (see plan §0/§4b NOTE):
-//   - preserve_source=false (Phase 1): only the RELAY acts; the target needs
-//     nothing. We always apply the relay-side set.
-//   - preserve_source=true  (Phase 2): relay and target are distinct nodes.
-//     dest_ip local  => this agent is the TARGET  => target-side return path.
-//     dest_ip remote => this agent is the RELAY   => relay-side (no MASQUERADE).
+// With preserve_source the answers of a target at another site come back through
+// the tunnel to it; any other target has to send them through this site itself.
 func (w *WebSocketAgent) applyPortForward(fw portForwardSpec, report *portForwardApplyReport) bool {
 	if err := validatePortForwardSpec(fw); err != nil {
 		report.markFailed(fw.ID, fmt.Sprintf("invalid forward: %v", err))
@@ -310,36 +318,19 @@ func (w *WebSocketAgent) applyPortForward(fw portForwardSpec, report *portForwar
 	w.removePortForwardRulesByID(fw.ID)
 	defer func() { w.pfEndConnections(before, w.pfPublished(fw.ID)) }()
 
-	// Family legs. dest_ip carries the primary target (any family) and the optional
-	// dest_ipv6 adds the IPv6 leg of a dual-stack service. listen_family can leave
-	// one of them out.
-	legs := []string{fw.DestIP}
-	if fw.DestIPv6 != "" && !isIPv6(fw.DestIP) {
-		legs = append(legs, fw.DestIPv6)
-	}
-
 	failed := false
-	for _, dest := range legs {
+	for _, dest := range fw.legs() {
 		leg := fw
 		leg.DestIP = dest
-		var ok bool
-		if leg.PreserveSource && leg.RelayWGIP != "" && isLocalIP(dest) {
-			// TARGET role: return-path only, no DNAT/MASQUERADE here.
-			ok = w.applyPortForwardTargetSide(leg, report)
-		} else {
-			// RELAY role. Without the address of a relay in the payload this site
-			// is the relay itself, also when the target is one of its own addresses.
-			ok = w.applyPortForwardRelaySide(leg, report)
-		}
-		if !ok {
+		if !w.applyPortForwardRelaySide(leg, report) {
 			failed = true
 		}
 	}
 	return !failed
 }
 
-// applyPortForwardRelaySide installs the DNAT + FORWARD-accept rules and, for
-// Phase 1, the MASQUERADE return; for Phase 2 the CONNMARK ingress mark.
+// applyPortForwardRelaySide installs the DNAT + FORWARD-accept rules and, unless
+// the address of the visitor is kept, the MASQUERADE return.
 func (w *WebSocketAgent) applyPortForwardRelaySide(fw portForwardSpec, report *portForwardApplyReport) bool {
 	v6 := isIPv6(fw.DestIP)
 
@@ -433,32 +424,17 @@ func (w *WebSocketAgent) applyPortForwardRelaySide(fw portForwardSpec, report *p
 		return false
 	}
 
-	if fw.PreserveSource {
-		// 4a. Phase 2 relay: no MASQUERADE (client IP preserved). Mark the NEW
-		// connection with the connmark so intermediate/target return routing can
-		// key on it. Masked set-xmark never clobbers a foreign fwmark (H7).
-		if err := w.pfEnsureChain(ipt, "mangle", portForwardMangleChain); err != nil {
-			report.markFailed(fw.ID, fmt.Sprintf("ensure mangle chain: %v", err))
+	if tunnel, ok := fw.tunnelFor(fw.DestIP); ok {
+		err := fw.tunnelErrors[tunnel.ID]
+		if err == nil && w.detectWANInterface(v6) == "" {
+			err = fmt.Errorf("the internet interface of this site is not known")
+		}
+		if err != nil {
+			report.markFailed(fw.ID, fmt.Sprintf("tunnel to the site of the target: %v", err))
 			return false
 		}
-		if err := w.pfEnsureJumpAppend(ipt, "mangle", "PREROUTING", portForwardMangleChain); err != nil {
-			report.markFailed(fw.ID, fmt.Sprintf("ensure mangle PREROUTING jump: %v", err))
-			return false
-		}
-		markArgs := []string{"-t", "mangle", "-A", portForwardMangleChain}
-		if wan := w.detectWANInterface(v6); wan != "" {
-			markArgs = append(markArgs, "-i", wan)
-		}
-		markArgs = append(markArgs, "-p", fw.Protocol, "--dport", strconv.Itoa(fw.ListenPort),
-			"-m", "addrtype", "--dst-type", "LOCAL",
-			"-m", "conntrack", "--ctstate", "NEW",
-			"-m", "comment", "--comment", tag,
-			"-j", "CONNMARK", "--set-xmark", portForwardConnmark)
-		if err := w.pfEnsureRule(ipt, markArgs); err != nil {
-			report.markFailed(fw.ID, fmt.Sprintf("relay CONNMARK: %v", err))
-			return false
-		}
-	} else {
+	}
+	if !fw.PreserveSource {
 		// 3c. Phase 1 return via MASQUERADE (loses client IP, but the return path
 		// is trivial). Placed in the builtin nat POSTROUTING, tagged so it is
 		// still unambiguously ours.
@@ -471,68 +447,6 @@ func (w *WebSocketAgent) applyPortForwardRelaySide(fw portForwardSpec, report *p
 			report.markFailed(fw.ID, fmt.Sprintf("MASQUERADE: %v", err))
 			return false
 		}
-	}
-
-	report.markApplied(fw.ID)
-	return true
-}
-
-// applyPortForwardTargetSide installs the Phase 2 return path on the service
-// host: mark inbound NEW conns from the relay wg iface, restore the mark on
-// locally-generated replies, and route marked replies back to the relay via a
-// dedicated policy rule + table. The default route into that table needs the
-// relay's WG IP; when it is absent from the payload we do NOT guess it -- the
-// route is skipped with a clear reason (plan §4b / task guardrail).
-func (w *WebSocketAgent) applyPortForwardTargetSide(fw portForwardSpec, report *portForwardApplyReport) bool {
-	v6 := isIPv6(fw.DestIP)
-	ipt := pfIptablesBin(v6)
-	tag := portForwardTag(fw.ID)
-
-	// 4b-i. Mark inbound NEW connections arriving on the relay wg iface.
-	inArgs := []string{"-t", "mangle", "-A", "PREROUTING",
-		"-i", fw.WGInterface, "-m", "conntrack", "--ctstate", "NEW",
-		"-m", "comment", "--comment", tag,
-		"-j", "CONNMARK", "--set-xmark", portForwardConnmark}
-	if err := w.pfEnsureRule(ipt, inArgs); err != nil {
-		report.markFailed(fw.ID, fmt.Sprintf("target ingress CONNMARK: %v", err))
-		return false
-	}
-
-	// 4b-ii. Restore the connmark onto locally-generated reply packets. This is a
-	// single SHARED rule (one restore serves every target-side forward); tagged
-	// with a shared comment so per-id teardown never removes it.
-	restoreArgs := []string{"-t", "mangle", "-A", "OUTPUT",
-		"-m", "comment", "--comment", portForwardRestoreComment,
-		"-j", "CONNMARK", "--restore-mark",
-		"--nfmask", portForwardConnmarkBit, "--ctmask", portForwardConnmarkBit}
-	if err := w.pfEnsureRule(ipt, restoreArgs); err != nil {
-		report.markFailed(fw.ID, fmt.Sprintf("target OUTPUT restore-mark: %v", err))
-		return false
-	}
-
-	// 4b-iii. Policy rule: marked replies use the per-forward table (prio 33000,
-	// above the ip_rules window). Register the table name in rt_tables (H5).
-	table := portForwardTableBase + fw.ID
-	tableName := fmt.Sprintf("pf-%d", fw.ID)
-	w.ensureRoutingTableDefined(table, tableName)
-	if err := w.pfEnsureIPRule(v6, table); err != nil {
-		report.markFailed(fw.ID, fmt.Sprintf("target ip rule: %v", err))
-		return false
-	}
-
-	// 4b-iv. Default route into the per-forward table, back to the relay. Needs
-	// the relay WG IP; if it is not supplied we refuse to guess a gateway.
-	if fw.RelayWGIP == "" {
-		report.markSkipped(fw.ID, "target-side default route skipped: relay WG IP not present in sync payload (no guess-routes)")
-		return true
-	}
-	if _, _, err := security.ValidateIPOrCIDR(fw.RelayWGIP); err != nil {
-		report.markSkipped(fw.ID, fmt.Sprintf("target-side default route skipped: invalid relay_wg_ip %q: %v", fw.RelayWGIP, err))
-		return true
-	}
-	if err := w.pfEnsureDefaultRoute(v6, fw.RelayWGIP, fw.WGInterface, table); err != nil {
-		report.markFailed(fw.ID, fmt.Sprintf("target default route: %v", err))
-		return false
 	}
 
 	report.markApplied(fw.ID)
@@ -574,11 +488,13 @@ func (w *WebSocketAgent) discoverOwnedForwardIDs() map[int]bool {
 		{"iptables", "mangle", portForwardMangleChain},
 		{"iptables", "nat", "POSTROUTING"},
 		{"iptables", "mangle", "PREROUTING"},
+		{"iptables", "filter", "INPUT"},
 		{"ip6tables", "nat", portForwardNatChain},
 		{"ip6tables", "filter", portForwardFilterChain},
 		{"ip6tables", "mangle", portForwardMangleChain},
 		{"ip6tables", "nat", "POSTROUTING"},
 		{"ip6tables", "mangle", "PREROUTING"},
+		{"ip6tables", "filter", "INPUT"},
 	}
 	for _, s := range scan {
 		for _, line := range w.pfListChain(s.bin, s.table, s.chain) {
@@ -591,8 +507,7 @@ func (w *WebSocketAgent) discoverOwnedForwardIDs() map[int]bool {
 }
 
 // removePortForwardRulesByID deletes every rule tagged privycs-portfwd:<id>
-// from every location we manage, across both families, plus the target-side ip
-// rule / route for that id. All deletes are best-effort and idempotent:
+// from every location we manage, across both families. All deletes are best-effort and idempotent:
 // "already gone" is treated as success (like removeBypassRulesForClient).
 func (w *WebSocketAgent) removePortForwardRulesByID(id int) {
 	locations := []struct {
@@ -603,11 +518,13 @@ func (w *WebSocketAgent) removePortForwardRulesByID(id int) {
 		{"iptables", "mangle", portForwardMangleChain},
 		{"iptables", "nat", "POSTROUTING"},
 		{"iptables", "mangle", "PREROUTING"},
+		{"iptables", "filter", "INPUT"},
 		{"ip6tables", "nat", portForwardNatChain},
 		{"ip6tables", "filter", portForwardFilterChain},
 		{"ip6tables", "mangle", portForwardMangleChain},
 		{"ip6tables", "nat", "POSTROUTING"},
 		{"ip6tables", "mangle", "PREROUTING"},
+		{"ip6tables", "filter", "INPUT"},
 	}
 	for _, loc := range locations {
 		for _, line := range w.pfListChain(loc.bin, loc.table, loc.chain) {
@@ -623,15 +540,6 @@ func (w *WebSocketAgent) removePortForwardRulesByID(id int) {
 			w.pfRunIgnoreMissing(loc.bin, delArgs)
 		}
 	}
-
-	// Target-side policy rule + table for this id (both families, best-effort).
-	table := portForwardTableBase + id
-	w.pfRunIgnoreMissing("ip", []string{"rule", "del", "fwmark", portForwardConnmark,
-		"priority", strconv.Itoa(portForwardIPRulePriority), "lookup", strconv.Itoa(table)})
-	w.pfRunIgnoreMissing("ip", []string{"-6", "rule", "del", "fwmark", portForwardConnmark,
-		"priority", strconv.Itoa(portForwardIPRulePriority), "lookup", strconv.Itoa(table)})
-	w.pfRunIgnoreMissing("ip", []string{"route", "flush", "table", strconv.Itoa(table)})
-	w.pfRunIgnoreMissing("ip", []string{"-6", "route", "flush", "table", strconv.Itoa(table)})
 }
 
 // ----------------------------------------------------------------------------
@@ -758,42 +666,6 @@ func (w *WebSocketAgent) pfEnsureCrowdSecDrop(ipt string, v6 bool, fw portForwar
 	}
 }
 
-// pfEnsureIPRule adds the fwmark policy rule (prio 33000) if absent, and
-// verifies it is present. Idempotent.
-func (w *WebSocketAgent) pfEnsureIPRule(v6 bool, table int) error {
-	base := []string{}
-	if v6 {
-		base = append(base, "-6")
-	}
-	add := append(append([]string{}, base...), "rule", "add", "fwmark", portForwardConnmark,
-		"priority", strconv.Itoa(portForwardIPRulePriority), "lookup", strconv.Itoa(table))
-	// `ip rule add` fails with "File exists" when identical -- treat as success.
-	out, err := execCommand("ip", add...).CombinedOutput() // #nosec G204
-	if err != nil && !strings.Contains(string(out), "File exists") {
-		return fmt.Errorf("ip %s: %w (%s)", strings.Join(add, " "), err, strings.TrimSpace(string(out)))
-	}
-	return nil
-}
-
-// pfEnsureDefaultRoute installs the default route into the per-forward table
-// back to the relay WG IP. `ip route replace` is inherently idempotent.
-func (w *WebSocketAgent) pfEnsureDefaultRoute(v6 bool, relayWGIP, wgIface string, table int) error {
-	if err := validateShellIdentifier(wgIface); err != nil {
-		return fmt.Errorf("invalid wg_interface: %w", err)
-	}
-	args := []string{}
-	if v6 {
-		args = append(args, "-6")
-	}
-	args = append(args, "route", "replace", "default", "via", relayWGIP,
-		"dev", wgIface, "table", strconv.Itoa(table))
-	out, err := execCommand("ip", args...).CombinedOutput() // #nosec G204 -- ip validated, iface validated
-	if err != nil {
-		return fmt.Errorf("ip %s: %w (%s)", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
-	}
-	return nil
-}
-
 // pfRunIgnoreMissing runs a delete/flush command and swallows "not found"
 // errors, matching removeBypassRulesForClient's tolerance of already-gone rules.
 func (w *WebSocketAgent) pfRunIgnoreMissing(bin string, args []string) {
@@ -834,7 +706,7 @@ func portForwardTag(id int) string {
 }
 
 // parsePortForwardTagID extracts <id> from a rule-spec line carrying the
-// per-forward comment tag. The shared restore tag ("privycs-portfwd:restore")
+// per-forward comment tag. The tag of a tunnel ("privycs-portfwd:tunnel-...")
 // yields ok=false, so it is never treated as a per-id rule.
 func parsePortForwardTagID(line string) (int, bool) {
 	idx := strings.Index(line, portForwardCommentPrefix)

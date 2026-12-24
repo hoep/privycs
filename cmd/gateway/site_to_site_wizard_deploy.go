@@ -572,6 +572,7 @@ func s2sPeerConfig(p linkSideParams, allowedIPs string) string {
 // re-deploy will re-run this check.
 func (h *SiteToSiteWizardHandler) finalizeLinkStatus(ctx context.Context, linkID string, ifaceIDA int, peerPubKeyA string, ifaceIDB int, peerPubKeyB string) {
 	s2s := repository.NewSiteToSiteSQL(h.gateway.connectionPool.GetDB())
+	h.gateway.syncPortForwardsOfLink(ctx, linkID)
 
 	const (
 		s2sHandshakeWindow = 3 * time.Minute // a handshake newer than this == live

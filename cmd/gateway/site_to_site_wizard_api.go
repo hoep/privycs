@@ -639,6 +639,13 @@ func (h *SiteToSiteWizardHandler) handleDeleteLink(w http.ResponseWriter, r *htt
 	// Mark link as deleted
 	_ = repository.NewSiteToSiteSQL(db).MarkLinkDeleted(r.Context(), linkID)
 
+	// Published services lose their way back through this link.
+	for _, agentID := range uniqueStrings(aAgent, bAgent) {
+		if strings.TrimSpace(agentID) != "" {
+			h.gateway.syncPortForwardsToAgent(agentID)
+		}
+	}
+
 	// Broadcast the updated active-link count to the frontend.
 	h.broadcastS2SCount(r.Context())
 

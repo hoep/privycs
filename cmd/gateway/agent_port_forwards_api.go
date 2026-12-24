@@ -113,10 +113,17 @@ func handleListAgentPortForwards(w http.ResponseWriter, r *http.Request, repo *A
 		return
 	}
 
+	links, err := portForwardLinks(ctx, repo.connectionPool.GetDB(), agentID)
+	if err != nil {
+		logger.Error("[AgentPortForwardsAPI] %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list port forwards", err)
+		return
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
-		"data":    gw.portForwardViews(forwards),
+		"data":    gw.portForwardViews(forwards, links),
 		"count":   len(forwards),
 	})
 }
