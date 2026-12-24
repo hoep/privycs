@@ -104,8 +104,12 @@ func TestWpknxGenerateDefaultServerBlock(t *testing.T) {
 	if !strings.Contains(block, "root /var/www/html;") {
 		t.Errorf("default block must serve the frontend root")
 	}
-	if !strings.Contains(block, "proxy_pass http://localhost:8090;") {
-		t.Errorf("default block must proxy to localhost:8090")
+	if !strings.Contains(block, "proxy_pass http://127.0.0.1:8090;") {
+		t.Errorf("default block must proxy to 127.0.0.1:8090")
+	}
+	// A certificate test run takes over two minutes; nginx's default is 60 s.
+	if !strings.Contains(block, "proxy_read_timeout 330s;") {
+		t.Errorf("default block must wait for long API calls")
 	}
 }
 
