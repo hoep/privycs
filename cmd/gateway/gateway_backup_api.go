@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -46,22 +47,20 @@ var gatewayBackupDir = getEnvOrDefault("PRIVYCS_BACKUP_DIR", "/var/backups/privy
 
 const gatewayBackupPrefix = "gateway_backup_"
 
-// gatewayBackupDirs are directories to include entirely in backups.
-var gatewayBackupDirs = []string{
-	// NGINX reverse proxy
+// gatewayBackupPaths are the files, directories and patterns in a gateway
+// configuration backup, manual and scheduled alike. They used to be two lists:
+// the manual one had no /etc/privycs/secrets.env, the scheduled one only the
+// links of sites-enabled, and both had the links in letsencrypt/live without
+// the certificates in letsencrypt/archive they point to.
+var gatewayBackupPaths = []string{
+	"/etc/nginx/nginx.conf",
 	"/etc/nginx/sites-available",
+	"/etc/nginx/sites-enabled",
 	"/etc/nginx/conf.d",
-	// Let's Encrypt SSL (live certs, renewal configs, account keys)
-	"/etc/letsencrypt/live",
-	"/etc/letsencrypt/renewal",
-	"/etc/letsencrypt/accounts",
-	// Privycs application secrets
-	privycsConfigDir + "/keys",
-	privycsConfigDir + "/certs",
+	"/etc/letsencrypt",
+	// Application configuration, keys, certificates and secrets
+	privycsConfigDir,
 	signingCertDir,
-	privycsConfigDir + "/web-pki",
-	privycsConfigDir + "/openvpn",
-	privycsConfigDir + "/ca",
 	// DNS configuration
 	"/etc/coredns",
 	"/etc/dnsmasq.d",
@@ -72,24 +71,69 @@ var gatewayBackupDirs = []string{
 	"/etc/suricata",
 	// PostgreSQL server config (not data)
 	"/etc/postgresql",
+	"/etc/sysctl.d/99-*privycs*.conf",
+	"/etc/systemd/system/privycs*",
 }
 
-// gatewayBackupFiles are individual files to include.
-var gatewayBackupFiles = []string{
-	// NGINX main config
-	"/etc/nginx/nginx.conf",
-	// Privycs application config + secrets
-	privycsConfigDir + "/agent-config.json",
-	privycsConfigDir + "/dkim-private.key",
-	// Sysctl tuning
-	"/etc/sysctl.d/99-zz-privycs-agent.conf",
-	"/etc/sysctl.d/99-privycs-agent.conf", // written by agents before 0.9.6.41
-	"/etc/sysctl.d/99-privycs-ipv4-forward.conf",
-	"/etc/sysctl.d/99-privycs-ipv6-forward.conf",
-	// Systemd services
-	"/etc/systemd/system/privycs-doh-proxy.service",
-	"/etc/systemd/system/privycs-domain-routing-refresh.service",
-	"/etc/systemd/system/privycs-domain-routing-refresh.timer",
+// writeGatewayArchive stores the gateway configuration as a tar.gz in dir and
+// returns its name and the number of files. An archive that failed is removed.
+func writeGatewayArchive(dir string) (filename string, files int, err error) {
+	hostname, _ := os.Hostname()
+	if hostname == "" {
+		hostname = "gateway"
+	}
+	filename = fmt.Sprintf("%s%s_%s.tar.gz", gatewayBackupPrefix, hostname, time.Now().Format("20060102_150405"))
+	archive := filepath.Join(dir, filename)
+
+	var paths []string
+	for _, pattern := range gatewayBackupPaths {
+		matches, _ := filepath.Glob(pattern)
+		paths = append(paths, matches...)
+	}
+	envFile := filepath.Join(getProjectDir(), ".env.database")
+	if _, err := os.Stat(envFile); err == nil {
+		paths = append(paths, envFile)
+	}
+	if crontab, err := exec.Command("crontab", "-l").Output(); err == nil && len(crontab) > 0 {
+		tmpDir, err := os.MkdirTemp("", "privycs_crontab_*")
+		if err == nil {
+			defer func() { _ = os.RemoveAll(tmpDir) }()
+			tmp := filepath.Join(tmpDir, "privycs_crontab_backup")
+			if os.WriteFile(tmp, crontab, 0600) == nil {
+				paths = append(paths, tmp)
+			}
+		}
+	}
+	if len(paths) == 0 {
+		return "", 0, fmt.Errorf("no configuration files found to back up")
+	}
+
+	// The archive holds private keys. Created here, it belongs to the gateway
+	// user and nobody else can read it; tar, which runs as root, only fills it.
+	// #nosec G304 -- the name is built above, not user input
+	if f, err := os.OpenFile(archive, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600); err == nil {
+		_ = f.Close()
+	}
+	args := append([]string{"tar", "czf", archive, "--ignore-failed-read", "--warning=no-file-changed"}, paths...)
+	// Exit code 1 only means that a file changed while it was read.
+	out, err := execCommand("sudo", args...).CombinedOutput()
+	if exit := (*exec.ExitError)(nil); err != nil && (!errors.As(err, &exit) || exit.ExitCode() != 1) {
+		_ = os.Remove(archive)
+		return "", 0, fmt.Errorf("tar failed: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+
+	// A stream that ends early lists fewer files and fails here.
+	list, err := execCommand("sudo", "tar", "tzf", archive).Output()
+	if err != nil {
+		_ = os.Remove(archive)
+		return "", 0, fmt.Errorf("the archive cannot be read back: %w", err)
+	}
+	for _, line := range strings.Split(string(list), "\n") {
+		if line != "" && !strings.HasSuffix(line, "/") {
+			files++
+		}
+	}
+	return filename, files, nil
 }
 
 // GatewayBackupHandler handles gateway config backup API requests
@@ -127,113 +171,26 @@ func (h *GatewayBackupHandler) HandleCreateGatewayBackup(w http.ResponseWriter, 
 	opID := setOperationRunning("gateway_backup_create", "")
 
 	go func() {
-		// Use active backup location (local or remote mount)
-		backupDir := h.getActiveBackupDir(r.Context())
+		// Not the request's context: that one has ended with the answer.
+		backupDir := usableBackupDir(h.getActiveBackupDir(context.Background()))
 
-		// Ensure backup directory exists
 		// The archive is written with sudo tar, so the directory only has to
 		// exist; the repair also lets the gateway's own database dump write here.
 		if err := ensureBackupDirWritable(backupDir); err != nil {
 			logger.Info("[GatewayBackup] %v", err)
 		}
-		if st, err := os.Stat(backupDir); err != nil || !st.IsDir() {
-			setOperationCompleted("gateway_backup_create", false, "", fmt.Sprintf("Failed to create backup dir: %v", err))
-			return
-		}
-
-		// Generate filename with hostname
-		hostname, _ := os.Hostname()
-		if hostname == "" {
-			hostname = "gateway"
-		}
-		timestamp := time.Now().Format("20060102_150405")
-		filename := fmt.Sprintf("%s%s_%s.tar.gz", gatewayBackupPrefix, hostname, timestamp)
-		archivePath := filepath.Join(backupDir, filename)
-
-		// Build list of existing paths to include
-		var tarPaths []string
-		for _, dir := range gatewayBackupDirs {
-			if info, err := os.Stat(dir); err == nil && info.IsDir() {
-				tarPaths = append(tarPaths, dir)
-			}
-		}
-		for _, file := range gatewayBackupFiles {
-			if _, err := os.Stat(file); err == nil {
-				tarPaths = append(tarPaths, file)
-			}
-		}
-
-		// Also capture .env.database from the project directory
-		projectDir := getProjectDir()
-		envDBFile := filepath.Join(projectDir, ".env.database")
-		if _, err := os.Stat(envDBFile); err == nil {
-			tarPaths = append(tarPaths, envDBFile)
-		}
-
-		// Capture user crontab
-		crontabPath := ""
-		crontabCmd := exec.Command("crontab", "-l")
-		if crontabOutput, err := crontabCmd.Output(); err == nil && len(crontabOutput) > 0 {
-			tmpCrontab := filepath.Join(os.TempDir(), "privycs_crontab_backup")
-			if err := os.WriteFile(tmpCrontab, crontabOutput, 0600); err == nil {
-				tarPaths = append(tarPaths, tmpCrontab)
-				crontabPath = tmpCrontab
-			}
-		}
-
-		if len(tarPaths) == 0 {
-			setOperationCompleted("gateway_backup_create", false, "", "No config files found to back up")
-			return
-		}
-
-		// Create tar.gz archive using sudo tar (handles root-owned files like letsencrypt)
-		tarArgs := []string{"tar", "czf", archivePath, "--ignore-failed-read", "--warning=no-file-changed"}
-		tarArgs = append(tarArgs, tarPaths...)
-		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		tarCmd := exec.Command("sudo", tarArgs...)
-
-		tarOutput, err := tarCmd.CombinedOutput()
+		filename, files, err := writeGatewayArchive(backupDir)
 		if err != nil {
-			outputStr := string(tarOutput)
-			// tar exit code 1 = warnings (non-fatal), exit code 2 = fatal
-			if strings.Contains(outputStr, "Exiting with failure status") {
-				setOperationCompleted("gateway_backup_create", false, "", fmt.Sprintf("tar failed: %v - %s", err, outputStr))
-				_ = os.Remove(archivePath)
-				if crontabPath != "" {
-					_ = os.Remove(crontabPath)
-				}
-				return
-			}
-			logger.Info("[GatewayBackup] tar warnings (non-fatal): %s", outputStr)
+			setOperationCompleted("gateway_backup_create", false, "", err.Error())
+			return
 		}
-
-		// Clean up temp crontab file
-		if crontabPath != "" {
-			_ = os.Remove(crontabPath)
-		}
-
-		// Get archive info
-		info, _ := os.Stat(archivePath)
 		sizeStr := ""
-		if info != nil {
-			sizeStr = formatFileSize(info.Size())
+		if info, err := os.Stat(filepath.Join(backupDir, filename)); err == nil {
+			sizeStr = ", " + formatFileSize(info.Size())
 		}
-
-		// Count files in archive
-		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		listCmd := exec.Command("sudo", "tar", "tzf", archivePath)
-		listOutput, _ := listCmd.CombinedOutput()
-		fileCount := 0
-		for _, line := range strings.Split(string(listOutput), "\n") {
-			line = strings.TrimSpace(line)
-			if line != "" && !strings.HasSuffix(line, "/") {
-				fileCount++
-			}
-		}
-
-		logger.Info("[GatewayBackup] Created %s with %d files (%s)", filename, fileCount, sizeStr)
+		logger.Info("[GatewayBackup] Created %s with %d files%s", filename, files, sizeStr)
 		setOperationCompleted("gateway_backup_create", true,
-			fmt.Sprintf("Gateway backup created: %s (%d files, %s)", filename, fileCount, sizeStr), "")
+			fmt.Sprintf("Gateway backup created: %s (%d files%s)", filename, files, sizeStr), "")
 	}()
 
 	respondWithJSON(w, http.StatusAccepted, map[string]interface{}{

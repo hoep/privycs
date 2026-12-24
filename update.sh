@@ -1156,6 +1156,54 @@ ensure_api_nginx_timeout() {
 }
 ensure_api_nginx_timeout
 
+# Let a database backup through to the gateway. nginx accepts 1 MB by default,
+# so the restore from an uploaded file failed for every real backup. Fresh
+# installs get the block from install.sh. Restores the file if nginx rejects the
+# result. Idempotent and non-fatal.
+ensure_restore_upload_nginx() {
+    local changed=0 site
+    local sites="/etc/nginx/sites-available/privycs.conf /etc/nginx/conf.d/privycs.conf /etc/nginx/sites-enabled/privycs.com"
+    for site in $sites; do
+        [ -f "$site" ] || continue
+        grep -qF 'location = /api/v1/backup/restore' "$site" && continue
+        grep -qE '^[[:space:]]*location /api/ \{' "$site" || continue
+        awk '/^[[:space:]]*location \/api\/ \{/ {
+                print "    # A database backup is larger than any other request. Not buffered: the";
+                print "    # gateway checks the login before it accepts the file.";
+                print "    location = /api/v1/backup/restore {";
+                print "        client_max_body_size 0;";
+                print "        proxy_request_buffering off;";
+                print "        proxy_pass http://127.0.0.1:8090;";
+                print "        proxy_http_version 1.1;";
+                print "        proxy_set_header Host $host;";
+                print "        proxy_set_header X-Real-IP $remote_addr;";
+                print "        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;";
+                print "        proxy_set_header X-Forwarded-Proto $scheme;";
+                print "        proxy_read_timeout 7200s;";
+                print "        proxy_send_timeout 7200s;";
+                print "    }";
+                print "";
+             } { print }' "$site" > "$site.tmp" || { rm -f "$site.tmp"; continue; }
+        cp -p "$site" "$site.bak-restore-upload"
+        cat "$site.tmp" > "$site"
+        rm -f "$site.tmp"
+        changed=1
+    done
+    [ "$changed" = 1 ] || return 0
+    command -v nginx >/dev/null 2>&1 || return 0
+    if nginx -t >/dev/null 2>&1; then
+        systemctl reload nginx 2>/dev/null || true
+        log_ok "nginx: uploads of database backups allowed"
+    else
+        for site in $sites; do
+            [ -f "$site.bak-restore-upload" ] && cat "$site.bak-restore-upload" > "$site"
+        done
+        log_warn "nginx: rejected the route for backup uploads; left the configuration as it was"
+    fi
+    for site in $sites; do rm -f "$site.bak-restore-upload"; done
+}
+ensure_restore_upload_nginx
+
 # Ensure nginx routes /LICENSE and /NOTICE to the gateway. Without this block the
 # "location /" try_files fallback answers with the SPA's index.html, so every
 # installer would happily save an HTML page as the licence text -- a silent

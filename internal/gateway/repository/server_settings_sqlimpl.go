@@ -227,7 +227,8 @@ func (r *ServerSettingsSQL) GetBackupScheduleRow(ctx context.Context) *sql.Row {
 			COALESCE(backup_include_db, true),
 			COALESCE(backup_include_gateway, true),
 			COALESCE(backup_include_agents, true),
-			backup_last_run::text,
+			to_char(backup_last_run AT TIME ZONE current_setting('TimeZone') AT TIME ZONE 'UTC',
+				'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
 			backup_last_status,
 			backup_last_error,
 			COALESCE(backup_db_scope, 'full')

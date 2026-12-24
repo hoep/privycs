@@ -409,7 +409,9 @@ func (g *Gateway) getMountUsage(mountPoint string) (total, used, avail string, u
 	return fields[0], fields[1], fields[2], usedPercent
 }
 
-// ensureMountOnBoot restores the remote mount if configured
+// ensureMountOnBoot restores the remote mount if configured. It leaves the
+// chosen backup destination alone: an administrator may have the share mounted
+// and still store new backups locally.
 func (g *Gateway) ensureMountOnBoot() {
 	ctx := context.Background()
 	config := g.readMountConfig(ctx)
@@ -421,8 +423,6 @@ func (g *Gateway) ensureMountOnBoot() {
 	mounted, _, _ := g.checkMountStatus(config.MountPoint)
 	if mounted {
 		g.updateMountStatus(ctx, "mounted", "")
-		// Ensure backup_location points to mount
-		_ = repository.NewAdminConfigSQL(g.connectionPool.GetDB()).SetBackupLocation(ctx, config.MountPoint)
 		logger.Info("[BackupMount] Already mounted at %s", config.MountPoint)
 		return
 	}
@@ -464,8 +464,6 @@ func (g *Gateway) ensureMountOnBoot() {
 			return
 		}
 		g.updateMountStatus(ctx, "mounted", "")
-		db := g.connectionPool.GetDB()
-		_ = repository.NewServerSettingsSQL(db).SetBackupLocation(context.Background(), config.MountPoint)
 		logger.Info("[BackupMount] Mounted %s at %s on boot", config.Type, config.MountPoint)
 	case <-ctx.Done():
 		g.updateMountStatus(ctx, "error", "Mount timed out after 30s")

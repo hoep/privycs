@@ -49,7 +49,7 @@
         </div>
         <div class="d">
           <template v-if="schedule.last_run">
-            {{ schedule.last_status === 'success' ? 'OK' : (schedule.last_status || 'unknown') }} &middot; {{ new Date(schedule.last_run).toLocaleDateString() }}
+            {{ schedule.last_status === 'success' ? 'OK' : 'With errors' }} &middot; {{ new Date(schedule.last_run).toLocaleDateString() }}
           </template>
           <template v-else>Never run</template>
         </div>
@@ -132,8 +132,8 @@
                 @update:model-value="schedule.retention_db = $event; saveSchedule()" style="width:120px" />
             </div>
             <span class="tlast" v-if="schedule.last_run">
-              <span class="pdot"></span>
-              {{ schedule.last_status === 'success' ? 'OK' : (schedule.last_status || '?') }}
+              <span class="pdot" :class="{ bad: targetFailed('db') }"></span>
+              {{ targetFailed('db') ? 'Failed' : 'OK' }}
               {{ new Date(schedule.last_run).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) }}
             </span>
             <span class="tg" :class="{ on: schedule.include_db }" @click="schedule.include_db = !schedule.include_db; saveSchedule()"></span>
@@ -189,8 +189,8 @@
                 @update:model-value="schedule.retention_gateway = $event; saveSchedule()" style="width:120px" />
             </div>
             <span class="tlast" v-if="schedule.last_run">
-              <span class="pdot"></span>
-              {{ schedule.last_status === 'success' ? 'OK' : (schedule.last_status || '?') }}
+              <span class="pdot" :class="{ bad: targetFailed('gateway') }"></span>
+              {{ targetFailed('gateway') ? 'Failed' : 'OK' }}
               {{ new Date(schedule.last_run).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) }}
             </span>
             <span class="tg" :class="{ on: schedule.include_gateway }" @click="schedule.include_gateway = !schedule.include_gateway; saveSchedule()"></span>
@@ -211,8 +211,8 @@
                 @update:model-value="schedule.retention_agents = $event; saveSchedule()" style="width:120px" />
             </div>
             <span class="tlast" v-if="schedule.last_run">
-              <span class="pdot"></span>
-              {{ schedule.last_status === 'success' ? 'OK' : (schedule.last_status || '?') }}
+              <span class="pdot" :class="{ bad: targetFailed('sites') }"></span>
+              {{ targetFailed('sites') ? 'Failed' : 'OK' }}
               {{ new Date(schedule.last_run).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) }}
             </span>
             <span class="tg" :class="{ on: schedule.include_agents }" @click="schedule.include_agents = !schedule.include_agents; saveSchedule()"></span>
@@ -836,6 +836,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { Menu, MenuButton, MenuItem, MenuItems, TransitionRoot, Dialog, DialogPanel, DialogTitle, TransitionChild } from '@headlessui/vue'
 import { useToast } from '@/composables/useToast'
+import { apiErrorText } from '@/utils/apiErrorText'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
@@ -919,52 +920,87 @@ const dbScopeLabels = {
   config: 'Configuration only',
 }
 function backupScopeLabel(name) {
+  if (String(name || '').startsWith('privycs_config_')) return 'Configuration snapshot'
   const base = String(name || '').replace(/\.sql\.gz$/, '')
   const parts = base.split('_')
   const scope = parts.slice(4).join('_') || 'full'
   return dbScopeLabels[scope] || scope
 }
+
+// The nightly run reports its errors as one text: "DB: ...; Gateway: ...;
+// <site>: ...". Each row shows its own result.
+function targetFailed(target) {
+  if (schedule.last_status === 'success' || !schedule.last_error) return false
+  const errors = schedule.last_error.split('; ')
+  if (target === 'db') return errors.some(e => e.startsWith('DB: '))
+  if (target === 'gateway') return errors.some(e => e.startsWith('Gateway: '))
+  return errors.some(e => !/^(DB|Gateway): |^Remote storage /.test(e))
+}
+
 const runningNow = ref(false)
 const cleaningUp = ref(false)
 const savingSchedule = ref(false)
 
+const localLocation = ref('')
+let runTimer = null
+
 async function loadSchedule() {
   try {
-    const data = await apiRequest('/api/v1/backup/schedule')
-    if (data.config) {
-      Object.assign(schedule, data.config)
-      // Determine current backup destination
-      backupDestination.value = (data.config.location && data.config.location !== '/var/backups/privycs') ? 'remote' : 'local'
-    }
-  } catch { /* ignore */ }
+    const { config } = await apiRequest('/api/v1/backup/schedule')
+    if (!config) return
+    const { running, local_location, ...values } = config
+    Object.assign(schedule, values)
+    localLocation.value = local_location || ''
+    backupDestination.value = (config.location && config.location !== localLocation.value) ? 'remote' : 'local'
+    if (running) waitForRun()
+  } catch (error) {
+    showToast(`Failed to load the backup settings: ${apiErrorText(error)}`, 'error')
+  }
 }
 
 async function saveSchedule() {
   savingSchedule.value = true
   try {
     await apiRequest('/api/v1/backup/schedule', { method: 'PUT', data: schedule })
-  } catch (e) { console.error('Failed to save schedule:', e) }
-  finally { savingSchedule.value = false }
+  } catch (error) {
+    showToast(`Backup settings not saved: ${apiErrorText(error)}`, 'error')
+  } finally { savingSchedule.value = false }
 }
 
 async function runBackupNow() {
   runningNow.value = true
   try {
     await apiRequest('/api/v1/backup/schedule/run-now', { method: 'POST' })
-    // Poll for completion and auto-refresh
-    const pollInterval = setInterval(async () => {
-      await loadSchedule()
-      if (schedule.last_status) {
-        clearInterval(pollInterval)
-        runningNow.value = false
-        refreshBackups()
-        refreshGatewayBackups()
-        refreshAgentBackups()
-      }
-    }, 5000)
-    // Timeout after 5 minutes
-    setTimeout(() => { clearInterval(pollInterval); runningNow.value = false }, 300000)
-  } catch { runningNow.value = false }
+    waitForRun()
+  } catch (error) {
+    runningNow.value = false
+    showToast(`Backup not started: ${apiErrorText(error)}`, 'error')
+  }
+}
+
+// waitForRun follows a run until it ends. It reads the result only: the form
+// may hold changes that are not saved yet.
+function waitForRun() {
+  runningNow.value = true
+  if (runTimer) return
+  runTimer = setInterval(async () => {
+    let config
+    try {
+      config = (await apiRequest('/api/v1/backup/schedule')).config
+    } catch { return } // the next attempt follows
+    if (!config || config.running || !runTimer) return
+    clearInterval(runTimer)
+    runTimer = null
+    runningNow.value = false
+    schedule.last_run = config.last_run
+    schedule.last_status = config.last_status
+    schedule.last_error = config.last_error
+    if (config.last_status === 'success') showToast('Backup completed', 'success')
+    else showToast(`Backup completed with errors: ${config.last_error}`, 'warning')
+    refreshBackups()
+    refreshGatewayBackups()
+    refreshAgentBackups()
+  }, 5000)
 }
 
 async function runRetentionNow() {
@@ -977,7 +1013,10 @@ async function runRetentionNow() {
       refreshAgentBackups()
       cleaningUp.value = false
     }, 3000)
-  } catch { cleaningUp.value = false }
+  } catch (error) {
+    cleaningUp.value = false
+    showToast(`Cleanup not started: ${apiErrorText(error)}`, 'error')
+  }
 }
 
 function formatBackupTime(t) {
@@ -1120,7 +1159,7 @@ async function saveMount() {
     mountMessageSuccess.value = true
     setTimeout(() => { mountMessage.value = '' }, 3000)
   } catch (e) {
-    mountMessage.value = 'Failed to save: ' + (e.message || e)
+    mountMessage.value = 'Failed to save: ' + apiErrorText(e)
     mountMessageSuccess.value = false
   } finally { savingMount.value = false }
 }
@@ -1133,7 +1172,7 @@ async function testMount() {
     mountMessage.value = data.message || (data.success ? 'Test passed' : 'Test failed')
     mountMessageSuccess.value = data.success
   } catch (e) {
-    mountMessage.value = 'Test failed: ' + (e.message || e)
+    mountMessage.value = 'Test failed: ' + apiErrorText(e)
     mountMessageSuccess.value = false
   } finally { testingMount.value = false }
 }
@@ -1152,7 +1191,7 @@ async function doMount() {
       mount.last_error = null
     }
   } catch (e) {
-    mountMessage.value = 'Mount failed: ' + (e.message || e)
+    mountMessage.value = 'Mount failed: ' + apiErrorText(e)
     mountMessageSuccess.value = false
   } finally { mountingStorage.value = false }
 }
@@ -1170,13 +1209,13 @@ async function doUnmount() {
       mount.free_space = null
     }
   } catch (e) {
-    mountMessage.value = 'Unmount failed: ' + (e.message || e)
+    mountMessage.value = 'Unmount failed: ' + apiErrorText(e)
     mountMessageSuccess.value = false
   } finally { mountingStorage.value = false }
 }
 
 async function setBackupDestination(dest) {
-  const location = dest === 'remote' ? mount.mount_point : '/var/backups/privycs'
+  const location = dest === 'remote' ? mount.mount_point : localLocation.value
   try {
     await apiRequest('/api/v1/backup/schedule', {
       method: 'PUT',
@@ -1184,7 +1223,7 @@ async function setBackupDestination(dest) {
     })
     backupDestination.value = dest
   } catch (e) {
-    console.error('Failed to set backup destination:', e)
+    showToast(`Backup destination not changed: ${apiErrorText(e)}`, 'error')
   }
 }
 
@@ -1204,7 +1243,7 @@ async function migrateBackups(mode = 'copy') {
   try {
     const data = await apiRequest('/api/v1/backup/mount/migrate', { method: 'POST', data: { mode } })
     mountMessage.value = data.message || 'Migration complete'
-    mountMessageSuccess.value = data.success
+    mountMessageSuccess.value = data.success && !data.failed
     if (data.success) {
       // Refresh all backup lists to show updated locations
       refreshBackups()
@@ -1212,7 +1251,7 @@ async function migrateBackups(mode = 'copy') {
       loadRemoteFiles()
     }
   } catch (e) {
-    mountMessage.value = 'Migration failed: ' + (e.message || e)
+    mountMessage.value = 'Migration failed: ' + apiErrorText(e)
     mountMessageSuccess.value = false
   } finally { migratingBackups.value = false }
 }
@@ -1301,7 +1340,7 @@ async function refreshBackups() {
       backupLocation.value = response.backup_location || ''
     }
   } catch (error) {
-    console.error('Failed to load backups:', error)
+    showToast(`Database backups not loaded: ${apiErrorText(error)}`, 'error')
   } finally {
     loading.value = false
   }
@@ -1328,11 +1367,10 @@ async function createBackup() {
       }
     }
   } catch (error) {
-    console.error('Failed to create backup:', error)
     runningOperation.value = {
       operation: 'backup_create',
       status: 'failed',
-      error: error.message || 'Failed to create backup',
+      error: apiErrorText(error),
     }
   } finally {
     creatingBackup.value = false
@@ -1352,7 +1390,7 @@ async function downloadBackup(name) {
     link.click()
     URL.revokeObjectURL(link.href)
   } catch (error) {
-    console.error('Failed to download backup:', error)
+    showToast(`Download failed: ${apiErrorText(error)}`, 'error')
   } finally {
     delete downloadingFiles[name]
   }
@@ -1381,60 +1419,55 @@ function confirmDelete(name) {
 }
 
 async function restoreFromExisting(name) {
-  runningOperation.value = {
-    operation: 'backup_restore',
-    status: 'running',
-    message: `Restoring from ${name}...`,
-  }
+  await startRestore(`Restoring from ${name}...`, () =>
+    apiRequest(restoreUrl, { method: 'POST', data: { name } }))
+}
+
+const restoreUrl = '/api/v1/backup/restore'
+
+async function startRestore(message, send) {
+  runningOperation.value = { operation: 'backup_restore', status: 'running', message }
   try {
-    const blob = await apiRequest(`/api/v1/backup/download/${encodeURIComponent(name)}`, {
-      responseType: 'blob',
-    })
-
-    const formData = new FormData()
-    formData.append('backup', blob, name)
-
-    const csrfToken = document.cookie.split('; ')
-      .find(row => row.startsWith('csrf-token='))
-      ?.split('=')[1] || ''
-
-    const restoreResponse = await fetch(`/api/v1/backup/restore`, {
-      method: 'POST',
-      headers: {
-        'X-Requested-With': 'XMLHttpRequest',
-        ...(csrfToken && { 'X-CSRF-Token': csrfToken }),
-      },
-      credentials: 'include',
-      body: formData,
-    })
-
-    const result = await restoreResponse.json()
-    if (result.success) {
-      startPolling()
-    } else {
-      runningOperation.value = {
-        operation: 'backup_restore',
-        status: 'failed',
-        error: result.message || 'Restore failed',
-      }
-    }
+    await send()
+    startPolling()
   } catch (error) {
-    console.error('Failed to restore backup:', error)
     runningOperation.value = {
       operation: 'backup_restore',
       status: 'failed',
-      error: error.message || 'Failed to restore backup',
+      error: apiErrorText(error),
     }
   }
 }
 
-async function handleFileUpload(event) {
+async function uploadRestore(file) {
+  const formData = new FormData()
+  formData.append('backup', file)
+  const csrfToken = document.cookie.split('; ')
+    .find(row => row.startsWith('csrf-token='))
+    ?.split('=')[1] || ''
+  const response = await fetch(restoreUrl, {
+    method: 'POST',
+    headers: {
+      'X-Requested-With': 'XMLHttpRequest',
+      ...(csrfToken && { 'X-CSRF-Token': csrfToken }),
+    },
+    credentials: 'include',
+    body: formData,
+  })
+  // A proxy in front of the gateway answers with HTML.
+  const result = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    throw new Error(result.message || result.error ||
+      (response.status === 413 ? 'The web server does not accept files of this size' : `HTTP ${response.status}`))
+  }
+}
+
+function handleFileUpload(event) {
   const file = event.target.files[0]
+  event.target.value = ''
   if (!file) return
 
   if (!file.name.endsWith('.sql') && !file.name.endsWith('.sql.gz')) {
-    // v0.9.0.15 Headless-UI sweep: native alert() -> Toast notification.
-    // Validation message, not a decision -- Toast fits better than a modal.
     showToast('Please select a .sql or .sql.gz backup file', 'error')
     return
   }
@@ -1445,52 +1478,8 @@ async function handleFileUpload(event) {
     message: `This will restore the database from "${file.name}". All current data will be replaced. This action cannot be undone. Are you sure?`,
     confirmText: 'Restore',
     destructive: false,
-    action: async () => {
-      runningOperation.value = {
-        operation: 'backup_restore',
-        status: 'running',
-        message: `Uploading and restoring ${file.name}...`,
-      }
-      try {
-        const formData = new FormData()
-        formData.append('backup', file)
-
-        const csrfToken = document.cookie.split('; ')
-          .find(row => row.startsWith('csrf-token='))
-          ?.split('=')[1] || ''
-
-        const response = await fetch(`/api/v1/backup/restore`, {
-          method: 'POST',
-          headers: {
-            'X-Requested-With': 'XMLHttpRequest',
-            ...(csrfToken && { 'X-CSRF-Token': csrfToken }),
-          },
-          credentials: 'include',
-          body: formData,
-        })
-
-        const result = await response.json()
-        if (result.success) {
-          startPolling()
-        } else {
-          runningOperation.value = {
-            operation: 'backup_restore',
-            status: 'failed',
-            error: result.message || 'Restore failed',
-          }
-        }
-      } catch (error) {
-        console.error('Failed to upload and restore:', error)
-        runningOperation.value = {
-          operation: 'backup_restore',
-          status: 'failed',
-          error: error.message || 'Upload failed',
-        }
-      }
-    },
+    action: () => startRestore(`Uploading and restoring ${file.name}...`, () => uploadRestore(file)),
   }
-
-  event.target.value = ''
 }
 
 async function deleteBackup(name) {
@@ -1498,7 +1487,7 @@ async function deleteBackup(name) {
     await apiRequest(`/api/v1/backup/${encodeURIComponent(name)}`, { method: 'DELETE' })
     await refreshBackups()
   } catch (error) {
-    console.error('Failed to delete backup:', error)
+    showToast(`Backup not deleted: ${apiErrorText(error)}`, 'error')
   }
 }
 
@@ -1516,7 +1505,7 @@ async function refreshGatewayBackups() {
       gatewayBackups.value = response.data || []
     }
   } catch (error) {
-    console.error('Failed to load gateway backups:', error)
+    showToast(`Gateway backups not loaded: ${apiErrorText(error)}`, 'error')
   } finally {
     gatewayLoading.value = false
   }
@@ -1542,11 +1531,10 @@ async function createGatewayBackup() {
       }
     }
   } catch (error) {
-    console.error('Failed to create gateway backup:', error)
     gatewayRunningOperation.value = {
       operation: 'gateway_backup_create',
       status: 'failed',
-      error: error.message || 'Failed to create gateway backup',
+      error: apiErrorText(error),
     }
   } finally {
     creatingGatewayBackup.value = false
@@ -1566,7 +1554,7 @@ async function downloadGatewayBackup(name) {
     link.click()
     URL.revokeObjectURL(link.href)
   } catch (error) {
-    console.error('Failed to download gateway backup:', error)
+    showToast(`Download failed: ${apiErrorText(error)}`, 'error')
   } finally {
     delete downloadingFiles[name]
   }
@@ -1588,7 +1576,7 @@ async function deleteGatewayBackup(name) {
     await apiRequest(`/api/v1/backup/gateway/${encodeURIComponent(name)}`, { method: 'DELETE' })
     await refreshGatewayBackups()
   } catch (error) {
-    console.error('Failed to delete gateway backup:', error)
+    showToast(`Backup not deleted: ${apiErrorText(error)}`, 'error')
   }
 }
 
@@ -1603,7 +1591,7 @@ async function refreshAgentBackups() {
       agentBackups.value = response.data || []
     }
   } catch (error) {
-    console.error('Failed to load agent backups:', error)
+    showToast(`Site backups not loaded: ${apiErrorText(error)}`, 'error')
   } finally {
     agentLoading.value = false
   }
@@ -1630,11 +1618,10 @@ async function createAgentBackup() {
       }
     }
   } catch (error) {
-    console.error('Failed to create agent backup:', error)
     agentRunningOperation.value = {
       operation: 'agent_backup_create',
       status: 'failed',
-      error: error.message || 'Failed to create agent backup',
+      error: apiErrorText(error),
     }
   } finally {
     creatingAgentBackup.value = false
@@ -1656,7 +1643,7 @@ async function downloadAgentBackup(name, agentId) {
     link.click()
     URL.revokeObjectURL(link.href)
   } catch (error) {
-    console.error('Failed to download agent backup:', error)
+    showToast(`Download failed: ${apiErrorText(error)}`, 'error')
   } finally {
     delete downloadingFiles[name]
   }
@@ -1707,11 +1694,10 @@ async function restoreAgentBackup(name, agentId) {
       }
     }
   } catch (error) {
-    console.error('Failed to restore agent backup:', error)
     agentRunningOperation.value = {
       operation: 'agent_backup_restore',
       status: 'failed',
-      error: error.message || 'Failed to restore agent backup',
+      error: apiErrorText(error),
     }
   }
 }
@@ -1722,11 +1708,19 @@ async function deleteAgentBackup(name, agentId) {
     await apiRequest(`/api/v1/backup/agent/${encodeURIComponent(name)}`, { method: 'DELETE', params })
     await refreshAgentBackups()
   } catch (error) {
-    console.error('Failed to delete agent backup:', error)
+    showToast(`Backup not deleted: ${apiErrorText(error)}`, 'error')
   }
 }
 
 // ===== OPERATION POLLING (shared for both DB and agent operations) =====
+
+// newestOperation picks what to show: a finished one stays listed for minutes
+// and must not hide the one that is running now.
+function newestOperation(...ops) {
+  return ops.filter(Boolean).sort((a, b) =>
+    (b.status === 'running') - (a.status === 'running') ||
+    new Date(b.started_at || 0) - new Date(a.started_at || 0))[0]
+}
 
 async function pollOperations() {
   try {
@@ -1735,7 +1729,7 @@ async function pollOperations() {
     const ops = response.operations || response.data || {}
 
     // Check for DB backup/restore operations
-    const dbOp = ops['backup_create'] || ops['backup_restore']
+    const dbOp = newestOperation(ops['backup_create'], ops['backup_restore'])
     if (dbOp) {
       runningOperation.value = dbOp
       if (dbOp.status !== 'running') {
@@ -1753,7 +1747,7 @@ async function pollOperations() {
     }
 
     // Check for agent backup/restore operations
-    const agentOp = ops['agent_backup_create'] || ops['agent_backup_restore']
+    const agentOp = newestOperation(ops['agent_backup_create'], ops['agent_backup_restore'])
     if (agentOp) {
       agentRunningOperation.value = agentOp
       if (agentOp.status !== 'running') {
@@ -1801,6 +1795,8 @@ onMounted(() => {
 
 onUnmounted(() => {
   stopPolling()
+  clearInterval(runTimer)
+  runTimer = null
 })
 
 // The page header of the maintenance view has its own Create Backup button.
@@ -2002,6 +1998,7 @@ details.avbox .avb{padding:0 22px 22px;border-top:1px solid var(--line)}
 .tgt .tret select{width:104px;padding:8px 10px;font-size:13px}
 .tgt .tlast{font-family:var(--mono);font-size:11px;color:var(--ok-fg);display:inline-flex;align-items:center;gap:6px;width:130px;justify-content:flex-end}
 .tgt .tlast .pdot{width:6px;height:6px;border-radius:50%;background:var(--ok-fg)}
+.tgt .tlast .pdot.bad{background:var(--danger-fg)}
 .tgt.off{opacity:.5}
 /* Compact AppListbox triggers in the auto-backup section so they match the
    surrounding 12.5-13px density (the shared component defaults to 14px). The

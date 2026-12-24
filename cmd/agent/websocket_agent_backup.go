@@ -24,7 +24,7 @@ import (
 // config files (e.g. /etc/wireguard/*.conf with 0600 perms) are fully accessible.
 //
 // Backed-up directories and paths:
-//   - /etc/wireguard/
+//   - /etc/wireguard/, /etc/amnezia/amneziawg/
 //   - /etc/swanctl/conf.d/, /etc/swanctl/x509/, /etc/swanctl/x509ca/, /etc/swanctl/private/
 //   - /etc/openvpn/server/, /etc/openvpn/client/, /etc/openvpn/scripts/, /etc/openvpn/pki/
 //   - /etc/iptables/
@@ -46,6 +46,7 @@ var agentBackupDir = func() string {
 // The tar command will skip non-existent directories gracefully.
 var agentBackupDirs = []string{
 	"/etc/wireguard",
+	"/etc/amnezia/amneziawg",
 	"/etc/swanctl/conf.d",
 	"/etc/swanctl/x509",
 	"/etc/swanctl/x509ca",
@@ -78,7 +79,7 @@ func (w *WebSocketAgent) handleAgentBackupCreate(data map[string]interface{}) {
 	mkdirCmd := execCommand("mkdir", "-p", agentBackupDir)
 	if output, err := mkdirCmd.CombinedOutput(); err != nil {
 		logger.Error("[AgentBackup] Failed to create backup dir: %v - %s", err, output)
-		w.sendAgentBackupStatus("error", "Failed to create backup directory", nil)
+		w.sendAgentBackupStatus("create", "error", "Failed to create backup directory", nil)
 		return
 	}
 
@@ -118,7 +119,7 @@ func (w *WebSocketAgent) handleAgentBackupCreate(data map[string]interface{}) {
 
 	if len(tarPaths) == 0 {
 		logger.Info("[AgentBackup] No config files found to back up")
-		w.sendAgentBackupStatus("completed", "No config files found to back up", map[string]interface{}{
+		w.sendAgentBackupStatus("create", "completed", "No config files found to back up", map[string]interface{}{
 			"file_count": 0,
 		})
 		return
@@ -136,9 +137,15 @@ func (w *WebSocketAgent) handleAgentBackupCreate(data map[string]interface{}) {
 			logger.Debug("[AgentBackup] tar warnings (non-fatal): %s", outputStr)
 		} else {
 			logger.Error("[AgentBackup] tar failed: %v - %s", err, outputStr)
-			w.sendAgentBackupStatus("error", fmt.Sprintf("Failed to create archive: %v", err), nil)
+			_ = execCommand("rm", "-f", archivePath).Run()
+			w.sendAgentBackupStatus("create", "error", fmt.Sprintf("Failed to create archive: %v", err), nil)
 			return
 		}
+	}
+
+	// The archive holds the private keys of the site.
+	if output, err := execCommand("chmod", "600", archivePath).CombinedOutput(); err != nil {
+		logger.Warning("[AgentBackup] Could not restrict access to %s: %v - %s", archivePath, err, output)
 	}
 
 	// List what was backed up using tar tzf
@@ -160,7 +167,7 @@ func (w *WebSocketAgent) handleAgentBackupCreate(data map[string]interface{}) {
 
 	logger.Info("[AgentBackup] Created %s with %d files (%d bytes)", filename, len(backedUpFiles), sizeBytes)
 
-	w.sendAgentBackupStatus("completed", fmt.Sprintf("Backup created: %s", filename), map[string]interface{}{
+	w.sendAgentBackupStatus("create", "completed", fmt.Sprintf("Backup created: %s", filename), map[string]interface{}{
 		"filename":   filename,
 		"file_count": len(backedUpFiles),
 		"files":      backedUpFiles,
@@ -286,14 +293,14 @@ func (w *WebSocketAgent) handleAgentBackupRestore(data map[string]interface{}) {
 	filename, _ := data["filename"].(string)
 
 	if filename == "" {
-		w.sendAgentBackupStatus("error", "Missing filename for restore", nil)
+		w.sendAgentBackupStatus("restore", "error", "Missing filename for restore", nil)
 		return
 	}
 
 	// Sanitize
 	filename = filepath.Base(filename)
 	if !strings.HasPrefix(filename, "agent_backup_") || !strings.HasSuffix(filename, ".tar.gz") {
-		w.sendAgentBackupStatus("error", "Invalid backup filename", nil)
+		w.sendAgentBackupStatus("restore", "error", "Invalid backup filename", nil)
 		return
 	}
 
@@ -302,7 +309,7 @@ func (w *WebSocketAgent) handleAgentBackupRestore(data map[string]interface{}) {
 	// Check file exists
 	checkCmd := execCommand("stat", archivePath)
 	if _, err := checkCmd.CombinedOutput(); err != nil {
-		w.sendAgentBackupStatus("error", "Backup file not found", nil)
+		w.sendAgentBackupStatus("restore", "error", "Backup file not found", nil)
 		return
 	}
 
@@ -310,7 +317,7 @@ func (w *WebSocketAgent) handleAgentBackupRestore(data map[string]interface{}) {
 	listCmd := execCommand("tar", "tzf", archivePath)
 	listOutput, err := listCmd.CombinedOutput()
 	if err != nil {
-		w.sendAgentBackupStatus("error", fmt.Sprintf("Failed to read archive: %v", err), nil)
+		w.sendAgentBackupStatus("restore", "error", fmt.Sprintf("Failed to read archive: %v", err), nil)
 		return
 	}
 
@@ -331,13 +338,17 @@ func (w *WebSocketAgent) handleAgentBackupRestore(data map[string]interface{}) {
 	}
 
 	if len(allowedFiles) == 0 {
-		w.sendAgentBackupStatus("error", "No restorable files found in archive", nil)
+		w.sendAgentBackupStatus("restore", "error", "No restorable files found in archive", nil)
 		return
 	}
 
 	// Extract archive to root using sudo tar
 	// -C / means extract relative to root, restoring files to their original absolute paths
-	extractCmd := execCommand("tar", "xzf", archivePath, "-C", "/", "--overwrite")
+	// Only the allowed files: the list goes in by standard input, the skipped
+	// ones used to be extracted all the same.
+	extractCmd := execCommand("tar", "xzf", archivePath, "-C", "/", "--overwrite",
+		"--verbatim-files-from", "--files-from=-")
+	extractCmd.Stdin = strings.NewReader(strings.Join(allowedFiles, "\n") + "\n")
 	extractOutput, err := extractCmd.CombinedOutput()
 	var errors []string
 	if err != nil {
@@ -358,11 +369,24 @@ func (w *WebSocketAgent) handleAgentBackupRestore(data map[string]interface{}) {
 	// Restart affected services
 	restartResults := w.restartAffectedServices(restoredFiles)
 
+	// Files on disk change nothing until the services have read them.
+	services := make([]string, 0, len(restartResults))
+	for service, result := range restartResults {
+		if strings.HasPrefix(result, "failed") {
+			services = append(services, service)
+		}
+	}
+	sort.Strings(services)
+	for _, service := range services {
+		errors = append(errors, service+" "+restartResults[service])
+	}
+
 	status := "completed"
 	message := fmt.Sprintf("Restored %d files from %s", len(restoredFiles), filename)
 	if len(errors) > 0 {
 		status = "completed_with_errors"
-		message = fmt.Sprintf("Restored %d files with %d errors", len(restoredFiles), len(errors))
+		message = fmt.Sprintf("Restored %d files with %d error(s): %s",
+			len(restoredFiles), len(errors), strings.Join(errors, "; "))
 	}
 	if len(skippedFiles) > 0 {
 		message += fmt.Sprintf(" (%d files skipped - disallowed paths)", len(skippedFiles))
@@ -370,7 +394,7 @@ func (w *WebSocketAgent) handleAgentBackupRestore(data map[string]interface{}) {
 
 	logger.Info("[AgentBackup] Restore %s: %d files, %d errors", status, len(restoredFiles), len(errors))
 
-	w.sendAgentBackupStatus(status, message, map[string]interface{}{
+	w.sendAgentBackupStatus("restore", status, message, map[string]interface{}{
 		"filename":        filename,
 		"restored_files":  restoredFiles,
 		"file_count":      len(restoredFiles),
@@ -412,8 +436,10 @@ func (w *WebSocketAgent) handleAgentBackupDelete(data map[string]interface{}) {
 
 // isAllowedRestorePath checks that a restore target is within expected config directories.
 func isAllowedRestorePath(path string) bool {
+	path = filepath.Clean(path)
 	allowedPrefixes := []string{
 		"/etc/wireguard/",
+		"/etc/amnezia/amneziawg/",
 		"/etc/swanctl/",
 		"/etc/openvpn/",
 		"/etc/iptables/",
@@ -435,22 +461,29 @@ func (w *WebSocketAgent) restartAffectedServices(restoredFiles []string) map[str
 	results := make(map[string]string)
 
 	// Determine which services need restarting based on restored file paths
-	needsWireGuard := false
+	wgUnits := map[string]string{} // unit -> name in the result
 	needsStrongSwan := false
-	needsOpenVPN := false
-	needsIptables := false
+	openVPNUnits := map[string]string{}
+	needsIptables, needsIP6tables := false, false
 	needsSysctl := false
 
 	for _, f := range restoredFiles {
 		switch {
-		case strings.HasPrefix(f, "/etc/wireguard/"):
-			needsWireGuard = true
+		case filepath.Dir(f) == "/etc/wireguard" && strings.HasSuffix(f, ".conf"):
+			name := strings.TrimSuffix(filepath.Base(f), ".conf")
+			wgUnits[VariantWireGuard.SystemdUnitName(name)] = "wireguard-" + name
+		case filepath.Dir(f) == "/etc/amnezia/amneziawg" && strings.HasSuffix(f, ".conf"):
+			name := strings.TrimSuffix(filepath.Base(f), ".conf")
+			wgUnits[VariantAmneziaWG.SystemdUnitName(name)] = "amneziawg-" + name
 		case strings.HasPrefix(f, "/etc/swanctl/"):
 			needsStrongSwan = true
-		case strings.HasPrefix(f, "/etc/openvpn/"):
-			needsOpenVPN = true
-		case strings.HasPrefix(f, "/etc/iptables/"):
+		case filepath.Dir(f) == "/etc/openvpn/server" && strings.HasSuffix(f, ".conf"):
+			name := strings.TrimSuffix(filepath.Base(f), ".conf")
+			openVPNUnits["openvpn-server@"+name] = "openvpn-" + name
+		case f == "/etc/iptables/rules.v4":
 			needsIptables = true
+		case f == "/etc/iptables/rules.v6":
+			needsIP6tables = true
 		case strings.HasPrefix(f, "/etc/sysctl.d/"):
 			needsSysctl = true
 		}
@@ -474,25 +507,16 @@ func (w *WebSocketAgent) restartAffectedServices(restoredFiles []string) map[str
 		}
 	}
 
-	if needsWireGuard {
-		cmd := execCommand("systemctl", "restart", "wg-quick@*")
-		if _, err := cmd.CombinedOutput(); err != nil {
-			// Try to find specific interfaces using Go filepath.Glob (no shell)
-			wgConfigs, _ := filepath.Glob("/etc/wireguard/*.conf")
-			for _, confPath := range wgConfigs {
-				iface := strings.TrimSuffix(filepath.Base(confPath), ".conf")
-				svc := fmt.Sprintf("wg-quick@%s", iface)
-				restartCmd := execCommand("systemctl", "restart", svc)
-				if output, restartErr := restartCmd.CombinedOutput(); restartErr != nil {
-					results["wireguard-"+iface] = fmt.Sprintf("failed: %v - %s", restartErr, output)
-				} else {
-					results["wireguard-"+iface] = "restarted"
-				}
-			}
+	if needsIP6tables {
+		if output, err := execCommand("ip6tables-restore", "/etc/iptables/rules.v6").CombinedOutput(); err != nil {
+			results["ip6tables"] = fmt.Sprintf("failed: %v - %s", err, output)
 		} else {
-			results["wireguard"] = "restarted"
+			results["ip6tables"] = "restored"
 		}
 	}
+
+	restartRestoredUnits(wgUnits, results)
+	restartRestoredUnits(openVPNUnits, results)
 
 	if needsStrongSwan {
 		// The restored files are swanctl config, served by the swanctl
@@ -514,23 +538,40 @@ func (w *WebSocketAgent) restartAffectedServices(restoredFiles []string) map[str
 		}
 	}
 
-	if needsOpenVPN {
-		cmd := execCommand("systemctl", "restart", "openvpn")
-		if output, err := cmd.CombinedOutput(); err != nil {
-			results["openvpn"] = fmt.Sprintf("failed: %v - %s", err, output)
-		} else {
-			results["openvpn"] = "restarted"
-		}
-	}
-
 	return results
 }
 
+// restartRestoredUnits restarts the units whose configuration was restored. An
+// interface that is switched off stays off: only enabled or running units are
+// touched. "openvpn" and "wg-quick@*" did not reach the instances at all.
+func restartRestoredUnits(units, results map[string]string) {
+	names := make([]string, 0, len(units))
+	for unit := range units {
+		names = append(names, unit)
+	}
+	sort.Strings(names)
+	for _, unit := range names {
+		if execCommand("systemctl", "is-enabled", "--quiet", unit).Run() != nil &&
+			execCommand("systemctl", "is-active", "--quiet", unit).Run() != nil {
+			results[units[unit]] = "not active, left as it is"
+			continue
+		}
+		if output, err := execCommand("systemctl", "restart", unit).CombinedOutput(); err != nil {
+			results[units[unit]] = fmt.Sprintf("failed: %v - %s", err, strings.TrimSpace(string(output)))
+		} else {
+			results[units[unit]] = "restarted"
+		}
+	}
+}
+
 // sendAgentBackupStatus sends an async status update back to the gateway.
-func (w *WebSocketAgent) sendAgentBackupStatus(status, message string, metadata map[string]interface{}) {
+// operation is "create" or "restore": both report the same way, and a finished
+// backup could end a restore that was still running.
+func (w *WebSocketAgent) sendAgentBackupStatus(operation, status, message string, metadata map[string]interface{}) {
 	data := map[string]interface{}{
-		"status":  status,
-		"message": message,
+		"operation": operation,
+		"status":    status,
+		"message":   message,
 	}
 	for k, v := range metadata {
 		data[k] = v

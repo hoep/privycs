@@ -176,4 +176,67 @@ describe('BackupTab', () => {
     await flushPromises()
     expect(wrapper.vm.mountTypeLabel).toBe('Select Protocol')
   })
+
+  describe('runs and restores', () => {
+    const schedule = (over = {}) => ({ config: { schedule_hour: 3, location: '/local', local_location: '/local', ...over } })
+    const answer = (routes) => apiRequest.mockImplementation((url, opts = {}) => {
+      const hit = routes[`${opts.method || 'GET'} ${url}`]
+      return hit instanceof Error ? Promise.reject(hit) : Promise.resolve(typeof hit === 'function' ? hit() : hit || {})
+    })
+
+    it('shows which part of the last run failed', async () => {
+      answer({ 'GET /api/v1/backup/schedule': schedule({
+        last_run: '2026-12-24T02:00:00Z', last_status: 'partial_failure',
+        last_error: 'Gateway: tar failed; alpha: the site is offline',
+      }) })
+      const w = mountTab()
+      await flushPromises()
+      expect(['db', 'gateway', 'sites'].map(w.vm.targetFailed)).toEqual([false, true, true])
+    })
+
+    it('waits for the end of the run and keeps unsaved changes', async () => {
+      vi.useFakeTimers()
+      try {
+        let running = true
+        answer({ 'GET /api/v1/backup/schedule': () => schedule({ running, last_status: 'success', schedule_hour: 3 }) })
+        const w = mountTab()
+        await vi.advanceTimersByTimeAsync(0)
+        expect(w.vm.runningNow).toBe(true)
+        w.vm.schedule.schedule_hour = 5
+        await vi.advanceTimersByTimeAsync(5000)
+        expect(w.vm.runningNow).toBe(true)
+        running = false
+        await vi.advanceTimersByTimeAsync(5000)
+        expect(w.vm.runningNow).toBe(false)
+        expect(w.vm.schedule.schedule_hour).toBe(5)
+        w.unmount()
+      } finally { vi.useRealTimers() }
+    })
+
+    it('restores a file of the server by its name', async () => {
+      answer({ 'GET /api/v1/backup/schedule': schedule(), 'POST /api/v1/backup/restore': { success: true } })
+      const w = mountTab()
+      await flushPromises()
+      await w.vm.restoreFromExisting('privycs_backup_1_2_full.sql.gz')
+      expect(apiRequest).toHaveBeenCalledWith('/api/v1/backup/restore',
+        { method: 'POST', data: { name: 'privycs_backup_1_2_full.sql.gz' } })
+      w.unmount()
+    })
+
+    it('says why settings were not saved', async () => {
+      answer({ 'GET /api/v1/backup/schedule': schedule(), 'PUT /api/v1/backup/schedule': new Error('HTTP 500: Failed to save the backup settings') })
+      const w = mountTab()
+      await flushPromises()
+      await w.vm.saveSchedule()
+      expect(showToast).toHaveBeenCalledWith('Backup settings not saved: Failed to save the backup settings', 'error')
+    })
+
+    it('shows the running operation, not the finished one', () => {
+      const w = mountTab()
+      const done = { status: 'completed', started_at: '2026-12-24T10:00:00Z' }
+      const run = { status: 'running', started_at: '2026-12-24T09:00:00Z' }
+      expect(w.vm.newestOperation(done, run)).toBe(run)
+      expect(w.vm.newestOperation(done, undefined)).toBe(done)
+    })
+  })
 })

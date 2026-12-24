@@ -72,27 +72,33 @@ func (g *Gateway) HandleUpdateBackupMount(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	if req.Type != nil && *req.Type != "smb" && *req.Type != "nfs" && *req.Type != "sftp" {
+		respondWithError(w, http.StatusBadRequest, "Invalid mount type. Must be smb, nfs, or sftp", nil)
+		return
+	}
+
 	repo := repository.NewServerSettingsSQL(g.connectionPool.GetDB())
+	var saveErr error
+	save := func(column string, value interface{}) {
+		if saveErr == nil {
+			saveErr = repo.UpdateBackupMountField(r.Context(), column, value)
+		}
+	}
 
 	if req.Enabled != nil {
-		_ = repo.UpdateBackupMountField(r.Context(), "backup_mount_enabled", *req.Enabled)
+		save("backup_mount_enabled", *req.Enabled)
 	}
 	if req.Type != nil {
-		validTypes := map[string]bool{"smb": true, "nfs": true, "sftp": true}
-		if !validTypes[*req.Type] {
-			respondWithError(w, http.StatusBadRequest, "Invalid mount type. Must be smb, nfs, or sftp", nil)
-			return
-		}
-		_ = repo.UpdateBackupMountField(r.Context(), "backup_mount_type", *req.Type)
+		save("backup_mount_type", *req.Type)
 	}
 	if req.Server != nil {
-		_ = repo.UpdateBackupMountField(r.Context(), "backup_mount_server", *req.Server)
+		save("backup_mount_server", *req.Server)
 	}
 	if req.Share != nil {
-		_ = repo.UpdateBackupMountField(r.Context(), "backup_mount_share", *req.Share)
+		save("backup_mount_share", *req.Share)
 	}
 	if req.Username != nil {
-		_ = repo.UpdateBackupMountField(r.Context(), "backup_mount_username", *req.Username)
+		save("backup_mount_username", *req.Username)
 	}
 	if req.Password != nil && *req.Password != "" {
 		encrypted, err := g.agentKeyManager.EncryptKey(*req.Password)
@@ -101,7 +107,7 @@ func (g *Gateway) HandleUpdateBackupMount(w http.ResponseWriter, r *http.Request
 			respondWithError(w, http.StatusInternalServerError, "Encryption failed", nil)
 			return
 		}
-		_ = repo.UpdateBackupMountField(r.Context(), "backup_mount_password_encrypted", encrypted)
+		save("backup_mount_password_encrypted", encrypted)
 	}
 	if req.SSHKey != nil && *req.SSHKey != "" {
 		encrypted, err := g.agentKeyManager.EncryptKey(*req.SSHKey)
@@ -110,17 +116,23 @@ func (g *Gateway) HandleUpdateBackupMount(w http.ResponseWriter, r *http.Request
 			respondWithError(w, http.StatusInternalServerError, "Encryption failed", nil)
 			return
 		}
-		_ = repo.UpdateBackupMountField(r.Context(), "backup_mount_ssh_key_encrypted", encrypted)
+		save("backup_mount_ssh_key_encrypted", encrypted)
 	}
 	if req.Options != nil {
-		_ = repo.UpdateBackupMountField(r.Context(), "backup_mount_options", *req.Options)
+		save("backup_mount_options", *req.Options)
 	}
 	if req.MountPoint != nil {
 		mp := *req.MountPoint
 		if mp == "" {
 			mp = "/mnt/privycs-backup"
 		}
-		_ = repo.UpdateBackupMountField(r.Context(), "backup_mount_point", mp)
+		save("backup_mount_point", mp)
+	}
+
+	if saveErr != nil {
+		logger.Error("[BackupMount] Saving the configuration failed: %v", saveErr)
+		respondWithError(w, http.StatusInternalServerError, "Failed to save the remote storage settings", nil)
+		return
 	}
 
 	logger.Info("[BackupMount] Configuration updated")
@@ -412,7 +424,7 @@ func (g *Gateway) HandleMigrateBackups(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		name := entry.Name()
-		isDBBackup := strings.HasPrefix(name, "privycs_backup_") && strings.HasSuffix(name, ".sql.gz")
+		isDBBackup := isDatabaseBackupName(name) && strings.HasSuffix(name, ".sql.gz")
 		isGWBackup := strings.HasPrefix(name, "gateway_backup_") && strings.HasSuffix(name, ".tar.gz")
 		isAgentBackup := strings.HasPrefix(name, "agent_backup_") && strings.HasSuffix(name, ".tar.gz")
 		if !isDBBackup && !isGWBackup && !isAgentBackup {
@@ -423,7 +435,7 @@ func (g *Gateway) HandleMigrateBackups(w http.ResponseWriter, r *http.Request) {
 		src := filepath.Join(localDir, name)
 		if _, err := os.Stat(dst); err == nil {
 			// Already on remote -- for move, delete the local copy
-			if deleteSource {
+			if deleteSource && sameFileSize(src, dst) {
 				// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 				_ = execCommand("sudo", "rm", "-f", src).Run()
 			}
@@ -433,6 +445,8 @@ func (g *Gateway) HandleMigrateBackups(w http.ResponseWriter, r *http.Request) {
 		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 		output, err := execCommand("cp", "-p", src, dst).CombinedOutput()
 		if err != nil {
+			// A part of the file would count as "already on remote" next time.
+			_ = os.Remove(dst)
 			logger.Info("[BackupMount] Failed to migrate %s: %v: %s", name, err, string(output))
 			failed++
 			continue
@@ -513,6 +527,16 @@ func (g *Gateway) HandleMigrateBackups(w http.ResponseWriter, r *http.Request) {
 		"skipped":  skipped,
 		"failed":   failed,
 	})
+}
+
+// sameFileSize reports whether the copy is as large as its source.
+func sameFileSize(a, b string) bool {
+	ai, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	bi, err := os.Stat(b)
+	return err == nil && ai.Size() == bi.Size()
 }
 
 // HandleListRemoteBackups lists all backup files on the remote mount

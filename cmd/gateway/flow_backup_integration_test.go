@@ -112,7 +112,7 @@ func TestFlowBackup(t *testing.T) {
 	retGW := "21"
 	retAgents := "7"
 	includeAgents := false
-	location := "/srv/backups/privycs-flow"
+	location := g.readMountConfig(ctx).MountPoint // the only other destination the handler accepts
 	updateBody, err := json.Marshal(map[string]interface{}{
 		"enabled":           enabled,
 		"schedule_hour":     hour,

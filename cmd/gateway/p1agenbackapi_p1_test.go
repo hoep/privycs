@@ -17,20 +17,23 @@ func p1AgenBackApimkGateway() *Gateway {
 
 func p1AgenBackApiCleanupGlobals(t *testing.T) {
 	t.Helper()
-	t.Cleanup(func() {
+	reset := func() {
 		agentBackupCacheMutex.Lock()
 		agentBackupCaches = make(map[string]*perAgentBackupCache)
 		agentBackupCacheMutex.Unlock()
 
 		pendingBackupAgentsMutex.Lock()
 		pendingBackupAgents = make(map[string]bool)
+		siteBackupFailures, siteBackupDone, restoringSite = nil, 0, ""
 		pendingBackupAgentsMutex.Unlock()
 
 		operationsMutex.Lock()
 		delete(runningOperations, "agent_backup_create")
 		delete(runningOperations, "agent_backup_restore")
 		operationsMutex.Unlock()
-	})
+	}
+	reset()
+	t.Cleanup(reset)
 }
 
 func TestP1AgenBackApiRequestAgentBackupListNoConn(t *testing.T) {

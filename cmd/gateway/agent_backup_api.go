@@ -3,8 +3,11 @@ package main
 import (
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -40,12 +43,115 @@ var (
 	agentBackupCacheMutex sync.RWMutex
 )
 
-// pendingBackupAgents tracks how many agents still need to report completion
-// for the current multi-agent backup operation.
+// State of the current backup run over one or more sites, guarded by
+// pendingBackupAgentsMutex.
 var (
-	pendingBackupAgents      = make(map[string]bool) // agent_id -> true if still pending
+	pendingBackupAgents      = make(map[string]bool) // sites that have not answered yet
+	siteBackupNames          = make(map[string]string)
+	siteBackupFailures       []string // "site: reason"
+	siteBackupDone           int
+	restoringSite            string // site of the current restore
 	pendingBackupAgentsMutex sync.Mutex
 )
+
+// siteBackupTimeout is how long a site may take for a backup or a restore. A
+// site that goes offline in between never answers; without a limit the run
+// stayed "running" and blocked every new one until the gateway was restarted.
+const siteBackupTimeout = 15 * time.Minute
+
+var errSiteBackupRunning = errors.New("a site backup is already running")
+
+// startSiteBackups asks the sites for a backup and returns the ones it reached.
+// The result arrives as "agent_backup_create" in the operation registry.
+func (g *Gateway) startSiteBackups(agents []*AgentConnection) (opID string, sentTo []string, err error) {
+	pendingBackupAgentsMutex.Lock()
+	operationsMutex.RLock()
+	op, exists := runningOperations["agent_backup_create"]
+	running := exists && op.Status == "running"
+	operationsMutex.RUnlock()
+	if running {
+		pendingBackupAgentsMutex.Unlock()
+		return "", nil, errSiteBackupRunning
+	}
+	opID = setOperationRunning("agent_backup_create", "")
+	// Registered before the first command is sent: a site can answer at once.
+	pendingBackupAgents = make(map[string]bool, len(agents))
+	siteBackupNames = make(map[string]string, len(agents))
+	siteBackupFailures, siteBackupDone = nil, 0
+	for _, a := range agents {
+		pendingBackupAgents[a.ID] = true
+		siteBackupNames[a.ID] = a.Hostname
+	}
+	pendingBackupAgentsMutex.Unlock()
+
+	for _, a := range agents {
+		sendErr := a.SendMessage(GatewayMessage{
+			Type:      "agent_backup.create",
+			AgentID:   a.ID,
+			Timestamp: time.Now(),
+			Data:      map[string]interface{}{},
+		})
+		if sendErr != nil {
+			logger.Info("[AgentBackup] Failed to send create to agent %s: %v", a.ID, sendErr)
+			finishSiteBackup(a.ID, "the site could not be reached")
+			continue
+		}
+		sentTo = append(sentTo, a.ID)
+		logger.Info("[AgentBackup] Create backup command sent to agent %s", a.ID)
+	}
+
+	time.AfterFunc(siteBackupTimeout, func() {
+		if !operationStillRunning("agent_backup_create", opID) {
+			return
+		}
+		pendingBackupAgentsMutex.Lock()
+		silent := make([]string, 0, len(pendingBackupAgents))
+		for id := range pendingBackupAgents {
+			silent = append(silent, id)
+		}
+		pendingBackupAgentsMutex.Unlock()
+		for _, id := range silent {
+			finishSiteBackup(id, "no answer from the site")
+		}
+	})
+	return opID, sentTo, nil
+}
+
+// finishSiteBackup records the result of one site; failure is empty when the
+// backup worked. The last site closes the run. One failed site makes the whole
+// run a failure that names it: only the last answer used to count.
+func finishSiteBackup(agentID, failure string) {
+	pendingBackupAgentsMutex.Lock()
+	defer pendingBackupAgentsMutex.Unlock()
+	if !pendingBackupAgents[agentID] {
+		return
+	}
+	delete(pendingBackupAgents, agentID)
+	if failure == "" {
+		siteBackupDone++
+	} else {
+		name := siteBackupNames[agentID]
+		if name == "" {
+			name = agentID
+		}
+		siteBackupFailures = append(siteBackupFailures, name+": "+failure)
+	}
+	if len(pendingBackupAgents) > 0 {
+		return
+	}
+	sort.Strings(siteBackupFailures)
+	message := fmt.Sprintf("%d site(s) backed up", siteBackupDone)
+	setOperationCompleted("agent_backup_create", len(siteBackupFailures) == 0, message,
+		strings.Join(siteBackupFailures, "; "))
+}
+
+// operationStillRunning reports whether exactly this run is still active.
+func operationStillRunning(opType, id string) bool {
+	operationsMutex.RLock()
+	defer operationsMutex.RUnlock()
+	op, ok := runningOperations[opType]
+	return ok && op.ID == id && op.Status == "running"
+}
 
 // AgentBackupHandler handles agent config backup API requests
 type AgentBackupHandler struct {
@@ -100,6 +206,9 @@ func (h *AgentBackupHandler) getAllAgents() []*AgentConnection {
 
 	agents := make([]*AgentConnection, 0, len(h.gateway.agents))
 	for _, a := range h.gateway.agents {
+		if a == nil || a.isVirtualSystemAgent() {
+			continue // no connection, cannot run a backup
+		}
 		agents = append(agents, a)
 	}
 	return agents
@@ -153,40 +262,18 @@ func (h *AgentBackupHandler) HandleCreateAgentBackup(w http.ResponseWriter, r *h
 		}
 	}
 
-	// Track the operation
-	opID := setOperationRunning("agent_backup_create", "")
-
-	// Send command to all targeted agents
-	var sentTo []string
-	for _, agent := range agents {
-		msg := GatewayMessage{
-			Type:      "agent_backup.create",
-			AgentID:   agent.ID,
-			Timestamp: time.Now(),
-			Data:      map[string]interface{}{},
-		}
-
-		if err := agent.SendMessage(msg); err != nil {
-			logger.Info("[AgentBackup] Failed to send create to agent %s: %v", agent.ID, err)
-			continue
-		}
-		sentTo = append(sentTo, agent.ID)
-		logger.Info("[AgentBackup] Create backup command sent to agent %s", agent.ID)
+	opID, sentTo, err := h.gateway.startSiteBackups(agents)
+	if errors.Is(err, errSiteBackupRunning) {
+		respondWithJSON(w, http.StatusConflict, map[string]interface{}{
+			"success": false,
+			"message": "An agent backup operation is already running",
+		})
+		return
 	}
-
 	if len(sentTo) == 0 {
-		setOperationCompleted("agent_backup_create", false, "", "Failed to send command to any agent")
 		respondWithError(w, http.StatusInternalServerError, "Failed to send backup command to any agent", nil)
 		return
 	}
-
-	// Register pending agents so we wait for ALL to complete before marking done
-	pendingBackupAgentsMutex.Lock()
-	pendingBackupAgents = make(map[string]bool)
-	for _, id := range sentTo {
-		pendingBackupAgents[id] = true
-	}
-	pendingBackupAgentsMutex.Unlock()
 
 	respondWithJSON(w, http.StatusAccepted, map[string]interface{}{
 		"success":      true,
@@ -439,6 +526,15 @@ func (h *AgentBackupHandler) HandleRestoreAgentBackup(w http.ResponseWriter, r *
 	operationsMutex.RUnlock()
 
 	opID := setOperationRunning("agent_backup_restore", req.Filename)
+	pendingBackupAgentsMutex.Lock()
+	restoringSite = agent.ID
+	pendingBackupAgentsMutex.Unlock()
+	time.AfterFunc(siteBackupTimeout, func() {
+		if operationStillRunning("agent_backup_restore", opID) {
+			setOperationCompleted("agent_backup_restore", false, "",
+				"No answer from the site. It may have lost its connection while its services were restarted; check its state.")
+		}
+	})
 
 	msg := GatewayMessage{
 		Type:      "agent_backup.restore",
@@ -543,62 +639,40 @@ func (g *Gateway) handleAgentBackupStatus(agent *AgentConnection, msg GatewayMes
 
 	logger.Info("[AgentBackup] Status from agent %s: %s - %s", agent.ID, status, message)
 
-	// Update the running operation tracker based on status
+	failure := ""
 	switch status {
-	case "completed", "completed_with_errors":
+	case "completed":
+	case "completed_with_errors", "error":
+		if failure = message; failure == "" {
+			failure = "the site reported an error"
+		}
+	default:
+		return
+	}
+
+	pendingBackupAgentsMutex.Lock()
+	creating := pendingBackupAgents[agent.ID]
+	restoring := restoringSite == "" || restoringSite == agent.ID
+	pendingBackupAgentsMutex.Unlock()
+	// Sites since 0.9.6.91 say what the status is about. For older ones an
+	// expected backup comes first.
+	if op, _ := msg.Data["operation"].(string); op != "" {
+		creating = creating && op == "create"
+		restoring = restoring && op == "restore"
+	}
+
+	if creating {
+		go NewAgentBackupHandler(g).requestAgentBackupList(agent)
+		finishSiteBackup(agent.ID, failure)
+		return
+	}
+	if restoring {
 		operationsMutex.RLock()
-		_, createRunning := runningOperations["agent_backup_create"]
-		_, restoreRunning := runningOperations["agent_backup_restore"]
+		op, exists := runningOperations["agent_backup_restore"]
+		running := exists && op.Status == "running"
 		operationsMutex.RUnlock()
-
-		if createRunning {
-			// Always refresh this agent's backup list cache
-			handler := NewAgentBackupHandler(g)
-			go handler.requestAgentBackupList(agent)
-
-			// Mark this agent as done and check if all agents have completed
-			pendingBackupAgentsMutex.Lock()
-			delete(pendingBackupAgents, agent.ID)
-			remaining := len(pendingBackupAgents)
-			pendingBackupAgentsMutex.Unlock()
-
-			if remaining == 0 {
-				// All agents done - mark operation completed
-				setOperationCompleted("agent_backup_create", true, message, "")
-				logger.Info("[AgentBackup] All agents completed backup")
-			} else {
-				logger.Info("[AgentBackup] Agent %s completed backup, %d agent(s) still pending", agent.ID, remaining)
-			}
-		}
-		if restoreRunning {
-			isSuccess := status == "completed"
-			errMsg := ""
-			if !isSuccess {
-				errMsg = message
-			}
-			setOperationCompleted("agent_backup_restore", isSuccess, message, errMsg)
-		}
-	case "error":
-		operationsMutex.RLock()
-		_, createRunning := runningOperations["agent_backup_create"]
-		_, restoreRunning := runningOperations["agent_backup_restore"]
-		operationsMutex.RUnlock()
-
-		if createRunning {
-			// Mark this agent as done (with error) and check remaining
-			pendingBackupAgentsMutex.Lock()
-			delete(pendingBackupAgents, agent.ID)
-			remaining := len(pendingBackupAgents)
-			pendingBackupAgentsMutex.Unlock()
-
-			if remaining == 0 {
-				setOperationCompleted("agent_backup_create", false, "", message)
-			} else {
-				logger.Info("[AgentBackup] Agent %s backup failed (%s), %d agent(s) still pending", agent.ID, message, remaining)
-			}
-		}
-		if restoreRunning {
-			setOperationCompleted("agent_backup_restore", false, "", message)
+		if running {
+			setOperationCompleted("agent_backup_restore", failure == "", message, failure)
 		}
 	}
 }

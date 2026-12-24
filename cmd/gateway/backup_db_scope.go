@@ -4,6 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -361,4 +364,53 @@ func buildDBBackupCommand(ctx context.Context, db *sql.DB, cfg DatabaseConfig, s
 		}
 	}
 	return b.String(), nil
+}
+
+// dumpDatabase writes a dump of the given scope to outputPath. A dump that
+// failed is removed: it would show up as a backup, and retention, which always
+// keeps the newest file, would keep it in place of the last good one.
+func (g *Gateway) dumpDatabase(ctx context.Context, scope, outputPath string) (size int64, err error) {
+	defer func() {
+		if err != nil {
+			_ = os.Remove(outputPath)
+		}
+	}()
+	cfg := g.connectionPool.GetConfig()
+	script, err := buildDBBackupCommand(ctx, g.connectionPool.GetDB(), cfg, scope, outputPath)
+	if err != nil {
+		return 0, fmt.Errorf("build backup command: %w", err)
+	}
+	// A dump contains password hashes and encrypted keys: readable for the
+	// gateway user only.
+	// #nosec G204 -- script is built from a constant pg_dump/psql pipeline plus
+	// allowlisted internal schema identifiers (safeSQLIdent), never user input
+	cmd := exec.CommandContext(ctx, "bash", "-c", "umask 077; "+script)
+	// The password goes through the environment, not the argument list. The
+	// local path (sudo, peer authentication) ignores it.
+	cmd.Env = append(os.Environ(), "PGPASSWORD="+cfg.Password)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return 0, fmt.Errorf("pg_dump failed: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	info, err := os.Stat(outputPath)
+	if err != nil {
+		return 0, fmt.Errorf("backup file missing: %w", err)
+	}
+	if info.Size() < 1000 {
+		return 0, fmt.Errorf("backup file is empty: %s", filepath.Base(outputPath))
+	}
+	return info.Size(), nil
+}
+
+// usableBackupDir returns the configured directory, or the local one while the
+// remote share is not mounted. Writing to the mount point anyway puts the file
+// on the local disk, where it is hidden as soon as the share is back.
+func usableBackupDir(location string) string {
+	if location == "" || filepath.Clean(location) == filepath.Clean(gatewayBackupDir) {
+		return gatewayBackupDir
+	}
+	if err := execCommand("mountpoint", "-q", location).Run(); err != nil {
+		logger.Warning("[Backup] %s is not mounted, using %s", location, gatewayBackupDir)
+		return gatewayBackupDir
+	}
+	return location
 }

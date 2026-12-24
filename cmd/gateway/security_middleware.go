@@ -28,6 +28,12 @@ const maxRequestBodySize = 10 * 1024 * 1024
 // Returns 413 Payload Too Large if the body exceeds maxRequestBodySize.
 func BodySizeLimitMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// A database dump is larger; its handler sets a limit of its own after
+		// it has checked that the caller is an administrator.
+		if r.URL.Path == restoreUploadPath {
+			next.ServeHTTP(w, r)
+			return
+		}
 		if r.Body != nil && r.ContentLength > maxRequestBodySize {
 			respondWithError(w, http.StatusRequestEntityTooLarge, "Request body too large", nil)
 			return

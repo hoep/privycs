@@ -5,13 +5,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -146,7 +143,7 @@ func (h *BackupRestoreHandler) HandleCreateBackup(w http.ResponseWriter, r *http
 	}
 	operationsMutex.RUnlock()
 
-	backupDir := h.getBackupLocation(r.Context())
+	backupDir := usableBackupDir(h.getBackupLocation(r.Context()))
 
 	// Ensure backup directory exists
 	if err := ensureBackupDirWritable(backupDir); err != nil {
@@ -176,37 +173,13 @@ func (h *BackupRestoreHandler) HandleCreateBackup(w http.ResponseWriter, r *http
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 		defer cancel()
 
-		dbCfg := h.gateway.connectionPool.GetConfig()
-		script, err := buildDBBackupCommand(ctx, db, dbCfg, scope, backupPath)
-		if err != nil {
-			setOperationCompleted("backup_create", false, "", fmt.Sprintf("Failed to build backup command: %v", err))
-			return
-		}
-
 		logger.Info("[Backup] Starting %s backup to %s", scope, backupPath)
-
-		// #nosec G204 -- script is built from a constant pg_dump/psql pipeline
-		// plus allowlisted internal schema identifiers (safeSQLIdent), not user input
-		cmd := exec.CommandContext(ctx, "bash", "-c", script)
-		// Supply the DB password out-of-band (env, not argv) for the remote-primary
-		// path; ignored by the local sudo/peer-auth path (sudo resets env).
-		cmd.Env = append(os.Environ(), "PGPASSWORD="+dbCfg.Password)
-		var stderr strings.Builder
-		cmd.Stderr = &stderr
-
-		if err := cmd.Run(); err != nil {
-			setOperationCompleted("backup_create", false, "", fmt.Sprintf("pg_dump failed: %v - %s", err, stderr.String()))
-			// Clean up failed backup file
-			_ = os.Remove(backupPath)
+		size, err := h.gateway.dumpDatabase(ctx, scope, backupPath)
+		if err != nil {
+			setOperationCompleted("backup_create", false, "", err.Error())
 			return
 		}
-
-		// Get file size
-		info, _ := os.Stat(backupPath)
-		sizeStr := ""
-		if info != nil {
-			sizeStr = formatFileSize(info.Size())
-		}
+		sizeStr := formatFileSize(size)
 
 		logger.Info("[Backup] Backup completed: %s (%s)", filename, sizeStr)
 		setOperationCompleted("backup_create", true, fmt.Sprintf("Backup created: %s (%s)", filename, sizeStr), "")
@@ -254,10 +227,7 @@ func (h *BackupRestoreHandler) HandleListBackups(w http.ResponseWriter, r *http.
 				continue
 			}
 			name := entry.Name()
-			if !strings.HasPrefix(name, "privycs_backup_") {
-				continue
-			}
-			if !strings.HasSuffix(name, ".sql.gz") && !strings.HasSuffix(name, ".sql") {
+			if !isDatabaseBackupName(name) {
 				continue
 			}
 			if seen[name] {
@@ -301,7 +271,7 @@ func (h *BackupRestoreHandler) HandleDownloadBackup(w http.ResponseWriter, r *ht
 
 	// Sanitize filename to prevent path traversal
 	name = filepath.Base(name)
-	if !strings.HasPrefix(name, "privycs_backup_") {
+	if !isDatabaseBackupName(name) {
 		respondWithError(w, http.StatusBadRequest, "Invalid backup filename", nil)
 		return
 	}
@@ -326,110 +296,6 @@ func (h *BackupRestoreHandler) HandleDownloadBackup(w http.ResponseWriter, r *ht
 	http.ServeFile(w, r, backupPath)
 }
 
-// HandleRestoreBackup restores a database from an uploaded backup file (async)
-func (h *BackupRestoreHandler) HandleRestoreBackup(w http.ResponseWriter, r *http.Request) {
-	// Check if restore is already running
-	operationsMutex.RLock()
-	if op, exists := runningOperations["backup_restore"]; exists && op.Status == "running" {
-		operationsMutex.RUnlock()
-		respondWithJSON(w, http.StatusConflict, map[string]interface{}{
-			"success": false,
-			"message": "A restore operation is already running",
-		})
-		return
-	}
-	operationsMutex.RUnlock()
-
-	// Parse multipart form (max 500MB)
-	if err := r.ParseMultipartForm(500 << 20); err != nil {
-		respondWithError(w, http.StatusBadRequest, "Failed to parse upload", err)
-		return
-	}
-
-	file, header, err := r.FormFile("backup")
-	if err != nil {
-		respondWithError(w, http.StatusBadRequest, "No backup file provided", err)
-		return
-	}
-	defer file.Close()
-
-	// Validate filename
-	if !strings.HasSuffix(header.Filename, ".sql.gz") && !strings.HasSuffix(header.Filename, ".sql") {
-		respondWithError(w, http.StatusBadRequest, "Invalid backup file format (expected .sql or .sql.gz)", nil)
-		return
-	}
-
-	// Save uploaded file to temp location
-	tmpDir := os.TempDir()
-	tmpFile, err := os.CreateTemp(tmpDir, "privycs_restore_*.sql.gz")
-	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Failed to create temp file", err)
-		return
-	}
-	tmpPath := tmpFile.Name()
-
-	if _, err := io.Copy(tmpFile, file); err != nil {
-		_ = tmpFile.Close()
-		_ = os.Remove(tmpPath)
-		respondWithError(w, http.StatusInternalServerError, "Failed to save upload", err)
-		return
-	}
-	_ = tmpFile.Close()
-
-	isGzipped := strings.HasSuffix(header.Filename, ".sql.gz")
-
-	// Start async restore operation
-	opID := setOperationRunning("backup_restore", header.Filename)
-
-	go func() {
-		defer func() { _ = os.Remove(tmpPath) }()
-
-		_, _, _, _, dbname, err := getDBConfig()
-		if err != nil {
-			setOperationCompleted("backup_restore", false, "", fmt.Sprintf("Failed to read DB config: %v", err))
-			return
-		}
-
-		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Minute)
-		defer cancel()
-
-		logger.Info("[Restore] Starting restore from %s", header.Filename)
-
-		// Use sudo -u postgres for full superuser access during restore
-		var cmd *exec.Cmd
-		if isGzipped {
-			shellCmd := fmt.Sprintf("gunzip -c %s | sudo -u postgres psql -d %s",
-				tmpPath, dbname)
-			// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-			cmd = exec.CommandContext(ctx, "bash", "-c", shellCmd)
-		} else {
-			// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-			cmd = exec.CommandContext(ctx, "sudo", "-u", "postgres",
-				"psql",
-				"-d", dbname,
-				"-f", tmpPath,
-			)
-		}
-
-		var stderr strings.Builder
-		cmd.Stderr = &stderr
-
-		if err := cmd.Run(); err != nil {
-			setOperationCompleted("backup_restore", false, "", fmt.Sprintf("Restore failed: %v - %s", err, stderr.String()))
-			return
-		}
-
-		logger.Info("[Restore] Restore completed from %s", header.Filename)
-		setOperationCompleted("backup_restore", true, fmt.Sprintf("Database restored from %s", header.Filename), "")
-	}()
-
-	respondWithJSON(w, http.StatusAccepted, map[string]interface{}{
-		"success":      true,
-		"message":      "Restore operation started",
-		"operation_id": opID,
-	})
-}
-
 // HandleDeleteBackup deletes a backup file
 func (h *BackupRestoreHandler) HandleDeleteBackup(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
@@ -437,7 +303,7 @@ func (h *BackupRestoreHandler) HandleDeleteBackup(w http.ResponseWriter, r *http
 
 	// Sanitize filename to prevent path traversal
 	name = filepath.Base(name)
-	if !strings.HasPrefix(name, "privycs_backup_") {
+	if !isDatabaseBackupName(name) {
 		respondWithError(w, http.StatusBadRequest, "Invalid backup filename", nil)
 		return
 	}

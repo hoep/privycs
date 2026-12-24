@@ -17,6 +17,9 @@ func (w gzipResponseWriter) Write(b []byte) (int, error) {
 	return w.Writer.Write(b)
 }
 
+// Unwrap lets http.ResponseController reach the connection.
+func (w gzipResponseWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
 // GzipMiddleware compresses responses using gzip if client supports it
 func GzipMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

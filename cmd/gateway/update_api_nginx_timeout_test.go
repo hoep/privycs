@@ -28,12 +28,17 @@ func apiTimeoutAwk(t *testing.T) string {
 
 func runAPITimeoutAwk(t *testing.T, conf string) string {
 	t.Helper()
+	return runAwk(t, apiTimeoutAwk(t), conf)
+}
+
+func runAwk(t *testing.T, program, conf string) string {
+	t.Helper()
 	dir := t.TempDir()
 	in := filepath.Join(dir, "privycs.conf")
 	if err := os.WriteFile(in, []byte(conf), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	out, err := exec.Command("awk", apiTimeoutAwk(t), in).Output()
+	out, err := exec.Command("awk", program, in).Output()
 	if err != nil {
 		t.Fatal(err)
 	}

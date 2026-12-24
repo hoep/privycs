@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
@@ -29,7 +30,11 @@ func (g *Gateway) HandleGetBackupSchedule(w http.ResponseWriter, r *http.Request
 		DBScope           string  `json:"db_backup_scope"`
 		SnapshotMinutes   int     `json:"config_snapshot_minutes"`
 		SnapshotRetention int     `json:"config_retention_days"`
+		LocalLocation     string  `json:"local_location"`
+		Running           bool    `json:"running"`
 	}
+	config.LocalLocation = gatewayBackupDir
+	config.Running = g.backupScheduler != nil && g.backupScheduler.busy.Load()
 
 	err := repository.NewServerSettingsSQL(db).GetBackupScheduleRow(r.Context()).Scan(
 		&config.Enabled, &config.RetentionDB, &config.RetentionGateway, &config.RetentionAgents,
@@ -80,60 +85,73 @@ func (g *Gateway) HandleUpdateBackupSchedule(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	repo := repository.NewServerSettingsSQL(g.connectionPool.GetDB())
+	// Checked before the first write: a rejected request changes nothing.
+	inRange := func(v *int, lo, hi int) bool { return v == nil || (*v >= lo && *v <= hi) }
+	if !inRange(req.ScheduleHour, 0, 23) || !inRange(req.ScheduleMinute, 0, 59) {
+		respondWithError(w, http.StatusBadRequest, "The backup time must be between 00:00 and 23:59", nil)
+		return
+	}
+	for _, days := range []*string{req.RetentionDB, req.RetentionGateway, req.RetentionAgents} {
+		if days == nil {
+			continue
+		}
+		if n, err := strconv.Atoi(*days); err != nil || n < 0 {
+			respondWithError(w, http.StatusBadRequest, "The retention must be a number of days", nil)
+			return
+		}
+	}
+	if req.DBScope != nil && !isValidBackupScope(*req.DBScope) {
+		respondWithError(w, http.StatusBadRequest, "Unknown database backup scope", nil)
+		return
+	}
+	if loc := req.BackupLocation; loc != nil && *loc != gatewayBackupDir &&
+		*loc != g.readMountConfig(r.Context()).MountPoint {
+		respondWithError(w, http.StatusBadRequest,
+			"The backup destination must be the local directory or the remote storage", nil)
+		return
+	}
 
-	if req.Enabled != nil {
-		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_automatic_backups", *req.Enabled)
+	type change struct {
+		column string
+		value  interface{}
 	}
-	if req.RetentionDB != nil {
-		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_retention_db", *req.RetentionDB)
+	var changes []change
+	set := func(column string, given bool, value func() interface{}) {
+		if given {
+			changes = append(changes, change{column, value()})
+		}
 	}
-	if req.RetentionGateway != nil {
-		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_retention_gateway", *req.RetentionGateway)
-	}
-	if req.RetentionAgents != nil {
-		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_retention_agents", *req.RetentionAgents)
-	}
-	if req.ScheduleHour != nil {
-		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_schedule_hour", *req.ScheduleHour)
-	}
-	if req.ScheduleMinute != nil {
-		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_schedule_minute", *req.ScheduleMinute)
-	}
-	if req.IncludeDB != nil {
-		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_include_db", *req.IncludeDB)
-	}
-	if req.IncludeGateway != nil {
-		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_include_gateway", *req.IncludeGateway)
-	}
-	if req.IncludeAgents != nil {
-		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_include_agents", *req.IncludeAgents)
-	}
-	if req.BackupLocation != nil {
-		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_location", *req.BackupLocation)
-	}
-	if req.DBScope != nil && isValidBackupScope(*req.DBScope) {
-		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_db_scope", *req.DBScope)
-	}
-	if req.SnapshotMinutes != nil {
+	set("backup_automatic_backups", req.Enabled != nil, func() interface{} { return *req.Enabled })
+	set("backup_retention_db", req.RetentionDB != nil, func() interface{} { return *req.RetentionDB })
+	set("backup_retention_gateway", req.RetentionGateway != nil, func() interface{} { return *req.RetentionGateway })
+	set("backup_retention_agents", req.RetentionAgents != nil, func() interface{} { return *req.RetentionAgents })
+	set("backup_schedule_hour", req.ScheduleHour != nil, func() interface{} { return *req.ScheduleHour })
+	set("backup_schedule_minute", req.ScheduleMinute != nil, func() interface{} { return *req.ScheduleMinute })
+	set("backup_include_db", req.IncludeDB != nil, func() interface{} { return *req.IncludeDB })
+	set("backup_include_gateway", req.IncludeGateway != nil, func() interface{} { return *req.IncludeGateway })
+	set("backup_include_agents", req.IncludeAgents != nil, func() interface{} { return *req.IncludeAgents })
+	set("backup_location", req.BackupLocation != nil, func() interface{} { return *req.BackupLocation })
+	set("backup_db_scope", req.DBScope != nil, func() interface{} { return *req.DBScope })
+	set("backup_config_snapshot_minutes", req.SnapshotMinutes != nil, func() interface{} {
 		// Clamped rather than rejected: the scheduler ticks once a minute, so
 		// anything under that cannot be honoured, and a runaway value would put a
 		// dump on the database every few seconds. Negative means off.
-		m := *req.SnapshotMinutes
-		if m < 0 {
-			m = 0
+		if *req.SnapshotMinutes <= 0 {
+			return 0
 		}
-		if m > 0 && m < 5 {
-			m = 5
+		return max(*req.SnapshotMinutes, 5)
+	})
+	set("backup_config_retention_days", req.SnapshotRetention != nil, func() interface{} {
+		return max(*req.SnapshotRetention, 1)
+	})
+
+	repo := repository.NewServerSettingsSQL(g.connectionPool.GetDB())
+	for _, c := range changes {
+		if err := repo.UpdateBackupScheduleField(r.Context(), c.column, c.value); err != nil {
+			logger.Error("[Backup] Saving %s failed: %v", c.column, err)
+			respondWithError(w, http.StatusInternalServerError, "Failed to save the backup settings", nil)
+			return
 		}
-		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_config_snapshot_minutes", m)
-	}
-	if req.SnapshotRetention != nil {
-		d := *req.SnapshotRetention
-		if d < 1 {
-			d = 1
-		}
-		_ = repo.UpdateBackupScheduleField(r.Context(), "backup_config_retention_days", d)
 	}
 
 	logger.Info("[Backup] Schedule updated")
@@ -149,6 +167,10 @@ func (g *Gateway) HandleTriggerBackupNow(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	if g.backupScheduler.busy.Load() {
+		respondWithError(w, http.StatusConflict, "A backup is already running", nil)
+		return
+	}
 	config := g.backupScheduler.getConfig()
 	go g.backupScheduler.runBackup(config)
 
@@ -167,6 +189,7 @@ func (g *Gateway) HandleRunRetentionNow(w http.ResponseWriter, r *http.Request) 
 	}
 
 	config := g.backupScheduler.getConfig()
+	config.location = usableBackupDir(config.location)
 	go func() {
 		// Local retention
 		g.backupScheduler.enforceRetentionForPattern(config.location, "privycs_backup_*.sql.gz", config.retentionDaysDB, "DB")

@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -21,7 +22,13 @@ type BackupScheduler struct {
 	gateway  *Gateway
 	shutdown chan struct{}
 	running  bool
+	busy     atomic.Bool // a backup run is in progress
+	// snapshotFailed keeps a failing snapshot from sending a notice every time.
+	snapshotFailed atomic.Bool
 }
+
+// siteListWait is how long the retention waits for a site's current list.
+var siteListWait = 30 * time.Second
 
 // NewBackupScheduler creates a new backup scheduler
 func NewBackupScheduler(gateway *Gateway) *BackupScheduler {
@@ -66,9 +73,6 @@ func (bs *BackupScheduler) loop() {
 			}
 
 			config := bs.getConfig()
-			if !config.enabled {
-				continue
-			}
 
 			// Configuration snapshot, on its own clock. It is deliberately
 			// independent of the daily backup: the point is a short recovery-point
@@ -81,14 +85,19 @@ func (bs *BackupScheduler) loop() {
 				if due {
 					lastSnapshot = now
 					go func(location string, retention int) {
-						if err := bs.snapshotConfig(location); err != nil {
-							logger.Info("[BackupScheduler] Config snapshot failed: %v", err)
+						err := bs.snapshotConfig(location)
+						bs.reportSnapshot(err)
+						if err != nil {
 							return
 						}
 						bs.enforceRetentionForPattern(location, "privycs_config_*.sql.gz",
 							retention, "Config snapshot")
 					}(config.location, snap.retentionDays)
 				}
+			}
+
+			if !config.enabled {
+				continue
 			}
 
 			// Check if we should run now (correct hour:minute, haven't run today)
@@ -158,6 +167,29 @@ func (bs *BackupScheduler) getConfigSnapshotSettings() configSnapshotSettings {
 	return out
 }
 
+// reportSnapshot logs the result of a snapshot and sends one notice when they
+// start to fail and one when they work again.
+func (bs *BackupScheduler) reportSnapshot(err error) {
+	event := NotificationEvent{Type: "backup_completed", Category: "maintenance"}
+	switch {
+	case err != nil:
+		logger.Warning("[BackupScheduler] Config snapshot failed: %v", err)
+		if bs.snapshotFailed.Swap(true) {
+			return
+		}
+		event.Title, event.Severity = "Configuration snapshots fail", SeverityWarning
+		event.Message = err.Error()
+	case bs.snapshotFailed.Swap(false):
+		event.Title, event.Severity = "Configuration snapshots work again", SeveritySuccess
+		event.Message = "The latest configuration snapshot was written."
+	default:
+		return
+	}
+	if bs.gateway != nil && bs.gateway.notificationDispatcher != nil {
+		bs.gateway.notificationDispatcher.Dispatch(event)
+	}
+}
+
 // snapshotConfig writes a configuration-only dump.
 //
 // The filename prefix is privycs_config_, NOT privycs_backup_, and that is not
@@ -195,29 +227,11 @@ func (bs *BackupScheduler) snapshotConfig(location string) error {
 	filename := fmt.Sprintf("privycs_config_%s.sql.gz", timestamp)
 	outputPath := filepath.Join(location, filename)
 
-	dbCfg := bs.gateway.connectionPool.GetConfig()
-	script, err := buildDBBackupCommand(context.Background(), bs.gateway.connectionPool.GetDB(),
-		dbCfg, backupScopeConfig, outputPath)
+	size, err := bs.gateway.dumpDatabase(context.Background(), backupScopeConfig, outputPath)
 	if err != nil {
-		return fmt.Errorf("build command: %w", err)
+		return err
 	}
-
-	// #nosec G204 -- script is assembled from constants and validated identifiers
-	cmd := exec.Command("bash", "-c", script)
-	cmd.Env = append(os.Environ(), "PGPASSWORD="+dbCfg.Password)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
-	}
-
-	info, err := os.Stat(outputPath)
-	if err != nil {
-		return fmt.Errorf("snapshot not written: %w", err)
-	}
-	if info.Size() == 0 {
-		return fmt.Errorf("snapshot is empty: %s", filename)
-	}
-	logger.Info("[BackupScheduler] Config snapshot: %s (%.1f MB)",
-		filename, float64(info.Size())/(1024*1024))
+	logger.Info("[BackupScheduler] Config snapshot: %s (%.1f MB)", filename, float64(size)/(1024*1024))
 	return nil
 }
 
@@ -292,16 +306,19 @@ func (bs *BackupScheduler) getConfig() backupConfig {
 }
 
 func (bs *BackupScheduler) runBackup(config backupConfig) {
+	if !bs.busy.CompareAndSwap(false, true) {
+		logger.Info("[BackupScheduler] A backup is already running")
+		return
+	}
+	defer bs.busy.Store(false)
 	start := time.Now()
 	var errors []string
+	dbFailed, gatewayFailed := false, false
 
-	// Verify remote mount is still active if using non-default location
-	if config.location != gatewayBackupDir {
-		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		if err := exec.Command("mountpoint", "-q", config.location).Run(); err != nil {
-			logger.Info("[BackupScheduler] Remote mount unavailable at %s, falling back to local", config.location)
-			config.location = gatewayBackupDir
-		}
+	// One local copy is better than none, but it is not what was configured.
+	if dir := usableBackupDir(config.location); dir != config.location {
+		errors = append(errors, fmt.Sprintf("Remote storage %s is not mounted, the backup was stored locally", config.location))
+		config.location = dir
 	}
 
 	// Ensure the backup directory exists and the gateway can write the dump.
@@ -312,6 +329,7 @@ func (bs *BackupScheduler) runBackup(config backupConfig) {
 	// 1. Database backup
 	if config.includeDB {
 		if err := bs.backupDatabase(config.location, config.dbScope); err != nil {
+			dbFailed = true
 			errors = append(errors, fmt.Sprintf("DB: %v", err))
 			logger.Info("[BackupScheduler] DB backup failed: %v", err)
 		} else {
@@ -322,6 +340,7 @@ func (bs *BackupScheduler) runBackup(config backupConfig) {
 	// 2. Gateway config backup
 	if config.includeGateway {
 		if err := bs.backupGatewayConfig(config.location); err != nil {
+			gatewayFailed = true
 			errors = append(errors, fmt.Sprintf("Gateway: %v", err))
 			logger.Info("[BackupScheduler] Gateway config backup failed: %v", err)
 		} else {
@@ -331,12 +350,17 @@ func (bs *BackupScheduler) runBackup(config backupConfig) {
 
 	// 3. Agent config backup (trigger via WebSocket)
 	if config.includeAgents {
-		bs.triggerAgentBackups()
+		errors = append(errors, bs.triggerAgentBackups()...)
 	}
 
-	// 4. Enforce retention policy (per type) - local files
-	bs.enforceRetentionForPattern(config.location, "privycs_backup_*.sql.gz", config.retentionDaysDB, "DB")
-	bs.enforceRetentionForPattern(config.location, "gateway_backup_*.tar.gz", config.retentionDaysGW, "Gateway")
+	// 4. Enforce retention policy (per type) - local files. Not for a type
+	// that has no new backup: nothing replaces the old ones.
+	if !dbFailed {
+		bs.enforceRetentionForPattern(config.location, "privycs_backup_*.sql.gz", config.retentionDaysDB, "DB")
+	}
+	if !gatewayFailed {
+		bs.enforceRetentionForPattern(config.location, "gateway_backup_*.tar.gz", config.retentionDaysGW, "Gateway")
+	}
 	bs.enforceRetentionForPattern(config.location, "agent_backup_*.tar.gz", config.retentionDaysAgent, "Agent (local)")
 
 	// 5. Enforce retention on remote agents via WebSocket delete commands
@@ -388,89 +412,68 @@ func (bs *BackupScheduler) backupDatabase(location, scope string) error {
 	filename := fmt.Sprintf("privycs_backup_%s_%s.sql.gz", timestamp, scope)
 	outputPath := filepath.Join(location, filename)
 
-	dbCfg := bs.gateway.connectionPool.GetConfig()
-	script, err := buildDBBackupCommand(context.Background(), bs.gateway.connectionPool.GetDB(), dbCfg, scope, outputPath)
+	size, err := bs.gateway.dumpDatabase(context.Background(), scope, outputPath)
 	if err != nil {
-		return fmt.Errorf("build backup command: %w", err)
+		return err
 	}
-	// #nosec G204 -- script is built from a constant pg_dump/psql pipeline plus
-	// allowlisted internal schema identifiers (safeSQLIdent), never user input
-	cmd := exec.Command("bash", "-c", script)
-	// Supply the DB password out-of-band (env, not argv) for the remote-primary
-	// path; ignored by the local sudo/peer-auth path (sudo resets env).
-	cmd.Env = append(os.Environ(), "PGPASSWORD="+dbCfg.Password)
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("pg_dump failed: %v: %s", err, string(output))
-	}
-
-	// Verify file exists and has size
-	info, err := os.Stat(outputPath)
-	if err != nil || info.Size() < 1000 {
-		return fmt.Errorf("backup file too small or missing: %s", outputPath)
-	}
-
-	logger.Info("[BackupScheduler] DB backup: %s (%.1f MB)", filename, float64(info.Size())/(1024*1024))
+	logger.Info("[BackupScheduler] DB backup: %s (%.1f MB)", filename, float64(size)/(1024*1024))
 	return nil
 }
 
 func (bs *BackupScheduler) backupGatewayConfig(location string) error {
-	hostname, _ := os.Hostname()
-	timestamp := time.Now().Format("20060102_150405")
-	filename := fmt.Sprintf("gateway_backup_%s_%s.tar.gz", hostname, timestamp)
-	outputPath := filepath.Join(location, filename)
-
-	// Same paths as gateway_backup_api.go
-	paths := []string{
-		"/etc/nginx/sites-enabled",
-		"/etc/letsencrypt/live", "/etc/letsencrypt/renewal", "/etc/letsencrypt/accounts",
-		"/etc/privycs",
-		"/etc/coredns", "/etc/dnsmasq.d",
-		"/etc/systemd/system/privycs*",
+	filename, files, err := writeGatewayArchive(location)
+	if err != nil {
+		return err
 	}
-
-	var existingPaths []string
-	for _, p := range paths {
-		matches, _ := filepath.Glob(p)
-		existingPaths = append(existingPaths, matches...)
-	}
-
-	if len(existingPaths) == 0 {
-		return fmt.Errorf("no config paths found")
-	}
-
-	args := append([]string{"tar", "czf", outputPath}, existingPaths...)
-	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	cmd := exec.Command("sudo", args...)
-	if output, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("tar failed: %v: %s", err, string(output))
-	}
-
-	logger.Info("[BackupScheduler] Gateway config: %s", filename)
+	logger.Info("[BackupScheduler] Gateway config: %s (%d files)", filename, files)
 	return nil
 }
 
-func (bs *BackupScheduler) triggerAgentBackups() {
-	// Send backup command as typed message (not legacy command)
-	bs.gateway.agentsMutex.RLock()
-	agents := make([]*AgentConnection, 0, len(bs.gateway.agents))
-	for _, agent := range bs.gateway.agents {
-		agents = append(agents, agent)
+// triggerAgentBackups backs up all sites, waits for them and returns one line
+// for every site that has no backup from this run, offline ones included.
+func (bs *BackupScheduler) triggerAgentBackups() []string {
+	agents := NewAgentBackupHandler(bs.gateway).getAllAgents()
+	missing := bs.offlineSites(agents)
+	if len(agents) == 0 {
+		return missing
 	}
-	bs.gateway.agentsMutex.RUnlock()
+	opID, _, err := bs.gateway.startSiteBackups(agents)
+	if err != nil {
+		return append(missing, fmt.Sprintf("Sites: %v", err))
+	}
+	for operationStillRunning("agent_backup_create", opID) {
+		select {
+		case <-bs.shutdown:
+			return append(missing, "Sites: the gateway was stopped")
+		case <-time.After(time.Second):
+		}
+	}
+	if op := getRunningOperations()["agent_backup_create"]; op != nil && op.ID == opID && op.Error != "" {
+		missing = append(missing, op.Error)
+	}
+	return missing
+}
 
-	for _, agent := range agents {
-		msg := GatewayMessage{
-			Type:      "agent_backup.create",
-			Timestamp: time.Now(),
-			Data:      map[string]interface{}{},
-		}
-		if err := agent.SendCommand(msg); err != nil {
-			logger.Info("[BackupScheduler] Failed to trigger backup for agent %s: %v", agent.ID, err)
-		} else {
-			logger.Info("[BackupScheduler] Triggered backup for agent %s", agent.ID)
+// offlineSites names the active sites that are not connected.
+func (bs *BackupScheduler) offlineSites(connected []*AgentConnection) []string {
+	if bs.gateway.connectionPool == nil {
+		return nil
+	}
+	online := make(map[string]bool, len(connected))
+	for _, a := range connected {
+		online[a.ID] = true
+	}
+	sites, err := repository.NewAgentSQL(bs.gateway.connectionPool.GetDB()).ListActive(context.Background())
+	if err != nil {
+		return []string{fmt.Sprintf("Sites: the site list could not be read: %v", err)}
+	}
+	var offline []string
+	for _, s := range sites {
+		if !online[s.AgentID] {
+			offline = append(offline, s.DisplayName+": the site is offline")
 		}
 	}
+	return offline
 }
 
 func (bs *BackupScheduler) enforceRetention(location string, retentionDays int) {
@@ -538,78 +541,87 @@ func (bs *BackupScheduler) enforceRemoteAgentRetention(retentionDays int) {
 	}
 
 	cutoff := time.Now().AddDate(0, 0, -retentionDays)
-
-	bs.gateway.agentsMutex.RLock()
-	agents := make([]*AgentConnection, 0, len(bs.gateway.agents))
-	for _, agent := range bs.gateway.agents {
-		agents = append(agents, agent)
+	handler := NewAgentBackupHandler(bs.gateway)
+	agents := handler.getAllAgents()
+	if len(agents) == 0 {
+		return
 	}
-	bs.gateway.agentsMutex.RUnlock()
 
+	// Decide on current lists: the cached one can be from before the last
+	// backup, and then the newest file it knows is not the newest one.
+	asked := time.Now()
 	for _, agent := range agents {
-		// Get backup list from package-level agent cache
-		agentBackupCacheMutex.RLock()
-		cache, exists := agentBackupCaches[agent.ID]
-		agentBackupCacheMutex.RUnlock()
-
-		if !exists || cache == nil || len(cache.Backups) <= 1 {
-			continue // Keep at least one backup
+		handler.requestAgentBackupList(agent)
+	}
+	for _, agent := range agents {
+		backups, ok := freshSiteBackups(agent.ID, asked, asked.Add(siteListWait))
+		if !ok {
+			logger.Info("[BackupScheduler] No current backup list from agent %s, nothing deleted", agent.ID)
+			continue
 		}
-
-		cachedBackups := cache.Backups
-
-		// Find old backups to delete
-		var toDelete []string
-		for _, raw := range cachedBackups {
-			backup, ok := raw.(map[string]interface{})
-			if !ok {
-				continue
-			}
-			// Parse timestamp from backup metadata
-			createdAt, ok := backup["created_at"].(string)
-			if !ok {
-				continue
-			}
-			t, err := time.Parse(time.RFC3339, createdAt)
-			if err != nil {
-				// Try alternative format
-				t, err = time.Parse("2006-01-02T15:04:05Z", createdAt)
-				if err != nil {
-					continue
-				}
-			}
-			if t.Before(cutoff) {
-				if name, ok := backup["name"].(string); ok {
-					toDelete = append(toDelete, name)
-				} else if filename, ok := backup["filename"].(string); ok {
-					toDelete = append(toDelete, filename)
-				}
-			}
-		}
-
-		// Keep at least one backup even if all are old
-		if len(toDelete) >= len(cachedBackups) {
-			toDelete = toDelete[:len(toDelete)-1]
-		}
-
-		// Send delete commands
-		for _, name := range toDelete {
+		deleted := 0
+		for _, name := range expiredSiteBackups(backups, cutoff) {
 			msg := GatewayMessage{
 				Type:      "agent_backup.delete",
 				Timestamp: time.Now(),
-				Data: map[string]interface{}{
-					"filename": name,
-				},
+				Data:      map[string]interface{}{"filename": name},
 			}
 			if err := agent.SendCommand(msg); err != nil {
 				logger.Info("[BackupScheduler] Failed to delete old backup %s on agent %s: %v", name, agent.ID, err)
-			} else {
-				logger.Info("[BackupScheduler] Deleted old backup %s on agent %s", name, agent.ID)
+				continue
 			}
+			deleted++
 		}
-
-		if len(toDelete) > 0 {
-			logger.Info("[BackupScheduler] Agent %s retention: deleted %d backup(s) older than %d days", agent.ID, len(toDelete), retentionDays)
+		if deleted > 0 {
+			logger.Info("[BackupScheduler] Agent %s retention: deleted %d backup(s) older than %d days", agent.ID, deleted, retentionDays)
 		}
 	}
+}
+
+// freshSiteBackups waits until deadline for a list the site sent after since.
+func freshSiteBackups(agentID string, since, deadline time.Time) ([]interface{}, bool) {
+	for {
+		agentBackupCacheMutex.RLock()
+		cache := agentBackupCaches[agentID]
+		agentBackupCacheMutex.RUnlock()
+		if cache != nil && cache.CacheTime.After(since) {
+			return cache.Backups, true
+		}
+		if !time.Now().Before(deadline) {
+			return nil, false
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+}
+
+// expiredSiteBackups returns the names of the backups older than cutoff. The
+// newest backup is never among them, whatever its age.
+func expiredSiteBackups(backups []interface{}, cutoff time.Time) []string {
+	type entry struct {
+		name    string
+		created time.Time
+	}
+	var entries []entry
+	for _, raw := range backups {
+		b, _ := raw.(map[string]interface{})
+		name, _ := b["name"].(string)
+		if name == "" {
+			name, _ = b["filename"].(string)
+		}
+		createdAt, _ := b["created_at"].(string)
+		created, err := time.Parse(time.RFC3339, createdAt)
+		if name == "" || err != nil {
+			continue
+		}
+		entries = append(entries, entry{name, created})
+	}
+	sort.SliceStable(entries, func(i, j int) bool { return entries[i].created.After(entries[j].created) })
+
+	var expired []string
+	for i, e := range entries {
+		if i > 0 && e.created.Before(cutoff) {
+			expired = append(expired, e.name)
+		}
+	}
+	return expired
 }

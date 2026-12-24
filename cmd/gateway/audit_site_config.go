@@ -38,6 +38,9 @@ type siteAuditWriter struct {
 	errBody bytes.Buffer
 }
 
+// Unwrap lets http.ResponseController reach the connection.
+func (w *siteAuditWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
 func (w *siteAuditWriter) WriteHeader(code int) {
 	if w.status == 0 {
 		w.status = code

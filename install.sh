@@ -1730,6 +1730,21 @@ server {
         proxy_set_header Host $host;
     }
 
+    # A database backup is larger than any other request. Not buffered: the
+    # gateway checks the login before it accepts the file.
+    location = /api/v1/backup/restore {
+        client_max_body_size 0;
+        proxy_request_buffering off;
+        proxy_pass http://127.0.0.1:8090;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 7200s;
+        proxy_send_timeout 7200s;
+    }
+
     # API proxy to gateway
     location /api/ {
         proxy_pass http://127.0.0.1:8090;

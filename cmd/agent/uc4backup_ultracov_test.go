@@ -3,7 +3,9 @@ package main
 import (
 	"encoding/base64"
 	"encoding/json"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -582,14 +584,14 @@ func TestUc4BackupRestartServicesAllSuccess(t *testing.T) {
 	if res["iptables"] != "restored" {
 		t.Errorf("iptables = %q", res["iptables"])
 	}
-	if res["wireguard"] != "restarted" {
-		t.Errorf("wireguard = %q", res["wireguard"])
+	if res["wireguard-wg0"] != "restarted" {
+		t.Errorf("wireguard = %q", res["wireguard-wg0"])
 	}
 	if res["strongswan"] != "restarted" {
 		t.Errorf("strongswan = %q", res["strongswan"])
 	}
-	if res["openvpn"] != "restarted" {
-		t.Errorf("openvpn = %q", res["openvpn"])
+	if res["openvpn-server"] != "restarted" {
+		t.Errorf("openvpn = %q", res["openvpn-server"])
 	}
 }
 
@@ -597,6 +599,9 @@ func TestUc4BackupRestartServicesAllFailure(t *testing.T) {
 	// Everything fails: exercises failure branches, the wireguard glob fallback,
 	// and the nested strongswan -> strongswan-swanctl fallback.
 	uc4BackupSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		if len(args) > 0 && args[0] == "is-enabled" {
+			return uc4BackupCmdOK("")
+		}
 		return uc4BackupCmdFail()
 	})
 	w := uc4BackupAgent()
@@ -615,8 +620,8 @@ func TestUc4BackupRestartServicesAllFailure(t *testing.T) {
 	if !strings.HasPrefix(res["strongswan"], "failed") {
 		t.Errorf("strongswan = %q, want failed", res["strongswan"])
 	}
-	if !strings.HasPrefix(res["openvpn"], "failed") {
-		t.Errorf("openvpn = %q, want failed", res["openvpn"])
+	if !strings.HasPrefix(res["openvpn-server"], "failed") {
+		t.Errorf("openvpn = %q, want failed", res["openvpn-server"])
 	}
 }
 
@@ -673,5 +678,63 @@ func TestUc4BackupRestartStrongSwanNeverStartsStarter(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Only the interfaces from the archive are restarted, with the unit that
+// serves them, and one that is switched off stays off.
+func TestUc4BackupRestartOnlyRestoredActiveUnits(t *testing.T) {
+	var restarted []string
+	uc4BackupSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		line := name + " " + strings.Join(args, " ")
+		if strings.Contains(line, "is-") && strings.Contains(line, "wg-off") {
+			return uc4BackupCmdFail()
+		}
+		if strings.HasPrefix(line, "systemctl restart ") {
+			restarted = append(restarted, args[1])
+		}
+		return uc4BackupCmdOK("")
+	})
+	res := uc4BackupAgent().restartAffectedServices([]string{
+		"/etc/wireguard/wg0.conf", "/etc/wireguard/wg-off.conf", "/etc/wireguard/wg0.key",
+		"/etc/amnezia/amneziawg/awg1.conf",
+		"/etc/openvpn/server/ovpn1.conf", "/etc/openvpn/server/keys/ta.key",
+	})
+	want := "awg-quick@awg1.service wg-quick@wg0.service openvpn-server@ovpn1"
+	if got := strings.Join(restarted, " "); got != want {
+		t.Errorf("restarted %q, want %q", got, want)
+	}
+	if res["wireguard-wg-off"] != "not active, left as it is" {
+		t.Errorf("wg-off = %q", res["wireguard-wg-off"])
+	}
+}
+
+// Files outside the allowed directories stay out, and a service that does not
+// start is an error of the restore.
+func TestUc4BackupRestoreExtractsAllowedFilesOnly(t *testing.T) {
+	root := t.TempDir()
+	list := filepath.Join(root, "list")
+	uc4BackupSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		line := name + " " + strings.Join(args, " ")
+		switch {
+		case strings.HasPrefix(line, "tar tzf"):
+			return uc4BackupCmdOK("etc/wireguard/wg0.conf\netc/shadow\n")
+		case strings.HasPrefix(line, "tar xzf"):
+			return exec.Command("sh", "-c", "cat > "+list)
+		case strings.HasPrefix(line, "systemctl restart"):
+			return uc4BackupCmdFail()
+		}
+		return uc4BackupCmdOK("")
+	})
+	w := uc4BackupAgent()
+	w.handleAgentBackupRestore(map[string]interface{}{"filename": "agent_backup_x.tar.gz"})
+	got, err := os.ReadFile(list)
+	if err != nil || string(got) != "etc/wireguard/wg0.conf\n" {
+		t.Errorf("extracted %q (%v)", got, err)
+	}
+	m := uc4BackupNextMsg(t, w)
+	if m.Data["status"] != "completed_with_errors" || m.Data["operation"] != "restore" ||
+		!strings.Contains(m.Data["message"].(string), "wireguard-wg0 failed") {
+		t.Errorf("status message = %#v", m.Data)
 	}
 }

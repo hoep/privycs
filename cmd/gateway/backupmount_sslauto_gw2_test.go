@@ -502,7 +502,7 @@ func TestGw2BackupMigrateBackups_MoveModeDeletesSource(t *testing.T) {
 	gatewayBackupDir = localDir
 	t.Cleanup(func() { gatewayBackupDir = origBackupDir })
 
-	gw2WriteFile(t, filepath.Join(localDir, "privycs_backup_2.sql.gz"), "data")
+	gw2WriteFile(t, filepath.Join(localDir, "privycs_backup_2.sql.gz"), "already-there")
 	gw2WriteFile(t, filepath.Join(remoteDir, "privycs_backup_2.sql.gz"), "already-there")
 
 	mock.ExpectQuery(ucBkMountConfigQuery).
