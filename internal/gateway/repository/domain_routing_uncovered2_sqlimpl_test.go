@@ -147,7 +147,7 @@ func TestDomainRoutingRepository_MergeLearnedIPsFromSource(t *testing.T) {
 	db, mock := newIPSecMock(t)
 	defer func() { _ = db.Close() }()
 	mock.ExpectQuery(`WITH tgt AS`).
-		WithArgs(5).
+		WithArgs(5, learnedIPLifetime).
 		WillReturnRows(sqlmock.NewRows([]string{"changed", "merged_count", "complete"}).AddRow(true, 7, true))
 	changed, count, err := NewDomainRoutingRepository(db).MergeLearnedIPsFromSource(context.Background(), 5)
 	if err != nil {
@@ -167,7 +167,7 @@ func TestDomainRoutingRepository_MergeLearnedIPsFromSource_Error(t *testing.T) {
 	db, mock := newIPSecMock(t)
 	defer func() { _ = db.Close() }()
 	mock.ExpectQuery(`WITH tgt AS`).
-		WithArgs(5).
+		WithArgs(5, learnedIPLifetime).
 		WillReturnError(errors.New("boom"))
 	changed, count, err := NewDomainRoutingRepository(db).MergeLearnedIPsFromSource(context.Background(), 5)
 	if err == nil {

@@ -89,7 +89,7 @@ func TestDomainRouting_Integration(t *testing.T) {
 	learned := func(group int) string {
 		t.Helper()
 		var ips string
-		if err := db.QueryRow(`SELECT COALESCE(learned_ips,'[]')::text FROM domain_routing_groups WHERE id=$1`, group).Scan(&ips); err != nil {
+		if err := db.QueryRow(`SELECT COALESCE(jsonb_agg(ip ORDER BY ip),'[]')::text FROM domain_routing_learned_ips WHERE group_id=$1`, group).Scan(&ips); err != nil {
 			t.Fatal(err)
 		}
 		return ips
@@ -144,6 +144,25 @@ func TestDomainRouting_Integration(t *testing.T) {
 	call(g.HandleSyncLearnedDomainRouting, id(copied), ``, 200)
 	if !strings.Contains(learned(copied), "198.51.100.2") {
 		t.Fatalf("copy has %s", learned(copied))
+	}
+	// Both forget an address together, a month after it was last in use.
+	age := func(ip, age string) {
+		t.Helper()
+		if _, err := db.Exec(`UPDATE domain_routing_learned_ips SET last_seen = NOW() - $2::interval WHERE ip = $1`, ip, age); err != nil {
+			t.Fatal(err)
+		}
+	}
+	age("198.51.100.1", "29 days")
+	age("198.51.100.2", "32 days")
+	NewLearnedRulesSyncWorker(g).runOnce()
+	if a, b := learned(films), learned(copied); a != `["198.51.100.1"]` || b != a {
+		t.Errorf("expired addresses: %s, copy %s", a, b)
+	}
+	report(key, "198.51.100.1", "198.51.100.2") // in use again
+	NewLearnedRulesSyncWorker(g).runOnce()
+	var recent int
+	if err := db.QueryRow(`SELECT count(*) FROM domain_routing_learned_ips WHERE last_seen > NOW() - INTERVAL '1 minute'`).Scan(&recent); err != nil || recent != 4 {
+		t.Errorf("%d addresses count as seen just now, want 2 in each group (%v)", recent, err)
 	}
 	ruleID := func(group int, pattern string) int {
 		t.Helper()

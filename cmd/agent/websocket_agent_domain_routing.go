@@ -121,8 +121,8 @@ type domainRoutingState struct {
 	// resolvedIPs tracks current resolved IPs per group to detect changes
 	// key: groupID, value: map of domain -> set of IPs
 	resolvedIPs map[int]map[string]map[string]bool
-	// ipsetBridgeIPs tracks IPs already converted from ipset to ip rules
-	// key: ipsetName, value: set of IPs currently having ip rules
+	// ipsetBridgeIPs holds the addresses of each ipset; the value tells whether
+	// the address was in use lately, or is only known from earlier
 	ipsetBridgeIPs map[string]map[string]bool
 	// ipsetToTable maps ipset name to routing table name for the bridge
 	ipsetToTable map[string]string
@@ -137,9 +137,10 @@ type domainRoutingState struct {
 	stopBridgeChan chan struct{}
 	running        bool
 	bridgeRunning  bool
-	// rulesKeys holds the RulesKey per ipset, reported what was last sent of it.
+	// rulesKeys holds the RulesKey per ipset, reported when an address of it was
+	// last sent to the gateway.
 	rulesKeys map[string]string
-	reported  map[string]string
+	reported  map[string]map[string]time.Time
 
 	// The following belong to syncMu.
 	revision      int64                          // of the last sync applied
@@ -162,7 +163,7 @@ var drState = &domainRoutingState{
 	ipsetDomains:   make(map[string][]string),
 	tableExitInfo:  make(map[string]tableExitEntry),
 	rulesKeys:      make(map[string]string),
-	reported:       make(map[string]string),
+	reported:       make(map[string]map[string]time.Time),
 	results:        make(map[int]map[string]interface{}),
 }
 
@@ -448,7 +449,7 @@ func (w *WebSocketAgent) addResolvedToIpset(group DomainRoutingSyncGroupAgent, r
 			}
 		}
 	}
-	if err := fillDomainRoutingIpset(group.ID, ips, false); err != nil {
+	if err := fillDomainRoutingIpset(group.ID, ips, false, domainIPSetTimeout); err != nil {
 		logger.Warning("Domain routing rule %d: resolved addresses not stored: %v", group.ID, err)
 		return 0
 	}
@@ -912,29 +913,41 @@ func (w *WebSocketAgent) ipsetBridgeLoop(stopChan chan struct{}) {
 	}
 }
 
-// reportLearnedIPsToGateway sends the current ipset contents per group to the gateway
-// so it can store them as learned_ips for instant restore on next sync.
+// reportLearnedIPsToGateway tells the gateway which addresses are in use, so it
+// can restore them at the next sync and forget those that no longer are.
 func (w *WebSocketAgent) reportLearnedIPsToGateway() {
 	groupIPs := make(map[int][]string)
 	keys := make(map[int]string)
+	now := time.Now()
 	drState.mu.Lock()
 	for ipsetName, ips := range drState.ipsetBridgeIPs {
 		// ipset names carry the group ID: "dr-6"
 		var groupID int
-		if _, err := fmt.Sscanf(ipsetName, "dr-%d", &groupID); err != nil || len(ips) == 0 {
+		if _, err := fmt.Sscanf(ipsetName, "dr-%d", &groupID); err != nil {
 			continue
 		}
-		list := make([]string, 0, len(ips))
-		for ip := range ips {
-			list = append(list, ip)
+		reported := drState.reported[ipsetName]
+		if reported == nil {
+			reported = make(map[string]time.Time)
+			drState.reported[ipsetName] = reported
+		}
+		for ip := range reported {
+			if _, there := ips[ip]; !there {
+				delete(reported, ip)
+			}
+		}
+		// This runs every few seconds; send only what is news.
+		list := []string{}
+		for ip, inUse := range ips {
+			if last, known := reported[ip]; inUse && (!known || now.Sub(last) >= learnedIPReportInterval) {
+				list = append(list, ip)
+				reported[ip] = now
+			}
+		}
+		if len(list) == 0 {
+			continue
 		}
 		sort.Strings(list)
-		// This runs every few seconds; send only what is news.
-		content := drState.rulesKeys[ipsetName] + " " + strings.Join(list, " ")
-		if drState.reported[ipsetName] == content {
-			continue
-		}
-		drState.reported[ipsetName] = content
 		groupIPs[groupID] = list
 		keys[groupID] = drState.rulesKeys[ipsetName]
 	}
@@ -1074,7 +1087,7 @@ func (w *WebSocketAgent) scanIpsetsAndCreateRules() {
 			}
 			ip := parts[2]
 			if net.ParseIP(ip) != nil {
-				currentIPs[ip] = true
+				currentIPs[ip] = isIPSetEntryInUse(parts)
 			}
 		}
 

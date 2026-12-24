@@ -18,11 +18,26 @@ func NewDomainRoutingSyncSQL(db *sql.DB) *DomainRoutingSyncSQL {
 	return &DomainRoutingSyncSQL{db: db}
 }
 
-// GetLearnedIPsRow -- syncDomainRoutingToAgent learned-IPs load. SQL preserved
-// verbatim.
+// learnedIPLifetime is how long an address stays without being seen in a DNS
+// answer or a connection.
+const learnedIPLifetime = "1 month"
+
+// GetLearnedIPsRow returns the addresses learned for a group as a JSON array.
 func (r *DomainRoutingSyncSQL) GetLearnedIPsRow(ctx context.Context, groupID int) *sql.Row {
 	return r.db.QueryRowContext(ctx,
-		`SELECT learned_ips FROM domain_routing_groups WHERE id = $1`, groupID)
+		`SELECT COALESCE(jsonb_agg(ip ORDER BY ip), '[]'::jsonb) FROM domain_routing_learned_ips
+		 WHERE group_id = $1 AND last_seen > NOW() - $2::interval`, groupID, learnedIPLifetime)
+}
+
+// DeleteExpiredLearnedIPs forgets the addresses that have not been seen for the
+// lifetime. A site drops them from its sets by itself within the hour.
+func (r *DomainRoutingSyncSQL) DeleteExpiredLearnedIPs(ctx context.Context) (int64, error) {
+	res, err := r.db.ExecContext(ctx,
+		`DELETE FROM domain_routing_learned_ips WHERE last_seen <= NOW() - $1::interval`, learnedIPLifetime)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }
 
 // GetGroupIDByRuleRow -- domain-routing rule's parent-group lookup. SQL
@@ -32,7 +47,7 @@ func (r *DomainRoutingSyncSQL) GetGroupIDByRuleRow(ctx context.Context, ruleID i
 		"SELECT group_id FROM domain_routing_rules WHERE id = $1", ruleID)
 }
 
-// StoreLearnedIPs adds learned addresses to a group. The row stays locked in
+// StoreLearnedIPs stores the addresses a site has just seen in use for a group. The row stays locked in
 // between, so a domain removed at the same time cannot get its addresses back.
 func (r *DomainRoutingSyncSQL) StoreLearnedIPs(ctx context.Context, ipsJSON string, groupID int, agentID, rulesKey string) error {
 	tx, err := r.db.BeginTx(ctx, nil)
@@ -73,16 +88,9 @@ func (r *DomainRoutingSyncSQL) StoreLearnedIPs(ctx context.Context, ipsJSON stri
 		}
 	}
 	if _, err := tx.ExecContext(ctx, `
-			UPDATE domain_routing_groups
-			SET learned_ips = (
-				SELECT jsonb_agg(DISTINCT val)
-				FROM (
-					SELECT val FROM jsonb_array_elements_text(COALESCE(learned_ips, '[]'::jsonb)) AS val
-					UNION
-					SELECT val FROM jsonb_array_elements_text($1::jsonb) AS val
-				) combined
-			)
-			WHERE id = $2`, ipsJSON, groupID); err != nil {
+			INSERT INTO domain_routing_learned_ips (group_id, ip)
+			SELECT DISTINCT $2::int, val FROM jsonb_array_elements_text($1::jsonb) AS val
+			ON CONFLICT (group_id, ip) DO UPDATE SET last_seen = NOW()`, ipsJSON, groupID); err != nil {
 		return err
 	}
 	return tx.Commit()

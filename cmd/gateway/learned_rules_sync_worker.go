@@ -23,7 +23,9 @@ import (
 // fixed interval and re-syncs the affected agent so geo-unblock targets stay
 // consistent fleet-wide.
 //
-// Merge is a JSONB set-union (dedup). When a copy's learned_ips actually changes
+// The worker also forgets addresses that have not been seen for a month.
+//
+// Merge is a set-union (dedup). When a copy's learned addresses actually change
 // the worker bumps learned_ips_synced_at and triggers syncDomainRoutingToAgent
 // for that copy's agent (the same async sync create/copy use). Copies whose set
 // did not change are left untouched (no needless re-sync).
@@ -85,6 +87,12 @@ func (w *LearnedRulesSyncWorker) runOnce() {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
+
+	if n, err := repository.NewDomainRoutingSyncSQL(db).DeleteExpiredLearnedIPs(ctx); err != nil {
+		logger.Error("[LearnedRulesSyncWorker] Failed to delete expired learned addresses: %v", err)
+	} else if n > 0 {
+		logger.Info("[LearnedRulesSyncWorker] Forgot %d learned addresses that were no longer in use", n)
+	}
 
 	repo := repository.NewDomainRoutingRepository(db)
 	targets, err := repo.ListSyncedTargetGroups(ctx)

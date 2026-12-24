@@ -80,10 +80,34 @@ func dnsmasqDomainLines(directive string, domains []string, value string) string
 	return out.String()
 }
 
+const (
+	domainIPSetTimeout = 3600 // what dnsmasq gives an address, the default of the sets
+	// learnedIPSetTimeout is shorter, so an address that was only restored can be
+	// told from one that is in use.
+	learnedIPSetTimeout = 3000
+	// learnedIPReportInterval is how often an address in use is reported again.
+	learnedIPReportInterval = 12 * time.Hour
+)
+
+// isIPSetEntryInUse reports whether an entry was put into its set by a DNS answer
+// or a connection within the last minutes. fields are those of an "add" line of ipset save.
+func isIPSetEntryInUse(fields []string) bool {
+	for i, field := range fields {
+		if field == "timeout" && i+1 < len(fields) {
+			left, err := strconv.Atoi(fields[i+1])
+			return err == nil && left > learnedIPSetTimeout
+		}
+	}
+	return false
+}
+
 // fillDomainRoutingIpset puts addresses into the set of a rule. An address that
 // is already there gets its full lifetime again. With replace, everything else
 // leaves the set, in one step, so no address is missing in between.
-func fillDomainRoutingIpset(groupID int, ips []string, replace bool) error {
+//
+// The addresses have to be given the lifetime learnedIPSetTimeout if they come
+// from the gateway and not from the network, see isIPSetEntryInUse.
+func fillDomainRoutingIpset(groupID int, ips []string, replace bool, timeout int) error {
 	setName := fmt.Sprintf("dr-%d", groupID)
 	target := setName
 	var script bytes.Buffer
@@ -97,7 +121,7 @@ func fillDomainRoutingIpset(groupID int, ips []string, replace bool) error {
 		if parsed := net.ParseIP(ip); parsed == nil || parsed.To4() == nil {
 			continue
 		}
-		fmt.Fprintf(&script, "add %s %s\n", target, ip)
+		fmt.Fprintf(&script, "add %s %s timeout %d\n", target, ip, timeout)
 		count++
 	}
 	if replace {
@@ -234,7 +258,7 @@ func (w *WebSocketAgent) refillDomainRoutingIpset(group DomainRoutingSyncGroupAg
 	delete(drState.rulesKeys, setName)
 	drState.mu.Unlock()
 
-	if err := fillDomainRoutingIpset(group.ID, ips, replace); err != nil {
+	if err := fillDomainRoutingIpset(group.ID, ips, replace, learnedIPSetTimeout); err != nil {
 		return err
 	}
 
@@ -247,6 +271,9 @@ func (w *WebSocketAgent) refillDomainRoutingIpset(group DomainRoutingSyncGroupAg
 		drState.ipsetBridgeIPs[setName] = make(map[string]bool)
 	}
 	drState.ipsetDomains[setName] = domains
+	if replace || drState.rulesKeys[setName] != group.RulesKey {
+		delete(drState.reported, setName) // the gateway forgot them with the old domains
+	}
 	drState.rulesKeys[setName] = group.RulesKey
 	return nil
 }

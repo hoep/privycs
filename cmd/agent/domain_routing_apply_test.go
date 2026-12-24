@@ -139,7 +139,7 @@ func TestDomainRoutingRemovedDomainLosesItsAddresses(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := b.sets()
-	want := "create dr-5-new hash:ip timeout 3600\nflush dr-5-new\nadd dr-5-new 192.0.2.1\nadd dr-5-new 192.0.2.2\nswap dr-5-new dr-5\ndestroy dr-5-new\n"
+	want := "create dr-5-new hash:ip timeout 3600\nflush dr-5-new\nadd dr-5-new 192.0.2.1 timeout 3000\nadd dr-5-new 192.0.2.2 timeout 3000\nswap dr-5-new dr-5\ndestroy dr-5-new\n"
 	if got != want {
 		t.Fatalf("got:\n%s", got)
 	}
@@ -147,7 +147,7 @@ func TestDomainRoutingRemovedDomainLosesItsAddresses(t *testing.T) {
 	// One more domain: what is there stays.
 	rule.Domains = append(rule.Domains, "c.example")
 	_ = w.refillDomainRoutingIpset(rule, []string{"192.0.2.3"})
-	if got := b.sets(); got != "add dr-5 192.0.2.3\n" {
+	if got := b.sets(); got != "add dr-5 192.0.2.3 timeout 3000\n" {
 		t.Fatalf("got:\n%s", got)
 	}
 
@@ -175,7 +175,24 @@ func TestDomainRoutingLearnedAddressesReportedOnce(t *testing.T) {
 	if n := len(uc5domrouteDrain(w)); n != 0 {
 		t.Fatalf("%d messages without news", n)
 	}
-	drState.rulesKeys["dr-5"] = "k2"
+	// Only restored, not in use: the gateway must not count it as seen.
+	drState.ipsetBridgeIPs["dr-5"]["192.0.2.10"] = false
+	w.reportLearnedIPsToGateway()
+	if n := len(uc5domrouteDrain(w)); n != 0 {
+		t.Fatalf("%d messages for an address that is not in use", n)
+	}
+	// Still in use half a day later: reported again.
+	drState.reported["dr-5"]["192.0.2.9"] = time.Now().Add(-learnedIPReportInterval)
+	w.reportLearnedIPsToGateway()
+	if n := len(uc5domrouteDrain(w)); n != 1 {
+		t.Fatalf("%d messages, want 1", n)
+	}
+	// Other domains: the gateway has forgotten the addresses.
+	if err := w.refillDomainRoutingIpset(DomainRoutingSyncGroupAgent{ID: 5, Domains: []string{"a.example"}, RulesKey: "k2"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	uc5domrouteDrain(w)
+	drState.ipsetBridgeIPs["dr-5"]["192.0.2.9"] = true
 	w.reportLearnedIPsToGateway()
 	if n := len(uc5domrouteDrain(w)); n != 1 {
 		t.Fatalf("%d messages after a change of the domains, want 1", n)

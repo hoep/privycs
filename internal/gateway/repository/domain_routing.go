@@ -317,10 +317,12 @@ func (r *DomainRoutingRepository) RemoveRule(ctx context.Context, ruleID int) er
 		), gone AS (
 			DELETE FROM domain_routing_rules r USING target t
 			WHERE r.group_id = t.group_id AND r.domain_pattern = t.domain_pattern
+		), forgotten AS (
+			DELETE FROM domain_routing_learned_ips l USING target t
+			WHERE l.group_id = t.group_id AND t.rule_type <> 'ip_range'
 		)
 		UPDATE domain_routing_groups g
-		SET learned_ips = CASE WHEN t.rule_type = 'ip_range' THEN g.learned_ips ELSE '[]'::jsonb END,
-		    updated_at = NOW()
+		SET updated_at = NOW()
 		FROM target t
 		WHERE g.id = t.group_id`, ruleID)
 	if err != nil {
@@ -1305,46 +1307,21 @@ func (r *DomainRoutingRepository) ListSyncedTargetGroups(ctx context.Context) ([
 	return out, rows.Err()
 }
 
-// MergeLearnedIPsFromSource merges the source group's learned_ips (JSONB array)
-// into the target group identified by targetGroupID, deduplicating via set
-// union. The source is resolved through the target's own source_group_id so the
-// caller only needs the target id. The copy must still have all domains of the
-// source: the addresses are not kept per domain, and those of a domain removed
-// from the copy would come back; ErrDomainsDiffer otherwise. When the merge actually adds new IPs the
-// target's learned_ips_synced_at is bumped and changed=true is returned;
-// otherwise the row is left untouched (changed=false) to avoid a needless
-// re-sync. mergedCount is the resulting total number of learned IPs on the
-// target. The whole operation runs in one statement so it is race-free against
-// concurrent agent learned-IP reports.
+// MergeLearnedIPsFromSource adds the addresses learned for the source group to
+// its copy, with the time they were last seen there, so both forget them at the
+// same time. The source is found through the copy's own source_group_id. The
+// copy must still have all domains of the source: the addresses are not kept per
+// domain, and those of a domain removed from the copy would come back;
+// ErrDomainsDiffer otherwise. changed is true only if the copy got addresses it
+// did not have; mergedCount is how many it has then.
 func (r *DomainRoutingRepository) MergeLearnedIPsFromSource(ctx context.Context, targetGroupID int) (changed bool, mergedCount int, err error) {
 	var complete bool
-	// CTEs:
-	//   src    -> source group's learned_ips (via the target's source_group_id)
-	//   merged -> set-union of target + source IPs
-	//   upd    -> write back ONLY when the union differs from the current target
-	//             array (different element set), bumping learned_ips_synced_at.
-	// The final SELECT returns whether a row was updated plus the post-merge
-	// count (computed from the union regardless of whether a write happened).
+	// The statement sees the table as it was before, so "before" plus the rows
+	// that upd inserted is the new total.
 	row := r.db.QueryRowContext(ctx, `
 		WITH tgt AS (
-			SELECT id, source_group_id,
-			       COALESCE(learned_ips, '[]'::jsonb) AS ips
-			FROM domain_routing_groups
+			SELECT id, source_group_id FROM domain_routing_groups
 			WHERE id = $1 AND source_group_id IS NOT NULL
-		),
-		src AS (
-			SELECT COALESCE(s.learned_ips, '[]'::jsonb) AS ips
-			FROM tgt JOIN domain_routing_groups s ON s.id = tgt.source_group_id
-		),
-		merged AS (
-			SELECT COALESCE(
-				(SELECT jsonb_agg(DISTINCT val)
-				 FROM (
-					SELECT val FROM tgt, jsonb_array_elements_text(tgt.ips) AS val
-					UNION
-					SELECT val FROM src, jsonb_array_elements_text(src.ips) AS val
-				 ) u),
-				'[]'::jsonb) AS ips
 		),
 		domains AS (
 			SELECT NOT EXISTS (
@@ -1358,24 +1335,24 @@ func (r *DomainRoutingRepository) MergeLearnedIPsFromSource(ctx context.Context,
 			) AS complete
 		),
 		upd AS (
-			UPDATE domain_routing_groups g
-			SET learned_ips = merged.ips,
-			    learned_ips_synced_at = NOW()
-			FROM merged, tgt
-			WHERE g.id = tgt.id
-			  AND (SELECT complete FROM domains)
-			  AND (
-				SELECT count(*) FROM jsonb_array_elements_text(merged.ips)
-			  ) <> (
-				SELECT count(*) FROM jsonb_array_elements_text(tgt.ips)
-			  )
-			RETURNING g.id
+			INSERT INTO domain_routing_learned_ips AS l (group_id, ip, last_seen)
+			SELECT tgt.id, s.ip, s.last_seen
+			FROM tgt JOIN domain_routing_learned_ips s ON s.group_id = tgt.source_group_id
+			WHERE (SELECT complete FROM domains) AND s.last_seen > NOW() - $2::interval
+			ON CONFLICT (group_id, ip) DO UPDATE SET last_seen = EXCLUDED.last_seen
+				WHERE l.last_seen < EXCLUDED.last_seen
+			RETURNING (xmax = 0) AS added
+		),
+		stamp AS (
+			UPDATE domain_routing_groups g SET learned_ips_synced_at = NOW()
+			FROM tgt WHERE g.id = tgt.id AND EXISTS (SELECT 1 FROM upd WHERE added)
 		)
 		SELECT
-			EXISTS(SELECT 1 FROM upd) AS changed,
-			(SELECT count(*) FROM jsonb_array_elements_text((SELECT ips FROM merged))) AS merged_count,
+			EXISTS (SELECT 1 FROM upd WHERE added) AS changed,
+			(SELECT count(*) FROM domain_routing_learned_ips WHERE group_id = $1)
+				+ (SELECT count(*) FROM upd WHERE added) AS merged_count,
 			(SELECT complete FROM domains) AS complete
-	`, targetGroupID)
+	`, targetGroupID, learnedIPLifetime)
 
 	if err = row.Scan(&changed, &mergedCount, &complete); err != nil {
 		return false, 0, fmt.Errorf("failed to merge learned IPs: %w", err)

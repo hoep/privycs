@@ -75,7 +75,7 @@ func TestDomainRoutingSyncSQL_StoreLearnedIPs(t *testing.T) {
 					WillReturnRows(sqlmock.NewRows([]string{"domain_pattern"}).AddRow("a.example"))
 			}
 			if c.stores {
-				mock.ExpectExec(`(?s)UPDATE domain_routing_groups.*jsonb_agg\(DISTINCT val\)`).
+				mock.ExpectExec(`(?s)INSERT INTO domain_routing_learned_ips.*DO UPDATE SET last_seen`).
 					WithArgs(`["192.0.2.1"]`, 42).WillReturnResult(sqlmock.NewResult(0, 1))
 				mock.ExpectCommit()
 			} else {

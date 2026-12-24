@@ -59,7 +59,7 @@ func uc3domResetState() {
 	drState.ipsetToTable = make(map[string]string)
 	drState.ipsetDomains = make(map[string][]string)
 	drState.rulesKeys = make(map[string]string)
-	drState.reported = make(map[string]string)
+	drState.reported = make(map[string]map[string]time.Time)
 	drState.tableExitInfo = make(map[string]tableExitEntry)
 	drState.mu.Unlock()
 }
@@ -595,7 +595,7 @@ func TestUc3DomRouteScanIpsets(t *testing.T) {
 	drState.mu.Unlock()
 
 	uc3domSwapExec(t, func(_ string, _ []string) *exec.Cmd {
-		return uc3domOut("create dr-6 hash:ip family inet\nadd dr-6 1.2.3.4\nadd dr-6 5.6.7.8\n")
+		return uc3domOut("create dr-6 hash:ip family inet\nadd dr-6 1.2.3.4 timeout 3590\nadd dr-6 5.6.7.8 timeout 2990\n")
 	})
 
 	w.scanIpsetsAndCreateRules()
@@ -603,8 +603,8 @@ func TestUc3DomRouteScanIpsets(t *testing.T) {
 	drState.mu.Lock()
 	got := drState.ipsetBridgeIPs["dr-6"]
 	drState.mu.Unlock()
-	if len(got) != 2 || !got["1.2.3.4"] || !got["5.6.7.8"] {
-		t.Errorf("expected {1.2.3.4,5.6.7.8}, got %v", got)
+	if len(got) != 2 || !got["1.2.3.4"] || got["5.6.7.8"] {
+		t.Errorf("expected 1.2.3.4 in use and 5.6.7.8 not, got %v", got)
 	}
 }
 

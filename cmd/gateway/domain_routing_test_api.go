@@ -158,9 +158,8 @@ func (g *Gateway) handleDomainRoutingLearnedIPs(agent *AgentConnection, msg Gate
 			continue
 		}
 
-		// Merge with existing learned_ips to avoid losing IPs that aren't
-		// currently in the ipset (e.g. after restart when ipsets are still filling up).
-		// Uses jsonb set-union: existing IPs + new IPs, deduplicated.
+		// The report holds the addresses seen in use lately. The others stay until
+		// their lifetime ends (e.g. after a restart when ipsets are still filling up).
 		rulesKey, _ := keys[groupIDStr].(string)
 		ipsJSON, _ := json.Marshal(ips)
 		err := repository.NewDomainRoutingSyncSQL(db).

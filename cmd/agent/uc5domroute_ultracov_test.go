@@ -130,7 +130,7 @@ func uc5domrouteResetState() {
 	drState.ipsetToTable = make(map[string]string)
 	drState.ipsetDomains = make(map[string][]string)
 	drState.rulesKeys = make(map[string]string)
-	drState.reported = make(map[string]string)
+	drState.reported = make(map[string]map[string]time.Time)
 	drState.synced, drState.results, drState.revision = nil, make(map[int]map[string]interface{}), 0
 	drState.tableExitInfo = make(map[string]tableExitEntry)
 	drState.mu.Unlock()
@@ -542,15 +542,15 @@ func TestUc5DomRouteScanIpsets(t *testing.T) {
 
 	uc5domrouteSwapExec(t, uc5domrouteHandler(
 		uc5domrouteRoute{contains: "ipset list dr-1 -output save",
-			out: "create dr-1 hash:ip\nadd dr-1 1.2.3.4\nadd dr-1 5.6.7.8\nadd dr-1 not-an-ip\n"},
+			out: "create dr-1 hash:ip\nadd dr-1 1.2.3.4 timeout 3001\nadd dr-1 5.6.7.8 timeout 3000\nadd dr-1 not-an-ip\n"},
 	))
 	w.scanIpsetsAndCreateRules()
 
 	drState.mu.Lock()
 	got := drState.ipsetBridgeIPs["dr-1"]
 	drState.mu.Unlock()
-	if len(got) != 2 || !got["1.2.3.4"] || !got["5.6.7.8"] {
-		t.Fatalf("expected 2 parsed IPs, got %v", got)
+	if len(got) != 2 || !got["1.2.3.4"] || got["5.6.7.8"] {
+		t.Fatalf("expected 2 parsed IPs, the first in use, got %v", got)
 	}
 }
 
