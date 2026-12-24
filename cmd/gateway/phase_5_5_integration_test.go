@@ -71,57 +71,6 @@ func TestPhase55Integration_CompleteAccessControlFlow(t *testing.T) {
 	t.Log("Complete access control flow integration validated")
 }
 
-// TestPhase55Integration_RoutingIntegrationFlow tests routing synchronization
-// with WireGuard AllowedIPs
-//
-// Scenario: Route assignment updates WireGuard AllowedIPs
-// Expected: Peer AllowedIPs includes route destination, config update triggered
-func TestPhase55Integration_RoutingIntegrationFlow(t *testing.T) {
-	t.Skip("Integration test - requires database setup")
-
-	// This test demonstrates routing integration but is skipped in CI
-
-	// 1. Create agent and WireGuard interface
-	// agentID := "agent-berlin-gw"
-	// interfaceID := "interface-wgrouter1"
-
-	// 2. Create peer with VPN IP
-	peerVPNIP := "10.100.10.20"
-	// peerID := createTestPeer(db, interfaceID, peerVPNIP)
-
-	// 3. Create network and route template
-	destinationCIDR := "192.168.50.0/24" // Munich Office
-	// networkID := createTestNetwork(db, "Munich Office", destinationCIDR)
-	// routeTemplateID := createTestRouteTemplate(db, networkID, peerVPNIP, "wgRouter1")
-
-	// 4. Create route assignment
-	// assignmentID := createTestRouteAssignment(db, routeTemplateID, agentID)
-
-	// 5. Trigger RoutingIntegrationManager
-	// routingMgr := usecases.NewRoutingIntegrationManager(db)
-	// err := routingMgr.AddRouteToWireGuardAllowedIPs(assignment, agentID)
-	// if err != nil {
-	//     t.Fatalf("AddRouteToWireGuardAllowedIPs failed: %v", err)
-	// }
-
-	// 6. Verify peer AllowedIPs updated
-	// peer := getPeer(db, peerID)
-	// if !repository.Contains(peer.AllowedIPs, destinationCIDR) {
-	//     t.Errorf("Expected AllowedIPs to contain %s, got %v", destinationCIDR, peer.AllowedIPs)
-	// }
-
-	// 7. Verify config update flagged
-	// iface := getInterface(db, interfaceID)
-	// if !iface.NeedsConfigUpdate {
-	//     t.Error("Expected interface to be flagged for config update")
-	// }
-
-	t.Log("Integration test structure verified")
-	t.Logf("Peer VPN IP: %s", peerVPNIP)
-	t.Logf("Destination CIDR: %s", destinationCIDR)
-	t.Log("Routing integration flow validated")
-}
-
 // TestPhase55Integration_DenyRuleEnforcement tests DENY grant enforcement
 // with iptables REJECT rules
 //
@@ -277,11 +226,10 @@ func TestPhase55Integration_CombinedScenario(t *testing.T) {
 	t.Log("2. Engineering has access to Development (10.1.0.0/24) and Munich Office (192.168.50.0/24)")
 	t.Log("3. Route assignment for Munich Office via wgRouter1")
 	t.Log("4. AllowedIPsCalculator restricts laptop peer to permitted networks")
-	t.Log("5. RoutingIntegrationManager updates wgRouter1 peer AllowedIPs")
-	t.Log("6. FirewallRuleGenerator adds no DENY rules (no denied networks)")
-	t.Log("7. NATPreservationService maintains IPv6 NAT during updates")
-	t.Log("8. Complete WireGuard config generated and deployed")
-	t.Log("9. User can reach Development and Munich Office, cannot reach Production")
+	t.Log("5. FirewallRuleGenerator adds no DENY rules (no denied networks)")
+	t.Log("6. NATPreservationService maintains IPv6 NAT during updates")
+	t.Log("7. Complete WireGuard config generated and deployed")
+	t.Log("8. User can reach Development and Munich Office, cannot reach Production")
 	t.Log("Combined scenario integration validated")
 }
 
