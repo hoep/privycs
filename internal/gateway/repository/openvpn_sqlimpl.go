@@ -1600,7 +1600,7 @@ func (r *OpenVPNSQL) FirstEnabledInterfaceByAgentRow(ctx context.Context, agentI
 func (r *OpenVPNSQL) GetConnectClientByPeerRow(ctx context.Context, peerID int, agentID string) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		SELECT c.id, COALESCE(i.listen_port, 1194), COALESCE(i.protocol, 'udp'),
-		       COALESCE(ac.public_fqdn, COALESCE(ac.public_ipv4, ''))
+		       COALESCE(NULLIF(ac.public_fqdn, ''), ac.public_ipv4, '')
 		FROM openvpn_clients c
 		JOIN openvpn_interfaces i ON i.id = c.interface_id
 		LEFT JOIN agent_configurations ac ON ac.agent_id = i.agent_id

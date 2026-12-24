@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -360,13 +361,13 @@ func (d *DaemonState) cmdEnrollV2(ctx context.Context, params json.RawMessage) *
 
 	log := d.log
 
-	// Try v2 enrollment first, fall back to v1
-	if err := RunEnrollV2(p.GatewayURL, p.Token, log); err != nil {
-		// Fallback to v1
-		log.Warning("V2 enrollment failed, trying v1: %v", err)
-		if err := RunEnroll(p.GatewayURL, p.Token, log); err != nil {
-			return &IPCResponse{Error: fmt.Sprintf("enrollment failed: %v", err)}
-		}
+	err := RunEnrollV2(p.GatewayURL, p.Token, log)
+	if errors.Is(err, errEnrollV2Unknown) {
+		log.Info("Gateway without multi-protocol enrollment, enrolling with WireGuard")
+		err = RunEnroll(p.GatewayURL, p.Token, log)
+	}
+	if err != nil {
+		return &IPCResponse{Error: "enrollment failed: " + strings.TrimPrefix(err.Error(), "enrollment failed: ")}
 	}
 
 	// Reload state

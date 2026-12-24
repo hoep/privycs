@@ -332,6 +332,14 @@ func bareTunnelIPs(addrList string) string {
 	return strings.Join(out, ", ")
 }
 
+// siteHasPublicAddress tells whether a site's public FQDN or IPv4 is set.
+func (g *Gateway) siteHasPublicAddress(ctx context.Context, agentID string) bool {
+	var fqdn, ipv4 string
+	err := repository.NewConnectEnrollmentSQL(g.dbManager.GetDB()).
+		GetAgentPublicEndpointRow(ctx, agentID).Scan(&fqdn, &ipv4)
+	return err == nil && (fqdn != "" || ipv4 != "")
+}
+
 // resolveServerEndpoint determines the best endpoint for client config
 func (g *Gateway) resolveServerEndpoint(ctx context.Context, agentID string, r *http.Request) string {
 	var fqdn, ipv4 string

@@ -193,7 +193,7 @@ func (r *SiteToSiteSQL) MarkLinkDeleted(ctx context.Context, linkID string) erro
 func (r *SiteToSiteSQL) GetAgentEndpointIP(ctx context.Context, agentID string) (string, error) {
 	var ip string
 	err := r.db.QueryRowContext(ctx,
-		"SELECT COALESCE(public_ipv4, agent_public_ip, '') FROM agent_configurations WHERE agent_id = $1",
+		"SELECT COALESCE(NULLIF(public_ipv4, ''), agent_public_ip, '') FROM agent_configurations WHERE agent_id = $1",
 		agentID).Scan(&ip)
 	return ip, err
 }
@@ -203,7 +203,7 @@ func (r *SiteToSiteSQL) GetAgentEndpointIP(ctx context.Context, agentID string) 
 func (r *SiteToSiteSQL) GetAgentHostnameAndIP(ctx context.Context, agentID string) (string, string, error) {
 	var hostname, publicIP string
 	err := r.db.QueryRowContext(ctx,
-		"SELECT COALESCE(agent_hostname, ''), COALESCE(public_ipv4, agent_public_ip, '') FROM agent_configurations WHERE agent_id = $1",
+		"SELECT COALESCE(agent_hostname, ''), COALESCE(NULLIF(public_ipv4, ''), agent_public_ip, '') FROM agent_configurations WHERE agent_id = $1",
 		agentID).Scan(&hostname, &publicIP)
 	return hostname, publicIP, err
 }

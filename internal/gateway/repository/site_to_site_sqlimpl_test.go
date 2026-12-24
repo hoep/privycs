@@ -82,7 +82,7 @@ func TestSiteToSiteSQL_GetAgentEndpointIP(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectQuery(`SELECT COALESCE\(public_ipv4, agent_public_ip, ''\) FROM agent_configurations WHERE agent_id = \$1`).
+	mock.ExpectQuery(`SELECT COALESCE\(NULLIF\(public_ipv4, ''\), agent_public_ip, ''\) FROM agent_configurations WHERE agent_id = \$1`).
 		WithArgs("agentA").
 		WillReturnRows(sqlmock.NewRows([]string{"ip"}).AddRow("203.0.113.5"))
 

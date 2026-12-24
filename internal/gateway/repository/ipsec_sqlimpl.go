@@ -2081,7 +2081,7 @@ func (r *IPSecSQL) GetConnectionCertBlobRow(ctx context.Context, connectionID in
 //     fallback), as in GetConnectionCertBlobRow.
 func (r *IPSecSQL) GetConnectConnectionByPeerRow(ctx context.Context, peerID int, agentID string) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
-		SELECT conn.id, COALESCE(ac.public_fqdn, COALESCE(ac.public_ipv4, '')),
+		SELECT conn.id, COALESCE(NULLIF(ac.public_fqdn, ''), ac.public_ipv4, ''),
 		       COALESCE(NULLIF(i.public_cert_domain, ''), NULLIF(i.local_id, ''), ''),
 		       COALESCE(NULLIF(conn.remote_id, ''), conn.connection_name),
 		       COALESCE(NULLIF(NULLIF(i.ike_proposals, ''), '{}'), 'aes256gcm16-sha384-ecp384'),

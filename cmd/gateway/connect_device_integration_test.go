@@ -63,7 +63,7 @@ func TestConnectDeviceLifecycle_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	exec(`INSERT INTO agent_configurations (agent_id, agent_hostname, public_ipv4) VALUES ('site-c','site-c','192.0.2.10')`)
+	exec(`INSERT INTO agent_configurations (agent_id, agent_hostname, public_fqdn, public_ipv4) VALUES ('site-c','site-c','','192.0.2.10')`)
 	exec(`INSERT INTO wireguard_interfaces (id, agent_id, interface_name, interface_type, interface_role, address, listen_port, public_key, obfuscation_enabled) VALUES
 		(500,'site-c','wg0','server','server','10.50.0.1/24, fd00:50::1/64',51820,'SERVER-PUB',false),
 		(501,'site-c','awg0','server','server','10.51.0.1/24',51821,'SERVER-PUB2',true)`)
@@ -143,6 +143,9 @@ func TestConnectDeviceLifecycle_Integration(t *testing.T) {
 		ips, _ := first["ipsec"].(map[string]interface{})
 		if ips["remote_ts"] != "10.60.0.0/16" || ips["client_cert_pem"] == "" || ips["client_key_pem"] == "" || ips["ca_cert_pem"] == "" {
 			t.Errorf("IPSec: remote_ts %v, cert %v", ips["remote_ts"], ips["client_cert_pem"] != "")
+		}
+		if ips["remote_address"] != "192.0.2.10" || !strings.HasPrefix(fmt.Sprint(ovpn["endpoint"]), "192.0.2.10") {
+			t.Errorf("server address: IPSec %v, OpenVPN %v", ips["remote_address"], ovpn["endpoint"])
 		}
 		if clients(peerID) != 2 || used() != 1 {
 			t.Errorf("%d clients, %d uses", clients(peerID), used())

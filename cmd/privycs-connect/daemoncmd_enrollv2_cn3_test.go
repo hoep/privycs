@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -142,24 +143,33 @@ func TestCN3DaemonCmdEnrollV2MissingFields(t *testing.T) {
 	}
 }
 
-func TestCN3DaemonCmdEnrollV2BothV1AndV2Fail(t *testing.T) {
-	// Every path returns a server error, so RunEnrollV2 fails and the v1
-	// RunEnroll fallback is attempted and also fails; cmdEnrollV2 must report
-	// the wrapped "enrollment failed" error rather than succeeding.
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusInternalServerError)
-		_, _ = w.Write([]byte("boom"))
-	}))
-	defer srv.Close()
-
-	d := cn1daemNewDaemon()
-	params := json.RawMessage(`{"gateway_url":"` + srv.URL + `","token":"tok"}`)
-	resp := d.cmdEnrollV2(context.Background(), params)
-	if resp.Success {
-		t.Fatal("expected failure when both v2 and v1 enrollment fail")
-	}
-	if !strings.Contains(resp.Error, "enrollment failed") {
-		t.Errorf("expected wrapped 'enrollment failed' error, got %q", resp.Error)
+// A refusal is the answer. Only a gateway that does not know the request is
+// asked the old way: trying that after any refusal used to enroll the device
+// with WireGuard alone and hide why.
+func TestCN3DaemonCmdEnrollV2Refused(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		body   string
+		want   string
+		asked  []string
+	}{
+		{http.StatusInternalServerError, `{"success":false,"error":"the site is offline"}`, "the site is offline", []string{"/api/v1/connect/enroll/v2"}},
+		{http.StatusNotFound, "404 page not found", "enrollment failed", []string{"/api/v1/connect/enroll/v2", "/api/v1/connect/enroll"}},
+	} {
+		var asked []string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			asked = append(asked, r.URL.Path)
+			w.WriteHeader(tc.status)
+			_, _ = w.Write([]byte(tc.body))
+		}))
+		resp := cn1daemNewDaemon().cmdEnrollV2(context.Background(), json.RawMessage(`{"gateway_url":"`+srv.URL+`","token":"tok"}`))
+		srv.Close()
+		if resp.Success || !strings.Contains(resp.Error, tc.want) {
+			t.Errorf("%d: success %v, error %q", tc.status, resp.Success, resp.Error)
+		}
+		if !reflect.DeepEqual(asked, tc.asked) {
+			t.Errorf("%d: asked %v", tc.status, asked)
+		}
 	}
 }
 

@@ -61,6 +61,14 @@ func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) 
 // site has such interfaces.
 func (g *Gateway) addConnectProtocols(ctx context.Context, d *connectDevice, resp *ConnectEnrollmentV2Response) error {
 	resp.AvailableProtocols = g.detectAvailableProtocols(ctx, d.agentID)
+	// OpenVPN and IPSec configurations name the site's public address. Without
+	// one the device gets WireGuard alone, with the address it enrolled at.
+	if !g.siteHasPublicAddress(ctx, d.agentID) {
+		if len(resp.AvailableProtocols) > 1 {
+			logger.Warning("Connect v2: site %s has no public address, so peer %d gets WireGuard only; set it under Sites > the site > Configuration > Endpoints", d.agentID, d.peerID)
+		}
+		resp.AvailableProtocols = []string{"wireguard"}
+	}
 
 	// A failure here fails the ENROLLMENT. It used to be a Warning that fell
 	// through to a 201 carrying a certificate-less .ovpn: the user got a config

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -16,6 +17,10 @@ import (
 // with a certificate for every protocol, and undoes everything when the device
 // does not wait.
 const enrollTimeout = 3 * time.Minute
+
+// errEnrollV2Unknown: the gateway is too old for this kind of enrollment. Any
+// other refusal is final; retrying it the old way would hide the reason.
+var errEnrollV2Unknown = errors.New("the gateway does not know multi-protocol enrollment")
 
 // RunEnrollV2 performs multi-protocol enrollment with the v2 API
 func RunEnrollV2(gatewayURL, token string, log *Logger) error {
@@ -50,6 +55,9 @@ func RunEnrollV2(gatewayURL, token string, log *Logger) error {
 
 	body, _ := io.ReadAll(resp.Body)
 
+	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusMethodNotAllowed {
+		return errEnrollV2Unknown
+	}
 	if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
 		var answer struct {
 			Error string `json:"error"`

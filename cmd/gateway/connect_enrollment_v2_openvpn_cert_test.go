@@ -444,6 +444,11 @@ func TestConnectV2OVPNCert_EnrollmentFailsWhenCertGenerationFails(t *testing.T) 
 		WithArgs(cv2CertAgentID).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
 
+	for i := 0; i < 2; i++ { // the WireGuard endpoint, then the protocols that need one
+		mock.ExpectQuery(`COALESCE\(public_fqdn, ''\)`).
+			WillReturnRows(sqlmock.NewRows([]string{"fqdn", "ipv4"}).AddRow("vpn.example.org", ""))
+	}
+
 	// --- WireGuard peer provisioning succeeds end to end
 	mock.ExpectQuery(`SELECT allowed_ips FROM wireguard_peers`).
 		WithArgs(7).
