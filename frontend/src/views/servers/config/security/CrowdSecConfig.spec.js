@@ -56,11 +56,10 @@ describe('CrowdSecConfig.vue', () => {
     vi.clearAllMocks()
   })
 
-  it('loads stats/decisions/alerts/settings on mount for the given serverId', async () => {
+  it('loads stats/alerts/settings on mount for the given serverId', async () => {
     await mountView()
     const urls = apiRequest.mock.calls.map(c => c[0])
     expect(urls.some(u => u.includes('/agent/agent-1/crowdsec/statistics'))).toBe(true)
-    expect(urls.some(u => u.includes('/agent/agent-1/crowdsec/decisions'))).toBe(true)
     expect(urls.some(u => u.includes('/agent/agent-1/crowdsec/alerts'))).toBe(true)
     expect(urls.some(u => u.includes('/agent/agent-1/crowdsec/settings'))).toBe(true)
   })
@@ -133,14 +132,5 @@ describe('CrowdSecConfig.vue', () => {
     wrapper.vm.sortAlertsBy('events_count')
     await flushPromises()
     expect(wrapper.vm.sortedAlerts.map(a => a.events_count)).toEqual(['9', '100'])
-  })
-
-  it('selectedDurationOption resolves from manualBan.duration with a default', async () => {
-    const wrapper = await mountView()
-    // default manualBan.duration is 24h
-    expect(wrapper.vm.selectedDurationOption.value).toBe('24h')
-    wrapper.vm.manualBan.duration = '0'
-    await flushPromises()
-    expect(wrapper.vm.selectedDurationOption.label).toBe('Permanent')
   })
 })

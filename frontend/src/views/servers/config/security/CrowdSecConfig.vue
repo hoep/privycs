@@ -220,178 +220,6 @@
       </div>
     </template>
 
-    <!-- Manual Ban Modal -->
-    <TransitionRoot as="template" :show="showAddBanModal">
-      <Dialog as="div" class="relative z-50" @close="showAddBanModal = false">
-        <TransitionChild
-          as="template"
-          enter="ease-out duration-300"
-          enter-from="opacity-0"
-          enter-to="opacity-100"
-          leave="ease-in duration-200"
-          leave-from="opacity-100"
-          leave-to="opacity-0"
-        >
-          <div class="fixed inset-0 bg-overlay transition-opacity" />
-        </TransitionChild>
-
-        <div class="fixed inset-0 z-10 overflow-y-auto">
-          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-            <TransitionChild
-              as="template"
-              enter="ease-out duration-300"
-              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-              enter-to="opacity-100 translate-y-0 sm:scale-100"
-              leave="ease-in duration-200"
-              leave-from="opacity-100 translate-y-0 sm:scale-100"
-              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-            >
-              <DialogPanel class="dlg dlg--sm">
-                <div class="dlg-head">
-                  <span class="gi">
-                    <ShieldCheckIcon aria-hidden="true" />
-                  </span>
-                  <div>
-                    <span class="k"><span class="br">[</span> ban <span class="br">]</span></span>
-                    <DialogTitle as="h3">Manual IP Ban</DialogTitle>
-                    <p class="sub">Block an IP address manually with custom duration and reason.</p>
-                  </div>
-                  <button type="button" class="x" aria-label="Close" @click="showAddBanModal = false">
-                    <XMarkIcon aria-hidden="true" />
-                  </button>
-                </div>
-
-                <form @submit.prevent="addManualBan">
-                  <div class="dlg-body">
-                    <!-- IP Address Input -->
-                    <div>
-                      <label class="flabel">IP Address <span class="req">*</span></label>
-                      <input
-                        id="ip-address"
-                        v-model="manualBan.ipAddress"
-                        type="text"
-                        required
-                        placeholder="e.g., 192.168.1.100 or 2001:db8::1"
-                        class="inp mono"
-                      />
-                    </div>
-
-                    <!-- Duration Selector -->
-                    <div style="margin-top:18px">
-                      <label class="flabel">Ban Duration</label>
-                      <AppListbox
-                        v-model="manualBan.duration"
-                        :options="durationListboxOptions"
-                        placeholder="Select ban duration"
-                      />
-                    </div>
-
-                    <!-- Reason Textarea -->
-                    <div style="margin-top:18px">
-                      <label class="flabel">Reason <span class="opt">(optional)</span></label>
-                      <textarea
-                        id="reason"
-                        v-model="manualBan.reason"
-                        rows="3"
-                        placeholder="e.g., Malicious activity detected, policy violation..."
-                        class="inp"
-                      ></textarea>
-                    </div>
-                  </div>
-
-                  <div class="dlg-foot dlg-foot--end">
-                    <div class="foot-btns">
-                      <button type="button" class="btn btn-ghost" @click="showAddBanModal = false">Cancel</button>
-                      <button
-                        type="submit"
-                        :disabled="isSubmitting"
-                        class="btn btn-danger"
-                        :class="isSubmitting ? 'btn-disabled' : ''"
-                      >
-                        <ShieldCheckIcon v-if="!isSubmitting" class="h-4 w-4" />
-                        <ArrowPathIcon v-else class="h-4 w-4 animate-spin" />
-                        {{ isSubmitting ? 'Adding...' : 'Add Ban' }}
-                      </button>
-                    </div>
-                  </div>
-                </form>
-              </DialogPanel>
-            </TransitionChild>
-          </div>
-        </div>
-      </Dialog>
-    </TransitionRoot>
-
-    <!-- Confirm Remove Modal -->
-    <TransitionRoot as="template" :show="showRemoveModal">
-      <Dialog as="div" class="relative z-50" @close="showRemoveModal = false">
-        <TransitionChild
-          as="template"
-          enter="ease-out duration-300"
-          enter-from="opacity-0"
-          enter-to="opacity-100"
-          leave="ease-in duration-200"
-          leave-from="opacity-100"
-          leave-to="opacity-0"
-        >
-          <div class="fixed inset-0 bg-overlay transition-opacity" />
-        </TransitionChild>
-
-        <div class="fixed inset-0 z-10 overflow-y-auto">
-          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-            <TransitionChild
-              as="template"
-              enter="ease-out duration-300"
-              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-              enter-to="opacity-100 translate-y-0 sm:scale-100"
-              leave="ease-in duration-200"
-              leave-from="opacity-100 translate-y-0 sm:scale-100"
-              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-            >
-              <DialogPanel class="dlg dlg--sm">
-                <div class="dlg-head">
-                  <span class="gi">
-                    <ExclamationTriangleIcon aria-hidden="true" />
-                  </span>
-                  <div>
-                    <span class="k"><span class="br">[</span> unban <span class="br">]</span></span>
-                    <DialogTitle as="h3">Remove IP Ban</DialogTitle>
-                    <p class="sub">This will immediately allow traffic from this IP address.</p>
-                  </div>
-                  <button type="button" class="x" aria-label="Close" @click="showRemoveModal = false">
-                    <XMarkIcon aria-hidden="true" />
-                  </button>
-                </div>
-
-                <div class="dlg-body">
-                  <p style="font-size:13.5px;color:var(--fg-2);line-height:1.5;margin:0">
-                    Are you sure you want to remove the ban for
-                    <code style="font-family:var(--mono);font-size:12px;color:var(--teal);background:rgba(0,205,171,.1);padding:1px 6px;border-radius:5px">{{ selectedDecision?.ip_address }}</code>?
-                  </p>
-                </div>
-
-                <div class="dlg-foot dlg-foot--end">
-                  <div class="foot-btns">
-                    <button type="button" class="btn btn-ghost" @click="showRemoveModal = false">Cancel</button>
-                    <button
-                      type="button"
-                      @click="removeBan"
-                      :disabled="isSubmitting"
-                      class="btn btn-danger"
-                      :class="isSubmitting ? 'btn-disabled' : ''"
-                    >
-                      <ArrowPathIcon v-if="isSubmitting" class="h-4 w-4 animate-spin" />
-                      {{ isSubmitting ? 'Removing...' : 'Remove Ban' }}
-                    </button>
-                  </div>
-                </div>
-              </DialogPanel>
-            </TransitionChild>
-          </div>
-        </div>
-      </Dialog>
-    </TransitionRoot>
-
     <!-- Collections Modal -->
     <TransitionRoot appear :show="showCollectionsModal" as="template">
       <Dialog as="div" class="relative z-50" @close="closeCollectionsModal">
@@ -567,8 +395,6 @@ import CrowdSecDeploymentModal from '@/components/security/CrowdSecDeploymentMod
 import AppListbox from '@/components/ui/AppListbox.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import {
-  ShieldCheckIcon,
-  ExclamationTriangleIcon,
   CubeIcon,
   DocumentTextIcon,
   PlusIcon,
@@ -577,7 +403,6 @@ import {
   XMarkIcon,
   PlayIcon,
   StopIcon,
-  ClockIcon,
   CheckIcon,
   ChevronUpIcon,
   ChevronUpDownIcon,
@@ -613,13 +438,9 @@ const whitelistSyncTitle = computed(() => {
   if (whitelistSyncStatus.value === 'out_of_sync') return `Whitelist out of sync: agent has ${whitelistAgentCount.value}, DB has ${whitelistDbCount.value}`
   return 'Whitelist status unknown'
 })
-const isSubmitting = ref(false)
 const isServiceControlling = ref(false)
 const isDeploying = ref(false)
 const showDeployModal = ref(false)
-const showAddBanModal = ref(false)
-const showRemoveModal = ref(false)
-const selectedDecision = ref(null)
 
 // Update management state
 const crowdsecVersion = ref(null)
@@ -645,7 +466,6 @@ const stats = ref({
   scenariosList: []
 })
 
-const decisions = ref([])
 const alerts = ref([])
 
 // Modal state
@@ -655,12 +475,6 @@ const showScenariosModal = ref(false)
 // Sorting state for alerts table
 const alertsSortColumn = ref<string | null>(null)
 const alertsSortOrder = ref<'asc' | 'desc' | null>(null)
-
-const manualBan = ref({
-  ipAddress: '',
-  duration: '24h',
-  reason: ''
-})
 
 // CrowdSec Settings
 const settings = ref({
@@ -704,23 +518,6 @@ const multiplierOptions = [
   { value: 3, label: '3× · Recommended', description: 'Balanced' },
   { value: 4, label: '4× · Aggressive', description: 'Fast escalation' }
 ]
-
-// Duration options for ban selection
-const durationOptions = [
-  { value: '1h', label: '1 Hour', icon: ClockIcon },
-  { value: '4h', label: '4 Hours', icon: ClockIcon },
-  { value: '24h', label: '24 Hours', icon: ClockIcon },
-  { value: '168h', label: '7 Days', icon: ClockIcon },
-  { value: '720h', label: '30 Days', icon: ClockIcon },
-  { value: '0', label: 'Permanent', icon: ShieldCheckIcon }
-]
-
-const selectedDurationOption = computed(() => {
-  return durationOptions.find(opt => opt.value === manualBan.value.duration) || durationOptions[2]
-})
-
-// AppListbox needs plain {value,label} pairs (no icon component).
-const durationListboxOptions = durationOptions.map(({ value, label }) => ({ value, label }))
 
 // Check if CrowdSec is installed
 const isCrowdSecInstalled = computed(() => {
@@ -772,22 +569,6 @@ const closeScenariosModal = () => {
   showScenariosModal.value = false
 }
 
-// Load active decisions
-const loadDecisions = async () => {
-  try {
-    const data = await apiRequest(`/api/v1/admin/agent/${props.serverId}/crowdsec/decisions`, {
-      method: 'GET'
-    })
-
-    if (data.success && data.decisions) {
-      decisions.value = data.decisions
-    }
-  } catch (error) {
-    console.error('Failed to load decisions:', error)
-    decisions.value = []
-  }
-}
-
 // Load security alerts
 const loadAlerts = async () => {
   try {
@@ -808,7 +589,7 @@ const loadAlerts = async () => {
 const refreshAll = async () => {
   isRefreshing.value = true
   try {
-    await Promise.all([loadStats(), loadDecisions(), loadAlerts()])
+    await Promise.all([loadStats(), loadAlerts()])
     showToast('Refreshed', 'All CrowdSec data updated', 'success')
   } catch (error) {
     showToast('Refresh Failed', 'Could not refresh data', 'error')
@@ -845,18 +626,6 @@ const syncWhitelist = async () => {
   }
 }
 
-const refreshDecisions = async () => {
-  isRefreshing.value = true
-  try {
-    await Promise.all([loadStats(), loadDecisions()])
-    showToast('Refreshed', 'CrowdSec decisions updated', 'success')
-  } catch (error) {
-    showToast('Refresh Failed', 'Could not refresh decisions', 'error')
-  } finally {
-    isRefreshing.value = false
-  }
-}
-
 const refreshAlerts = async () => {
   isRefreshing.value = true
   try {
@@ -866,117 +635,6 @@ const refreshAlerts = async () => {
     showToast('Refresh Failed', 'Could not refresh alerts', 'error')
   } finally {
     isRefreshing.value = false
-  }
-}
-
-// Add manual ban
-const addManualBan = async () => {
-  isSubmitting.value = true
-  const targetIP = manualBan.value.ipAddress
-
-  try {
-    const data = await apiRequest(`/api/v1/admin/agent/${props.serverId}/crowdsec/block`, {
-      method: 'POST',
-      body: JSON.stringify({
-        ip_address: targetIP,
-        duration: manualBan.value.duration,
-        reason: manualBan.value.reason,
-        decision_type: 'ban'
-      })
-    })
-
-    if (data.success) {
-      // Close modal and reset form
-      showAddBanModal.value = false
-      manualBan.value = { ipAddress: '', duration: '24h', reason: '' }
-
-      // Show info toast - request sent
-      showToast('Ban Request Sent', `Applying ban for IP ${targetIP}...`, 'info')
-
-      // Refresh decisions list
-      await refreshDecisions()
-
-      // Wait 2 seconds for agent to process, then verify
-      setTimeout(async () => {
-        await refreshDecisions()
-
-        // Check if the ban appears in the decisions list
-        const banFound = decisions.value.some(d =>
-          d.ip_address === targetIP || d.ip_address === `${targetIP}/32`
-        )
-
-        if (banFound) {
-          showToast('Ban Applied', `IP ${targetIP} has been successfully banned`, 'success')
-        } else {
-          showToast('Ban Verification Failed', `Could not verify ban for IP ${targetIP}`, 'error')
-        }
-      }, 2000)
-    } else {
-      throw new Error(data.message || 'Failed to add ban')
-    }
-  } catch (error) {
-    console.error('Failed to add ban:', error)
-    showToast('Ban Failed', error.message || 'Could not add ban', 'error')
-  } finally {
-    isSubmitting.value = false
-  }
-}
-
-// Confirm remove ban
-const confirmRemoveBan = (decision) => {
-  selectedDecision.value = decision
-  showRemoveModal.value = true
-}
-
-// Remove ban
-const removeBan = async () => {
-  if (!selectedDecision.value) return
-
-  isSubmitting.value = true
-  const targetIP = selectedDecision.value.ip_address
-
-  try {
-    const data = await apiRequest(`/api/v1/admin/agent/${props.serverId}/crowdsec/unblock`, {
-      method: 'POST',
-      body: JSON.stringify({
-        ip_address: targetIP
-      })
-    })
-
-    if (data.success) {
-      // Close modal and reset
-      showRemoveModal.value = false
-      selectedDecision.value = null
-
-      // Show info toast - request sent
-      showToast('Unban Request Sent', `Removing ban for IP ${targetIP}...`, 'info')
-
-      // Refresh decisions list
-      await refreshDecisions()
-
-      // Wait 2 seconds for agent to process, then verify
-      setTimeout(async () => {
-        await refreshDecisions()
-
-        // Check if the ban is still in the decisions list
-        const banStillExists = decisions.value.some(d =>
-          d.ip_address === targetIP || d.ip_address === `${targetIP}/32`
-        )
-
-        if (!banStillExists) {
-          showToast('Ban Removed', `IP ${targetIP} has been successfully unbanned`, 'success')
-        } else {
-          showToast('Unban Verification Failed', `Could not verify unban for IP ${targetIP}`, 'error')
-        }
-      }, 2000)
-    } else {
-      throw new Error(data.message || 'Failed to remove ban')
-    }
-  } catch (error) {
-    console.error('Failed to remove ban:', error)
-    showToast('Remove Failed', error.message || 'Could not remove ban', 'error')
-  } finally {
-    isSubmitting.value = false
   }
 }
 
@@ -1328,7 +986,7 @@ const calculateProgressive = (offenseNumber: number) => {
 onMounted(async () => {
   isLoading.value = true
   try {
-    await Promise.all([loadStats(), loadDecisions(), loadAlerts(), loadSettings()])
+    await Promise.all([loadStats(), loadAlerts(), loadSettings()])
     // Check for version info after initial load (silent mode - no toast)
     if (isCrowdSecInstalled.value) {
       setTimeout(() => checkForUpdates(true), 1000)

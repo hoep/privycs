@@ -286,7 +286,6 @@ import {
 
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 import RealtimeMetricsPanel from '@/components/dashboard/RealtimeMetricsPanel.vue'
-import RealtimeAlertsPanel from '@/components/dashboard/RealtimeAlertsPanel.vue'
 import LiveActivityCard from '@/components/dashboard/LiveActivityCard.vue'
 import LiveTrafficFunnelCard from '@/components/dashboard/LiveTrafficFunnelCard.vue'
 import LiveAttackFunnelCard from '@/components/dashboard/LiveAttackFunnelCard.vue'

@@ -88,7 +88,6 @@ function makeRouter() {
 const stubs = {
   ProtocolLogo: true,
   RealtimeMetricsPanel: true,
-  RealtimeAlertsPanel: true,
   LiveActivityCard: true,
   LiveTrafficFunnelCard: true,
   LiveAttackFunnelCard: true,
