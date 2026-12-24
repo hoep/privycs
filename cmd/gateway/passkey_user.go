@@ -53,8 +53,7 @@ func (ps *PasskeyService) ListUserPasskeys(ctx context.Context, userID string) (
 			&passkey.CreatedAt, &lastUsed,
 		)
 		if err != nil {
-			logger.Error("Failed to scan passkey: %v", err)
-			continue
+			return nil, fmt.Errorf("failed to read a passkey: %w", err)
 		}
 
 		if aaguidStr.Valid {

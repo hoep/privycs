@@ -28,7 +28,7 @@ vi.mock('@/config/api', () => ({
 }))
 
 vi.mock('@/services/passkeyApi', () => ({
-  default: { registerPasskey: vi.fn() }
+  default: { registerPasskey: vi.fn(), listPasskeys: vi.fn().mockResolvedValue({ passkeys: [] }) }
 }))
 
 // PortalShell statically imports '/privycs.png', which Vite cannot resolve
@@ -49,7 +49,8 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
 }
 
 const stubs = {
-  AppSwitch: { props: ['modelValue'], template: '<button class="switch-stub" />' }
+  AppSwitch: { props: ['modelValue'], template: '<button class="switch-stub" />' },
+  RouterLink: { template: '<a><slot /></a>' }
 }
 
 function routeDefaults(url) {

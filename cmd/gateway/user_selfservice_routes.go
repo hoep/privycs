@@ -47,5 +47,13 @@ func (g *Gateway) registerSelfServiceRoutes(router *mux.Router, authMiddleware *
 		authMiddleware.CORSMiddleware(
 			authMiddleware.RequireUserOrAdmin(g.HandleSelfRevokeSession))).Methods("DELETE", "OPTIONS")
 
+	// Linked TVs
+	router.HandleFunc("/api/v1/self/tvs",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.RequireUserOrAdmin(g.HandleSelfTVs))).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/self/tvs/{id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.RequireUserOrAdmin(g.HandleSelfUnlinkTV))).Methods("DELETE", "OPTIONS")
+
 	logger.Info("User self-service API endpoints registered")
 }

@@ -84,6 +84,8 @@
       </div>
     </div>
 
+    <PortalSignInDevices ref="signInDevices" @passkeys-changed="loadProfile" />
+
     <!-- ACTIVE SESSIONS -->
     <div class="pcard wide">
       <div class="pcard-h">
@@ -218,6 +220,7 @@ import { apiErrorText } from '@/utils/apiErrorText'
 import { useAuthStore } from '@/stores/auth'
 import PortalShell from '@/components/layout/PortalShell.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
+import PortalSignInDevices from '@/components/portal/PortalSignInDevices.vue'
 import passkeyApi from '@/services/passkeyApi'
 
 const authStore = useAuthStore()
@@ -296,6 +299,7 @@ const twoFAError = ref('')
 const twoFASuccess = ref('')
 const totpBusy = ref(false)
 const passkeyBusy = ref(false)
+const signInDevices = ref(null)
 
 // TOTP setup modal state
 const showTotpModal = ref(false)
@@ -379,6 +383,7 @@ async function addPasskey() {
     if (res && res.success === false) throw new Error(res.message || 'Passkey registration failed')
     passkeyEnabled.value = true
     twoFASuccess.value = 'Passkey added successfully.'
+    signInDevices.value?.loadPasskeys()
   } catch (e) {
     twoFAError.value = e.message || 'Passkey registration was cancelled or failed'
   } finally { passkeyBusy.value = false }

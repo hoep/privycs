@@ -15,7 +15,7 @@ func TestPasskeySQL_ListUserPasskeyDetailsRows(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectQuery(`SELECT id, user_id, credential_id, name, aaguid, sign_count, created_at, last_used\s+FROM user_passkeys`).
+	mock.ExpectQuery(`SELECT id, user_id, credential_id, name, aaguid, sign_count, created_at::timestamptz, last_used::timestamptz\s+FROM user_passkeys`).
 		WithArgs("u1").
 		WillReturnRows(sqlmock.NewRows([]string{"id", "user_id"}).AddRow("k1", "u1"))
 

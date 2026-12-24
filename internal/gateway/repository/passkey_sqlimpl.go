@@ -65,7 +65,8 @@ func (r *PasskeySQL) GetUserByPasskeyCredentialRow(ctx context.Context, credenti
 // ListUserPasskeyDetailsRows -- ListUserPasskeys. SQL preserved verbatim.
 func (r *PasskeySQL) ListUserPasskeyDetailsRows(ctx context.Context, userID string) (*sql.Rows, error) {
 	return r.db.QueryContext(ctx, `
-		SELECT id, user_id, credential_id, name, aaguid, sign_count, created_at, last_used
+		SELECT id, user_id, credential_id, name, aaguid, sign_count,
+		       created_at::timestamptz, last_used::timestamptz
 		FROM user_passkeys
 		WHERE user_id = $1
 		ORDER BY created_at DESC
