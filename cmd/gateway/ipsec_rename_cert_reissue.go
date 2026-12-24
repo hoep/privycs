@@ -32,51 +32,20 @@ func deriveIPSecRemoteIDFromConnectionName(connectionName, localID string) strin
 	return cn + "@" + localID
 }
 
-// reissueIPSecCertForConnection regenerates the client certificate associated
-// with an IPSec connection so its CN and SANs reflect the connection's
-// current remote_id. Used by HandleUpdateIPSecConnection when the user
-// renames the connection — without this, the .sswan profile's local.id
-// would not match the cert subject and strongSwan would reject the
-// authentication exchange (RFC 7296 code 24).
+// reissueIPSecCertForConnection replaces a client's certificate by one for its
+// new identity, so CN and SANs match what its profile signs in with (otherwise
+// strongSwan refuses the authentication, RFC 7296 code 24).
 //
-// Side effects:
-//   - Revokes the old cert (reason "superseded")
-//   - Issues a new cert with the new CN + SAN list
-//   - Repoints every ipsec_connections.remote_cert_id that referenced the
-//     old cert to the new one (handled by repointIPSecCertReferences, which
-//     the existing HandleRegenerateIPSecCertificate path already trusts)
-//   - Pushes the new cert to the agent so swanctl can load it on next sync
-//
-// Returns the new cert ID (so callers can update connection.remote_cert_id
-// if they choose to) and an error if any step fails. The function is safe
-// to call inside the request handler — it does not start its own DB
-// transaction; the connection update is expected to land in the same
-// request scope. If the reissue fails partway, the caller should NOT
-// commit the rename — the connection_name + remote_id update should be
-// reverted to keep DB consistent with what swanctl/strongSwan still has.
-func (g *Gateway) reissueIPSecCertForConnection(ctx context.Context, connID int, newCommonName string, newSANs []string) (int, error) {
-	db := g.dbManager.GetDB()
-
-	// Find the existing cert for this connection. Prefer the explicit
-	// remote_cert_id link; fall back to the same "latest non-revoked client
-	// cert by CA" query the mobile-profile generator uses, so connections
-	// that lost their FK link (e.g. via earlier manual cleanup) still get
-	// repaired by this rename path.
-	repo := repository.NewIPSecSQL(db)
-	oldCertID, err := repo.GetConnectionRemoteCertID(ctx, connID)
-	if err != nil {
-		// Fall back: latest client cert under the CA tied to this connection's
-		// interface. Same logic as ipsec_mobile_profiles_api.go uses.
-		var fallbackErr error
-		oldCertID, fallbackErr = repo.GetLatestClientCertForConnection(ctx, connID)
-		if fallbackErr != nil {
-			return 0, fmt.Errorf("no existing client cert found for connection %d (fk: %v, fallback: %v)", connID, err, fallbackErr)
-		}
-	}
+// The new certificate is issued and linked first; only then is the old one
+// revoked, so a failure leaves the client on a valid certificate. The old one
+// stays valid when another client uses it as well. The caller installs the
+// revocation on the site (applyIPSecClientAccess).
+func (g *Gateway) reissueIPSecCertForConnection(ctx context.Context, connID, oldCertID int, newCommonName string, newSANs []string) error {
+	repo := repository.NewIPSecSQL(g.dbManager.GetDB())
 
 	existing, err := g.getIPSecCertificateByID(ctx, oldCertID)
 	if err != nil {
-		return 0, fmt.Errorf("load existing cert %d: %w", oldCertID, err)
+		return fmt.Errorf("load existing cert %d: %w", oldCertID, err)
 	}
 
 	// Recover original validity window so the regenerated cert has the same
@@ -88,10 +57,10 @@ func (g *Gateway) reissueIPSecCertForConnection(ctx context.Context, connID int,
 
 	ca, err := g.getIPSecCAByID(ctx, existing.CAID)
 	if err != nil {
-		return 0, fmt.Errorf("load CA %d: %w", existing.CAID, err)
+		return fmt.Errorf("load CA %d: %w", existing.CAID, err)
 	}
 	if ca.CACertificate == "" || ca.CAKeyEncrypted == "" {
-		return 0, fmt.Errorf("CA %d has no certificate data", existing.CAID)
+		return fmt.Errorf("CA %d has no certificate data", existing.CAID)
 	}
 
 	req := CreateIPSecCertificateRequest{
@@ -105,52 +74,44 @@ func (g *Gateway) reissueIPSecCertForConnection(ctx context.Context, connID int,
 		CRLDistributionPoints: ca.CRLDistributionPoints,
 	}
 
-	// Revoke old cert BEFORE issuing the new one so the mobile-profile
-	// generator's "latest non-revoked" fallback doesn't pick the soon-stale
-	// old cert if anything goes wrong with the FK repoint below.
-	if err := g.revokeIPSecCertificate(ctx, oldCertID, "superseded"); err != nil {
-		return 0, fmt.Errorf("revoke old cert %d: %w", oldCertID, err)
-	}
-
 	nextSerial, err := g.getAndIncrementCASerial(ctx, existing.CAID)
 	if err != nil {
-		return 0, fmt.Errorf("allocate serial: %w", err)
+		return fmt.Errorf("allocate serial: %w", err)
 	}
-
-	caKeyPlain, caKeyErr := g.decryptIPSecKey(ca.AgentID, ca.CAKeyEncrypted)
-	if caKeyErr != nil {
-		return 0, fmt.Errorf("decrypt CA key: %w", caKeyErr)
+	caKeyPlain, err := g.decryptIPSecKey(ca.AgentID, ca.CAKeyEncrypted)
+	if err != nil {
+		return fmt.Errorf("decrypt CA key: %w", err)
 	}
 	certPEM, keyPEM, err := generateIPSecCertKeyPair(ca.CACertificate, caKeyPlain, &req, nextSerial)
 	if err != nil {
-		return 0, fmt.Errorf("generate cert+key: %w", err)
+		return fmt.Errorf("generate cert+key: %w", err)
 	}
-
 	created, err := g.createIPSecCertificate(ctx, &req, certPEM, keyPEM)
 	if err != nil {
-		return 0, fmt.Errorf("persist new cert: %w", err)
+		return fmt.Errorf("persist new cert: %w", err)
+	}
+	if err := repo.SetConnectionCertificate(ctx, connID, created.ID); err != nil {
+		return fmt.Errorf("link new cert %d: %w", created.ID, err)
 	}
 
-	// Repoint every connection that pointed at the old cert (typically just
-	// this one) to the new cert ID, so the mobile-profile generator picks
-	// the new cert immediately.
-	if err := g.repointIPSecCertReferences(ctx, oldCertID, created.ID); err != nil {
-		// Not fatal — log loudly. The next mobile-profile fetch will still
-		// pick the latest-non-revoked cert (= the new one) via the fallback
-		// query, just less explicitly.
-		logger.Warning("Failed to repoint references from old cert %d to new cert %d: %v",
-			oldCertID, created.ID, err)
+	others, err := repo.CountOtherConnectionsWithCertificate(ctx, oldCertID, connID)
+	if err == nil && others == 0 {
+		err = g.revokeIPSecCertificate(ctx, oldCertID, "superseded")
+	}
+	if err != nil {
+		return fmt.Errorf("revoke old cert %d: %w", oldCertID, err)
 	}
 
 	// Push new cert to the agent's swanctl x509/private dirs. Fire-and-forget
-	// — the agent's periodic sync will pick the cert up if this push fails.
+	// — the agent's periodic sync will pick the cert if this push fails.
 	if deployErr := g.deployIPSecCertToAgent(ca.AgentID, created.ID, newCommonName, certPEM, keyPEM); deployErr != nil {
-		logger.Warning("Failed to deploy new IPSec cert %d to agent %s after rename: %v",
-			created.ID, ca.AgentID, deployErr)
+		logger.Warning("Failed to deploy new IPSec cert %d to agent %s: %v", created.ID, ca.AgentID, deployErr)
+	}
+	if others == 0 {
+		go g.replaceIPSecCertOnTwins(context.WithoutCancel(ctx), oldCertID, created.ID)
 	}
 
-	logger.Info("Reissued IPSec client cert for connection %d: old cert %d (CN=%q) revoked, new cert %d (CN=%q) active",
+	logger.Info("Reissued IPSec client cert for connection %d: old cert %d (CN=%q), new cert %d (CN=%q)",
 		connID, oldCertID, existing.CommonName, created.ID, newCommonName)
-
-	return created.ID, nil
+	return nil
 }

@@ -62,9 +62,8 @@ func (r *PeerExpirySQL) MarkOpenVPNClientDisconnected(ctx context.Context, clien
 // verbatim.
 func (r *PeerExpirySQL) ListExpiredIPSecConnectionsRows(ctx context.Context) (*sql.Rows, error) {
 	return r.db.QueryContext(ctx, `
-		SELECT c.id, c.connection_name, c.interface_id, i.interface_name, i.agent_id
+		SELECT c.id
 		FROM ipsec_connections c
-		JOIN ipsec_interfaces i ON c.interface_id = i.id
 		WHERE c.expires_at IS NOT NULL
 		  AND c.expires_at < NOW()
 		  AND c.is_connected = true

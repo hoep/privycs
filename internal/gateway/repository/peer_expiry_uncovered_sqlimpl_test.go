@@ -54,14 +54,13 @@ func TestPeerExpirySQL_MarkOpenVPNClientDisconnected(t *testing.T) {
 	}
 }
 
-// TestPeerExpirySQL_ListExpiredIPSecConnectionsRows verifies the expired-ipsec
-// reader scans its five columns in source order.
+// TestPeerExpirySQL_ListExpiredIPSecConnectionsRows verifies that only
+// connected clients whose access ran out are listed.
 func TestPeerExpirySQL_ListExpiredIPSecConnectionsRows(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 
-	mock.ExpectQuery(`FROM ipsec_connections c\s+JOIN ipsec_interfaces i`).
-		WillReturnRows(sqlmock.NewRows([]string{"id", "connection_name", "interface_id", "interface_name", "agent_id"}).
-			AddRow(3, "conn", 5, "ipsec0", "agent-1"))
+	mock.ExpectQuery(`SELECT c\.id\s+FROM ipsec_connections c\s+WHERE c\.expires_at IS NOT NULL.*is_connected = true`).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(3))
 
 	rows, err := NewPeerExpirySQL(db).ListExpiredIPSecConnectionsRows(context.Background())
 	if err != nil {

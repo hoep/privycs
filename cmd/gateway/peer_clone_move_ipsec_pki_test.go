@@ -355,6 +355,9 @@ func TestCloneIPSecCertUnderCA_IdempotentByFingerprint(t *testing.T) {
 	mock.ExpectQuery(`SELECT id FROM ipsec_certificates\s+WHERE ca_id = \$1 AND fingerprint_sha256 = \$2`).
 		WithArgs(newCAID, fp).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(existing))
+	// Revoked there when the client left: valid again, as the source is.
+	mock.ExpectExec(`UPDATE ipsec_certificates SET revoked = false.*s\.revoked = false`).
+		WithArgs(existing, srcCertID).WillReturnResult(sqlmock.NewResult(0, 1))
 
 	id, _, keyPEM, _, _, err := g.cloneIPSecCertUnderCA(context.Background(), db, srcCertID, newCAID)
 	if err != nil {

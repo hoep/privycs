@@ -50,30 +50,6 @@ func TestIPSecSetConnectionRemoteID(t *testing.T) {
 	}
 }
 
-// TestIPSecSQL_GetCertificateCAAndCN verifies the ca_id/common_name lookup.
-func TestIPSecSQL_GetCertificateCAAndCN(t *testing.T) {
-	db, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherRegexp))
-	if err != nil {
-		t.Fatalf("sqlmock.New: %v", err)
-	}
-	defer func() { _ = db.Close() }()
-
-	mock.ExpectQuery(`FROM ipsec_certificates WHERE id`).
-		WithArgs(7).
-		WillReturnRows(sqlmock.NewRows([]string{"ca_id", "common_name"}).AddRow(3, "client.example"))
-
-	caID, cn, err := NewIPSecSQL(db).GetCertificateCAAndCN(context.Background(), 7)
-	if err != nil {
-		t.Fatalf("GetCertificateCAAndCN: %v", err)
-	}
-	if caID != 3 || cn != "client.example" {
-		t.Errorf("got caID=%d cn=%s", caID, cn)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
-	}
-}
-
 // TestIPSecSQL_GetConnectionRemoteCertID verifies the remote_cert_id read
 // and its no-rows error path.
 func TestIPSecSQL_GetConnectionRemoteCertID(t *testing.T) {
@@ -141,31 +117,6 @@ func TestIPSecSQL_GetConnectionUserID(t *testing.T) {
 	}
 	if owner != "user-1" {
 		t.Errorf("got owner=%s", owner)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
-	}
-}
-
-// TestIPSecSQL_GetLatestClientCertForConnection verifies the join-chain read
-// and its query-error path.
-func TestIPSecSQL_GetLatestClientCertForConnection(t *testing.T) {
-	db, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherRegexp))
-	if err != nil {
-		t.Fatalf("sqlmock.New: %v", err)
-	}
-	defer func() { _ = db.Close() }()
-
-	mock.ExpectQuery(`FROM ipsec_certificates c`).
-		WithArgs(8).
-		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(55))
-
-	certID, err := NewIPSecSQL(db).GetLatestClientCertForConnection(context.Background(), 8)
-	if err != nil {
-		t.Fatalf("GetLatestClientCertForConnection: %v", err)
-	}
-	if certID != 55 {
-		t.Errorf("got certID=%d", certID)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("expectations: %v", err)

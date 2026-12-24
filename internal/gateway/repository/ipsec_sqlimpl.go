@@ -140,18 +140,6 @@ func (r *IPSecSQL) SetConnectionRemoteID(ctx context.Context, connID int, remote
 	return err
 }
 
-// GetCertificateCAAndCN migrated from cmd/gateway/twin_autosync.go.
-// SQL preserved verbatim.
-func (r *IPSecSQL) GetCertificateCAAndCN(ctx context.Context, certID int) (int, string, error) {
-	var caID int
-	var commonName string
-	err := r.db.QueryRowContext(ctx,
-		`SELECT ca_id, common_name FROM ipsec_certificates WHERE id = $1`,
-		certID,
-	).Scan(&caID, &commonName)
-	return caID, commonName, err
-}
-
 // GetConnectionRemoteCertID migrated from
 // cmd/gateway/ipsec_rename_cert_reissue.go. SQL preserved verbatim.
 func (r *IPSecSQL) GetConnectionRemoteCertID(ctx context.Context, connID int) (int, error) {
@@ -238,15 +226,6 @@ func (r *IPSecSQL) DeleteConnection(ctx context.Context, connID int) error {
 	return err
 }
 
-// DeleteConnectionByOwner migrated from cmd/gateway/user_selfservice_api.go.
-// SQL preserved verbatim.
-func (r *IPSecSQL) DeleteConnectionByOwner(ctx context.Context, connID int, userID string) (sql.Result, error) {
-	return r.db.ExecContext(ctx,
-		`DELETE FROM ipsec_connections WHERE id = $1 AND user_id = $2`,
-		connID, userID,
-	)
-}
-
 // SetEAPUserEncryptedPassword migrated from
 // cmd/gateway/peer_clone_move_ipsec.go's EAP re-encryption loop. SQL
 // preserved verbatim. Does NOT encrypt -- caller supplies an enveloped
@@ -255,31 +234,6 @@ func (r *IPSecSQL) SetEAPUserEncryptedPassword(ctx context.Context, userID int, 
 	_, err := r.db.ExecContext(ctx,
 		`UPDATE ipsec_eap_users SET password_encrypted = $1 WHERE id = $2`,
 		encryptedPassword, userID,
-	)
-	return err
-}
-
-// DeleteConnectionBypassNetworks migrated from
-// cmd/gateway/peer_clone_move_ipsec.go's removeIPSecConnectionFromSource.
-// SQL preserved verbatim.
-func (r *IPSecSQL) DeleteConnectionBypassNetworks(ctx context.Context, connID int) error {
-	_, err := r.db.ExecContext(ctx,
-		`DELETE FROM ipsec_bypass_networks WHERE connection_id = $1`,
-		connID,
-	)
-	return err
-}
-
-// DeleteConnectionRoutingRules migrated from
-// cmd/gateway/peer_clone_move_ipsec.go's removeIPSecConnectionFromSource.
-// SQL preserved verbatim. WHERE column is ipsec_connection_id (distinct
-// from the WG peer_id and OpenVPN openvpn_client_id variants on
-// peer_routing_rules), which is why this method sits on
-// IPSecRepository rather than sharing one with the other protocols.
-func (r *IPSecSQL) DeleteConnectionRoutingRules(ctx context.Context, connID int) error {
-	_, err := r.db.ExecContext(ctx,
-		`DELETE FROM peer_routing_rules WHERE ipsec_connection_id = $1`,
-		connID,
 	)
 	return err
 }
@@ -537,16 +491,22 @@ func (r *IPSecSQL) FindConnectionByCertCNRow(ctx context.Context, interfaceName,
 	`, interfaceName, agentID, commonName)
 }
 
-// FindAnyConnectionOnInterfaceRow migrated from strategy 3 (fallback)
-// of the chain. SQL preserved verbatim.
-func (r *IPSecSQL) FindAnyConnectionOnInterfaceRow(ctx context.Context, interfaceName, agentID string) *sql.Row {
+// FindOnlyConnectionOnInterfaceRow is the fallback when neither identity nor name nor
+// certificate name matches: the only connection of the interface, provided it
+// could be the one. A client with another identity is not; matching any
+// connection let a deleted client take over the address, state and routes of
+// one that still exists.
+func (r *IPSecSQL) FindOnlyConnectionOnInterfaceRow(ctx context.Context, interfaceName, agentID, remoteID string) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		SELECT ic.id, ic.interface_id, ii.interface_role
 		FROM ipsec_connections ic
 		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
 		WHERE ii.interface_name = $1 AND ii.agent_id = $2
+		  AND ($3 = '' OR COALESCE(ic.remote_id, '') IN ('', '%any')
+		       OR ii.interface_type IN ('site-to-site', 'site_to_site'))
+		  AND (SELECT COUNT(*) FROM ipsec_connections other WHERE other.interface_id = ii.id) = 1
 		LIMIT 1
-	`, interfaceName, agentID)
+	`, interfaceName, agentID, remoteID)
 }
 
 // ClearStaleVIPs migrated from
@@ -630,16 +590,19 @@ func (r *IPSecSQL) FindConnectionForDisconnectByCertCNRow(ctx context.Context, i
 	`, interfaceName, agentID, commonName)
 }
 
-// FindAnyConnectionForDisconnectOnInterfaceRow migrated from strategy 3.
-// SQL preserved verbatim.
-func (r *IPSecSQL) FindAnyConnectionForDisconnectOnInterfaceRow(ctx context.Context, interfaceName, agentID string) *sql.Row {
+// FindOnlyConnectionForDisconnectOnInterfaceRow is the disconnect side of
+// FindOnlyConnectionOnInterfaceRow, with the same rule.
+func (r *IPSecSQL) FindOnlyConnectionForDisconnectOnInterfaceRow(ctx context.Context, interfaceName, agentID, remoteID string) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		SELECT ic.id, ic.virtual_ip
 		FROM ipsec_connections ic
 		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
 		WHERE ii.interface_name = $1 AND ii.agent_id = $2
+		  AND ($3 = '' OR COALESCE(ic.remote_id, '') IN ('', '%any')
+		       OR ii.interface_type IN ('site-to-site', 'site_to_site'))
+		  AND (SELECT COUNT(*) FROM ipsec_connections other WHERE other.interface_id = ii.id) = 1
 		LIMIT 1
-	`, interfaceName, agentID)
+	`, interfaceName, agentID, remoteID)
 }
 
 // MarkConnectionDisconnected migrated from
@@ -989,28 +952,6 @@ func (r *IPSecSQL) GetConnectionUserID(ctx context.Context, connID int) (string,
 		connID,
 	).Scan(&ownerID)
 	return ownerID, err
-}
-
-// GetLatestClientCertForConnection migrated from
-// cmd/gateway/ipsec_rename_cert_reissue.go. SQL preserved verbatim. The
-// same JOIN chain is duplicated in ipsec_mobile_profiles_api.go and could
-// be deduplicated as a follow-up, but that crosses the pure-move boundary
-// and is deferred to Phase 3.
-func (r *IPSecSQL) GetLatestClientCertForConnection(ctx context.Context, connID int) (int, error) {
-	var certID int
-	err := r.db.QueryRowContext(ctx, `
-		SELECT c.id
-		FROM ipsec_certificates c
-		JOIN ipsec_certificate_authorities ca ON c.ca_id = ca.id
-		JOIN ipsec_interfaces ii ON ii.agent_id = ca.agent_id
-		JOIN ipsec_connections ic ON ic.interface_id = ii.id
-		WHERE ic.id = $1
-		  AND c.certificate_type = 'client'
-		  AND c.revoked = false
-		ORDER BY c.created_at DESC
-		LIMIT 1
-	`, connID).Scan(&certID)
-	return certID, err
 }
 
 // LoadConnectionPushDNS migrated from
@@ -1940,16 +1881,16 @@ func (r *IPSecSQL) EnumerateCloneCAIDsByTwinChainRows(ctx context.Context, srcCA
 		WHERE si.ca_id = $1`, srcCAID)
 }
 
-// RevokeCertsOnCloneCAByCN migrated from
-// cmd/gateway/twin_autosync.go's per-clone-CA revoke UPDATE. SQL
-// preserved verbatim including the "revoked = false" guard that
-// prevents re-stamping revoked_at on already-revoked rows.
-func (r *IPSecSQL) RevokeCertsOnCloneCAByCN(ctx context.Context, cloneCAID int, commonName, reason string) (int64, error) {
+// RevokeCertsOnCloneCABySerial revokes the clone's copy of one certificate.
+// By serial, not by common name: a reissued certificate keeps the name, and by
+// name the new one was revoked together with the old. The "revoked = false"
+// guard keeps the first revocation time.
+func (r *IPSecSQL) RevokeCertsOnCloneCABySerial(ctx context.Context, cloneCAID int, serial, reason string) (int64, error) {
 	res, err := r.db.ExecContext(ctx, `
 		UPDATE ipsec_certificates
 		SET revoked = true, revoked_at = NOW(), revocation_reason = $3
-		WHERE ca_id = $1 AND common_name = $2 AND revoked = false`,
-		cloneCAID, commonName, reason)
+		WHERE ca_id = $1 AND serial_number = $2 AND revoked = false`,
+		cloneCAID, serial, reason)
 	if err != nil {
 		return 0, err
 	}
@@ -1989,16 +1930,13 @@ func (r *IPSecSQL) GetCertificateForRegenPropagationRow(ctx context.Context, cer
 		WHERE c.id = $1`, certID)
 }
 
-// FindLastRevokedCloneCertRow migrated from
-// cmd/gateway/twin_autosync.go's per-clone-CA OLD-cert lookup. SQL
-// preserved verbatim including ORDER BY id DESC LIMIT 1 to pick
-// the most recently revoked match.
-func (r *IPSecSQL) FindLastRevokedCloneCertRow(ctx context.Context, cloneCAID int, commonName string) *sql.Row {
+// FindCloneCertBySerialRow finds the clone's copy of one certificate.
+func (r *IPSecSQL) FindCloneCertBySerialRow(ctx context.Context, cloneCAID int, serial string) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		SELECT id FROM ipsec_certificates
-		WHERE ca_id = $1 AND common_name = $2 AND revoked = true
+		WHERE ca_id = $1 AND serial_number = $2
 		ORDER BY id DESC LIMIT 1`,
-		cloneCAID, commonName)
+		cloneCAID, serial)
 }
 
 // InsertCloneCertificateRow migrated from
@@ -2776,7 +2714,8 @@ func (r *IPSecSQL) GetMobileProfileConnectionRow(ctx context.Context, connection
 		       ic.peer_networks,
 		       ic.server_networks,
 		       COALESCE(ii.interface_role, 'server'),
-		       ii.pq_safe, ic.ppk_id, ic.ppk_secret_encrypted, ii.agent_id
+		       ii.pq_safe, ic.ppk_id, ic.ppk_secret_encrypted, ii.agent_id,
+		       COALESCE(ii.pq_safe, false) AND COALESCE(ii.ppk_required, false)
 		FROM ipsec_connections ic
 		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
 		LEFT JOIN agent_configurations ac ON ii.agent_id = ac.agent_id

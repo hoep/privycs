@@ -27,6 +27,10 @@ type LinuxProfileParams struct {
 	BypassNetworks []string
 	ServerNetworks []string
 	DNSServers     []string
+	// PPKID and PPKSecret (hex) are the client's post-quantum pre-shared key
+	// (RFC 8784), empty when the interface has none.
+	PPKID     string
+	PPKSecret string
 }
 
 const linuxShellTemplate = `#!/bin/bash
@@ -372,6 +376,7 @@ CONF_DIR="$SWANCTL_DIR/conf.d"
 mkdir -p "$CONF_DIR"
 CONF_FILE="$CONF_DIR/${CONNECTION_SAFE}.conf"
 
+install -m 600 /dev/null "$CONF_FILE"
 cat > "$CONF_FILE" << 'SWANCTL_EOF'
 connections {
     {{.ConnectionSafe}} {
@@ -385,6 +390,9 @@ connections {
         dpd_delay = 60
 
         send_cert = always
+{{- if .PPKID}}
+        ppk_id = {{.PPKID}}
+{{- end}}
 
         local {
             auth = pubkey
@@ -407,9 +415,18 @@ connections {
         }
     }
 }
+{{- if .PPKID}}
+
+# Post-quantum pre-shared key (RFC 8784)
+secrets {
+    ppk-{{.ConnectionSafe}} {
+        id = {{.PPKID}}
+        secret = 0x{{.PPKSecret}}
+    }
+}
+{{- end}}
 SWANCTL_EOF
 
-chmod 644 "$CONF_FILE"
 echo "  Config: $CONF_FILE"
 
 # Create systemd autostart service for VPN reconnect on boot
@@ -613,6 +630,8 @@ type linuxTemplateData struct {
 	BypassNetworks      []string
 	TunnelRemoteTS      string // Computed: 0.0.0.0/0 minus bypass networks (like WireGuard AllowedIPs)
 	DNSServers          []string
+	PPKID               string
+	PPKSecret           string
 }
 
 // GenerateLinuxShellProfile renders the strongSwan setup shell script. tunnel
@@ -646,6 +665,8 @@ func GenerateLinuxShellProfile(p LinuxProfileParams) ([]byte, error) {
 		BypassNetworks:      p.BypassNetworks,
 		TunnelRemoteTS:      tunnelRemoteTS,
 		DNSServers:          p.DNSServers,
+		PPKID:               p.PPKID,
+		PPKSecret:           strings.TrimPrefix(p.PPKSecret, "0x"),
 	}
 
 	tmpl, err := template.New("linux-sh").Parse(linuxShellTemplate)

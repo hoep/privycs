@@ -50,10 +50,9 @@ func TestD1PeerClonMove_removeIPSecConnectionFromSource_DBError(t *testing.T) {
 		AgentID:        "agent-not-connected",
 	}
 
-	// No return value: agent is not connected so SendCommandAndWait errors
-	// (ignored by the caller), and the subsequent DB deletes also error
-	// (ignored). Verify no panic.
-	g.removeIPSecConnectionFromSource(ctx, db, 1, src)
+	if err := g.removeIPSecConnectionFromSource(ctx, db, 1, src); err == nil {
+		t.Error("client of an offline site was removed")
+	}
 }
 
 func TestD1PeerClonMove_reEncryptIPSecConnectionSecretsForAgent_NoKeyManager(t *testing.T) {

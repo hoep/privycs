@@ -259,14 +259,17 @@ func (g *Gateway) HandleSelfDeleteDevice(w http.ResponseWriter, r *http.Request)
 			return
 		}
 	case "ipsec":
-		result, err := repository.NewIPSecSQL(db).DeleteConnectionByOwner(r.Context(), deviceID, claims.UserID)
+		owned, err := repository.NewIPSecSQL(db).IsConnectionOwnedBy(r.Context(), deviceID, claims.UserID)
 		if err != nil {
 			respondWithError(w, http.StatusInternalServerError, "Failed to delete device", nil)
 			return
 		}
-		rows, _ := result.RowsAffected()
-		if rows == 0 {
+		if !owned {
 			respondWithError(w, http.StatusNotFound, "Device not found or not owned by you", nil)
+			return
+		}
+		if err := g.removeIPSecClient(r.Context(), deviceID); err != nil {
+			respondIPSecClientNotRemoved(w, deviceID, err)
 			return
 		}
 	default:

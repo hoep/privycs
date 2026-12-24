@@ -230,6 +230,9 @@ func (g *Gateway) cloneIPSecCertUnderCA(ctx context.Context, db *sql.DB, srcCert
 		_ = ipsecRepo.FindIPSecCertByPEMRow(ctx, newCAID, certPEM).Scan(&existing)
 	}
 	if existing != 0 {
+		if err = ipsecRepo.ReactivateCertificateLike(ctx, existing, srcCertID); err != nil {
+			return 0, "", "", "", "", fmt.Errorf("reactivate cert %d: %w", existing, err)
+		}
 		return existing, certPEM, keyPEM, certType, commonName, nil
 	}
 

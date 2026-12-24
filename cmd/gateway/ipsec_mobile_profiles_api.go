@@ -85,6 +85,8 @@ type connectionProfileData struct {
 	// PPKSecret is the 64-char hex form of the 256-bit secret.
 	PPKID     string
 	PPKSecret string
+	// PPKRequired: the interface refuses clients without one.
+	PPKRequired bool
 }
 
 // effectiveServerNetworks returns the per-client server networks if set,
@@ -154,7 +156,7 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 		pq.Array(&data.PeerNetworks),
 		pq.Array(&data.ServerNetworks),
 		&interfaceRole,
-		&pqSafe, &ppkID, &ppkSecretEncrypted, &agentID,
+		&pqSafe, &ppkID, &ppkSecretEncrypted, &agentID, &data.PPKRequired,
 	)
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("connection not found")
@@ -229,22 +231,17 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 	data.IKEProposals = proposalsFromColumn(nullStr(ikeProposals))
 	data.ESPProposals = proposalsFromColumn(nullStr(espProposals))
 
-	// Load client certificate associated with this connection
-	// Try remote_cert_id first, then fall back to finding a client cert on the same interface
-	var certQueryID int64
-	if certID.Valid && certID.Int64 > 0 {
-		certQueryID = certID.Int64
-	} else {
-		// Find latest client certificate for this interface's CA. Shared
-		// query with ipsec_rename_cert_reissue.go (migrated to repo in
-		// Phase 2.3f) -- reused here via the same repository method.
-		var foundID int
-		foundID, err = repository.NewIPSecSQL(g.dbManager.GetDB()).GetLatestClientCertForConnection(ctx, connectionID)
+	// The client's own certificate. A profile must never carry another
+	// client's: it would sign in as that client. One without gets its own now.
+	if !certID.Valid || certID.Int64 <= 0 {
+		issued, err := g.issueMissingIPSecClientCert(ctx, connectionID)
 		if err != nil {
-			return nil, fmt.Errorf("no client certificate found for this connection")
+			return nil, err
 		}
-		certQueryID = int64(foundID)
+		certID = sql.NullInt64{Int64: int64(issued.certID), Valid: true}
+		data.LocalID = issued.remoteID
 	}
+	certQueryID := certID.Int64
 
 	// Load certificate + CA data
 	cert, err := g.getIPSecCertificateByID(ctx, int(certQueryID))

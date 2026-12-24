@@ -197,12 +197,22 @@ func (g *Gateway) processOneIPSecConnection(
 	// the gateway master key, so a verbatim copy opens on any agent. A failure
 	// is a warning: the target's next deploy gives the client a key of its
 	// own, and twin sync copies the source's key on its next pass.
+	if err := repository.NewIPSecSQL(db).CopyConnectionExpiry(ctx, newConnID, connID); err != nil {
+		result.Status = "error"
+		result.Error = fmt.Sprintf("the client was copied, but not when its access ends: %v", err)
+		return result
+	}
 	if err := repository.NewIPSecSQL(db).CopyConnectionPPK(ctx, newConnID, connID); err != nil {
 		logger.Warning("[PeerCloneMove] Failed to copy IPSec PPK for connection %d → %d: %v", connID, newConnID, err)
 	}
 
 	if mode == "move" {
-		g.removeIPSecConnectionFromSource(ctx, db, connID, src)
+		if err := g.removeIPSecConnectionFromSource(ctx, db, connID, src); err != nil {
+			result.Status = "error"
+			result.Error = fmt.Sprintf("copied to %s, but still on %s as well: %v. Delete it there once the site is reachable.",
+				target.InterfaceName, src.InterfaceName, err)
+			return result
+		}
 	}
 
 	result.Status = "ok"
@@ -403,27 +413,25 @@ func (g *Gateway) copyIPSecRoutingRule(ctx context.Context, db *sql.DB, srcConnI
 		routingPolicy, serverInterfaceID, srcConnID, newConnID)
 }
 
-func (g *Gateway) removeIPSecConnectionFromSource(ctx context.Context, db *sql.DB, connID int, src *ipsecConnectionSource) {
-	// child_name is required by the agent handler; without it the command is
-	// rejected and the source child SA is never terminated. The source config
-	// itself is rewritten by the interface re-deploy the caller issues after
-	// the DB rows are gone.
-	if _, err := g.SendCommandAndWait(src.AgentID, "ipsec_remove_connection", map[string]interface{}{
-		"interface_name":  src.InterfaceName,
-		"interface_id":    src.InterfaceID,
-		"connection_name": src.ConnectionName,
-		"child_name":      src.ConnectionName,
-		"connection_id":   connID,
-	}, 15*time.Second); err != nil {
-		logger.Warning("[PeerCloneMove] agent %s ipsec_remove_connection for '%s' failed: %v — source config is rewritten by the follow-up interface re-deploy",
-			src.AgentID, src.ConnectionName, err)
+// removeIPSecConnectionFromSource takes a moved client off its old interface.
+// The record goes only when the site has let go of the client: a certificate
+// that still opens the old tunnel must not disappear from the console.
+func (g *Gateway) removeIPSecConnectionFromSource(ctx context.Context, db *sql.DB, connID int, src *ipsecConnectionSource) error {
+	if g.GetAgentByID(src.AgentID) == nil {
+		return errors.New("the site is offline")
 	}
-
-	ipsecRepo := repository.NewIPSecSQL(db)
-	_ = ipsecRepo.DeleteConnectionBypassNetworks(ctx, connID)
-	_ = ipsecRepo.DeleteConnectionRoutingRules(ctx, connID)
-	_ = ipsecRepo.DeleteConnection(ctx, connID)
+	session, err := g.loadIPSecClientSession(ctx, connID)
+	if err != nil {
+		return fmt.Errorf("load client: %w", err)
+	}
+	if err := g.endIPSecClientOnSite(ctx, session); err != nil {
+		return err
+	}
+	if err := repository.NewIPSecSQL(db).DeleteConnection(ctx, connID); err != nil {
+		return fmt.Errorf("delete the old record: %w", err)
+	}
 	logger.Info("[PeerCloneMove] Removed source IPSec connection %d from %s", connID, src.InterfaceName)
+	return nil
 }
 
 // reEncryptIPSecConnectionSecretsForAgent re-seals every connection's PSK

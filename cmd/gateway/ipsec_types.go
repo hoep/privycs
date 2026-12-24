@@ -193,6 +193,10 @@ type IPSecConnection struct {
 	AgentID       string  `json:"agent_id,omitempty" db:"agent_id"`
 	VirtualIP     *string `json:"virtual_ip,omitempty" db:"virtual_ip"`
 	InterfaceRole string  `json:"interface_role,omitempty" db:"interface_role"`
+
+	VirtualIPv6  *string    `json:"virtual_ip_ipv6,omitempty" db:"virtual_ip_ipv6"`
+	RemoteCertID *int       `json:"remote_cert_id" db:"remote_cert_id"`
+	ExpiresAt    *time.Time `json:"expires_at" db:"expires_at"`
 }
 
 // ============================================================================
@@ -381,6 +385,8 @@ type CreateIPSecConnectionRequest struct {
 	ServerNetworks []string `json:"server_networks,omitempty"`
 	UserID         *string  `json:"user_id,omitempty"`
 	RemoteCertID   *int     `json:"remote_cert_id,omitempty"`
+	// ExpiresAt ends the client's access; nil is permanent.
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 }
 
 // UpdateIPSecConnectionRequest is the API request for updating an IPSec connection
@@ -392,6 +398,10 @@ type UpdateIPSecConnectionRequest struct {
 	RemoteCertID   *int      `json:"remote_cert_id,omitempty"`
 	PeerNetworks   *[]string `json:"peer_networks,omitempty"`
 	ServerNetworks *[]string `json:"server_networks,omitempty"`
+	// ExpiresAt sets when the access ends, ClearExpiry makes it permanent;
+	// with neither the expiry stays as it is.
+	ExpiresAt   *time.Time `json:"expires_at,omitempty"`
+	ClearExpiry bool       `json:"clear_expiry,omitempty"`
 }
 
 // ============================================================================
@@ -484,8 +494,12 @@ type IPSecConnectionResponse struct {
 	UserID          *string     `json:"user_id,omitempty"`
 	DeviceType      string      `json:"device_type"`
 	VirtualIP       *string     `json:"virtual_ip,omitempty"`
+	VirtualIPv6     *string     `json:"virtual_ip_ipv6,omitempty"`
+	RemoteCertID    *int        `json:"remote_cert_id"`
+	ExpiresAt       *time.Time  `json:"expires_at"`
 	InterfaceRole   string      `json:"interface_role,omitempty"`
 	MtuWarning      interface{} `json:"mtu_warning"`
+	Warning         string      `json:"warning,omitempty"`
 	CreatedAt       time.Time   `json:"created_at"`
 	UpdatedAt       time.Time   `json:"updated_at"`
 }

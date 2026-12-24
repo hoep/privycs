@@ -118,7 +118,7 @@ func newIPSecConnTestGateway(t *testing.T) (*Gateway, sqlmock.Sqlmock) {
 }
 
 // ipsecConnColumns mirrors the exact column order scanned by
-// getIPSecConnections / getIPSecConnectionByID (27 columns, JOIN included).
+// getIPSecConnections / getIPSecConnectionByID (30 columns, JOIN included).
 var ipsecConnColumns = []string{
 	"id", "interface_id", "connection_name", "remote_id", "remote_address",
 	"local_ts", "remote_ts", "peer_networks", "server_networks",
@@ -129,6 +129,7 @@ var ipsecConnColumns = []string{
 	"created_at", "updated_at",
 	"interface_name", "agent_id",
 	"virtual_ip", "interface_role",
+	"virtual_ip_ipv6", "remote_cert_id", "expires_at",
 }
 
 // ===========================================================================
@@ -156,6 +157,7 @@ func TestIPSecConn_List_RoundTrip(t *testing.T) {
 			now, now,
 			"ipsec-srv0", "agent-aaa",
 			"10.8.0.5", "overlay_clients",
+			"fd00::5", 12, now,
 		))
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/ipsec/connections", nil)
@@ -190,6 +192,9 @@ func TestIPSecConn_List_RoundTrip(t *testing.T) {
 	}
 	if !c.IsConnected || c.BytesIn != 111 || c.BytesOut != 222 {
 		t.Errorf("status/bytes wrong: connected=%v in=%d out=%d", c.IsConnected, c.BytesIn, c.BytesOut)
+	}
+	if c.VirtualIPv6 == nil || *c.VirtualIPv6 != "fd00::5" || c.RemoteCertID == nil || *c.RemoteCertID != 12 || c.ExpiresAt == nil {
+		t.Errorf("ipv6/cert/expiry not returned: %+v", c)
 	}
 	if len(c.PeerNetworks) != 1 || c.PeerNetworks[0] != "192.168.5.0/24" {
 		t.Errorf("peer_networks not unwrapped: %+v", c.PeerNetworks)
@@ -271,6 +276,7 @@ func TestIPSecConn_Get_RoundTrip(t *testing.T) {
 			now, now,
 			"ipsec-srv0", "agent-aaa",
 			nil, "server",
+			nil, nil, nil,
 		))
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/ipsec/connections/7", nil)

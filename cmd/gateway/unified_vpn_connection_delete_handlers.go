@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -97,39 +98,15 @@ func (g *Gateway) HandleDeleteUnifiedConnection(w http.ResponseWriter, r *http.R
 		}
 
 	case "ipsec":
-		// Agent's ipsecRemoveConnectionCommand at cmd/agent/ipsec_commands.go:901
-		// requires interface_name + child_name (NOT connection_id).
-		// child_name in swanctl.conf is what we store as connection_name
-		// in the DB — it's the per-child-SA identifier inside the IKE
-		// SA tunnel. v0.8.1.163's first cut sent connection_id and the
-		// agent rejected with "interface_name and child_name are
-		// required" (HTTP 500: "failed to send command to agent" in
-		// the user's console).
-		cmdData := map[string]interface{}{
-			"interface_name": conn.InterfaceName,
-			"child_name":     conn.ConnectionName,
-		}
-
-		if err := g.sendUnifiedVPNCommand(conn.AgentID, "ipsec_remove_connection", cmdData); err != nil {
-			logger.Error("HandleDeleteUnifiedConnection sendCommand: %v", err)
-			respondAgentCommandError(w, err)
+		if g.GetAgentByID(conn.AgentID) == nil {
+			respondSiteOffline(w)
 			return
 		}
-
-		// Backend agent only tears down the SA — does NOT delete the
-		// row from the ipsec_connections table. Without this DB cleanup
-		// the just-deleted connection re-appears on the next list
-		// fetch (the unified view query reads from ipsec_connections
-		// directly). Mirror what the OpenVPN delete chain does:
-		// the agent deletes the .ovpn file and the gateway side handles
-		// the DB row in a separate path. For IPSec we have no such
-		// secondary path, so do the row delete here, atomically with
-		// the agent dispatch.
-		if dbErr := repository.NewIPSecSQL(g.dbManager.GetDB()).DeleteConnection(ctx, id); dbErr != nil {
-			logger.Error("HandleDeleteUnifiedConnection DB delete (ipsec): %v", dbErr)
-			// Don't 500 — the SA is already torn down on the agent.
-			// The orphaned DB row is a separate cleanup concern.
+		if err := g.removeIPSecClient(ctx, id); err != nil {
+			respondIPSecClientNotRemoved(w, id, err)
+			return
 		}
+		go g.rebuildWebPKINginx()
 
 	default:
 		respondWithError(w, http.StatusBadRequest, "unsupported protocol", nil)
@@ -282,21 +259,10 @@ func (g *Gateway) HandleBulkDeleteUnifiedConnections(w http.ResponseWriter, r *h
 			}
 
 		case "ipsec":
-			// Agent expects interface_name + child_name; child_name maps
-			// to the swanctl child SA identifier which we store as
-			// connection_name in the DB. See HandleDeleteUnifiedConnection's
-			// ipsec branch for the full rationale.
-			cmdData := map[string]interface{}{
-				"interface_name": conn.InterfaceName,
-				"child_name":     conn.ConnectionName,
-			}
-			cmdErr = g.sendUnifiedVPNCommand(conn.AgentID, "ipsec_remove_connection", cmdData)
-			// Best-effort row delete after agent SA-teardown — same
-			// reason as in single-delete: agent doesn't manage the DB row.
-			if cmdErr == nil {
-				if dbErr := repository.NewIPSecSQL(g.dbManager.GetDB()).DeleteConnection(ctx, connRef.ID); dbErr != nil {
-					logger.Error("HandleBulkDeleteUnifiedConnections DB delete (ipsec): %v", dbErr)
-				}
+			if g.GetAgentByID(conn.AgentID) == nil {
+				cmdErr = errors.New("the site is offline")
+			} else {
+				cmdErr = g.removeIPSecClient(ctx, connRef.ID)
 			}
 
 		default:

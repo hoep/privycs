@@ -92,32 +92,6 @@ func TestIPSecSQL_SetEAPUserEncryptedPassword(t *testing.T) {
 	}
 }
 
-func TestIPSecSQL_DeleteConnectionBypassNetworks(t *testing.T) {
-	db, mock := newIPSecMock(t)
-	defer func() { _ = db.Close() }()
-	mock.ExpectExec(`DELETE FROM ipsec_bypass_networks WHERE connection_id`).
-		WithArgs(5).WillReturnResult(sqlmock.NewResult(0, 3))
-	if err := NewIPSecSQL(db).DeleteConnectionBypassNetworks(context.Background(), 5); err != nil {
-		t.Fatalf("DeleteConnectionBypassNetworks: %v", err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
-	}
-}
-
-func TestIPSecSQL_DeleteConnectionRoutingRules(t *testing.T) {
-	db, mock := newIPSecMock(t)
-	defer func() { _ = db.Close() }()
-	mock.ExpectExec(`DELETE FROM peer_routing_rules WHERE ipsec_connection_id`).
-		WithArgs(5).WillReturnResult(sqlmock.NewResult(0, 1))
-	if err := NewIPSecSQL(db).DeleteConnectionRoutingRules(context.Background(), 5); err != nil {
-		t.Fatalf("DeleteConnectionRoutingRules: %v", err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
-	}
-}
-
 func TestIPSecSQL_InsertConnectionBypassNetwork(t *testing.T) {
 	db, mock := newIPSecMock(t)
 	defer func() { _ = db.Close() }()
@@ -419,15 +393,15 @@ func TestIPSecSQL_FindConnectionByCertCNRow(t *testing.T) {
 	}
 }
 
-func TestIPSecSQL_FindAnyConnectionOnInterfaceRow(t *testing.T) {
+func TestIPSecSQL_FindOnlyConnectionOnInterfaceRow(t *testing.T) {
 	db, mock := newIPSecMock(t)
 	defer func() { _ = db.Close() }()
 	mock.ExpectQuery(`FROM ipsec_connections ic`).
-		WithArgs("ipsec0", "agent-1").
+		WithArgs("ipsec0", "agent-1", "alice").
 		WillReturnRows(sqlmock.NewRows([]string{"id", "iface", "role"}).AddRow(5, 4, "server"))
 	var id, iface int
 	var role string
-	if err := NewIPSecSQL(db).FindAnyConnectionOnInterfaceRow(context.Background(), "ipsec0", "agent-1").Scan(&id, &iface, &role); err != nil {
+	if err := NewIPSecSQL(db).FindOnlyConnectionOnInterfaceRow(context.Background(), "ipsec0", "agent-1", "alice").Scan(&id, &iface, &role); err != nil {
 		t.Fatalf("scan: %v", err)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
@@ -483,15 +457,15 @@ func TestIPSecSQL_FindConnectionForDisconnectByCertCNRow(t *testing.T) {
 	}
 }
 
-func TestIPSecSQL_FindAnyConnectionForDisconnectOnInterfaceRow(t *testing.T) {
+func TestIPSecSQL_FindOnlyConnectionForDisconnectOnInterfaceRow(t *testing.T) {
 	db, mock := newIPSecMock(t)
 	defer func() { _ = db.Close() }()
 	mock.ExpectQuery(`FROM ipsec_connections ic`).
-		WithArgs("ipsec0", "agent-1").
+		WithArgs("ipsec0", "agent-1", "alice").
 		WillReturnRows(sqlmock.NewRows([]string{"id", "vip"}).AddRow(5, "10.0.0.1"))
 	var id int
 	var vip string
-	if err := NewIPSecSQL(db).FindAnyConnectionForDisconnectOnInterfaceRow(context.Background(), "ipsec0", "agent-1").Scan(&id, &vip); err != nil {
+	if err := NewIPSecSQL(db).FindOnlyConnectionForDisconnectOnInterfaceRow(context.Background(), "ipsec0", "agent-1", "alice").Scan(&id, &vip); err != nil {
 		t.Fatalf("scan: %v", err)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {

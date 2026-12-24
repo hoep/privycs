@@ -35,7 +35,7 @@ func (g *Gateway) HandleRevokeIPSecCertificate(w http.ResponseWriter, r *http.Re
 	}
 
 	// Get existing certificate
-	_, err = g.getIPSecCertificateByID(r.Context(), id)
+	cert, err := g.getIPSecCertificateByID(r.Context(), id)
 	if err == sql.ErrNoRows {
 		respondWithError(w, http.StatusNotFound, "Certificate not found", nil)
 		return
@@ -53,17 +53,24 @@ func (g *Gateway) HandleRevokeIPSecCertificate(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	// Twin propagation: best-effort async revoke of the matched clone-side
-	// certs (by CN through the twin chain). IPSec has no agent-side CRL
-	// push — strongSwan reads revocation state from the DB at swanctl
-	// reload time, so flipping the clone DB flag is sufficient.
+	// Twin propagation: best-effort async revoke of the clone-side copies.
 	go g.propagateIPSecCertRevocationToTwins(context.Background(), id, reason)
+
+	// The site refuses the certificate only with the CA's revocation list.
+	var warning string
+	if ca, caErr := g.getIPSecCAByID(r.Context(), cert.CAID); caErr != nil {
+		logger.Error("Failed to get IPSec CA %d: %v", cert.CAID, caErr)
+		warning = "The certificate is revoked, but its site could not be determined."
+	} else {
+		warning = g.afterIPSecCertRevoked(r.Context(), id, ca.AgentID)
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Certificate revoked",
 		"reason":  reason,
+		"warning": warning,
 	})
 }
 
@@ -160,16 +167,6 @@ func (g *Gateway) HandleRegenerateIPSecCertificate(w http.ResponseWriter, r *htt
 		req.CRLDistributionPoints = ca.CRLDistributionPoints
 	}
 
-	// Revoke the old cert BEFORE issuing the new one with reason "superseded"
-	// (RFC 5280 code 4). The mobile-profile generator picks the most recent
-	// non-revoked client cert by CA, so clients downloading a fresh .sswan
-	// after this call will get the new cert.
-	if err := g.revokeIPSecCertificate(r.Context(), id, "superseded"); err != nil {
-		logger.Error("Failed to revoke existing IPSec cert %d: %v", id, err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to revoke existing certificate", nil)
-		return
-	}
-
 	nextSerial, err := g.getAndIncrementCASerial(r.Context(), existing.CAID)
 	if err != nil {
 		logger.Error("Failed to allocate serial for IPSec cert regen: %v", err)
@@ -203,9 +200,17 @@ func (g *Gateway) HandleRegenerateIPSecCertificate(w http.ResponseWriter, r *htt
 	// Without this step a freshly regenerated cert is ignored and clients
 	// continue to download the old (now-revoked) PKCS#12 bundle.
 	if err := g.repointIPSecCertReferences(r.Context(), id, created.ID); err != nil {
-		// Not fatal — we still issued the new cert, but warn loudly so an
-		// admin can rebind manually or regenerate again.
-		logger.Warning("Failed to repoint references from old cert %d to new cert %d: %v", id, created.ID, err)
+		// The old certificate is still valid and in use; nothing is lost.
+		logger.Error("Failed to repoint references from old cert %d to new cert %d: %v", id, created.ID, err)
+		respondWithError(w, http.StatusInternalServerError, "The new certificate could not be assigned; the old one stays in use", nil)
+		return
+	}
+
+	// Only now revoke the old one (reason "superseded", RFC 5280 code 4).
+	if err := g.revokeIPSecCertificate(r.Context(), id, "superseded"); err != nil {
+		logger.Error("Failed to revoke existing IPSec cert %d: %v", id, err)
+		respondWithError(w, http.StatusInternalServerError, "The new certificate is in use, but the old one could not be revoked", nil)
+		return
 	}
 
 	// Deploy new cert to agent (fire-and-forget; agent can fetch on next sync
@@ -214,13 +219,12 @@ func (g *Gateway) HandleRegenerateIPSecCertificate(w http.ResponseWriter, r *htt
 		logger.Warning("Failed to deploy regenerated cert to agent (can retry later): %v", deployErr)
 	}
 
-	// Twin propagation: best-effort async. The revoke of the OLD cert
-	// (id) is propagated first so the clone's old cert is marked revoked,
-	// then the regen propagation creates a new clone-side cert with the
-	// same PEM (re-keyed for clone agent) and repoints the matched clone
-	// connection — so the clone is NEVER left without a valid cert.
-	go g.propagateIPSecCertRevocationToTwins(context.Background(), id, "superseded")
-	go g.propagateIPSecCertRegenToTwins(context.Background(), created.ID)
+	// The site refuses the old certificate from here on; the client needs a
+	// new profile.
+	warning := g.applyIPSecClientAccess(r.Context(), &ipsecClientSession{agentID: ca.AgentID}, false)
+
+	// Twin propagation: best-effort async.
+	go g.replaceIPSecCertOnTwins(context.Background(), id, created.ID)
 
 	logger.Info("IPSec cert regenerated: old_id=%d -> new_id=%d CN=%s", id, created.ID, req.CommonName)
 
@@ -229,6 +233,7 @@ func (g *Gateway) HandleRegenerateIPSecCertificate(w http.ResponseWriter, r *htt
 	g.respondJSON(w, map[string]interface{}{
 		"success":             true,
 		"message":             "Certificate regenerated",
+		"warning":             warning,
 		"revoked_certificate": id,
 		"new_certificate":     convertIPSecCertificateToResponse(*created),
 	})

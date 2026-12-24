@@ -349,6 +349,8 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 	// IPSec Certificate and Key Management Commands
 	case "ipsec_load_cert":
 		return w.ipsecLoadCertCommand(args)
+	case "ipsec_load_crl":
+		return w.ipsecLoadCRLCommand(args)
 	case "ipsec_load_key":
 		return w.ipsecLoadKeyCommand(args)
 	case "ipsec_load_shared":

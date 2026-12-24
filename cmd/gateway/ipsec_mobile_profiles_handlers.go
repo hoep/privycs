@@ -18,6 +18,19 @@ import (
 // API HANDLERS
 // ============================================================================
 
+// refuseProfileWithoutPPK answers a download for a platform whose own VPN client
+// has no post-quantum pre-shared keys, when the interface requires them: the
+// profile would install and never connect.
+func refuseProfileWithoutPPK(w http.ResponseWriter, data *connectionProfileData, platform string) bool {
+	if !data.PPKRequired {
+		return false
+	}
+	respondWithError(w, http.StatusConflict, fmt.Sprintf(
+		"The interface %s requires a post-quantum key (PPK), which the built-in VPN client of %s does not support. Use the Privycs app, or set the interface's post-quantum mode to optional.",
+		data.InterfaceName, platform), nil)
+	return true
+}
+
 // HandleDownloadIPSecIOSProfile generates and downloads an iOS .mobileconfig file.
 // GET /api/v1/ipsec/connections/{id}/profile/ios
 func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.Request) {
@@ -32,6 +45,9 @@ func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.R
 	if err != nil {
 		logger.Error("Failed to load profile data for connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusBadRequest, err.Error(), err)
+		return
+	}
+	if refuseProfileWithoutPPK(w, data, "iOS and macOS") {
 		return
 	}
 
@@ -314,6 +330,8 @@ func (g *Gateway) HandleDownloadIPSecLinuxProfile(w http.ResponseWriter, r *http
 		data.DNSServers,
 	)
 	params.InterfaceRole = data.InterfaceRole
+	params.PPKID = data.PPKID
+	params.PPKSecret = data.PPKSecret
 
 	// Generate Linux shell script
 	scriptData, err := generateLinuxShellProfile(params)
@@ -381,6 +399,9 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 	if err != nil {
 		logger.Error("Failed to load profile data for connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusBadRequest, err.Error(), err)
+		return
+	}
+	if refuseProfileWithoutPPK(w, data, "Windows") {
 		return
 	}
 

@@ -88,6 +88,8 @@ func generateLinuxShellProfile(params services.MobileProfileParams) ([]byte, err
 		BypassNetworks: params.BypassNetworks,
 		ServerNetworks: params.ServerNetworks,
 		DNSServers:     params.DNSServers,
+		PPKID:          params.PPKID,
+		PPKSecret:      params.PPKSecret,
 	})
 }
 

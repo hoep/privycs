@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -133,6 +134,10 @@ func (g *Gateway) HandleCreateIPSecConnection(w http.ResponseWriter, r *http.Req
 		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
 		return
 	}
+	if ve := services.ValidateExpiresAtFuture(req.ExpiresAt, time.Now()); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
+		return
+	}
 
 	// Get parent interface
 	iface, err := g.getIPSecInterfaceByID(r.Context(), interfaceID)
@@ -153,6 +158,33 @@ func (g *Gateway) HandleCreateIPSecConnection(w http.ResponseWriter, r *http.Req
 	// explicit user was supplied, so road-warrior and overlay connections keep
 	// their real owner.
 	req.UserID = resolveS2SConnectionOwner(req.UserID, iface.InterfaceType)
+
+	// A client that signs in with a certificate needs an identity: the
+	// certificate is issued for it, and the site recognises the client by it.
+	issuesCert := iface.CAID != nil && *iface.CAID > 0 && iface.AuthMethod == "pubkey"
+	if issuesCert && (req.RemoteID == nil || strings.TrimSpace(*req.RemoteID) == "") {
+		derived := deriveIPSecRemoteIDFromConnectionName(req.ConnectionName, derefString(iface.LocalID))
+		req.RemoteID = &derived
+	}
+	if msg, err := g.checkIPSecClientFree(r.Context(), interfaceID, 0, req.ConnectionName, derefString(req.RemoteID)); err != nil {
+		logger.Error("Check for an existing IPSec client on interface %d: %v", interfaceID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to check the existing clients", nil)
+		return
+	} else if msg != "" {
+		respondWithError(w, http.StatusConflict, msg, nil)
+		return
+	}
+
+	if req.RemoteCertID != nil {
+		if msg, err := g.checkIPSecClientCertificate(r.Context(), interfaceID, *req.RemoteCertID); err != nil {
+			logger.Error("Check of IPSec certificate %d: %v", *req.RemoteCertID, err)
+			respondWithError(w, http.StatusInternalServerError, "Failed to check the certificate", nil)
+			return
+		} else if msg != "" {
+			respondWithError(w, http.StatusBadRequest, msg, nil)
+			return
+		}
+	}
 
 	// Verify agent is connected
 	agent := g.GetAgentByID(iface.AgentID)
@@ -200,12 +232,17 @@ func (g *Gateway) HandleCreateIPSecConnection(w http.ResponseWriter, r *http.Req
 	created, err := g.createIPSecConnection(r.Context(), &req)
 	if err != nil {
 		logger.Error("Failed to create IPSec connection in DB: %v", err)
+		if _, undoErr := g.SendCommandAndWait(iface.AgentID, "ipsec_remove_connection", map[string]interface{}{
+			"interface_name": iface.InterfaceName, "child_name": req.ConnectionName,
+		}, ipsecCommandTimeout); undoErr != nil {
+			logger.Warning("IPSec client %q stays configured on %s without a database entry: %v", req.ConnectionName, iface.InterfaceName, undoErr)
+		}
 		respondWithError(w, http.StatusInternalServerError, "Failed to create connection", nil)
 		return
 	}
 
-	// Auto-generate client certificate if the interface has a CA and auth is pubkey
-	if iface.CAID != nil && *iface.CAID > 0 && iface.AuthMethod == "pubkey" {
+	// Auto-generate the client certificate, unless one was chosen
+	if issuesCert && req.RemoteCertID == nil {
 		g.autoIssueClientCert(r.Context(), iface, created)
 	}
 
@@ -236,64 +273,10 @@ func (g *Gateway) HandleDeleteIPSecConnection(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// Get existing connection
-	conn, err := g.getIPSecConnectionByID(r.Context(), id)
-	if err == sql.ErrNoRows {
-		respondWithError(w, http.StatusNotFound, "Connection not found", nil)
+	if err := g.removeIPSecClient(r.Context(), id); err != nil {
+		respondIPSecClientNotRemoved(w, id, err)
 		return
 	}
-	if err != nil {
-		logger.Error("Failed to get IPSec connection %d: %v", id, err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve connection", nil)
-		return
-	}
-
-	// Get parent interface
-	iface, err := g.getIPSecInterfaceByID(r.Context(), conn.InterfaceID)
-	if err != nil {
-		logger.Warning("Failed to get parent interface for connection %d: %v", id, err)
-	}
-
-	// Verify agent is connected and send command
-	if iface != nil {
-		agent := g.GetAgentByID(iface.AgentID)
-		if agent != nil {
-			// Send command to agent to remove connection
-			msg := GatewayMessage{
-				Type:      "ipsec_remove_connection",
-				AgentID:   iface.AgentID,
-				Timestamp: time.Now(),
-				RequestID: uuid.New().String(),
-				Data: map[string]interface{}{
-					"interface_name":  iface.InterfaceName,
-					"interface_id":    conn.InterfaceID,
-					"connection_name": conn.ConnectionName,
-					"connection_id":   id,
-				},
-			}
-
-			logger.Info("Sending ipsec_remove_connection command for connection %s", conn.ConnectionName)
-			resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
-			if err != nil {
-				logger.Warning("Failed to remove IPSec connection on agent: %v", err)
-			} else if resp != nil && resp.Data != nil {
-				if success, _ := resp.Data["success"].(bool); !success {
-					errMsg, _ := resp.Data["error"].(string)
-					logger.Warning("Agent reported failure: %s", errMsg)
-				}
-			}
-		}
-	}
-
-	// Delete from database
-	if err := g.deleteIPSecConnection(r.Context(), id); err != nil {
-		logger.Error("Failed to delete IPSec connection from DB: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to delete connection", nil)
-		return
-	}
-
-	// With post-quantum PPKs on, the deleted client's key must leave strongSwan.
-	g.afterIPSecClientChange(r.Context(), conn.InterfaceID)
 
 	// Rebuild NGINX access control (deleted IPSec connection may affect allowed IPs)
 	go g.rebuildWebPKINginx()
@@ -338,70 +321,77 @@ func (g *Gateway) HandleUpdateIPSecConnection(w http.ResponseWriter, r *http.Req
 	args := []interface{}{}
 	argIdx := 1
 
-	// Detect whether the rename triggers a cert reissue. The .sswan generator
-	// emits the connection's remote_id as IDi and the macOS / iOS / strongSwan
-	// IKEv2 stack rejects with AUTHENTICATION_FAILED (RFC 7296 code 24) if
-	// the cert subject CN does not match. Without this reissue, every UI
-	// rename leaves the connection in a broken state until an admin
-	// manually triggers /api/v1/ipsec/certificates/{id}/regenerate.
-	//
-	// We resolve the new remote_id BEFORE writing anything so we can compute
-	// the new cert CN and bail out cleanly if cert reissue fails.
-	nameChanged := req.ConnectionName != nil && *req.ConnectionName != "" && *req.ConnectionName != conn.ConnectionName
-	remoteIDChanged := req.RemoteID != nil && (conn.RemoteID == nil || *req.RemoteID != *conn.RemoteID)
-	var newRemoteIDForCert string
-	if nameChanged || remoteIDChanged {
-		// Resolve the local_id of the parent interface (server FQDN), which
-		// becomes the suffix on the auto-derived remote_id and the DNS-SAN
-		// suffix on the cert.
-		var ifaceLocalID string
-		err := db.QueryRowContext(r.Context(),
-			`SELECT COALESCE(local_id, '') FROM ipsec_interfaces WHERE id = $1`,
-			conn.InterfaceID).Scan(&ifaceLocalID)
-		if err != nil {
-			logger.Warning("rename: failed to load local_id for interface %d: %v", conn.InterfaceID, err)
-			ifaceLocalID = ""
-		}
+	if ve := services.ValidateExpiresAtFuture(req.ExpiresAt, time.Now()); ve != nil {
+		respondWithError(w, http.StatusBadRequest, ve.Msg, nil)
+		return
+	}
 
-		if remoteIDChanged {
-			newRemoteIDForCert = *req.RemoteID
-		} else {
-			// User changed only the connection_name → derive a matching
-			// remote_id slug and persist it alongside.
-			newRemoteIDForCert = deriveIPSecRemoteIDFromConnectionName(*req.ConnectionName, ifaceLocalID)
-			if newRemoteIDForCert != "" {
-				setClauses = append(setClauses, fmt.Sprintf("remote_id = $%d", argIdx))
-				args = append(args, newRemoteIDForCert)
-				argIdx++
-			}
+	// The name is only a label. The identity (remote_id) is what the client
+	// signs in with: its certificate and its profile carry it. A rename leaves
+	// both alone, so a renamed client stays connected; a new identity needs a
+	// new certificate and a new profile.
+	newName := conn.ConnectionName
+	if req.ConnectionName != nil && strings.TrimSpace(*req.ConnectionName) != "" {
+		newName = strings.TrimSpace(*req.ConnectionName)
+	}
+	identityChanged := req.RemoteID != nil && strings.TrimSpace(*req.RemoteID) != derefString(conn.RemoteID)
+	newRemoteID := derefString(conn.RemoteID)
+	if identityChanged {
+		newRemoteID = strings.TrimSpace(*req.RemoteID)
+		if newRemoteID == "" && conn.RemoteCertID != nil {
+			respondWithError(w, http.StatusBadRequest, "The client signs in with a certificate and needs a remote ID", nil)
+			return
 		}
+		req.RemoteID = &newRemoteID
+	}
+	if newName != conn.ConnectionName || identityChanged {
+		if msg, err := g.checkIPSecClientFree(r.Context(), conn.InterfaceID, id, newName, newRemoteID); err != nil {
+			logger.Error("Check for an existing IPSec client on interface %d: %v", conn.InterfaceID, err)
+			respondWithError(w, http.StatusInternalServerError, "Failed to check the existing clients", nil)
+			return
+		} else if msg != "" {
+			respondWithError(w, http.StatusConflict, msg, nil)
+			return
+		}
+	}
+	if req.RemoteCertID != nil {
+		if msg, err := g.checkIPSecClientCertificate(r.Context(), conn.InterfaceID, *req.RemoteCertID); err != nil {
+			logger.Error("Check of IPSec certificate %d: %v", *req.RemoteCertID, err)
+			respondWithError(w, http.StatusInternalServerError, "Failed to check the certificate", nil)
+			return
+		} else if msg != "" {
+			respondWithError(w, http.StatusBadRequest, msg, nil)
+			return
+		}
+	}
+	before, err := g.loadIPSecClientSession(r.Context(), id)
+	if err != nil {
+		logger.Error("Failed to load IPSec client %d: %v", id, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve connection", nil)
+		return
+	}
 
-		// Reissue the cert NOW (before persisting connection_name) so that a
-		// failed cert path leaves the DB in its old, working state.
-		newCN := newRemoteIDForCert
+	// Reissue the certificate before anything is stored, so a failure leaves
+	// the client as it was. A client without a certificate (pre-shared key,
+	// EAP) has nothing to reissue; one that gets another certificate assigned
+	// in the same step keeps that one.
+	if identityChanged && conn.RemoteCertID != nil && req.RemoteCertID == nil {
+		newCN := newRemoteID
 		if at := strings.Index(newCN, "@"); at > 0 {
 			newCN = newCN[:at]
 		}
-		if newCN != "" {
-			var sans []string
-			if ifaceLocalID != "" {
-				sans = append(sans, newCN+"."+ifaceLocalID)
-			}
-			if strings.Contains(newRemoteIDForCert, "@") {
-				sans = append(sans, newRemoteIDForCert)
-			}
-			if _, certErr := g.reissueIPSecCertForConnection(r.Context(), conn.ID, newCN, sans); certErr != nil {
-				logger.Error("Cert reissue failed for connection %d rename: %v", conn.ID, certErr)
-				respondWithError(w, http.StatusInternalServerError,
-					"Connection rename aborted: certificate reissue failed: "+certErr.Error(), nil)
-				return
-			}
+		sans := services.BuildIPSecClientCertSANs(newCN, g.ipsecInterfaceLocalID(r.Context(), conn.InterfaceID), newRemoteID)
+		if err := g.reissueIPSecCertForConnection(r.Context(), conn.ID, *conn.RemoteCertID, newCN, sans); err != nil {
+			logger.Error("Cert reissue failed for connection %d: %v", conn.ID, err)
+			respondWithError(w, http.StatusInternalServerError,
+				"The client was not changed: no certificate could be issued for the new identity", nil)
+			return
 		}
 	}
 
-	if req.ConnectionName != nil && *req.ConnectionName != "" {
+	if newName != conn.ConnectionName {
 		setClauses = append(setClauses, fmt.Sprintf("connection_name = $%d", argIdx))
-		args = append(args, *req.ConnectionName)
+		args = append(args, newName)
 		argIdx++
 	}
 	if req.DeviceType != nil && *req.DeviceType != "" {
@@ -444,6 +434,16 @@ func (g *Gateway) HandleUpdateIPSecConnection(w http.ResponseWriter, r *http.Req
 		argIdx++
 	}
 
+	if req.ClearExpiry || req.ExpiresAt != nil {
+		var expiresAt *time.Time
+		if !req.ClearExpiry {
+			expiresAt = req.ExpiresAt
+		}
+		setClauses = append(setClauses, fmt.Sprintf("expires_at = $%d", argIdx))
+		args = append(args, expiresAt)
+		argIdx++
+	}
+
 	if len(args) == 0 {
 		// Nothing to update
 		g.respondJSON(w, convertIPSecConnectionToResponse(*conn))
@@ -469,16 +469,25 @@ func (g *Gateway) HandleUpdateIPSecConnection(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// If peer_networks or server_networks changed, regenerate the interface config
-	// so the agent picks up the new remote_ts values.
-	if req.PeerNetworks != nil || req.ServerNetworks != nil {
+	// The old identity, its certificate and an expired access stop or start
+	// counting on the site.
+	warning := ""
+	if identityChanged || req.RemoteCertID != nil || req.ClearExpiry || req.ExpiresAt != nil {
+		warning = g.applyIPSecClientAccess(r.Context(), before, identityChanged || req.RemoteCertID != nil)
+	}
+
+	// If peer_networks, server_networks or the identity changed, regenerate the
+	// interface config so the agent picks up the new selectors.
+	if req.PeerNetworks != nil || req.ServerNetworks != nil || identityChanged {
 		if updated.InterfaceID > 0 {
 			go g.regenerateIPSecInterfaceConfig(r.Context(), updated.InterfaceID)
 			logger.Info("peer_networks/server_networks changed on connection %d, regenerating interface %d config", id, updated.InterfaceID)
 		}
 	}
 
-	g.respondJSON(w, convertIPSecConnectionToResponse(*updated))
+	response := convertIPSecConnectionToResponse(*updated)
+	response.Warning = warning
+	g.respondJSON(w, response)
 }
 
 // HandleInitiateIPSecConnection initiates an IPSec connection (child SA).
@@ -571,9 +580,8 @@ func (g *Gateway) HandleTerminateIPSecConnection(w http.ResponseWriter, r *http.
 		return
 	}
 
-	// Get existing connection
-	conn, err := g.getIPSecConnectionByID(r.Context(), id)
-	if err == sql.ErrNoRows {
+	session, err := g.loadIPSecClientSession(r.Context(), id)
+	if errors.Is(err, sql.ErrNoRows) {
 		respondWithError(w, http.StatusNotFound, "Connection not found", nil)
 		return
 	}
@@ -582,51 +590,18 @@ func (g *Gateway) HandleTerminateIPSecConnection(w http.ResponseWriter, r *http.
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve connection", nil)
 		return
 	}
-
-	// Get parent interface
-	iface, err := g.getIPSecInterfaceByID(r.Context(), conn.InterfaceID)
-	if err != nil {
-		logger.Error("Failed to get parent interface for connection %d: %v", id, err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve parent interface", nil)
+	if !session.identifiable() {
+		respondWithError(w, http.StatusConflict,
+			"This client has neither an identity nor a certificate, so its session cannot be told from those of other clients", nil)
 		return
 	}
 
-	// Verify agent is connected
-	agent := g.GetAgentByID(iface.AgentID)
-	if agent == nil {
-		respondSiteOffline(w)
+	// Only this client's sessions: every client of the interface runs under
+	// the interface's name in strongSwan.
+	if err := g.endIPSecClientSession(session); err != nil {
+		logger.Error("Failed to terminate IPSec connection %d: %v", id, err)
+		respondAgentCommandError(w, err)
 		return
-	}
-
-	// Send terminate command to agent
-	msg := GatewayMessage{
-		Type:      "ipsec_terminate",
-		AgentID:   iface.AgentID,
-		Timestamp: time.Now(),
-		RequestID: uuid.New().String(),
-		Data: map[string]interface{}{
-			"interface_name":  iface.InterfaceName,
-			"interface_id":    conn.InterfaceID,
-			"connection_name": conn.ConnectionName,
-			"connection_id":   id,
-		},
-	}
-
-	logger.Info("Sending ipsec_terminate command for connection %s", conn.ConnectionName)
-	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
-	if err != nil {
-		logger.Error("Failed to terminate IPSec connection on agent: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to terminate connection on agent", err)
-		return
-	}
-
-	if resp != nil && resp.Data != nil {
-		if success, _ := resp.Data["success"].(bool); !success {
-			errMsg, _ := resp.Data["error"].(string)
-			logger.Error("Agent reported failure: %s", errMsg)
-			respondWithError(w, http.StatusInternalServerError, "Connection termination failed: "+errMsg, nil)
-			return
-		}
 	}
 
 	// Update connection status in database
@@ -657,7 +632,8 @@ func (g *Gateway) getIPSecConnections(ctx context.Context, filter *IPSecConnecti
 		       COALESCE(c.device_type, 'mobile') as device_type,
 		       c.created_at, c.updated_at,
 		       i.interface_name, i.agent_id,
-		       c.virtual_ip, COALESCE(i.interface_role, '') as interface_role
+		       c.virtual_ip, COALESCE(i.interface_role, '') as interface_role,
+		       c.virtual_ip_ipv6, c.remote_cert_id, c.expires_at
 		FROM ipsec_connections c
 		JOIN ipsec_interfaces i ON c.interface_id = i.id
 		WHERE 1=1
@@ -704,10 +680,8 @@ func (g *Gateway) getIPSecConnections(ctx context.Context, filter *IPSecConnecti
 	if err != nil {
 		return nil, 0, err
 	}
-	defer rows.Close()
-
 	connections := []IPSecConnection{}
-	for rows.Next() {
+	err = readRows(rows, nil, func() error {
 		var conn IPSecConnection
 		err := rows.Scan(
 			&conn.ID, &conn.InterfaceID, &conn.ConnectionName, &conn.RemoteID, &conn.RemoteAddress,
@@ -719,12 +693,13 @@ func (g *Gateway) getIPSecConnections(ctx context.Context, filter *IPSecConnecti
 			&conn.CreatedAt, &conn.UpdatedAt,
 			&conn.InterfaceName, &conn.AgentID,
 			&conn.VirtualIP, &conn.InterfaceRole,
+			&conn.VirtualIPv6, &conn.RemoteCertID, &conn.ExpiresAt,
 		)
-		if err != nil {
-			logger.Error("Failed to scan IPSec connection: %v", err)
-			continue
-		}
 		connections = append(connections, conn)
+		return err
+	})
+	if err != nil {
+		return nil, 0, fmt.Errorf("read IPSec connections: %w", err)
 	}
 
 	return connections, total, nil
@@ -742,7 +717,8 @@ func (g *Gateway) getIPSecConnectionByID(ctx context.Context, id int) (*IPSecCon
 		       COALESCE(c.device_type, 'mobile') as device_type,
 		       c.created_at, c.updated_at,
 		       i.interface_name, i.agent_id,
-		       c.virtual_ip, COALESCE(i.interface_role, '') as interface_role
+		       c.virtual_ip, COALESCE(i.interface_role, '') as interface_role,
+		       c.virtual_ip_ipv6, c.remote_cert_id, c.expires_at
 		FROM ipsec_connections c
 		JOIN ipsec_interfaces i ON c.interface_id = i.id
 		WHERE c.id = $1
@@ -759,6 +735,7 @@ func (g *Gateway) getIPSecConnectionByID(ctx context.Context, id int) (*IPSecCon
 		&conn.CreatedAt, &conn.UpdatedAt,
 		&conn.InterfaceName, &conn.AgentID,
 		&conn.VirtualIP, &conn.InterfaceRole,
+		&conn.VirtualIPv6, &conn.RemoteCertID, &conn.ExpiresAt,
 	)
 	if err != nil {
 		return nil, err
@@ -808,8 +785,8 @@ func (g *Gateway) createIPSecConnection(ctx context.Context, req *CreateIPSecCon
 	query := `
 		INSERT INTO ipsec_connections (
 			interface_id, connection_name, device_type, remote_id, remote_address,
-			local_ts, remote_ts, peer_networks, server_networks, user_id, remote_cert_id
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+			local_ts, remote_ts, peer_networks, server_networks, user_id, remote_cert_id, expires_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 		RETURNING id, created_at, updated_at
 	`
 
@@ -817,7 +794,7 @@ func (g *Gateway) createIPSecConnection(ctx context.Context, req *CreateIPSecCon
 	var createdAt, updatedAt time.Time
 	err := db.QueryRowContext(ctx, query,
 		req.InterfaceID, req.ConnectionName, deviceType, req.RemoteID, req.RemoteAddress,
-		pq.Array(req.LocalTS), pq.Array(req.RemoteTS), pq.Array(req.PeerNetworks), pq.Array(req.ServerNetworks), req.UserID, req.RemoteCertID,
+		pq.Array(req.LocalTS), pq.Array(req.RemoteTS), pq.Array(req.PeerNetworks), pq.Array(req.ServerNetworks), req.UserID, req.RemoteCertID, req.ExpiresAt,
 	).Scan(&id, &createdAt, &updatedAt)
 	if err != nil {
 		return nil, err
@@ -872,6 +849,9 @@ func convertIPSecConnectionToResponse(conn IPSecConnection) IPSecConnectionRespo
 		UserID:          conn.UserID,
 		DeviceType:      conn.DeviceType,
 		VirtualIP:       conn.VirtualIP,
+		VirtualIPv6:     conn.VirtualIPv6,
+		RemoteCertID:    conn.RemoteCertID,
+		ExpiresAt:       conn.ExpiresAt,
 		InterfaceRole:   conn.InterfaceRole,
 		CreatedAt:       conn.CreatedAt,
 		UpdatedAt:       conn.UpdatedAt,

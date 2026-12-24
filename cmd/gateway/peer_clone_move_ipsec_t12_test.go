@@ -112,9 +112,10 @@ func TestT12ARemoveIPSecConnectionFromSource_NoAgentNoPanic(t *testing.T) {
 	src := &ipsecConnectionSource{
 		ID: 5, ConnectionName: "conn-x", AgentID: "agent-offline", InterfaceName: "ipsec0", InterfaceID: 1,
 	}
-	// Agent isn't registered -> SendCommandAndWait fails gracefully; DB
-	// deletes below also fail gracefully (errors ignored by the callee).
-	g.removeIPSecConnectionFromSource(context.Background(), db, 5, src)
+	// The site is offline: the client must stay in the console.
+	if err := g.removeIPSecConnectionFromSource(context.Background(), db, 5, src); err == nil {
+		t.Error("client of an offline site was removed")
+	}
 }
 
 func TestT12AReEncryptIPSecConnectionSecretsForAgent_SameAgent_NoOp(t *testing.T) {

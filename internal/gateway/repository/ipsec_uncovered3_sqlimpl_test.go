@@ -102,23 +102,6 @@ func TestIPSecSQL_DeleteConnection(t *testing.T) {
 	}
 }
 
-func TestIPSecSQL_DeleteConnectionByOwner(t *testing.T) {
-	db, mock := newIPSecMock(t)
-	defer func() { _ = db.Close() }()
-	mock.ExpectExec(`DELETE FROM ipsec_connections WHERE id = \$1 AND user_id`).
-		WithArgs(5, "user-1").WillReturnResult(sqlmock.NewResult(0, 1))
-	res, err := NewIPSecSQL(db).DeleteConnectionByOwner(context.Background(), 5, "user-1")
-	if err != nil {
-		t.Fatalf("DeleteConnectionByOwner: %v", err)
-	}
-	if n, _ := res.RowsAffected(); n != 1 {
-		t.Errorf("got rows=%d", n)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
-	}
-}
-
 // --- twin sync methods (high statement count) ------------------------------
 
 func TestIPSecSQL_SyncConnectionFieldsToClone(t *testing.T) {
@@ -212,13 +195,13 @@ func TestIPSecSQL_SyncBypassNetworksToClone_Diff(t *testing.T) {
 	}
 }
 
-func TestIPSecSQL_RevokeCertsOnCloneCAByCN(t *testing.T) {
+func TestIPSecSQL_RevokeCertsOnCloneCABySerial(t *testing.T) {
 	db, mock := newIPSecMock(t)
 	defer func() { _ = db.Close() }()
 	mock.ExpectExec(`UPDATE ipsec_certificates`).
-		WithArgs(3, "client.example", "superseded").
+		WithArgs(3, "4711", "superseded").
 		WillReturnResult(sqlmock.NewResult(0, 2))
-	n, err := NewIPSecSQL(db).RevokeCertsOnCloneCAByCN(context.Background(), 3, "client.example", "superseded")
+	n, err := NewIPSecSQL(db).RevokeCertsOnCloneCABySerial(context.Background(), 3, "4711", "superseded")
 	if err != nil || n != 2 {
 		t.Fatalf("got n=%d err=%v", n, err)
 	}
@@ -339,14 +322,14 @@ func TestIPSecSQL_EnumerateCloneCAsWithAgentByTwinChainRows(t *testing.T) {
 	}
 }
 
-func TestIPSecSQL_FindLastRevokedCloneCertRow(t *testing.T) {
+func TestIPSecSQL_FindCloneCertBySerialRow(t *testing.T) {
 	db, mock := newIPSecMock(t)
 	defer func() { _ = db.Close() }()
 	mock.ExpectQuery(`FROM ipsec_certificates`).
-		WithArgs(3, "client.example").
+		WithArgs(3, "4711").
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(88))
 	var id int
-	if err := NewIPSecSQL(db).FindLastRevokedCloneCertRow(context.Background(), 3, "client.example").Scan(&id); err != nil {
+	if err := NewIPSecSQL(db).FindCloneCertBySerialRow(context.Background(), 3, "4711").Scan(&id); err != nil {
 		t.Fatalf("scan: %v", err)
 	}
 	if id != 88 {

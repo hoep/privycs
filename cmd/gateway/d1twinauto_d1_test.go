@@ -108,5 +108,5 @@ func TestD1TwinAuto_propagateIPSecCertRegenToTwins_DBError(t *testing.T) {
 	g := &Gateway{dbManager: newSQLMockDBManager(t)}
 	ctx := context.Background()
 
-	g.propagateIPSecCertRegenToTwins(ctx, 1)
+	g.propagateIPSecCertRegenToTwins(ctx, 1, 2)
 }

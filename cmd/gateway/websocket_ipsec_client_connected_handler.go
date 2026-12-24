@@ -122,8 +122,8 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 	}
 
 	if err == sql.ErrNoRows {
-		// Strategy 3: Match any connection on this interface (single-client case)
-		err = ipsecRepo.FindAnyConnectionOnInterfaceRow(ctx, interfaceLookupName, agent.ID).Scan(
+		// Strategy 3: The interface's only connection (single-client case)
+		err = ipsecRepo.FindOnlyConnectionOnInterfaceRow(ctx, interfaceLookupName, agent.ID, remoteID).Scan(
 			&connectionID, &interfaceID, &interfaceRole,
 		)
 	}
@@ -132,9 +132,13 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 		if err == sql.ErrNoRows {
 			logger.Warning("IPSec connection not found in DB: interface_name=%s, remote_id=%s, agent=%s",
 				connectionName, remoteID, agent.ID)
+			g.endRevokedIPSecSession(ctx, agent.ID, interfaceLookupName, remoteID)
 		} else {
 			logger.Error("Failed to query IPSec connection: %v", err)
 		}
+		return
+	}
+	if g.endExpiredIPSecSession(ctx, connectionID, remoteID) {
 		return
 	}
 
@@ -325,8 +329,8 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 	}
 
 	if err == sql.ErrNoRows {
-		// Strategy 3: Match any connection on this interface (single-client case)
-		err = ipsecRepo.FindAnyConnectionForDisconnectOnInterfaceRow(ctx, interfaceLookupName, agent.ID).Scan(
+		// Strategy 3: The interface's only connection (single-client case)
+		err = ipsecRepo.FindOnlyConnectionForDisconnectOnInterfaceRow(ctx, interfaceLookupName, agent.ID, remoteID).Scan(
 			&connectionID, &storedVIP,
 		)
 	}

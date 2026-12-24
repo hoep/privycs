@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -1020,6 +1021,15 @@ func (w *WebSocketAgent) ipsecRemoveConnectionCommand(args map[string]interface{
 			Error:   fmt.Sprintf("failed to terminate child SA %s on %s: %v", childName, interfaceName, err),
 		}
 	}
+	// A road-warrior client's session carries the interface's name, not its own.
+	if client := ipsecClientMatchFromArgs(args); !client.empty() {
+		if _, err := terminateIPSecClientSessions(interfaceName, client); err != nil {
+			return &CommandResult{
+				Success: false,
+				Error:   fmt.Sprintf("failed to end the client's session on %s: %v", interfaceName, err),
+			}
+		}
+	}
 
 	configPath := ipsecInterfaceConfigPath(interfaceName)
 
@@ -1110,12 +1120,18 @@ var swanctlConfigExists = func(interfaceName string) bool {
 // ipsecChildNameFromArgs resolves the child SA name. child_name in swanctl.conf
 // is what the gateway stores as connection_name, and some callers send only the
 // latter (see cmd/gateway/connect_enrollment_v2_api.go).
+//
+// Clients are named freely ("My iPhone"); a swanctl section name takes no
+// spaces or special characters, quoted or not, so the config would not load.
 func ipsecChildNameFromArgs(args map[string]interface{}) string {
-	if name := getStringArg(args, "child_name", ""); name != "" {
-		return name
+	name := getStringArg(args, "child_name", "")
+	if name == "" {
+		name = getStringArg(args, "connection_name", "")
 	}
-	return getStringArg(args, "connection_name", "")
+	return swanctlNameInvalid.ReplaceAllString(name, "-")
 }
+
+var swanctlNameInvalid = regexp.MustCompile(`[^A-Za-z0-9_-]`)
 
 // buildSwanctlChildFromArgs builds the child SA from the command arguments.
 func buildSwanctlChildFromArgs(args map[string]interface{}, childName, content, connName string) *SwanctlChild {
@@ -1337,11 +1353,15 @@ func (w *WebSocketAgent) ipsecInitiateCommand(args map[string]interface{}) *Comm
 	}
 }
 
-// ipsecTerminateCommand terminates a specific child SA
+// ipsecTerminateCommand ends the sessions of one client (identities,
+// common_name, virtual_ips) or one named child SA (child_name).
+//
+// It needs one of them: with the interface name alone swanctl ends the
+// sessions of every client on the interface.
 func (w *WebSocketAgent) ipsecTerminateCommand(args map[string]interface{}) *CommandResult {
 	interfaceName, _ := args["interface_name"].(string)
 	childName, _ := args["child_name"].(string)
-	force := getBoolArg(args, "force", false)
+	client := ipsecClientMatchFromArgs(args)
 
 	if interfaceName == "" {
 		return &CommandResult{
@@ -1349,10 +1369,22 @@ func (w *WebSocketAgent) ipsecTerminateCommand(args map[string]interface{}) *Com
 			Error:   "interface_name is required",
 		}
 	}
+	if client.empty() && childName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "the client's identity (identities, common_name or virtual_ips) or child_name is required",
+		}
+	}
 
-	logger.Info("IPSec: Terminating child SA %s on interface %s", childName, interfaceName)
-
-	if err := terminateChildSA(interfaceName, childName, force); err != nil {
+	ended := 0
+	var err error
+	if client.empty() {
+		logger.Info("IPSec: Terminating child SA %s on interface %s", childName, interfaceName)
+		err = terminateChildSA(interfaceName, childName, getBoolArg(args, "force", false))
+	} else {
+		ended, err = terminateIPSecClientSessions(interfaceName, client)
+	}
+	if err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to terminate: %v", err),
@@ -1364,6 +1396,7 @@ func (w *WebSocketAgent) ipsecTerminateCommand(args map[string]interface{}) *Com
 		Result: map[string]interface{}{
 			"interface_name": interfaceName,
 			"child_name":     childName,
+			"sessions_ended": ended,
 			"message":        "Connection terminated successfully",
 		},
 	}

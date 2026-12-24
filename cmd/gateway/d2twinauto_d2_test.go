@@ -42,7 +42,7 @@ func TestD2TwinAutoPropagateIPSecCertRevocationToTwinsNoPanic(t *testing.T) {
 
 func TestD2TwinAutoPropagateIPSecCertRegenToTwinsNoPanic(t *testing.T) {
 	g := D2TwinAutoNewGateway(t)
-	g.propagateIPSecCertRegenToTwins(context.Background(), 1)
+	g.propagateIPSecCertRegenToTwins(context.Background(), 1, 1)
 }
 
 func TestD2TwinAutoPropagateFunctionsNilDBManagerNoop(t *testing.T) {
@@ -51,5 +51,5 @@ func TestD2TwinAutoPropagateFunctionsNilDBManagerNoop(t *testing.T) {
 	g.propagateOpenVPNRevokeToTwins(context.Background(), 1)
 	g.propagateOpenVPNCRLToTwins(context.Background(), 1)
 	g.propagateIPSecCertRevocationToTwins(context.Background(), 1, "reason")
-	g.propagateIPSecCertRegenToTwins(context.Background(), 1)
+	g.propagateIPSecCertRegenToTwins(context.Background(), 1, 1)
 }

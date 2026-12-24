@@ -102,24 +102,10 @@ type IPSecRepository interface {
 	// later re-download derives a LocalID matching the issued cert SAN.
 	SetConnectionRemoteID(ctx context.Context, connID int, remoteID string) error
 
-	// GetCertificateCAAndCN returns the (ca_id, common_name) pair for the
-	// given certificate. Used by twin_autosync.go to look up a source cert
-	// before locating its clone. sql.ErrNoRows surfaces through err; on
-	// any error the caller treats the cert as missing and returns silently.
-	GetCertificateCAAndCN(ctx context.Context, certID int) (caID int, commonName string, err error)
-
 	// GetConnectionRemoteCertID returns the remote_cert_id linked to a
 	// connection -- the cert that the connection's peer side currently
-	// authenticates against. Returns sql.ErrNoRows if the link is missing
-	// (the caller usually falls back to GetLatestClientCertForConnection).
+	// authenticates against. Returns sql.ErrNoRows if the link is missing.
 	GetConnectionRemoteCertID(ctx context.Context, connID int) (int, error)
-
-	// GetLatestClientCertForConnection is the FK-bypass fallback used by
-	// ipsec_rename_cert_reissue.go and ipsec_mobile_profiles_api.go:
-	// "latest non-revoked client cert under the CA tied to this
-	// connection's interface". Used when a connection lost its remote_cert_id
-	// link via manual cleanup or schema drift.
-	GetLatestClientCertForConnection(ctx context.Context, connID int) (int, error)
 
 	// GetConnectionInterfaceID returns ipsec_connections.interface_id.
 	GetConnectionInterfaceID(ctx context.Context, connID int) (int, error)
@@ -154,29 +140,10 @@ type IPSecRepository interface {
 	// DeleteConnection removes an ipsec_connections row by id.
 	DeleteConnection(ctx context.Context, connID int) error
 
-	// DeleteConnectionByOwner removes an ipsec_connections row only if it
-	// belongs to the given user_id. Same UX shape as the WireGuard
-	// equivalent.
-	DeleteConnectionByOwner(ctx context.Context, connID int, userID string) (sql.Result, error)
-
 	// SetEAPUserEncryptedPassword writes a pre-encrypted password blob to
 	// the ipsec_eap_users row. Does NOT encrypt; caller envelopes via
 	// key_material.go.
 	SetEAPUserEncryptedPassword(ctx context.Context, userID int, encryptedPassword string) error
-
-	// DeleteConnectionBypassNetworks clears ipsec_bypass_networks rows
-	// scoped to the given connection. Used by the IPSec branch of the
-	// peer-clone-move cascade. Counterparts on the WireGuard and
-	// OpenVPN repositories key on peer_id / openvpn_client_id; this one
-	// keys on connection_id, so it cannot share an implementation.
-	DeleteConnectionBypassNetworks(ctx context.Context, connID int) error
-
-	// DeleteConnectionRoutingRules clears peer_routing_rules rows that
-	// reference the given IPSec connection via ipsec_connection_id. The
-	// WG counterpart uses peer_id, the OpenVPN counterpart uses
-	// openvpn_client_id -- these three live on distinct repositories
-	// because their WHERE columns differ.
-	DeleteConnectionRoutingRules(ctx context.Context, connID int) error
 
 	// CountConnectionsByNameOnInterface returns the number of
 	// ipsec_connections rows on the given interface with the given
@@ -302,11 +269,9 @@ type IPSecRepository interface {
 	// the DB stores the email SAN.
 	FindConnectionByCertCNRow(ctx context.Context, interfaceName, agentID, commonName string) *sql.Row
 
-	// FindAnyConnectionOnInterfaceRow matches any connection on the
-	// given interface (single-client case). Strategy 3 fallback at the
-	// end of the lookup chain when neither remote_id nor connection_name
-	// matches.
-	FindAnyConnectionOnInterfaceRow(ctx context.Context, interfaceName, agentID string) *sql.Row
+	// FindOnlyConnectionOnInterfaceRow is the last fallback of the lookup
+	// chain: the interface's only connection, unless it has another identity.
+	FindOnlyConnectionOnInterfaceRow(ctx context.Context, interfaceName, agentID, remoteID string) *sql.Row
 
 	// ClearStaleVIPs clears virtual_ip / virtual_ip_ipv6 on OTHER
 	// connections (NOT this connectionID) that currently claim the
@@ -339,7 +304,7 @@ type IPSecRepository interface {
 	FindConnectionForDisconnectByRemoteIDRow(ctx context.Context, interfaceName, agentID, remoteID string) *sql.Row
 	FindConnectionForDisconnectByConnectionNameRow(ctx context.Context, interfaceName, agentID, connectionName string) *sql.Row
 	FindConnectionForDisconnectByCertCNRow(ctx context.Context, interfaceName, agentID, commonName string) *sql.Row
-	FindAnyConnectionForDisconnectOnInterfaceRow(ctx context.Context, interfaceName, agentID string) *sql.Row
+	FindOnlyConnectionForDisconnectOnInterfaceRow(ctx context.Context, interfaceName, agentID, remoteID string) *sql.Row
 
 	// MarkConnectionDisconnected sets is_connected = false and clears
 	// connected_since on the IPSec connection but PRESERVES virtual_ip
@@ -628,13 +593,9 @@ type IPSecRepository interface {
 	// only -- no agent push).
 	EnumerateCloneCAIDsByTwinChainRows(ctx context.Context, srcCAID int) (*sql.Rows, error)
 
-	// RevokeCertsOnCloneCAByCN marks every non-revoked cert on a
-	// given clone CA with a matching common_name as revoked, stamps
-	// revoked_at = NOW() and persists the revocation reason. Returns
-	// rowsAffected so the caller can decide whether to log a
-	// successful propagation. NOT idempotent on revoked_at -- the
-	// "revoked = false" guard prevents re-stamping.
-	RevokeCertsOnCloneCAByCN(ctx context.Context, cloneCAID int, commonName, reason string) (int64, error)
+	// RevokeCertsOnCloneCABySerial revokes the clone's copy of one
+	// certificate and returns how many rows changed.
+	RevokeCertsOnCloneCABySerial(ctx context.Context, cloneCAID int, serial, reason string) (int64, error)
 
 	// EnumerateCloneCAsWithAgentByTwinChainRows returns *sql.Rows
 	// with the 2-column DISTINCT (ci.ca_id, cca.agent_id) projection
@@ -652,14 +613,9 @@ type IPSecRepository interface {
 	// types and lives in package main.
 	GetCertificateForRegenPropagationRow(ctx context.Context, certID int) *sql.Row
 
-	// FindLastRevokedCloneCertRow returns *sql.Row with the id of
-	// the most recent revoked clone-side cert matching
-	// (ca_id, common_name). Used by propagateIPSecCertRegenToTwins
-	// to locate the OLD clone cert (just revoked by the revocation-
-	// propagation step running just before regen) so its remote_cert_id
-	// references can be repointed to the freshly-inserted new cert.
-	// Pattern-D row-handoff with sql.NullInt64 receiver.
-	FindLastRevokedCloneCertRow(ctx context.Context, cloneCAID int, commonName string) *sql.Row
+	// FindCloneCertBySerialRow returns the id of the clone's copy of one
+	// certificate.
+	FindCloneCertBySerialRow(ctx context.Context, cloneCAID int, serial string) *sql.Row
 
 	// InsertCloneCertificateRow returns *sql.Row from an
 	// INSERT ... RETURNING id against ipsec_certificates. Inserts

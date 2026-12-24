@@ -1828,8 +1828,8 @@ func (g *Gateway) propagateIPSecCertRevocationToTwins(ctx context.Context, srcCe
 	}
 
 	ipsecRepo := repository.NewIPSecSQL(db)
-	srcCAID, commonName, err := ipsecRepo.GetCertificateCAAndCN(ctx, srcCertID)
-	if err != nil || commonName == "" {
+	srcCAID, serial, err := ipsecRepo.GetCertificateSerial(ctx, srcCertID)
+	if err != nil || serial == "" {
 		return
 	}
 
@@ -1852,13 +1852,14 @@ func (g *Gateway) propagateIPSecCertRevocationToTwins(ctx context.Context, srcCe
 	}
 
 	for _, cloneCAID := range cloneCAIDs {
-		n, err := ipsecRepo.RevokeCertsOnCloneCAByCN(ctx, cloneCAID, commonName, reason)
+		n, err := ipsecRepo.RevokeCertsOnCloneCABySerial(ctx, cloneCAID, serial, reason)
 		if err != nil {
-			logger.Warning("[TwinCertPropagation] IPSec revoke: clone CA %d cert %q UPDATE failed: %v", cloneCAID, commonName, err)
+			logger.Warning("[TwinCertPropagation] IPSec revoke: clone CA %d cert %s UPDATE failed: %v", cloneCAID, serial, err)
 			continue
 		}
 		if n > 0 {
-			logger.Info("[TwinCertPropagation] IPSec revoke: propagated CN=%q to clone CA %d (rows=%d, reason=%s)", commonName, cloneCAID, n, reason)
+			logger.Info("[TwinCertPropagation] IPSec revoke: propagated cert %s to clone CA %d (rows=%d, reason=%s)", serial, cloneCAID, n, reason)
+			g.endRevokedIPSecCertOnTwin(ctx, cloneCAID, serial)
 		}
 	}
 }
@@ -1874,9 +1875,8 @@ func (g *Gateway) propagateIPSecCertRevocationToTwins(ctx context.Context, srcCe
 //  1. Find clone CAs via twin chain (source CA → source interfaces → twin
 //     → clone interfaces → clone.ca_id).
 //  2. For each clone CA:
-//     a. Look up the old clone-side cert by CN (the cert currently
-//     revoked by propagateIPSecCertRevocationToTwins running just
-//     before this in the regen handler).
+//     a. Find the clone's copy of the old cert by serial number. It is
+//     revoked afterwards (replaceIPSecCertOnTwins).
 //     b. INSERT a new clone-side cert row with the new cert PEM + key
 //     (re-encrypted for the clone CA's agent), pointing at clone CA.
 //     c. Repoint clone-side ipsec_connections.remote_cert_id from the
@@ -1889,7 +1889,7 @@ func (g *Gateway) propagateIPSecCertRevocationToTwins(ctx context.Context, srcCe
 // via cloneIPSecPKIForInterface), so the same cert PEM validates on the
 // clone without re-issuance. Only the at-rest key envelope needs re-
 // sealing for the clone agent (existing reEncryptIPSecKey helper).
-func (g *Gateway) propagateIPSecCertRegenToTwins(ctx context.Context, srcNewCertID int) {
+func (g *Gateway) propagateIPSecCertRegenToTwins(ctx context.Context, srcOldCertID, srcNewCertID int) {
 	defer func() {
 		if r := recover(); r != nil {
 			logger.Error("[TwinCertPropagation] IPSec regen propagate %d panicked: %v", srcNewCertID, r)
@@ -1916,6 +1916,12 @@ func (g *Gateway) propagateIPSecCertRegenToTwins(ctx context.Context, srcNewCert
 		&fingerprint, &issuedAt, &expiresAt, &srcCAAgentID,
 	)
 	if err != nil || certPEM == "" {
+		return
+	}
+
+	_, oldSerial, err := ipsecRepo.GetCertificateSerial(ctx, srcOldCertID)
+	if err != nil {
+		logger.Warning("[TwinCertPropagation] IPSec regen: old cert %d: %v", srcOldCertID, err)
 		return
 	}
 
@@ -1954,11 +1960,10 @@ func (g *Gateway) propagateIPSecCertRegenToTwins(ctx context.Context, srcNewCert
 			continue
 		}
 
-		// Find the old clone-side cert (the one currently revoked by
-		// the revocation propagation step running just before this).
-		// We need its id so we can repoint connections from it.
+		// Find the clone's copy of the old cert: its connections are
+		// repointed to the new one below.
 		var oldCloneCertID sql.NullInt64
-		_ = ipsecRepo.FindLastRevokedCloneCertRow(ctx, t.caID, commonName).Scan(&oldCloneCertID)
+		_ = ipsecRepo.FindCloneCertBySerialRow(ctx, t.caID, oldSerial).Scan(&oldCloneCertID)
 
 		// Insert the new clone-side cert row.
 		var cloneCertID int

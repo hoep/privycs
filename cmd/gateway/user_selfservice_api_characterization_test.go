@@ -433,8 +433,13 @@ func TestSelfService_DeleteDevice_WireGuard_Happy_200(t *testing.T) {
 
 func TestSelfService_DeleteDevice_IPSec_Happy_200(t *testing.T) {
 	g, mock := newSelfServiceTestGateway(t)
-	mock.ExpectExec("DELETE FROM ipsec_connections").
-		WithArgs(5, "u1").
+	mock.ExpectQuery("SELECT EXISTS.*ipsec_connections").WithArgs(5, "u1").
+		WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
+	mock.ExpectQuery("FROM ipsec_connections c").WithArgs(5).
+		WillReturnRows(sqlmock.NewRows([]string{"interface_id", "interface_name", "agent_id", "role", "name", "remote_id",
+			"connected", "vip", "vip6", "cert_id", "cn", "expired"}).
+			AddRow(3, "ipsec0", "agent-offline", "", "phone", "phone@vpn", false, "", "", 0, "", false))
+	mock.ExpectExec("DELETE FROM ipsec_connections").WithArgs(5).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	w := httptest.NewRecorder()
 	r := withVars(authedReq(http.MethodDelete, "/api/v1/self/devices/5?type=ipsec", nil, "u1"), map[string]string{"id": "5"})

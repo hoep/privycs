@@ -63,7 +63,7 @@ func isOpenVPNClientNotConnected(err error) bool {
 //
 // Both capabilities already existed on the agent; only the handlers were missing:
 //   - OpenVPNManagementClient.KillClient(cn) speaks the management interface
-//   - terminateConnection(ike, child, force) drives swanctl
+//   - swanctl ends an IPSec session
 //
 // These handlers wire the commands to those, and -- crucially -- report failure
 // truthfully, so the gateway can refuse to mark a session revoked that is still up.
@@ -123,28 +123,26 @@ func (w *WebSocketAgent) killOpenVPNClientCommand(args map[string]interface{}) *
 	}
 }
 
-// terminateIPSecSACommand tears down the IKE SA of a single IPSec connection.
+// terminateIPSecSACommand ends the sessions of one IPSec client whose access
+// ran out.
 //
-// Args: connection_name (the swanctl connection / IKE SA name).
+// Args: interface_name, and what identifies the client (identities,
+// common_name, virtual_ips).
 func (w *WebSocketAgent) terminateIPSecSACommand(args map[string]interface{}) *CommandResult {
-	connectionName, _ := args["connection_name"].(string)
-	if connectionName == "" {
-		return &CommandResult{Success: false, Error: "connection_name is required"}
+	interfaceName := getStringArg(args, "interface_name", "")
+	client := ipsecClientMatchFromArgs(args)
+	if interfaceName == "" || client.empty() {
+		return &CommandResult{Success: false, Error: "interface_name and the client's identity are required"}
 	}
-
-	// force=true: an expired grant must go down now, not after a graceful rekey.
-	// child="" terminates the whole IKE SA, which is what expiry means -- not one
-	// child of a session that otherwise stays up.
-	if err := terminateConnection(connectionName, "", true); err != nil {
+	ended, err := terminateIPSecClientSessions(interfaceName, client)
+	if err != nil {
 		return &CommandResult{
 			Success: false,
-			Error:   fmt.Sprintf("failed to terminate IPSec SA %s: %v", connectionName, err),
+			Error:   fmt.Sprintf("failed to end the client's IPSec session on %s: %v", interfaceName, err),
 		}
 	}
-
-	logger.Info("Revoked expired IPSec connection %s", connectionName)
 	return &CommandResult{
 		Success: true,
-		Result:  map[string]interface{}{"status": "terminated", "connection_name": connectionName},
+		Result:  map[string]interface{}{"status": "terminated", "sessions_ended": ended},
 	}
 }

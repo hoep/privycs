@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -44,6 +45,7 @@ func (w *PeerExpiryWorker) Start() {
 			w.expireWireGuardPeers()
 			w.expireOpenVPNClients()
 			w.expireIPSecConnections()
+			w.syncIPSecCRLs()
 		case <-w.stopChan:
 			logger.Info("[PeerExpiryWorker] Stopped")
 			close(w.doneChan)
@@ -187,53 +189,67 @@ func (w *PeerExpiryWorker) expireOpenVPNClients() {
 
 // expireIPSecConnections deactivates expired IPSec connections
 func (w *PeerExpiryWorker) expireIPSecConnections() {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 
 	expiryRepo := repository.NewPeerExpirySQL(w.gateway.dbManager.GetDB())
 
+	var expired []*ipsecClientSession
+	var ids []int
+	var id int
 	rows, err := expiryRepo.ListExpiredIPSecConnectionsRows(ctx)
-	if err != nil {
-		if err != sql.ErrNoRows {
-			logger.Error("[PeerExpiryWorker] Failed to query expired IPSec connections: %v", err)
-		}
+	if err = readRows(rows, err, func() error {
+		err := rows.Scan(&id)
+		ids = append(ids, id)
+		return err
+	}); err != nil {
+		logger.Error("[PeerExpiryWorker] Failed to query expired IPSec connections: %v", err)
 		return
 	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var connID, interfaceID int
-		var connName, interfaceName, agentID string
-		if err := rows.Scan(&connID, &connName, &interfaceID, &interfaceName, &agentID); err != nil {
-			logger.Error("[PeerExpiryWorker] Scan error: %v", err)
+	for _, id := range ids {
+		s, err := w.gateway.loadIPSecClientSession(ctx, id)
+		if err != nil {
+			logger.Error("[PeerExpiryWorker] Expired IPSec connection %d: %v", id, err)
 			continue
 		}
-
-		logger.Info("[PeerExpiryWorker] Expiring IPSec connection %d (%s) on %s — access duration ended",
-			connID, connName, interfaceName)
-
-		// Terminate the IPSec SA via the agent. As with OpenVPN above, the result GATES
-		// the bookkeeping: ipsec_terminate_sa had no handler either, so this failed on
-		// every expiry while the row was marked disconnected anyway.
-		_, cmdErr := w.gateway.SendCommandAndWait(agentID, "ipsec_terminate_sa", map[string]interface{}{
-			"connection_name": connName,
-		}, 15*time.Second)
-		if cmdErr != nil {
-			logger.Error("[PeerExpiryWorker] REVOCATION FAILED for IPSec connection %d (%s) on %s: %v — "+
-				"the SA is still up and the connection is NOT marked disconnected; the next sweep will retry",
-				connID, connName, interfaceName, cmdErr)
-			continue
-		}
-
-		if err := expiryRepo.MarkIPSecConnectionDisconnected(ctx, connID); err != nil {
-			logger.Error("[PeerExpiryWorker] IPSec connection %d was terminated on the agent but the database "+
-				"update failed: %v — the next sweep will retry the (idempotent) termination", connID, err)
-			continue
-		}
-
-		w.sendExpiryNotification("ipsec", connID, connName, interfaceName)
-		w.broadcastPeerExpired("ipsec", connID, connName, interfaceName)
+		expired = append(expired, s)
 	}
+
+	for _, s := range expired {
+		logger.Info("[PeerExpiryWorker] Expiring IPSec connection %d (%s) on %s — access duration ended",
+			s.connID, s.name, s.interfaceName)
+
+		// First the revocation list: it lists clients whose access ran out, so
+		// the client cannot connect again once its session has ended. A client
+		// without a certificate, or a CA that cannot sign lists, is ended again
+		// each time it connects (handleIPSecClientConnected).
+		err := w.gateway.publishIPSecCRLs(ctx, s.agentID)
+		if err == nil || errors.Is(err, errIPSecCANoCRL) {
+			err = w.gateway.endIPSecClientSession(s)
+		}
+		if err != nil {
+			logger.Error("[PeerExpiryWorker] REVOCATION FAILED for IPSec connection %d (%s) on %s: %v — "+
+				"the session may still be up and the connection is NOT marked disconnected; the next sweep will retry",
+				s.connID, s.name, s.interfaceName, err)
+			continue
+		}
+
+		if err := expiryRepo.MarkIPSecConnectionDisconnected(ctx, s.connID); err != nil {
+			logger.Error("[PeerExpiryWorker] IPSec connection %d was terminated on the agent but the database "+
+				"update failed: %v — the next sweep will retry the (idempotent) termination", s.connID, err)
+			continue
+		}
+
+		w.sendExpiryNotification("ipsec", s.connID, s.name, s.interfaceName)
+		w.broadcastPeerExpired("ipsec", s.connID, s.name, s.interfaceName)
+	}
+}
+
+// syncIPSecCRLs brings the sites' IPSec revocation lists up to date.
+func (w *PeerExpiryWorker) syncIPSecCRLs() {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	w.gateway.syncIPSecCRLs(ctx)
 }
 
 // sendExpiryNotification dispatches a notification for peer expiry

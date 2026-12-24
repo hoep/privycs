@@ -1,0 +1,139 @@
+package main
+
+import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"math/big"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+)
+
+// Two clients share the interface's connection name; one of them holds two
+// SAs (IPv4 and IPv6 transport), and one is on another interface.
+const twoClientsListSAs = `ipsShield1: #750, ESTABLISHED, IKEv2, 0a_i 0b_r*
+  local  'vpn.example.com' @ 192.0.2.1[4500]
+  remote 'alice@vpn.example.com' @ 198.51.100.7[4500] [10.9.0.2 fd00:9::2]
+  AES_GCM_16-256/PRF_HMAC_SHA2_384/ECP_384
+  ipsShield1-child: #335, reqid 2, INSTALLED, TUNNEL, ESP:AES_GCM_16-256
+    in  c107b80f,    922 bytes,     6 packets,  4615s ago
+    local  0.0.0.0/0
+    remote 10.9.0.2/32
+ipsShield1: #751, ESTABLISHED, IKEv2, 1a_i 1b_r*
+  local  'vpn.example.com' @ 2001:db8::1[4500]
+  remote 'alice@vpn.example.com' @ 2001:db8::7[4500] [10.9.0.3]
+ipsShield1: #752, ESTABLISHED, IKEv2, 2a_i 2b_r*
+  local  'vpn.example.com' @ 192.0.2.1[4500]
+  remote 'O=Privycs, CN=bob' @ 198.51.100.8[4500] [10.9.0.4]
+ipsMobile1: #753, ESTABLISHED, IKEv2, 3a_i 3b_r*
+  local  'vpn.example.com' @ 192.0.2.1[4500]
+  remote 'alice@vpn.example.com' @ 198.51.100.9[4500] [10.8.0.2]
+`
+
+func sessionIDs(sessions []ikeSession) []string {
+	var ids []string
+	for _, s := range sessions {
+		ids = append(ids, s.UniqueID)
+	}
+	return ids
+}
+
+func TestSessionsOfClient(t *testing.T) {
+	sessions := parseIKESessions(twoClientsListSAs)
+	if len(sessions) != 4 {
+		t.Fatalf("want 4 sessions, got %d", len(sessions))
+	}
+	for name, tc := range map[string]struct {
+		client ipsecClientMatch
+		want   []string
+	}{
+		"by identity, every session of it": {ipsecClientMatch{Identities: []string{"Alice@vpn.example.com"}}, []string{"750", "751"}},
+		"by the certificate's name":        {ipsecClientMatch{Identities: []string{"bob@vpn.example.com"}, CommonName: "bob"}, []string{"752"}},
+		"address when no identity matches": {ipsecClientMatch{Identities: []string{"carol"}, VirtualIPs: []string{"fd00:9::2"}}, []string{"750"}},
+		"identity beats a stale address":   {ipsecClientMatch{CommonName: "bob", VirtualIPs: []string{"10.9.0.2"}}, []string{"752"}},
+		"not connected":                    {ipsecClientMatch{Identities: []string{"carol"}}, nil},
+	} {
+		if got := sessionIDs(sessionsOfClient(sessions, "ipsShield1", tc.client)); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s: got %v, want %v", name, got, tc.want)
+		}
+	}
+}
+
+// The interface name alone would end the sessions of every client on it.
+func TestIPSecTerminateCommand_NeedsTheClient(t *testing.T) {
+	Uc5IpsecCmdSwapExec(t, Uc5IpsecCmdOK())
+	w := &WebSocketAgent{}
+	res := w.ipsecTerminateCommand(map[string]interface{}{"interface_name": "ipsShield1", "connection_name": "alice"})
+	if res.Success || !strings.Contains(res.Error, "identity") {
+		t.Fatalf("a terminate without the client must be refused, got %+v", res)
+	}
+	if res := w.terminateIPSecSACommand(map[string]interface{}{"interface_name": "ipsShield1"}); res.Success {
+		t.Fatal("expiry without the client must be refused")
+	}
+	if res := w.ipsecTerminateCommand(map[string]interface{}{"interface_name": "ipsShield1", "identities": []interface{}{"alice"}}); !res.Success {
+		t.Fatalf("a client without a session is success, got %+v", res)
+	}
+}
+
+func ipsecTestCRL(t *testing.T, next time.Time, serials ...int64) *x509.RevocationList {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ca := &x509.Certificate{Subject: pkix.Name{CommonName: "test CA"}, SubjectKeyId: []byte{1}, KeyUsage: x509.KeyUsageCRLSign}
+	tmpl := &x509.RevocationList{Number: big.NewInt(1), ThisUpdate: time.Now(), NextUpdate: next}
+	for _, s := range serials {
+		tmpl.RevokedCertificateEntries = append(tmpl.RevokedCertificateEntries, x509.RevocationListEntry{SerialNumber: big.NewInt(s), RevocationTime: time.Now()})
+	}
+	der, err := x509.CreateRevocationList(rand.Reader, tmpl, ca, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err := x509.ParseRevocationList(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return list
+}
+
+func TestCRLNeedsUpdate(t *testing.T) {
+	now := time.Now()
+	year := now.Add(365 * 24 * time.Hour)
+	empty := ipsecTestCRL(t, year)
+	one := ipsecTestCRL(t, year, 5)
+	two := ipsecTestCRL(t, year, 5, 6)
+	twoAgain := ipsecTestCRL(t, year, 6, 5)
+	soon := ipsecTestCRL(t, now.Add(24*time.Hour), 5)
+	for name, tc := range map[string]struct {
+		current, next *x509.RevocationList
+		want          bool
+	}{
+		"nothing installed, nothing revoked": {nil, empty, false},
+		"nothing installed":                  {nil, one, true},
+		"one more":                           {one, two, true},
+		"same set, other order":              {two, twoAgain, false},
+		"last one allowed again":             {one, empty, true},
+		"runs out soon":                      {soon, one, true},
+	} {
+		if got := crlNeedsUpdate(tc.current, tc.next, now); got != tc.want {
+			t.Errorf("%s: got %v, want %v", name, got, tc.want)
+		}
+	}
+}
+
+func TestIPSecLoadCRLCommand_RefusesBadInput(t *testing.T) {
+	w := &WebSocketAgent{}
+	for name, args := range map[string]map[string]interface{}{
+		"path in the name": {"name": "../x", "crl_pem": "x"},
+		"not a list":       {"name": "privycs-ca", "crl_pem": "-----BEGIN X-----"},
+	} {
+		if w.ipsecLoadCRLCommand(args).Success {
+			t.Errorf("%s must be refused", name)
+		}
+	}
+}
