@@ -63,12 +63,18 @@ func setOperationCompleted(opType string, success bool, message, errMsg string) 
 		op.Progress = ""
 
 		// Keep completed operations for 5 minutes for UI to poll
-		go func(opType string) {
-			time.Sleep(5 * time.Minute)
-			operationsMutex.Lock()
-			delete(runningOperations, opType)
-			operationsMutex.Unlock()
-		}(opType)
+		id := op.ID
+		time.AfterFunc(5*time.Minute, func() { forgetOperation(opType, id) })
+	}
+}
+
+// forgetOperation removes a finished run. A newer run of the same type stays:
+// without its entry its status and the check for a second start were lost.
+func forgetOperation(opType, id string) {
+	operationsMutex.Lock()
+	defer operationsMutex.Unlock()
+	if op, ok := runningOperations[opType]; ok && op.ID == id {
+		delete(runningOperations, opType)
 	}
 }
 

@@ -247,7 +247,7 @@ func (h *AgentUpdatesAPIHandler) RegisterAgentUpdatesRoutes(router *mux.Router, 
 
 	// WebSocket endpoint for real-time update streaming
 	router.HandleFunc("/ws/updates/{agentId}",
-		h.HandleUpdateWebSocket).Methods("GET")
+		authMiddleware.RequireAdmin(h.HandleUpdateWebSocket)).Methods("GET")
 
 	logger.Info("[AgentUpdates] Routes registered for agent updates")
 }
