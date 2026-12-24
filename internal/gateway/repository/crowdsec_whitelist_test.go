@@ -441,3 +441,22 @@ func TestWhitelistRepo_MarkEntriesSynced_RowsAffectedError(t *testing.T) {
 		t.Fatal("expected error")
 	}
 }
+
+// A result that cannot be read must not pass for a changed entry.
+func TestWhitelistRepo_UnknownResultIsAnError(t *testing.T) {
+	t.Parallel()
+	for name, change := range map[string]func(*WhitelistRepository) error{
+		"source": func(r *WhitelistRepository) error { return r.UpdateEntrySource(context.Background(), 5, "manual") },
+		"delete": func(r *WhitelistRepository) error { return r.DeleteEntry(context.Background(), "a", "192.0.2.1") },
+		"synced": func(r *WhitelistRepository) error {
+			_, err := r.MarkEntriesSynced(context.Background(), "a", time.Now())
+			return err
+		},
+	} {
+		r, mock := newWhitelistRepoForTest(t)
+		mock.ExpectExec(`crowdsec_whitelist`).WillReturnResult(sqlmock.NewErrorResult(errors.New("boom")))
+		if change(r) == nil {
+			t.Errorf("%s: expected an error", name)
+		}
+	}
+}
