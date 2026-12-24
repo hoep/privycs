@@ -318,7 +318,8 @@ func (s *PushoverService) SendNotification(ctx context.Context, userID string, m
 	if msg.Priority == 0 {
 		msg.Priority = priority
 	}
-	if msg.Sound == "" {
+	// "pushover" is the default: the sound then follows the severity.
+	if msg.Sound == "" || (sound != "" && sound != "pushover") {
 		msg.Sound = sound
 	}
 	if msg.Device == "" && device.Valid {
@@ -350,6 +351,12 @@ func (s *PushoverService) sendPushoverMessage(ctx context.Context, userID string
 	data.Set("title", msg.Title)
 	data.Set("message", msg.Message)
 	data.Set("priority", fmt.Sprintf("%d", msg.Priority))
+	if msg.Priority == 2 {
+		// Required for "Emergency": repeat every 5 minutes for an hour until
+		// it is acknowledged. Pushover refuses the message without them.
+		data.Set("retry", "300")
+		data.Set("expire", "3600")
+	}
 	if msg.Sound != "" {
 		data.Set("sound", msg.Sound)
 	}

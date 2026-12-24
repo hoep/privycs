@@ -1,10 +1,9 @@
 package main
 
 // Coverage tests for the Record* security-event helpers in
-// notification_health_monitor.go (Phase F-179).
+// notification_account_security.go (Phase F-179).
 //
 // Bundle:
-//   RecordSecurityEvent       -- dispatches a CreateSecurityEvent
 //   RecordBruteForceAttempt   -- formats brute-force title + message
 //   RecordNewDeviceLogin      -- formats new-device title + message
 //   RecordSuspiciousIPAccess  -- formats suspicious-IP title + message
@@ -46,48 +45,20 @@ func TestShouldSuppressFlapping_NilDetectorReturnsFalse(t *testing.T) {
 	}
 }
 
-// ============================================================================
-// RecordSecurityEvent
-// ============================================================================
-
-func TestRecordSecurityEvent_DispatchesEvent(t *testing.T) {
-	t.Parallel()
-	h, d := hmForRecordTest()
-	h.RecordSecurityEvent(EventSecurityBruteForce, "T", "M", "1.2.3.4", "u-1")
-
-	select {
-	case ev := <-d.eventChan:
-		if ev.Title != "T" || ev.Message != "M" {
-			t.Errorf("event payload not preserved: %+v", ev)
-		}
-		if ev.Source != "1.2.3.4" {
-			t.Errorf("source IP not stored: got %q", ev.Source)
-		}
-	case <-time.After(100 * time.Millisecond):
-		t.Fatal("event not dispatched")
-	}
-}
-
-// ============================================================================
-// RecordBruteForceAttempt -- title + message formatting
-// ============================================================================
-
-// CONTRACT PIN: brute-force message MUST include the source IP,
-// failed-attempt count, and username so the operator can pivot
-// to log search.
+// The admins get a warning with what they need to find the source.
 func TestRecordBruteForceAttempt_MessageIncludesContext(t *testing.T) {
 	t.Parallel()
 	h, d := hmForRecordTest()
-	h.RecordBruteForceAttempt("1.2.3.4", 5, "alice")
+	h.RecordBruteForceAttempt("1.2.3.4", 5, 15, "alice")
 
 	ev := <-d.eventChan
-	if !strings.Contains(ev.Title, "Brute Force") {
-		t.Errorf("title missing 'Brute Force': %q", ev.Title)
-	}
-	for _, want := range []string{"1.2.3.4", "5 failed", "alice"} {
+	for _, want := range []string{"1.2.3.4", "5 failed", "alice", "15 minutes"} {
 		if !strings.Contains(ev.Message, want) {
 			t.Errorf("message missing %q: %s", want, ev.Message)
 		}
+	}
+	if !ev.NotifyAll || ev.Severity != SeverityWarning {
+		t.Errorf("event %+v", ev)
 	}
 }
 
@@ -139,7 +110,7 @@ func TestRecordSuspiciousIPAccess_MessageIncludesReason(t *testing.T) {
 func TestRecordPasswordChange_NotifyAllFalse(t *testing.T) {
 	t.Parallel()
 	h, d := hmForRecordTest()
-	h.RecordPasswordChange("u-1", "alice@example.com", "1.2.3.4")
+	h.RecordPasswordChange("u-1", "alice@example.com", "1.2.3.4", false)
 
 	ev := <-d.eventChan
 	if ev.NotifyAll {
@@ -179,8 +150,5 @@ func TestRecordMFAChange_DisabledWording(t *testing.T) {
 	}
 	if ev.NotifyAll {
 		t.Error("MFA-change MUST NOT broadcast (NotifyAll=false)")
-	}
-	if ev.Metadata["enabled"] != false {
-		t.Error("metadata.enabled must reflect the change direction")
 	}
 }

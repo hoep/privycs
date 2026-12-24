@@ -121,6 +121,7 @@ type Gateway struct {
 	// Notification, Health Monitoring, and Backup
 	notificationDispatcher *NotificationDispatcher
 	healthMonitor          *HealthMonitor
+	failedLogins           failedLogins
 	backupScheduler        *BackupScheduler
 	// Notification thresholds
 	thresholdService *NotificationThresholdService

@@ -7,6 +7,10 @@ import (
 
 // NotificationDispatcherSQL is the production *sql.DB-backed
 // NotificationDispatcherRepository.
+// defaultEmailNotifications applies to users who never opened their settings;
+// it equals the default of the column, which the settings page shows them.
+const defaultEmailNotifications = `'{"frequency": "immediate", "security_alerts": true, "maintenance": true}'`
+
 type NotificationDispatcherSQL struct {
 	db *sql.DB
 }
@@ -23,14 +27,14 @@ func (r *NotificationDispatcherSQL) ListAdminNotificationPrefsRows(ctx context.C
 		SELECT u.id, u.email,
 			   COALESCE(us.pushover_enabled, false) as pushover_enabled,
 			   COALESCE(us.pushover_notifications, '{}'::jsonb) as pushover_notifications,
-			   COALESCE(us.email_notifications, '{}'::jsonb) as email_notifications,
+			   COALESCE(us.email_notifications, `+defaultEmailNotifications+`::jsonb) as email_notifications,
 			   COALESCE(us.telegram_enabled, false) as telegram_enabled,
 			   COALESCE(us.telegram_notifications, '{}'::jsonb) as telegram_notifications,
 			   COALESCE(us.webhook_enabled, false) as webhook_enabled,
 			   COALESCE(us.webhook_notifications, '{}'::jsonb) as webhook_notifications
 		FROM users u
 		LEFT JOIN user_settings us ON u.id = us.user_id
-		WHERE u.role IN ('admin', 'superadmin')
+		WHERE u.role IN ('admin', 'superadmin') AND u.is_active
 	`)
 }
 
@@ -40,7 +44,11 @@ func (r *NotificationDispatcherSQL) GetUserNotificationPrefsRow(ctx context.Cont
 		SELECT u.id, u.email,
 			   COALESCE(us.pushover_enabled, false) as pushover_enabled,
 			   COALESCE(us.pushover_notifications, '{}'::jsonb) as pushover_notifications,
-			   COALESCE(us.email_notifications, '{}'::jsonb) as email_notifications
+			   COALESCE(us.email_notifications, `+defaultEmailNotifications+`::jsonb) as email_notifications,
+			   COALESCE(us.telegram_enabled, false) as telegram_enabled,
+			   COALESCE(us.telegram_notifications, '{}'::jsonb) as telegram_notifications,
+			   COALESCE(us.webhook_enabled, false) as webhook_enabled,
+			   COALESCE(us.webhook_notifications, '{}'::jsonb) as webhook_notifications
 		FROM users u
 		LEFT JOIN user_settings us ON u.id = us.user_id
 		WHERE u.id = $1

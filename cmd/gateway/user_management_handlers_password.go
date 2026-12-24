@@ -64,6 +64,7 @@ func (h *UserManagementHandlers) SetUserPassword(w http.ResponseWriter, r *http.
 	// whom and for whom.
 	h.service.LogAuditEvent(r.Context(), claims.UserID, "USER_PASSWORD_SET_BY_ADMIN",
 		fmt.Sprintf("Set password for user %s", userID))
+	h.service.notifyPasswordSetByAdmin(r.Context(), userID)
 
 	h.sendJSONSuccess(w, "Password updated. The user's existing sessions have been signed out.")
 }

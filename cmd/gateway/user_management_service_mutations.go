@@ -333,6 +333,23 @@ func (s *UserManagementService) CreateUser(ctx context.Context, req UserCreateRe
 	}, nil
 }
 
+// notifyPasswordSetByAdmin tells the owner of the account about the new password.
+func (s *UserManagementService) notifyPasswordSetByAdmin(ctx context.Context, userID string) {
+	if s.authManager == nil {
+		return
+	}
+	as := s.authManager.GetAuthService()
+	if as == nil || as.onAuthEvent == nil {
+		return
+	}
+	var email string
+	if err := s.db.QueryRowContext(ctx, `SELECT email FROM users WHERE id = $1`, userID).Scan(&email); err != nil {
+		logger.Warning("User %s was not told about the password an administrator set: %v", userID, err)
+		return
+	}
+	as.onAuthEvent(ctx, authEvent{userID: userID, email: email, action: "password_set_by_admin", success: true})
+}
+
 // LogAuditEvent logs an audit event
 //
 // Column mapping against the live auth_audit_log schema:

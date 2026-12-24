@@ -261,7 +261,7 @@ func (w *PeerExpiryWorker) sendExpiryNotification(protocol string, peerID int, p
 	w.gateway.notificationDispatcher.Dispatch(NotificationEvent{
 		Type:     "peer_expired",
 		Severity: "warning",
-		Category: "vpn",
+		Category: CategoryVPNChanges,
 		Title:    fmt.Sprintf("%s Access Expired", cases.Title(language.Und, cases.NoLower).String(protocol)),
 		Message:  fmt.Sprintf("%s on %s has been disconnected (access duration ended)", peerName, interfaceName),
 		Source:   "peer_expiry_worker",

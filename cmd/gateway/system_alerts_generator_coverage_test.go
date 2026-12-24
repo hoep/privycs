@@ -91,9 +91,14 @@ func TestSagCovGetAgentConnectionStatusWarning(t *testing.T) {
 		"a1": {ID: "a1", Location: "eu", LastHeartbeat: time.Now()},
 	}
 	sag := NewSystemAlertsGenerator(sagCovGateway(agents))
+	sag.expected = func() int { return 1 }
+	if res := sag.GetAgentConnectionStatus(); res["status"] != "healthy" {
+		t.Fatalf("the only site is connected, got %v", res["status"])
+	}
+	sag.expected = func() int { return 2 }
 	res := sag.GetAgentConnectionStatus()
 	if res["status"] != "warning" {
-		t.Fatalf("expected warning with one agent, got %v", res["status"])
+		t.Fatalf("expected warning with one of two agents, got %v", res["status"])
 	}
 	if res["agent_count"] != 1 {
 		t.Fatalf("expected agent_count 1, got %v", res["agent_count"])

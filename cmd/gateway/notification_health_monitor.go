@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"sync"
 	"time"
 
@@ -86,6 +85,7 @@ type HealthMonitor struct {
 	// Threshold service for user-configurable thresholds
 	thresholdService *NotificationThresholdService
 	flappingDetector *FlappingDetector
+	flaps            flapHolder
 
 	// Track last seen times for agents and metrics
 	agentLastSeen   map[string]time.Time // agentID -> last seen time
@@ -183,13 +183,7 @@ func (h *HealthMonitor) UpdateAgentLastSeen(agentID, hostname string) {
 		}
 		logger.Info("Agent reconnected: %s", displayName)
 
-		// Check flapping detector before dispatching reconnect notification
-		if h.shouldSuppressFlapping(agentID, "agent", string(EventAgentConnected)) {
-			logger.Info("Agent reconnect notification suppressed (flapping): %s", displayName)
-			return
-		}
-
-		go h.dispatcher.Dispatch(NotificationEvent{
+		h.dispatchStateChange("agent", NotificationEvent{
 			Type:     EventAgentConnected,
 			Severity: SeveritySuccess,
 			Category: CategoryServerStatus,
@@ -219,6 +213,10 @@ func (h *HealthMonitor) UpdateMetricsLastSeen(agentID, hostname string) {
 	if wasAlerted {
 		h.alertedMetrics[agentID] = false
 		logger.Info("VPN metrics resumed for agent %s (%s)", agentID, hostname)
+		if hostname == "" {
+			hostname = agentID
+		}
+		go h.dispatcher.Dispatch(CreateVPNMetricsResumedEvent(agentID, hostname))
 	}
 }
 
@@ -226,6 +224,7 @@ func (h *HealthMonitor) UpdateMetricsLastSeen(agentID, hostname string) {
 func (h *HealthMonitor) monitorAgentConnectivity() {
 	defer h.wg.Done()
 
+	h.loadKnownSites()
 	ticker := time.NewTicker(h.config.AgentCheckInterval)
 	defer ticker.Stop()
 
@@ -235,6 +234,7 @@ func (h *HealthMonitor) monitorAgentConnectivity() {
 			return
 		case <-ticker.C:
 			h.checkAgentConnectivity()
+			h.reportSettled(time.Now())
 		}
 	}
 }
@@ -269,13 +269,7 @@ func (h *HealthMonitor) checkAgentConnectivity() {
 				logger.Warning("Agent disconnected: %s, last seen: %s (threshold: %v)",
 					displayName, lastSeen.Format(time.RFC3339), config.AgentStaleThreshold)
 
-				// Check flapping detector before dispatching disconnect notification
-				if h.shouldSuppressFlapping(agentID, "agent", string(EventAgentDisconnected)) {
-					logger.Info("Agent disconnect notification suppressed (flapping): %s", displayName)
-					continue
-				}
-
-				go h.dispatcher.Dispatch(CreateAgentDisconnectedEvent(agentID, displayName))
+				h.dispatchStateChange("agent", CreateAgentDisconnectedEvent(agentID, displayName))
 			}
 		}
 	}
@@ -461,88 +455,4 @@ func (h *HealthMonitor) shouldSuppressFlapping(sourceID, sourceType, eventType s
 	}
 
 	return suppressed
-}
-
-// RecordSecurityEvent records and dispatches a security event
-func (h *HealthMonitor) RecordSecurityEvent(eventType NotificationEventType, title, message, sourceIP, userID string) {
-	event := CreateSecurityEvent(eventType, title, message, sourceIP, userID)
-	h.dispatcher.Dispatch(event)
-}
-
-// RecordBruteForceAttempt records a brute force login attempt
-func (h *HealthMonitor) RecordBruteForceAttempt(sourceIP string, failedAttempts int, username string) {
-	title := "Brute Force Attack Detected"
-	message := fmt.Sprintf("Multiple failed login attempts detected from IP %s. %d failed attempts for user '%s'. The IP has been temporarily blocked.", sourceIP, failedAttempts, username)
-
-	h.RecordSecurityEvent(EventSecurityBruteForce, title, message, sourceIP, "")
-}
-
-// RecordNewDeviceLogin records a login from a new device
-func (h *HealthMonitor) RecordNewDeviceLogin(userID, email, deviceInfo, sourceIP, location string) {
-	title := "New Device Login"
-	message := fmt.Sprintf("A new device login was detected for account '%s'. Device: %s, IP: %s, Location: %s. If this wasn't you, please secure your account immediately.", email, deviceInfo, sourceIP, location)
-
-	h.RecordSecurityEvent(EventSecurityNewDevice, title, message, sourceIP, userID)
-}
-
-// RecordSuspiciousIPAccess records access from a suspicious IP
-func (h *HealthMonitor) RecordSuspiciousIPAccess(sourceIP, reason, userID string) {
-	title := "Suspicious IP Access"
-	message := fmt.Sprintf("Access attempt from suspicious IP address %s. Reason: %s", sourceIP, reason)
-
-	h.RecordSecurityEvent(EventSecuritySuspiciousIP, title, message, sourceIP, userID)
-}
-
-// RecordPasswordChange records a password change
-func (h *HealthMonitor) RecordPasswordChange(userID, email, sourceIP string) {
-	title := "Password Changed"
-	message := fmt.Sprintf("The password for account '%s' was changed from IP %s. If this wasn't you, please contact support immediately.", email, sourceIP)
-
-	event := NotificationEvent{
-		Type:     EventSecurityPasswordChanged,
-		Severity: SeverityInfo,
-		Category: CategorySecurityAlerts,
-		Title:    title,
-		Message:  message,
-		Source:   sourceIP,
-		SourceID: userID,
-		UserID:   userID,
-		Metadata: map[string]interface{}{
-			"email":     email,
-			"source_ip": sourceIP,
-		},
-		NotifyAll: false, // Only notify the affected user
-	}
-
-	h.dispatcher.Dispatch(event)
-}
-
-// RecordMFAChange records an MFA configuration change
-func (h *HealthMonitor) RecordMFAChange(userID, email, sourceIP string, enabled bool) {
-	action := "enabled"
-	if !enabled {
-		action = "disabled"
-	}
-
-	title := "Two-Factor Authentication " + action
-	message := fmt.Sprintf("Two-factor authentication was %s for account '%s' from IP %s.", action, email, sourceIP)
-
-	event := NotificationEvent{
-		Type:     EventSecurityMFAChanged,
-		Severity: SeverityInfo,
-		Category: CategorySecurityAlerts,
-		Title:    title,
-		Message:  message,
-		Source:   sourceIP,
-		SourceID: userID,
-		UserID:   userID,
-		Metadata: map[string]interface{}{
-			"email":     email,
-			"source_ip": sourceIP,
-			"enabled":   enabled,
-		},
-		NotifyAll: false,
-	}
-
-	h.dispatcher.Dispatch(event)
 }

@@ -249,7 +249,7 @@ func (g *Gateway) handleInterfaceSnapshot(agent *AgentConnection, msg GatewayMes
 		if row.autostart && effectiveStatus != "active" {
 			g.notifyAutostartInterfaceDown(agent.ID, row.name, effectiveStatus)
 		} else if effectiveStatus == "active" {
-			clearAutostartInterfaceDown(agent.ID, row.name)
+			g.clearAutostartInterfaceDown(agent.ID, row.name)
 		}
 	}
 }

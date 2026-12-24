@@ -299,7 +299,7 @@ func storeSystemAlert(ctx context.Context, repo *AlertsRepository, hostname stri
 		alert.AlertID = fmt.Sprintf("alert_%d_%s", time.Now().Unix(), generateRandomString(8))
 	}
 	if alert.CooldownUntil == nil {
-		inCooldown, err := repo.CheckAlertCooldown(ctx, alert.AlertType)
+		inCooldown, err := repo.CheckAlertCooldown(ctx, alert.AlertType, alert.ServerID)
 		if err == nil && inCooldown {
 			return false, nil
 		}

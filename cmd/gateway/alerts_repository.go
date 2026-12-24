@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	_ "github.com/lib/pq"
+	"github.com/lib/pq"
 )
 
 // AlertSeverity represents the severity level of an alert
@@ -341,17 +341,29 @@ func (r *AlertsRepository) AutoResolveOldAlerts(ctx context.Context) error {
 	return nil
 }
 
-// CheckAlertCooldown checks if an alert type is in cooldown
-func (r *AlertsRepository) CheckAlertCooldown(ctx context.Context, alertType string) (bool, error) {
+// ResolveServerAlerts closes the open alerts of the given types of one server.
+func (r *AlertsRepository) ResolveServerAlerts(ctx context.Context, serverID string, alertTypes ...string) error {
+	_, err := r.getDB().ExecContext(ctx, `
+		UPDATE system_alerts_history
+		SET resolved = TRUE, resolved_at = CURRENT_TIMESTAMP, resolution_method = 'recovered'
+		WHERE server_id = $1 AND alert_type = ANY($2) AND resolved = FALSE`, serverID, pq.Array(alertTypes))
+	return err
+}
+
+// CheckAlertCooldown checks if an alert type is in cooldown for the server the
+// alert is about (nil: the gateway itself). An outage of one site must not
+// keep that of another from being stored.
+func (r *AlertsRepository) CheckAlertCooldown(ctx context.Context, alertType string, serverID *string) (bool, error) {
 	query := `
 		SELECT COUNT(*)
 		FROM system_alerts_history
 		WHERE alert_type = $1
+		AND server_id IS NOT DISTINCT FROM $2
 		AND cooldown_until > CURRENT_TIMESTAMP
 		AND resolved = FALSE`
 
 	var count int
-	err := r.getDB().QueryRowContext(ctx, query, alertType).Scan(&count)
+	err := r.getDB().QueryRowContext(ctx, query, alertType, serverID).Scan(&count)
 	if err != nil {
 		return false, fmt.Errorf("failed to check cooldown: %w", err)
 	}

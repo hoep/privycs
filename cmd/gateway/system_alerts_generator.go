@@ -20,6 +20,8 @@ type SystemAlertsGenerator struct {
 	// the gateway's own /api/v1/alerts/create without credentials was rejected
 	// (403) since that route requires an admin, so no system alert was stored.
 	store func(ctx context.Context, alert *SystemAlert) (bool, error)
+	// expected is how many sites should be connected.
+	expected func() int
 }
 
 // NewSystemAlertsGenerator creates a new system alerts generator
@@ -28,6 +30,7 @@ func NewSystemAlertsGenerator(gateway *Gateway) *SystemAlertsGenerator {
 		gateway:     gateway,
 		knownAgents: make(map[string]time.Time),
 	}
+	sag.expected = sag.enrolledAgents
 	hostname, _ := os.Hostname()
 	sag.store = func(ctx context.Context, alert *SystemAlert) (bool, error) {
 		if sag.gateway == nil || sag.gateway.connectionPool == nil {
@@ -104,6 +107,7 @@ func (sag *SystemAlertsGenerator) checkAgentConnections() {
 	for agentID, lastSeen := range currentAgents {
 		if _, wasKnown := sag.knownAgents[agentID]; !wasKnown {
 			// New agent connected
+			sag.resolveConnectionAlerts(agentID)
 			sag.createAlert(AlertData{
 				AlertType: "agent_connected",
 				Severity:  "info",
@@ -183,19 +187,49 @@ func (sag *SystemAlertsGenerator) checkGatewayHealth() {
 				"expected_min": 1,
 			},
 		})
-	} else if agentCount < 2 { // Warning if less than expected agents
+	} else if expected := sag.expected(); agentCount < expected {
 		sag.createAlert(AlertData{
 			AlertType: "gateway_low_agent_count",
 			Severity:  "warning",
 			Category:  "connectivity",
 			Title:     "Low Agent Count",
-			Message:   fmt.Sprintf("Only %d agent(s) connected to Gateway", agentCount),
+			Message:   fmt.Sprintf("Only %d of %d agents connected to Gateway", agentCount, expected),
 			Metadata: map[string]interface{}{
 				"checked_at":   now.Unix(),
 				"agent_count":  agentCount,
-				"expected_min": 2,
+				"expected_min": expected,
 			},
 		})
+	}
+}
+
+// enrolledAgents is how many sites are enrolled; 1 while that is not known.
+func (sag *SystemAlertsGenerator) enrolledAgents() int {
+	if sag.gateway == nil || sag.gateway.connectionPool == nil || sag.gateway.connectionPool.GetDB() == nil {
+		return 1
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	var n int
+	if err := sag.gateway.connectionPool.GetDB().QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM agent_configurations
+		WHERE status <> 'decommissioned' AND agent_id <> 'privycs-system'`).Scan(&n); err != nil {
+		logger.Warning("Failed to count the enrolled sites: %v", err)
+		return 1
+	}
+	return n
+}
+
+// resolveConnectionAlerts closes the outage alerts of a site that is back.
+func (sag *SystemAlertsGenerator) resolveConnectionAlerts(agentID string) {
+	if sag.gateway.connectionPool == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	repo := NewAlertsRepository(func() *sql.DB { return sag.gateway.connectionPool.GetDB() })
+	if err := repo.ResolveServerAlerts(ctx, agentID, "agent_disconnected", "agent_stale_connection"); err != nil {
+		logger.Warning("Failed to close the outage alerts of %s: %v", agentID, err)
 	}
 }
 
@@ -213,7 +247,7 @@ type AlertData struct {
 // createAlert sends an alert to the alert system
 func (sag *SystemAlertsGenerator) createAlert(alertData AlertData) {
 	// Generate unique alert ID
-	alertID := fmt.Sprintf("%s_%d", alertData.AlertType, time.Now().Unix())
+	alertID := fmt.Sprintf("%s_%d", alertData.AlertType, time.Now().UnixNano())
 
 	// Serialize metadata to JSON string for PostgreSQL JSONB compatibility
 	var metadataJSON []byte
@@ -291,7 +325,7 @@ func (sag *SystemAlertsGenerator) GetAgentConnectionStatus() map[string]interfac
 	overallStatus := "healthy"
 	if agentCount == 0 {
 		overallStatus = "critical"
-	} else if agentCount < 2 {
+	} else if agentCount < sag.expected() {
 		overallStatus = "warning"
 	}
 

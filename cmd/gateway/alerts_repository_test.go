@@ -252,9 +252,9 @@ func TestAlertsRepo_CheckCooldown_InCooldown(t *testing.T) {
 	t.Parallel()
 	r, mock := newAlertsRepoForTest(t)
 	mock.ExpectQuery(`SELECT COUNT\(\*\)\s+FROM system_alerts_history\s+WHERE alert_type = \$1`).
-		WithArgs("cpu").
+		WithArgs("cpu", nil).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
-	in, err := r.CheckAlertCooldown(context.Background(), "cpu")
+	in, err := r.CheckAlertCooldown(context.Background(), "cpu", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,9 +267,9 @@ func TestAlertsRepo_CheckCooldown_NotInCooldown(t *testing.T) {
 	t.Parallel()
 	r, mock := newAlertsRepoForTest(t)
 	mock.ExpectQuery(`SELECT COUNT\(\*\)`).
-		WithArgs("cpu").
+		WithArgs("cpu", nil).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
-	in, err := r.CheckAlertCooldown(context.Background(), "cpu")
+	in, err := r.CheckAlertCooldown(context.Background(), "cpu", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,7 +282,7 @@ func TestAlertsRepo_CheckCooldown_DBError(t *testing.T) {
 	t.Parallel()
 	r, mock := newAlertsRepoForTest(t)
 	mock.ExpectQuery(`SELECT COUNT`).WillReturnError(errors.New("boom"))
-	if _, err := r.CheckAlertCooldown(context.Background(), "x"); err == nil {
+	if _, err := r.CheckAlertCooldown(context.Background(), "x", nil); err == nil {
 		t.Fatal("expected error")
 	}
 }

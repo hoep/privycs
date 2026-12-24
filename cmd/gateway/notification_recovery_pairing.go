@@ -16,7 +16,8 @@ import "sync"
 func isPairedDownEvent(t NotificationEventType) bool {
 	switch t {
 	case EventAgentDisconnected, EventPeerDisconnected, EventVPNInterfaceDown,
-		EventHighCPUUsage, EventHighMemoryUsage, EventDiskSpaceLow, EventVPNHighLatency, EventVPNPacketLoss:
+		EventHighCPUUsage, EventHighMemoryUsage, EventDiskSpaceLow, EventVPNHighLatency, EventVPNPacketLoss,
+		EventVPNMetricsStopped:
 		return true
 	}
 	return false
@@ -27,7 +28,7 @@ func isPairedRecoveryEvent(t NotificationEventType) bool {
 	switch t {
 	case EventAgentConnected, EventPeerConnected, EventVPNInterfaceUp,
 		EventHighCPUUsageResolved, EventHighMemoryUsageResolved, EventDiskSpaceResolved,
-		EventVPNHighLatencyResolved, EventVPNPacketLossResolved:
+		EventVPNHighLatencyResolved, EventVPNPacketLossResolved, EventVPNMetricsResumed:
 		return true
 	}
 	return false

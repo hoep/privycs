@@ -98,6 +98,7 @@ func (g *Gateway) handleDecommissionAgent(w http.ResponseWriter, r *http.Request
 		delete(g.agents, agentID)
 	}
 	g.agentsMutex.Unlock()
+	g.healthMonitor.ForgetAgent(agentID)
 
 	// Surface the interface count so the UI can tell the operator what still
 	// needs removing before a delete will be allowed.
@@ -178,6 +179,7 @@ func (g *Gateway) handleDeleteAgent(w http.ResponseWriter, r *http.Request) {
 		delete(g.agents, agentID)
 	}
 	g.agentsMutex.Unlock()
+	g.healthMonitor.ForgetAgent(agentID)
 
 	// Purge EVERY row keyed by this agent across all agent-scoped tables (config row
 	// first, then the time-series/log history). Relying on ON DELETE CASCADE only covered a

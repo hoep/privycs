@@ -27,6 +27,8 @@ type AuthService struct {
 	// secretMu guards jwtSecret and config.JWTSecret: a rotation replaces them
 	// while requests sign and check tokens.
 	secretMu sync.RWMutex
+	// onAuthEvent is told every authentication event before it is stored.
+	onAuthEvent func(ctx context.Context, event authEvent)
 }
 
 // signingKey returns the secret login tokens are signed and checked with.

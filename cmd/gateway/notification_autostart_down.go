@@ -68,9 +68,25 @@ func (g *Gateway) notifyAutostartInterfaceDown(agentID, interfaceName, status st
 }
 
 // clearAutostartInterfaceDown forgets an interface once it is up again, so a
-// later failure is reported immediately instead of waiting out the cooldown.
-func clearAutostartInterfaceDown(agentID, interfaceName string) {
+// later failure is reported immediately instead of waiting out the cooldown,
+// and gives the all-clear when it had been reported down.
+func (g *Gateway) clearAutostartInterfaceDown(agentID, interfaceName string) {
 	autostartDownMu.Lock()
+	_, reported := autostartDownReported[agentID+"/"+interfaceName]
 	delete(autostartDownReported, agentID+"/"+interfaceName)
 	autostartDownMu.Unlock()
+	if !reported || g == nil || g.notificationDispatcher == nil {
+		return
+	}
+	g.notificationDispatcher.Dispatch(NotificationEvent{
+		Type:      EventVPNInterfaceUp,
+		Severity:  SeveritySuccess,
+		Category:  CategoryVPNChanges,
+		Title:     fmt.Sprintf("%s is up again", interfaceName),
+		Message:   fmt.Sprintf("Interface %s on agent %s is running again.", interfaceName, agentID),
+		Source:    agentID,
+		SourceID:  interfaceName,
+		Metadata:  map[string]interface{}{"agent_id": agentID, "interface_name": interfaceName},
+		NotifyAll: true,
+	})
 }

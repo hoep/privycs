@@ -97,7 +97,7 @@ func TestNotifyAutostartInterfaceDown_RecoveryReArms(t *testing.T) {
 	g, ch := newAutostartNotifyGateway()
 
 	g.notifyAutostartInterfaceDown("agent-a", "wg0", "inactive")
-	clearAutostartInterfaceDown("agent-a", "wg0")
+	(&Gateway{}).clearAutostartInterfaceDown("agent-a", "wg0")
 	g.notifyAutostartInterfaceDown("agent-a", "wg0", "inactive")
 
 	if len(ch) != 2 {

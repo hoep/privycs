@@ -108,6 +108,9 @@ type notificationDetailRow struct {
 // buildNotificationDetailRows collects the non-empty event fields into ordered
 // label/value rows. Empty values are omitted.
 func buildNotificationDetailRows(event NotificationEvent) []notificationDetailRow {
+	if event.details != nil {
+		return event.details
+	}
 	rows := make([]notificationDetailRow, 0, 8)
 
 	addRow := func(label, value string) {
@@ -301,12 +304,12 @@ func renderNotificationEmailText(event NotificationEvent, dashboardURL string) s
 // (-2..2) and a fitting built-in sound.
 //
 //	critical / error -> high priority (1), siren
-//	warning          -> normal priority (0), pushover (default)
+//	warning          -> normal priority (0), the user's sound
 //	success          -> low priority (-1), magic
 //	info / default    -> low priority (-1), incoming
 //
 // Note: priority 0 lets the SendNotification layer fall back to the user's
-// configured default; the empty-string-guarded sound is likewise overridable.
+// configured default, and a sound the user chose replaces these.
 func pushoverPriorityAndSound(severity NotificationSeverity) (int, string) {
 	switch strings.ToLower(string(severity)) {
 	case "critical", "error":

@@ -87,7 +87,7 @@ func (p *dispatchPolicy) allows(t *NotificationThresholds, event NotificationEve
 		}
 		return true
 	}
-	if t == nil || !event.NotifyAll || event.Severity == SeveritySuccess {
+	if t == nil || event.accountNotice() || event.Severity == SeveritySuccess {
 		return true
 	}
 	if severityRank(event.Severity) >= minSeverityRank(t.MinSeverity) {
@@ -111,7 +111,7 @@ func (p *dispatchPolicy) allows(t *NotificationThresholds, event NotificationEve
 // All-clears and a user's own account notices are left alone.
 func (p *dispatchPolicy) escalate(t *NotificationThresholds, event NotificationEvent, key string, now time.Time) NotificationEvent {
 	if t == nil || !t.EscalationEnabled || t.EscalationWindowMinutes <= 0 ||
-		!event.NotifyAll || event.Severity == SeveritySuccess || isPairedRecoveryEvent(event.Type) {
+		event.accountNotice() || event.Severity == SeveritySuccess || isPairedRecoveryEvent(event.Type) {
 		return event
 	}
 	window := time.Duration(t.EscalationWindowMinutes) * time.Minute

@@ -60,8 +60,8 @@ func TestD1NotiDispSendTestNotificationToUser(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error from SendTestNotificationToUser with no DB expectations, got nil")
 	}
-	if sent != 0 {
-		t.Fatalf("expected 0 channels notified on error, got %d", sent)
+	if len(sent) != 0 {
+		t.Fatalf("expected 0 channels notified on error, got %v", sent)
 	}
 }
 

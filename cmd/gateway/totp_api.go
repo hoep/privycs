@@ -225,11 +225,22 @@ func (api *TOTPApi) VerifyTOTP(w http.ResponseWriter, r *http.Request) {
 
 	if valid {
 		logger.Info("TOTP setup verified successfully for user %s", claims.UserID)
+		api.logSecondFactorChange(r, claims, "mfa_enabled")
 		api.sendTOTPResponse(w, true, "TOTP setup verified successfully. Two-factor authentication is now enabled.")
 	} else {
 		logger.Info("Invalid TOTP code provided by user %s during setup", claims.UserID)
 		api.sendTOTPResponse(w, false, "Invalid TOTP code. Please check your authenticator app and try again.")
 	}
+}
+
+// logSecondFactorChange records that the user switched the second factor on or
+// off; the owner of the account is notified of it.
+func (api *TOTPApi) logSecondFactorChange(r *http.Request, claims *JWTClaims, action string) {
+	g, ok := api.gateway.(*Gateway)
+	if !ok || g == nil || g.authManager == nil || g.authManager.GetAuthService() == nil {
+		return
+	}
+	g.authManager.GetAuthService().LogAuthEvent(r.Context(), claims.UserID, claims.Email, action, getClientIP(r), r.UserAgent(), true, "")
 }
 
 // DisableTOTP disables TOTP for a user
@@ -253,6 +264,7 @@ func (api *TOTPApi) DisableTOTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	logger.Info("TOTP disabled successfully for user %s", userID)
+	api.logSecondFactorChange(r, claims, "mfa_disabled")
 
 	response := TOTPResponse{
 		Success: true,

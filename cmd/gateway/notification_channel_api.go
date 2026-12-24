@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
@@ -154,14 +155,32 @@ func (g *Gateway) HandleTestNotification(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
-	sent, err := g.notificationDispatcher.SendTestNotificationToUser(targetUserID)
+	results, err := g.notificationDispatcher.SendTestNotificationToUser(targetUserID)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": err.Error()})
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "channels_sent": sent})
+	_ = json.NewEncoder(w).Encode(testNotificationAnswer(results))
+}
+
+// testNotificationAnswer reports which channels accepted the test. It succeeded
+// only when every enabled channel did.
+func testNotificationAnswer(results []channelTestResult) map[string]interface{} {
+	var failures []string
+	for _, r := range results {
+		if r.Error != "" {
+			failures = append(failures, r.Channel+": "+r.Error)
+		}
+	}
+	answer := map[string]interface{}{
+		"success": len(failures) == 0, "channels_sent": len(results) - len(failures), "channels": results,
+	}
+	if len(failures) > 0 {
+		answer["error"] = strings.Join(failures, "; ")
+	}
+	return answer
 }
 
 // HandleSelfTestNotification sends a sample notification to the requesting
@@ -173,14 +192,14 @@ func (g *Gateway) HandleSelfTestNotification(w http.ResponseWriter, r *http.Requ
 		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
-	sent, err := g.notificationDispatcher.SendTestNotificationToUser(claims.UserID)
+	results, err := g.notificationDispatcher.SendTestNotificationToUser(claims.UserID)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": err.Error()})
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "channels_sent": sent})
+	_ = json.NewEncoder(w).Encode(testNotificationAnswer(results))
 }
 
 // HandleValidateTelegramBot validates a bot token

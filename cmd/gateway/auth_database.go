@@ -351,6 +351,11 @@ func (as *AuthService) LogAuthEvent(ctx context.Context, userID, email, action, 
 		}
 	}
 
+	if as.onAuthEvent != nil {
+		ip, _ := cleanIPAddress.(string)
+		as.onAuthEvent(ctx, authEvent{userID: userID, email: email, action: action, ip: ip, userAgent: userAgent, success: success})
+	}
+
 	err := repository.NewAuthSQL(as.getDB()).LogAuthEvent(ctx, userID, email, action, cleanIPAddress, userAgent, success, errorMessage, metadata)
 	if err != nil {
 		// Log error but don't fail the operation

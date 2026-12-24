@@ -73,8 +73,8 @@ func TestD2NotiDispSendTestNotificationToUserFailsOnDBError(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error from SendTestNotificationToUser with no DB expectations, got nil")
 	}
-	if sent != 0 {
-		t.Fatalf("expected 0 sent on error, got %d", sent)
+	if len(sent) != 0 {
+		t.Fatalf("expected 0 sent on error, got %v", sent)
 	}
 }
 
@@ -84,7 +84,7 @@ func TestD2NotiDispSendTestNotificationToUserNilDB(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error from SendTestNotificationToUser with nil db, got nil")
 	}
-	if sent != 0 {
-		t.Fatalf("expected 0 sent, got %d", sent)
+	if len(sent) != 0 {
+		t.Fatalf("expected 0 sent, got %v", sent)
 	}
 }

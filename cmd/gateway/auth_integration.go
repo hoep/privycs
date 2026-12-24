@@ -213,6 +213,9 @@ func (g *Gateway) InitializeGatewayAuth() error {
 		return fmt.Errorf("JWT secret not configured in privycs.json security section")
 	}
 	g.authManager.setJWTSecret(g.config.JWTSecret)
+	if as := g.authManager.GetAuthService(); as != nil {
+		as.onAuthEvent = g.noteAuthEvent
+	}
 
 	// Initialize the authentication system
 	if err := g.authManager.Initialize(); err != nil {

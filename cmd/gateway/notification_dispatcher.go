@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -63,6 +64,7 @@ const (
 	EventVPNHighLatencyResolved  NotificationEventType = "vpn_high_latency_resolved"
 	EventVPNPacketLoss           NotificationEventType = "vpn_packet_loss"
 	EventVPNPacketLossResolved   NotificationEventType = "vpn_packet_loss_resolved"
+	EventVPNMetricsResumed       NotificationEventType = "vpn_metrics_resumed"
 )
 
 // NotificationSeverity is an alias for AlertSeverity for compatibility
@@ -100,6 +102,15 @@ type NotificationEvent struct {
 	// the alert recurred. An escalated Critical still honours a category the
 	// user switched off; only an event that is Critical by itself bypasses it.
 	Escalated bool `json:"escalated,omitempty"`
+
+	// details replaces the event fields in the details table of an e-mail.
+	details []notificationDetailRow
+}
+
+// accountNotice reports whether the event concerns one user's own account.
+// Everything else is a system alert, sent to the admins.
+func (e NotificationEvent) accountNotice() bool {
+	return e.UserID != "" && !e.NotifyAll
 }
 
 // NotificationDispatcher handles routing events to notification channels
@@ -117,6 +128,7 @@ type NotificationDispatcher struct {
 	// Cooldown tracking to prevent notification spam
 	cooldowns        map[string]time.Time
 	cooldownTypes    map[string]string // event type that set each cooldown
+	cooldownRanks    map[string]int    // severity rank of the notification that set it
 	cooldownMutex    sync.RWMutex
 	cooldownDuration time.Duration
 
@@ -156,8 +168,9 @@ func NewNotificationDispatcher(
 
 // Start begins processing notification events
 func (d *NotificationDispatcher) Start() {
-	d.wg.Add(1)
+	d.wg.Add(2)
 	go d.processEvents()
+	go d.runEmailDigests()
 	logger.Info("[INFO] Notification dispatcher started")
 }
 
@@ -170,6 +183,9 @@ func (d *NotificationDispatcher) Stop() {
 
 // Dispatch sends an event to be processed
 func (d *NotificationDispatcher) Dispatch(event NotificationEvent) {
+	if d == nil {
+		return
+	}
 	if event.Timestamp.IsZero() {
 		event.Timestamp = time.Now()
 	}
@@ -209,7 +225,7 @@ func (d *NotificationDispatcher) handleEvent(event NotificationEvent) {
 	settings := d.policy.current()
 	// Counted before the cooldown, so recurring throttled alerts escalate.
 	event = d.policy.escalate(settings, event, cooldownKey, time.Now())
-	if d.isInCooldownFor(cooldownKey, string(event.Type)) {
+	if d.isInCooldownFor(cooldownKey, string(event.Type)) && !d.isWorseThanSent(cooldownKey, event) {
 		logger.Debug("Event %s in cooldown, skipping notification", cooldownKey)
 		return
 	}
@@ -239,6 +255,7 @@ func (d *NotificationDispatcher) handleEvent(event NotificationEvent) {
 
 	// Set cooldown
 	d.setCooldownFor(cooldownKey, string(event.Type), d.policy.cooldownFor(settings, string(event.Type), d.cooldownDurationFor(string(event.Type))))
+	d.noteSentSeverity(cooldownKey, event)
 }
 
 // UserNotificationPrefs holds a user's notification preferences
@@ -247,6 +264,7 @@ type UserNotificationPrefs struct {
 	Email           string
 	PushoverEnabled bool
 	EmailEnabled    bool
+	EmailFrequency  string // "immediate", or how often the digest is sent
 	TelegramEnabled bool
 	WebhookEnabled  bool
 	Categories      map[string]bool // Which categories they want notifications for
@@ -261,7 +279,7 @@ func (d *NotificationDispatcher) getUsersToNotify(event NotificationEvent) ([]Us
 	var users []UserNotificationPrefs
 
 	// If event is user-specific, only notify that user
-	if event.UserID != "" && !event.NotifyAll {
+	if event.accountNotice() {
 		user, err := d.getUserPrefs(ctx, db, event.UserID)
 		if err != nil {
 			return nil, err
@@ -280,125 +298,73 @@ func (d *NotificationDispatcher) getUsersToNotify(event NotificationEvent) ([]Us
 	defer rows.Close()
 
 	for rows.Next() {
-		var user UserNotificationPrefs
-		var pushoverNotifs, emailNotifs, telegramNotifs, webhookNotifs []byte
-
-		if err := rows.Scan(&user.UserID, &user.Email, &user.PushoverEnabled, &pushoverNotifs, &emailNotifs,
-			&user.TelegramEnabled, &telegramNotifs, &user.WebhookEnabled, &webhookNotifs); err != nil {
-			logger.Warning("Failed to scan user: %v", err)
+		user, err := scanUserNotificationPrefs(rows)
+		if err != nil {
+			logger.Error("Failed to read the notification settings of an admin: %v", err)
 			continue
 		}
-
-		// Parse notification preferences
-		user.Categories = make(map[string]bool)
-
-		// Parse Pushover preferences
-		var pushoverPrefs map[string]interface{}
-		if err := json.Unmarshal(pushoverNotifs, &pushoverPrefs); err == nil {
-			for k, v := range pushoverPrefs {
-				if enabled, ok := v.(bool); ok {
-					user.Categories["pushover_"+k] = enabled
-				}
-			}
-		}
-
-		// Parse Email preferences
-		var emailPrefs map[string]interface{}
-		if err := json.Unmarshal(emailNotifs, &emailPrefs); err == nil {
-			for k, v := range emailPrefs {
-				if enabled, ok := v.(bool); ok {
-					user.Categories["email_"+k] = enabled
-				}
-			}
-			if freq, ok := emailPrefs["frequency"].(string); ok && freq != "never" {
-				user.EmailEnabled = true
-			}
-		}
-
-		// Parse Telegram preferences
-		var telegramPrefs map[string]interface{}
-		if err := json.Unmarshal(telegramNotifs, &telegramPrefs); err == nil {
-			for k, v := range telegramPrefs {
-				if enabled, ok := v.(bool); ok {
-					user.Categories["telegram_"+k] = enabled
-				}
-			}
-		}
-
-		// Parse Webhook preferences
-		var webhookPrefs map[string]interface{}
-		if err := json.Unmarshal(webhookNotifs, &webhookPrefs); err == nil {
-			for k, v := range webhookPrefs {
-				if enabled, ok := v.(bool); ok {
-					user.Categories["webhook_"+k] = enabled
-				}
-			}
-		}
-
-		users = append(users, user)
+		users = append(users, *user)
 	}
+	return users, rows.Err()
+}
 
-	return users, nil
+// scanUserNotificationPrefs reads one row of the notification settings.
+func scanUserNotificationPrefs(row interface{ Scan(...interface{}) error }) (*UserNotificationPrefs, error) {
+	var user UserNotificationPrefs
+	var pushover, email, telegram, webhook []byte
+	if err := row.Scan(&user.UserID, &user.Email, &user.PushoverEnabled, &pushover, &email,
+		&user.TelegramEnabled, &telegram, &user.WebhookEnabled, &webhook); err != nil {
+		return nil, err
+	}
+	user.Categories = make(map[string]bool)
+	for channel, raw := range map[string][]byte{"pushover": pushover, "email": email, "telegram": telegram, "webhook": webhook} {
+		var prefs map[string]interface{}
+		if err := json.Unmarshal(raw, &prefs); err != nil {
+			continue
+		}
+		for k, v := range prefs {
+			if enabled, ok := v.(bool); ok {
+				user.Categories[channel+"_"+k] = enabled
+			}
+		}
+		if channel == "email" {
+			user.EmailFrequency, _ = prefs["frequency"].(string)
+			user.EmailEnabled = user.EmailFrequency != "" && user.EmailFrequency != "never"
+		}
+	}
+	return &user, nil
 }
 
 // getUserPrefs gets notification preferences for a specific user
 func (d *NotificationDispatcher) getUserPrefs(ctx context.Context, db *sql.DB, userID string) (*UserNotificationPrefs, error) {
-	var user UserNotificationPrefs
-	var pushoverNotifs, emailNotifs []byte
-
-	err := repository.NewNotificationDispatcherSQL(db).
-		GetUserNotificationPrefsRow(ctx, userID).
-		Scan(&user.UserID, &user.Email, &user.PushoverEnabled, &pushoverNotifs, &emailNotifs)
-
+	user, err := scanUserNotificationPrefs(repository.NewNotificationDispatcherSQL(db).GetUserNotificationPrefsRow(ctx, userID))
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
-	if err != nil {
-		return nil, err
-	}
+	return user, err
+}
 
-	user.Categories = make(map[string]bool)
-
-	// Parse preferences
-	var pushoverPrefs map[string]interface{}
-	if err := json.Unmarshal(pushoverNotifs, &pushoverPrefs); err == nil {
-		for k, v := range pushoverPrefs {
-			if enabled, ok := v.(bool); ok {
-				user.Categories["pushover_"+k] = enabled
-			}
-		}
-	}
-
-	var emailPrefs map[string]interface{}
-	if err := json.Unmarshal(emailNotifs, &emailPrefs); err == nil {
-		for k, v := range emailPrefs {
-			if enabled, ok := v.(bool); ok {
-				user.Categories["email_"+k] = enabled
-			}
-		}
-		if freq, ok := emailPrefs["frequency"].(string); ok && freq != "never" {
-			user.EmailEnabled = true
-		}
-	}
-
-	return &user, nil
+// channelTestResult is the outcome of a test notification on one channel.
+type channelTestResult struct {
+	Channel string `json:"channel"`
+	Error   string `json:"error,omitempty"`
 }
 
 // SendTestNotificationToUser delivers a sample notification to a single user's
-// enabled channels (email + pushover) through the real render pipeline. It does
-// NOT broadcast to other users -- used by the manual "test notification"
-// endpoint. Returns how many channels a message was dispatched to.
-func (d *NotificationDispatcher) SendTestNotificationToUser(userID string) (int, error) {
+// enabled channels through the real render pipeline. It does NOT broadcast to
+// other users -- used by the manual "test notification" endpoint. Returns what
+// happened on every channel.
+func (d *NotificationDispatcher) SendTestNotificationToUser(userID string) ([]channelTestResult, error) {
 	db := d.getDB()
 	if db == nil {
-		return 0, fmt.Errorf("database unavailable")
+		return nil, fmt.Errorf("database unavailable")
 	}
 	prefs, err := d.getUserPrefs(context.Background(), db, userID)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	if prefs == nil {
-		return 0, fmt.Errorf("no notification preferences found for user")
+		return nil, fmt.Errorf("no notification preferences found for user")
 	}
 	event := NotificationEvent{
 		ID:        fmt.Sprintf("test_%d", time.Now().UnixNano()),
@@ -411,33 +377,25 @@ func (d *NotificationDispatcher) SendTestNotificationToUser(userID string) (int,
 		Timestamp: time.Now(),
 		Metadata:  map[string]interface{}{"trigger": "manual test"},
 	}
-	sent := 0
-	if prefs.PushoverEnabled {
-		d.sendPushoverNotification(userID, event)
-		sent++
+	var results []channelTestResult
+	try := func(enabled bool, channel string, send func() error) {
+		if !enabled {
+			return
+		}
+		result := channelTestResult{Channel: channel}
+		if err := send(); err != nil {
+			result.Error = err.Error()
+		}
+		results = append(results, result)
 	}
-	if prefs.EmailEnabled && prefs.Email != "" {
-		d.sendEmailNotification(*prefs, event)
-		sent++
+	try(prefs.PushoverEnabled, "Pushover", func() error { return d.deliverPushover(userID, event) })
+	try(prefs.EmailEnabled && prefs.Email != "", "E-mail", func() error { return d.deliverEmail(*prefs, event) })
+	try(prefs.TelegramEnabled, "Telegram", func() error { return d.deliverTelegram(userID, event) })
+	try(prefs.WebhookEnabled, "Webhook", func() error { return d.deliverWebhook(userID, event) })
+	if len(results) == 0 {
+		return nil, fmt.Errorf("user has no enabled notification channels")
 	}
-	// Telegram and webhook live in their own user_settings columns (not in the
-	// pushover/email prefs), so check + dispatch them directly.
-	var tgEnabled, whEnabled bool
-	_ = db.QueryRowContext(context.Background(),
-		"SELECT COALESCE(telegram_enabled, false), COALESCE(webhook_enabled, false) FROM user_settings WHERE user_id = $1",
-		userID).Scan(&tgEnabled, &whEnabled)
-	if tgEnabled && d.telegramService != nil {
-		_ = d.telegramService.SendNotification(context.Background(), userID, event.Title, event.Message, string(event.Severity))
-		sent++
-	}
-	if whEnabled && d.webhookService != nil {
-		_ = d.webhookService.SendNotification(context.Background(), userID, string(event.Type), event.Title, event.Message, string(event.Severity), string(event.Category), event.Metadata)
-		sent++
-	}
-	if sent == 0 {
-		return 0, fmt.Errorf("user has no enabled notification channels")
-	}
-	return sent, nil
+	return results, nil
 }
 
 // notifyUser sends notifications to a specific user based on their preferences
@@ -449,7 +407,7 @@ func (d *NotificationDispatcher) notifyUser(user UserNotificationPrefs, event No
 		d.noteDelivery(user, event, "pushover")
 	}
 
-	if user.EmailEnabled && user.Email != "" && d.wantsChannel(user, event, "email") {
+	if user.EmailEnabled && user.Email != "" && d.wantsChannel(user, event, "email") && !d.inDigest(user, event) {
 		d.sendEmailNotification(user, event)
 		d.noteDelivery(user, event, "email")
 	}
@@ -465,11 +423,23 @@ func (d *NotificationDispatcher) notifyUser(user UserNotificationPrefs, event No
 	}
 }
 
+// logDelivery records the outcome of a delivery.
+func logDelivery(channel, userID string, event NotificationEvent, err error) {
+	if err != nil {
+		logger.Error("Failed to send %s notification %q to user %s: %v", channel, event.Title, userID, err)
+		return
+	}
+	logger.Info("%s notification sent to user %s: %s", channel, userID, event.Title)
+}
+
 // sendPushoverNotification sends a notification via Pushover
 func (d *NotificationDispatcher) sendPushoverNotification(userID string, event NotificationEvent) {
+	logDelivery("Pushover", userID, event, d.deliverPushover(userID, event))
+}
+
+func (d *NotificationDispatcher) deliverPushover(userID string, event NotificationEvent) error {
 	if d.pushoverService == nil {
-		logger.Warning("Pushover service not available, skipping notification")
-		return
+		return errors.New("the Pushover service is not available")
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -490,18 +460,17 @@ func (d *NotificationDispatcher) sendPushoverNotification(userID string, event N
 		msg.URLTitle = "Open dashboard"
 	}
 
-	if err := d.pushoverService.SendNotification(ctx, userID, msg); err != nil {
-		logger.Error("Failed to send Pushover notification to user %s: %v", userID, err)
-	} else {
-		logger.Info("Pushover notification sent to user %s: %s", userID, event.Title)
-	}
+	return d.pushoverService.SendNotification(ctx, userID, msg)
 }
 
 // sendEmailNotification sends a notification via Email
 func (d *NotificationDispatcher) sendEmailNotification(user UserNotificationPrefs, event NotificationEvent) {
+	logDelivery("E-mail", user.UserID, event, d.deliverEmail(user, event))
+}
+
+func (d *NotificationDispatcher) deliverEmail(user UserNotificationPrefs, event NotificationEvent) error {
 	if d.emailService == nil {
-		logger.Warning("Email service not available, skipping notification")
-		return
+		return errors.New("the e-mail service is not available")
 	}
 
 	// Build branded email content using the design-system renderer.
@@ -527,11 +496,7 @@ func (d *NotificationDispatcher) sendEmailNotification(user UserNotificationPref
 		UpdatedAt:   time.Now(),
 	}
 
-	if err := NewEmailBusinessLogic(d.emailService).SendEmailImmediately(ctx, email); err != nil {
-		logger.Error("Failed to send email notification to user %s: %v", user.UserID, err)
-	} else {
-		logger.Info("Email notification sent to user %s: %s", user.UserID, event.Title)
-	}
+	return NewEmailBusinessLogic(d.emailService).SendEmailImmediately(ctx, email)
 }
 
 // getSeverityColor returns a color for the severity level
@@ -566,6 +531,14 @@ func (d *NotificationDispatcher) logNotificationEvent(event NotificationEvent) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
+	if event.accountNotice() {
+		// Kept out of the digests, which go to other people.
+		marked := map[string]interface{}{"account_notice": true}
+		for k, v := range event.Metadata {
+			marked[k] = v
+		}
+		event.Metadata = marked
+	}
 	metadata, _ := json.Marshal(event.Metadata)
 
 	// Every row in system_alerts_history needs an identity: acknowledge and resolve
@@ -596,6 +569,8 @@ func (d *NotificationDispatcher) getCooldownKey(event NotificationEvent) string 
 		return fmt.Sprintf("peer_status:%s", event.SourceID)
 	case EventVPNInterfaceDown, EventVPNInterfaceUp:
 		return fmt.Sprintf("vpn_interface_status:%s", event.SourceID)
+	case EventVPNMetricsStopped, EventVPNMetricsResumed:
+		return "vpn_metrics:" + event.SourceID
 	case EventHighCPUUsage, EventHighCPUUsageResolved:
 		return "site_cpu:" + event.SourceID
 	case EventHighMemoryUsage, EventHighMemoryUsageResolved:
@@ -653,6 +628,27 @@ func (d *NotificationDispatcher) isInCooldownFor(key, eventType string) bool {
 		return false
 	}
 	return true
+}
+
+// isWorseThanSent reports whether the event is more severe than the one that
+// set the cooldown: a disk going from 85% to 95% within the cooldown of the
+// warning was never reported as critical. A severity raised by the repetition
+// itself does not count, or the cooldown would end after a few repeats.
+func (d *NotificationDispatcher) isWorseThanSent(key string, event NotificationEvent) bool {
+	d.cooldownMutex.RLock()
+	defer d.cooldownMutex.RUnlock()
+	sent, known := d.cooldownRanks[key]
+	return known && !event.Escalated && severityRank(event.Severity) > sent
+}
+
+// noteSentSeverity remembers the severity that was sent for key.
+func (d *NotificationDispatcher) noteSentSeverity(key string, event NotificationEvent) {
+	d.cooldownMutex.Lock()
+	defer d.cooldownMutex.Unlock()
+	if d.cooldownRanks == nil {
+		d.cooldownRanks = make(map[string]int)
+	}
+	d.cooldownRanks[key] = severityRank(event.Severity)
 }
 
 // setCooldown sets a cooldown for an event key, using a per-type duration.
@@ -791,7 +787,7 @@ func CreateVPNMetricsStoppedEvent(agentID, hostname string, lastSeen time.Time) 
 		Severity: SeverityWarning,
 		Category: CategoryHealthAlerts,
 		Title:    fmt.Sprintf("VPN Metrics Stopped: %s", hostname),
-		Message:  fmt.Sprintf("No VPN metrics received from '%s' for over 1 minute. Last metrics received at %s.", hostname, lastSeen.Format(time.RFC1123)),
+		Message:  fmt.Sprintf("No VPN metrics received from '%s' since %s.", hostname, lastSeen.Format(time.RFC1123)),
 		Source:   hostname,
 		SourceID: agentID,
 		Metadata: map[string]interface{}{
@@ -799,6 +795,21 @@ func CreateVPNMetricsStoppedEvent(agentID, hostname string, lastSeen time.Time) 
 			"hostname":  hostname,
 			"last_seen": lastSeen,
 		},
+		NotifyAll: true,
+	}
+}
+
+// CreateVPNMetricsResumedEvent is the all-clear of CreateVPNMetricsStoppedEvent.
+func CreateVPNMetricsResumedEvent(agentID, hostname string) NotificationEvent {
+	return NotificationEvent{
+		Type:      EventVPNMetricsResumed,
+		Severity:  SeveritySuccess,
+		Category:  CategoryHealthAlerts,
+		Title:     fmt.Sprintf("VPN Metrics Resumed: %s", hostname),
+		Message:   fmt.Sprintf("'%s' reports VPN metrics again.", hostname),
+		Source:    hostname,
+		SourceID:  agentID,
+		Metadata:  map[string]interface{}{"agent_id": agentID, "hostname": hostname},
 		NotifyAll: true,
 	}
 }
@@ -892,43 +903,29 @@ func CreateHealthAlertEvent(alertType NotificationEventType, source string, metr
 
 // sendTelegramNotification sends a notification via Telegram
 func (d *NotificationDispatcher) sendTelegramNotification(userID string, event NotificationEvent) {
+	go func() { logDelivery("Telegram", userID, event, d.deliverTelegram(userID, event)) }()
+}
+
+func (d *NotificationDispatcher) deliverTelegram(userID string, event NotificationEvent) error {
 	if d.telegramService == nil {
-		return
+		return errors.New("the Telegram service is not available")
 	}
-
-	title := event.Title
-	message := event.Message
-
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-
-		if err := d.telegramService.SendNotification(ctx, userID, title, message, string(event.Severity)); err != nil {
-			logger.Info("[Telegram] Failed to send notification to user %s: %v", userID, err)
-		} else {
-			logger.Info("[Telegram] Notification sent to user %s: %s", userID, event.Type)
-		}
-	}()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	return d.telegramService.SendNotification(ctx, userID, event.Title, event.Message, string(event.Severity))
 }
 
 // sendWebhookNotification sends a notification via Webhook
 func (d *NotificationDispatcher) sendWebhookNotification(userID string, event NotificationEvent) {
+	go func() { logDelivery("Webhook", userID, event, d.deliverWebhook(userID, event)) }()
+}
+
+func (d *NotificationDispatcher) deliverWebhook(userID string, event NotificationEvent) error {
 	if d.webhookService == nil {
-		return
+		return errors.New("the webhook service is not available")
 	}
-
-	title := event.Title
-	message := event.Message
-
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-
-		if err := d.webhookService.SendNotification(ctx, userID, string(event.Type), title, message,
-			string(event.Severity), string(event.Category), event.Metadata); err != nil {
-			logger.Info("[Webhook] Failed to send notification to user %s: %v", userID, err)
-		} else {
-			logger.Info("[Webhook] Notification sent to user %s: %s", userID, event.Type)
-		}
-	}()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	return d.webhookService.SendNotification(ctx, userID, string(event.Type), event.Title, event.Message,
+		string(event.Severity), string(event.Category), event.Metadata)
 }

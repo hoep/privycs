@@ -24,19 +24,10 @@ func (g *Gateway) notifyPeerStateChange(agentID, interfaceName, peerName, peerPu
 		return
 	}
 
-	eventType := EventPeerDisconnected
+	// Per-peer flapping suppression: the source ID is the public key.
 	if connected {
-		eventType = EventPeerConnected
-	}
-
-	// Per-peer flapping suppression: sourceType "peer", sourceID = public key.
-	if g.healthMonitor.shouldSuppressFlapping(peerPublicKey, "peer", string(eventType)) {
-		return
-	}
-
-	if connected {
-		g.notificationDispatcher.Dispatch(CreatePeerConnectedEvent(agentID, interfaceName, peerName, peerPublicKey))
+		g.healthMonitor.dispatchStateChange("peer", CreatePeerConnectedEvent(agentID, interfaceName, peerName, peerPublicKey))
 	} else {
-		g.notificationDispatcher.Dispatch(CreatePeerDisconnectedEvent(agentID, interfaceName, peerName, peerPublicKey))
+		g.healthMonitor.dispatchStateChange("peer", CreatePeerDisconnectedEvent(agentID, interfaceName, peerName, peerPublicKey))
 	}
 }
