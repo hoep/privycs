@@ -325,10 +325,9 @@
             <!-- Whitelist Respect -->
             <div class="setrow">
               <div class="si">
-                <b>Respect CrowdSec Whitelist</b>
-                <span>Skip auto-ban for whitelisted IPs</span>
+                <b>Whitelist</b>
+                <span>Whitelisted addresses raise no alerts and are never banned automatically</span>
               </div>
-              <AppSwitch v-model="config.respect_crowdsec_whitelist" size="md" />
             </div>
 
             <!-- Save Button -->
@@ -391,6 +390,7 @@ import {
   updateSuricataConfig
 } from '@/services/suricataApi'
 import { useToast } from '@/composables/useToast'
+import { apiErrorText } from '@/utils/apiErrorText'
 import { useWebSocket } from '@/composables/useWebSocket'
 import { apiRequest } from '@/config/api'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
@@ -541,16 +541,18 @@ export default {
       }
     }
 
+    const SERVICE_DONE = { start: 'Suricata is running', stop: 'Suricata is stopped', restart: 'Suricata was restarted' }
     const serviceControl = async (action) => {
       isControlling.value = true
       try {
         const response = await controlSuricataService(props.serverId, action)
         if (response.status === 'success') {
-          showToast(`Service ${action}ed successfully`, 'success')
-          setTimeout(() => fetchStatus(), 2000)
+          // The site has confirmed it; its next status report follows later.
+          status.value.service_running = action !== 'stop'
+          showToast(SERVICE_DONE[action], 'success')
         }
       } catch (error) {
-        showToast(`Failed to ${action} service`, 'error')
+        showToast(apiErrorText(error) || `Failed to ${action} service`, 'error')
       } finally {
         isControlling.value = false
       }
@@ -574,7 +576,7 @@ export default {
           showToast('Configuration saved successfully', 'success')
         }
       } catch (error) {
-        showToast('Failed to save configuration', 'error')
+        showToast(apiErrorText(error) || 'Failed to save configuration', 'error')
       } finally {
         isSaving.value = false
       }
@@ -595,7 +597,7 @@ export default {
           showToast('Auto-update settings saved', 'success')
         }
       } catch (error) {
-        showToast('Failed to save auto-update settings', 'error')
+        showToast(apiErrorText(error) || 'Failed to save auto-update settings', 'error')
       } finally {
         isSavingAutoUpdate.value = false
       }
@@ -607,6 +609,9 @@ export default {
         status.value = { ...status.value, ...data }
       }
     })
+
+    let unsubscribers = []
+    let left = false
 
     onMounted(async () => {
       isLoading.value = true
@@ -684,13 +689,8 @@ export default {
         }, 2000)
       })
 
-      // Store unsubscribe functions for cleanup
-      window._suricataUnsubscribers = {
-        status: unsubscribeStatus,
-        engineCheck: unsubscribeEngineCheck,
-        rulesetCheck: unsubscribeRulesetCheck,
-        rulesetUpdate: unsubscribeRulesetUpdate
-      }
+      unsubscribers = [unsubscribeStatus, unsubscribeEngineCheck, unsubscribeRulesetCheck, unsubscribeRulesetUpdate]
+      if (left) unsubscribers.forEach(unsubscribe => unsubscribe())
     })
 
     // Check for Suricata engine updates
@@ -747,7 +747,7 @@ export default {
         }
       } catch (error) {
         console.error('Failed to update Suricata:', error)
-        showToast(`Failed to update engine: ${error.message}`, 'error')
+        showToast(`Failed to update engine: ${apiErrorText(error)}`, 'error')
       } finally {
         isUpdatingEngine.value = false
       }
@@ -768,7 +768,7 @@ export default {
         }
       } catch (error) {
         console.error('Failed to update rulesets:', error)
-        showToast(`Failed to download rulesets: ${error.message}`, 'error')
+        showToast(`Failed to download rulesets: ${apiErrorText(error)}`, 'error')
         isUpdatingRuleset.value = false
       }
     }
@@ -802,13 +802,8 @@ export default {
     }
 
     onUnmounted(() => {
-      // Cleanup all WebSocket subscriptions
-      if (window._suricataUnsubscribers) {
-        window._suricataUnsubscribers.status()
-        window._suricataUnsubscribers.engineCheck()
-        window._suricataUnsubscribers.rulesetCheck()
-        delete window._suricataUnsubscribers
-      }
+      left = true
+      unsubscribers.forEach(unsubscribe => unsubscribe())
     })
 
     return {

@@ -129,6 +129,21 @@ describe('ThreatIntelPopover', () => {
     expect(wrapper.vm.threatData.risk_score).toBe(80)
   })
 
+  it('shows why a lookup failed and tries again on the next click', async () => {
+    ti.configured = true
+    ti.lookupIP.mockRejectedValueOnce(new Error('HTTP 502: AbuseIPDB: rate limit reached'))
+    const wrapper = mountPopover({ autoLoad: true })
+    await flushPromises()
+    expect(wrapper.text()).toContain('AbuseIPDB: rate limit reached')
+    ti.lookupIP.mockResolvedValueOnce({
+      ip: '1.2.3.4', risk_score: 0, risk_level: 'low', queried_at: new Date().toISOString(),
+      otx_queried: true, service_errors: { otx: 'invalid API key' }
+    })
+    await wrapper.vm.loadThreatData()
+    await flushPromises()
+    expect(wrapper.text()).toContain('invalid API key')
+  })
+
   it('loadThreatData is guarded so a second call is a no-op', async () => {
     ti.configured = true
     ti.lookupIP = vi.fn().mockResolvedValue({ ip: '198.51.100.1', risk_score: 10, risk_level: 'low' })

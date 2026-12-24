@@ -11,9 +11,6 @@ const showToast = vi.fn()
 vi.mock('@/config/api', () => ({ apiRequest: (...args) => apiRequest(...args) }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
 vi.mock('@/composables/useWebSocket', () => ({ useWebSocket: () => ({ on: () => () => {} }) }))
-vi.mock('@/composables/useAlertLoader', () => ({
-  useAlertLoader: () => ({ isLoading: ref(false), suricataAlerts: ref([]), loadSuricataAlertsForAgents: vi.fn() })
-}))
 vi.mock('@/composables/useThreatIntel', () => ({ useThreatIntel: () => new Proxy({}, { get: () => vi.fn() }) }))
 vi.mock('@/composables/useGeolocation', () => ({
   useGeolocation: () => ({ geolocationAvailable: ref(false), checkGeolocationStatus: vi.fn(), batchLookupIPs: vi.fn() })
@@ -29,12 +26,13 @@ const network = {
   id: 5, agent_id: 'site-a', ip_address: '203.0.113.0', cidr_range: '203.0.113.0/24',
   origin: 'manual', is_active: true, expires_at: null, reason: 'scanner'
 }
-let blockAnswer, wrapper
+let blockAnswer, wrapper, answers
 
 beforeEach(async () => {
   setActivePinia(createPinia())
   apiRequest.mockReset()
   showToast.mockReset()
+  answers = {}
   blockAnswer = { success: true, message: '198.51.100.7 is banned', offline_agents: ['site-b'] }
   apiRequest.mockImplementation(async (url) => {
     if (url.includes('/crowdsec/block')) {
@@ -42,7 +40,8 @@ beforeEach(async () => {
       return blockAnswer
     }
     if (url.includes('/crowdsec/unblock')) return { success: true, message: '203.0.113.0/24 is no longer banned' }
-    if (url.includes('/crowdsec/decisions')) return { success: true, decisions: [network] }
+    if (url.includes('/crowdsec/bans?')) return { bans: [network], total: 1 }
+    if (url in answers) return answers[url]
     return {}
   })
   wrapper = shallowMount(SecurityView, { global: { stubs: { Dialog: true, TransitionRoot: true } } })
@@ -106,4 +105,41 @@ describe('SecurityView manual bans', () => {
     expect(wrapper.vm.showAddBanModal).toBe(true)
     expect(wrapper.vm.manualBan).toMatchObject({ ipAddress: '198.51.100.9', agentId: 'site-a' })
   })
+})
+
+describe('SecurityView audit', () => {
+  const urls = {
+    '/api/v1/admin/suricata/alerts/page?time_range=7d&limit=1': { alerts: [], total: 0, counts: { critical: 0, high: 2, medium: 0, low: 8 } },
+    '/api/v1/admin/crowdsec/bans/summary?': { summary: { total: 3, by_origin: { suricata: 2, capi: 1 } } },
+    '/api/v1/admin/crowdsec/bans/coverage?range=7d': { attackers: 4, banned: 4 },
+    '/api/v1/admin/agent/site-a/crowdsec/statistics': { success: true, statistics: { service_running: true } },
+    '/api/v1/admin/suricata/status?agent_id=site-a': { data: { service_running: true } }
+  }
+
+  it('scores what the server counted', async () => {
+    Object.assign(answers, urls)
+    await wrapper.vm.runSecurityAudit()
+    expect(wrapper.vm.auditData).toMatchObject({ overallScore: 100, summary: { suricataAlerts: 10, activeBans: 3 } })
+    expect(wrapper.vm.allDetecting).toBe(true)
+  })
+
+  it('invents no score when a count is missing', async () => {
+    Object.assign(answers, urls, { '/api/v1/admin/crowdsec/bans/summary?': {} })
+    const before = wrapper.vm.auditData
+    await wrapper.vm.runSecurityAudit()
+    expect(wrapper.vm.auditData).toBe(before)
+    expect(showToast).toHaveBeenCalledWith('Audit Failed', expect.any(String), 'error')
+  })
+})
+
+it('stops refreshing after leaving the page', async () => {
+  vi.useFakeTimers()
+  const other = shallowMount(SecurityView, { global: { stubs: { Dialog: true, TransitionRoot: true } } })
+  other.unmount()
+  await vi.advanceTimersByTimeAsync(100)
+  apiRequest.mockClear()
+  await vi.advanceTimersByTimeAsync(65000)
+  vi.useRealTimers()
+  // only the page that is still open, whose timer is a real one
+  expect(apiRequest).not.toHaveBeenCalled()
 })

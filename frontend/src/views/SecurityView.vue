@@ -85,7 +85,7 @@
                 <span class="l">Protected Agents</span>
                 <span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)"><ServerIcon /></span>
               </div>
-              <div class="v tabular-nums" style="color:var(--teal)">{{ stats.totalAgents }}</div>
+              <div class="v tabular-nums" style="color:var(--teal)">{{ stats.activeCrowdSec }}/{{ stats.totalAgents }}</div>
               <div class="d">Active CrowdSec agents</div>
             </div>
             <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--warn-fg),transparent)">
@@ -272,38 +272,40 @@
                 <h3>Active Decisions (Manual Bans)</h3>
                 <div style="font-size:12px;color:var(--fg-3);margin-top:3px">Manually blocked IPs across all agents</div>
               </div>
-              <div class="flex items-center gap-3">
-                <div v-if="manualBansTotalPages > 1" class="pager">
-                  <button @click="manualBansPage = Math.max(1, manualBansPage - 1)" :disabled="manualBansPage === 1"><ChevronLeftIcon /></button>
-                  <span class="pinfo">Page {{ manualBansPage }} of {{ manualBansTotalPages }}</span>
-                  <button @click="manualBansPage = Math.min(manualBansTotalPages, manualBansPage + 1)" :disabled="manualBansPage === manualBansTotalPages"><ChevronRightIcon /></button>
+              <div class="flex items-center gap-3 flex-wrap">
+                <input v-model="manualBans.search" type="search" class="inp" maxlength="100" style="width:220px" placeholder="Search address, reason, site" aria-label="Search the manual bans" />
+                <div v-if="manualBans.totalPages > 1" class="pager">
+                  <button aria-label="Previous page" @click="manualBans.page--" :disabled="manualBans.page === 1"><ChevronLeftIcon /></button>
+                  <span class="pinfo">Page {{ manualBans.page.toLocaleString() }} of {{ manualBans.totalPages.toLocaleString() }}</span>
+                  <button aria-label="Next page" @click="manualBans.page++" :disabled="manualBans.page >= manualBans.totalPages"><ChevronRightIcon /></button>
                 </div>
                 <button @click="openAddBanModal" class="btn btn-sm" style="background:var(--danger-fg);color:#fff">
                   <PlusIcon class="h-4 w-4" /> Add Manual Ban
                 </button>
               </div>
             </div>
+            <p v-if="manualBans.error" class="fh" role="alert" style="color:var(--danger-fg);padding:0 18px 12px">{{ manualBans.error }}</p>
             <div class="overflow-x-auto">
               <table class="tbl">
                 <thead>
                   <tr>
-                    <th><button class="th-sort" @click="sortManualBansBy('agent_id')">Agent<ChevronDownIcon v-if="manualBansSortColumn === 'agent_id' && manualBansSortOrder === 'desc'" /><ChevronUpIcon v-else-if="manualBansSortColumn === 'agent_id' && manualBansSortOrder === 'asc'" /></button></th>
-                    <th><button class="th-sort" @click="sortManualBansBy('ip_address')">IP Address<ChevronDownIcon v-if="manualBansSortColumn === 'ip_address' && manualBansSortOrder === 'desc'" /><ChevronUpIcon v-else-if="manualBansSortColumn === 'ip_address' && manualBansSortOrder === 'asc'" /></button></th>
-                    <th><button class="th-sort" @click="sortManualBansBy('scenario')">Scenario<ChevronDownIcon v-if="manualBansSortColumn === 'scenario' && manualBansSortOrder === 'desc'" /><ChevronUpIcon v-else-if="manualBansSortColumn === 'scenario' && manualBansSortOrder === 'asc'" /></button></th>
-                    <th><button class="th-sort" @click="sortManualBansBy('origin')">Origin<ChevronDownIcon v-if="manualBansSortColumn === 'origin' && manualBansSortOrder === 'desc'" /><ChevronUpIcon v-else-if="manualBansSortColumn === 'origin' && manualBansSortOrder === 'asc'" /></button></th>
-                    <th><button class="th-sort" @click="sortManualBansBy('expires_at')">Expires<ChevronDownIcon v-if="manualBansSortColumn === 'expires_at' && manualBansSortOrder === 'desc'" /><ChevronUpIcon v-else-if="manualBansSortColumn === 'expires_at' && manualBansSortOrder === 'asc'" /></button></th>
+                    <th><button class="th-sort" @click="manualBans.sortBy('agent_id')">Agent<ChevronDownIcon v-if="manualBans.sortColumn === 'agent_id' && manualBans.sortOrder === 'desc'" /><ChevronUpIcon v-else-if="manualBans.sortColumn === 'agent_id' && manualBans.sortOrder === 'asc'" /></button></th>
+                    <th><button class="th-sort" @click="manualBans.sortBy('ip_address')">IP Address<ChevronDownIcon v-if="manualBans.sortColumn === 'ip_address' && manualBans.sortOrder === 'desc'" /><ChevronUpIcon v-else-if="manualBans.sortColumn === 'ip_address' && manualBans.sortOrder === 'asc'" /></button></th>
+                    <th><button class="th-sort" @click="manualBans.sortBy('scenario')">Scenario<ChevronDownIcon v-if="manualBans.sortColumn === 'scenario' && manualBans.sortOrder === 'desc'" /><ChevronUpIcon v-else-if="manualBans.sortColumn === 'scenario' && manualBans.sortOrder === 'asc'" /></button></th>
+                    <th><button class="th-sort" @click="manualBans.sortBy('origin')">Origin<ChevronDownIcon v-if="manualBans.sortColumn === 'origin' && manualBans.sortOrder === 'desc'" /><ChevronUpIcon v-else-if="manualBans.sortColumn === 'origin' && manualBans.sortOrder === 'asc'" /></button></th>
+                    <th><button class="th-sort" @click="manualBans.sortBy('expires_at')">Expires<ChevronDownIcon v-if="manualBans.sortColumn === 'expires_at' && manualBans.sortOrder === 'desc'" /><ChevronUpIcon v-else-if="manualBans.sortColumn === 'expires_at' && manualBans.sortOrder === 'asc'" /></button></th>
                     <th style="text-align:right">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr v-if="sortedManualBans.length === 0">
+                  <tr v-if="manualBans.bans.length === 0">
                     <td colspan="6" style="text-align:center;padding:48px 18px">
                       <ShieldCheckIcon class="mx-auto h-12 w-12" style="color:var(--fg-4)" />
-                      <p class="mt-2 text-sm" style="color:var(--fg-3)">No manual bans</p>
-                      <p class="text-xs" style="color:var(--fg-4)">All manual ban decisions will appear here</p>
+                      <p class="mt-2 text-sm" style="color:var(--fg-3)">{{ manualBans.search ? 'No manual ban matches the search' : 'No manual bans' }}</p>
+                      <p v-if="!manualBans.search" class="text-xs" style="color:var(--fg-4)">All manual ban decisions will appear here</p>
                     </td>
                   </tr>
-                  <tr v-for="decision in paginatedManualBans" :key="decision.id + '-' + decision.agent_id">
+                  <tr v-for="decision in manualBans.bans" :key="decision.id + '-' + decision.agent_id">
                     <td>
                       <span class="agentcell"><span class="ai"><ServerIcon /></span>{{ decision.agent_id }}</span>
                     </td>
@@ -333,9 +335,9 @@
                 </tbody>
               </table>
             </div>
-            <div v-if="sortedManualBans.length > 0" class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
+            <div v-if="manualBans.total > 0" class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
               <span class="mono" style="font-size:11px;color:var(--fg-4)">
-                Showing {{ ((manualBansPage - 1) * manualBansPerPage) + 1 }} to {{ Math.min(manualBansPage * manualBansPerPage, sortedManualBans.length) }} of {{ sortedManualBans.length }} manual ban(s)
+                Showing {{ manualBans.first.toLocaleString() }} to {{ manualBans.last.toLocaleString() }} of {{ manualBans.total.toLocaleString() }} manual ban(s)
               </span>
             </div>
           </div>
@@ -344,42 +346,39 @@
           <div class="panel" style="margin:0">
             <div class="ph">
               <div>
-                <h3>Active Decisions (CrowdSec)</h3>
-                <div style="font-size:12px;color:var(--fg-3);margin-top:3px">Automatically blocked IPs by CrowdSec across all agents</div>
+                <h3>Active Decisions (Automatic Bans)</h3>
+                <div style="font-size:12px;color:var(--fg-3);margin-top:3px">Addresses blocked by CrowdSec and Suricata {{ selectedAgentId ? 'on this agent' : 'across all agents' }}</div>
               </div>
-              <div v-if="crowdsecBansTotalPages > 1" class="pager">
-                <button @click="crowdsecBansPage = Math.max(1, crowdsecBansPage - 1)" :disabled="crowdsecBansPage === 1"><ChevronLeftIcon /></button>
-                <span class="pinfo">Page {{ crowdsecBansPage }} of {{ crowdsecBansTotalPages }}</span>
-                <button @click="crowdsecBansPage = Math.min(crowdsecBansTotalPages, crowdsecBansPage + 1)" :disabled="crowdsecBansPage === crowdsecBansTotalPages"><ChevronRightIcon /></button>
+              <div class="flex items-center gap-3 flex-wrap">
+                <input v-model="automaticBans.search" type="search" class="inp" maxlength="100" style="width:220px" placeholder="Search address, reason, site" aria-label="Search the automatic bans" />
+                <div v-if="automaticBans.totalPages > 1" class="pager">
+                  <button aria-label="Previous page" @click="automaticBans.page--" :disabled="automaticBans.page === 1"><ChevronLeftIcon /></button>
+                  <span class="pinfo">Page {{ automaticBans.page.toLocaleString() }} of {{ automaticBans.totalPages.toLocaleString() }}</span>
+                  <button aria-label="Next page" @click="automaticBans.page++" :disabled="automaticBans.page >= automaticBans.totalPages"><ChevronRightIcon /></button>
+                </div>
               </div>
             </div>
+            <p v-if="automaticBans.error" class="fh" role="alert" style="color:var(--danger-fg);padding:0 18px 12px">{{ automaticBans.error }}</p>
             <div class="overflow-x-auto">
               <table class="tbl">
                 <thead>
                   <tr>
-                    <th><button class="th-sort" @click="sortCrowdsecBansBy('agent_id')">Agent<ChevronDownIcon v-if="crowdsecBansSortColumn === 'agent_id' && crowdsecBansSortOrder === 'desc'" /><ChevronUpIcon v-else-if="crowdsecBansSortColumn === 'agent_id' && crowdsecBansSortOrder === 'asc'" /></button></th>
-                    <th><button class="th-sort" @click="sortCrowdsecBansBy('ip_address')">IP Address<ChevronDownIcon v-if="crowdsecBansSortColumn === 'ip_address' && crowdsecBansSortOrder === 'desc'" /><ChevronUpIcon v-else-if="crowdsecBansSortColumn === 'ip_address' && crowdsecBansSortOrder === 'asc'" /></button></th>
-                    <th><button class="th-sort" @click="sortCrowdsecBansBy('scenario')">Scenario<ChevronDownIcon v-if="crowdsecBansSortColumn === 'scenario' && crowdsecBansSortOrder === 'desc'" /><ChevronUpIcon v-else-if="crowdsecBansSortColumn === 'scenario' && crowdsecBansSortOrder === 'asc'" /></button></th>
+                    <th><button class="th-sort" @click="automaticBans.sortBy('agent_id')">Agent<ChevronDownIcon v-if="automaticBans.sortColumn === 'agent_id' && automaticBans.sortOrder === 'desc'" /><ChevronUpIcon v-else-if="automaticBans.sortColumn === 'agent_id' && automaticBans.sortOrder === 'asc'" /></button></th>
+                    <th><button class="th-sort" @click="automaticBans.sortBy('ip_address')">IP Address<ChevronDownIcon v-if="automaticBans.sortColumn === 'ip_address' && automaticBans.sortOrder === 'desc'" /><ChevronUpIcon v-else-if="automaticBans.sortColumn === 'ip_address' && automaticBans.sortOrder === 'asc'" /></button></th>
+                    <th><button class="th-sort" @click="automaticBans.sortBy('scenario')">Scenario<ChevronDownIcon v-if="automaticBans.sortColumn === 'scenario' && automaticBans.sortOrder === 'desc'" /><ChevronUpIcon v-else-if="automaticBans.sortColumn === 'scenario' && automaticBans.sortOrder === 'asc'" /></button></th>
                     <th>Threat Category</th>
-                    <th><button class="th-sort" @click="sortCrowdsecBansBy('origin')">Origin<ChevronDownIcon v-if="crowdsecBansSortColumn === 'origin' && crowdsecBansSortOrder === 'desc'" /><ChevronUpIcon v-else-if="crowdsecBansSortColumn === 'origin' && crowdsecBansSortOrder === 'asc'" /></button></th>
-                    <th><button class="th-sort" @click="sortCrowdsecBansBy('expires_at')">Expires<ChevronDownIcon v-if="crowdsecBansSortColumn === 'expires_at' && crowdsecBansSortOrder === 'desc'" /><ChevronUpIcon v-else-if="crowdsecBansSortColumn === 'expires_at' && crowdsecBansSortOrder === 'asc'" /></button></th>
+                    <th><button class="th-sort" @click="automaticBans.sortBy('origin')">Origin<ChevronDownIcon v-if="automaticBans.sortColumn === 'origin' && automaticBans.sortOrder === 'desc'" /><ChevronUpIcon v-else-if="automaticBans.sortColumn === 'origin' && automaticBans.sortOrder === 'asc'" /></button></th>
+                    <th><button class="th-sort" @click="automaticBans.sortBy('expires_at')">Expires<ChevronDownIcon v-if="automaticBans.sortColumn === 'expires_at' && automaticBans.sortOrder === 'desc'" /><ChevronUpIcon v-else-if="automaticBans.sortColumn === 'expires_at' && automaticBans.sortOrder === 'asc'" /></button></th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr v-if="sortedCrowdsecBans.length === 0">
+                  <tr v-if="automaticBans.bans.length === 0">
                     <td colspan="6" style="text-align:center;padding:48px 18px">
                       <ShieldCheckIcon class="mx-auto h-12 w-12" style="color:var(--fg-4)" />
-                      <p class="mt-2 text-sm font-medium" style="color:var(--fg)">CrowdSec Automatic Bans</p>
-                      <p class="text-xs mt-2" style="color:var(--fg-3)">
-                        To view CrowdSec automatic bans, navigate to:<br/>
-                        <strong>Sites &rarr; [Select Site] &rarr; Configuration &rarr; Security &rarr; CrowdSec</strong>
-                      </p>
-                      <p class="text-xs mt-2" style="color:var(--fg-4)">
-                        Note: Database currently tracks only manual bans. View agent-specific page for CrowdSec decisions.
-                      </p>
+                      <p class="mt-2 text-sm" style="color:var(--fg-3)">{{ automaticBans.search ? 'No automatic ban matches the search' : 'No automatic bans in force' }}</p>
                     </td>
                   </tr>
-                  <tr v-for="decision in paginatedCrowdsecBans" :key="decision.id + '-' + decision.agent_id">
+                  <tr v-for="decision in automaticBans.bans" :key="decision.id + '-' + decision.agent_id">
                     <td>
                       <span class="agentcell"><span class="ai"><ServerIcon /></span>{{ decision.agent_id }}</span>
                     </td>
@@ -416,9 +415,9 @@
                 </tbody>
               </table>
             </div>
-            <div v-if="sortedCrowdsecBans.length > 0" class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
+            <div v-if="automaticBans.total > 0" class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
               <span class="mono" style="font-size:11px;color:var(--fg-4)">
-                Showing {{ ((crowdsecBansPage - 1) * crowdsecBansPerPage) + 1 }} to {{ Math.min(crowdsecBansPage * crowdsecBansPerPage, sortedCrowdsecBans.length) }} of {{ sortedCrowdsecBans.length }} automatic ban(s)
+                Showing {{ automaticBans.first.toLocaleString() }} to {{ automaticBans.last.toLocaleString() }} of {{ automaticBans.total.toLocaleString() }} automatic ban(s)
               </span>
             </div>
           </div>
@@ -457,42 +456,43 @@
           <div class="dx-kpis">
             <button type="button" class="dx-kpi is-clickable" style="--acc:linear-gradient(90deg,var(--danger-fg),transparent)" v-bind="statCard('critical')">
               <div class="top"><span class="l">Critical</span><span class="mk" style="background:rgba(238,66,61,.12);color:var(--danger-fg)"><ExclamationTriangleIcon /></span></div>
-              <div class="v tabular-nums" style="color:var(--danger-fg)">{{ computedSuricataStats.alerts_critical }}</div>
+              <div class="v tabular-nums" style="color:var(--danger-fg)">{{ suricataCounts.critical.toLocaleString() }}</div>
               <div class="d">Highest severity threats</div>
             </button>
             <button type="button" class="dx-kpi is-clickable" style="--acc:linear-gradient(90deg,var(--warn-fg),transparent)" v-bind="statCard('high')">
               <div class="top"><span class="l">High</span><span class="mk" style="background:rgba(245,158,11,.12);color:var(--warn-fg)"><ExclamationTriangleIcon /></span></div>
-              <div class="v tabular-nums" style="color:var(--warn-fg)">{{ computedSuricataStats.alerts_high }}</div>
+              <div class="v tabular-nums" style="color:var(--warn-fg)">{{ suricataCounts.high.toLocaleString() }}</div>
               <div class="d">High priority threats</div>
             </button>
             <button type="button" class="dx-kpi is-clickable" v-bind="statCard('medium')">
               <div class="top"><span class="l">Medium</span><span class="mk" style="background:rgba(0,205,171,.1);color:var(--teal)"><BellIcon /></span></div>
-              <div class="v tabular-nums">{{ computedSuricataStats.alerts_medium }}</div>
+              <div class="v tabular-nums">{{ suricataCounts.medium.toLocaleString() }}</div>
               <div class="d">Moderate threats</div>
             </button>
             <button type="button" class="dx-kpi is-clickable" style="--acc:linear-gradient(90deg,var(--fg-3),transparent)" v-bind="statCard('low')">
               <div class="top"><span class="l">Low</span><span class="mk" style="background:rgba(120,130,140,.14);color:var(--fg-3)"><BellIcon /></span></div>
-              <div class="v tabular-nums">{{ computedSuricataStats.alerts_low }}</div>
+              <div class="v tabular-nums">{{ suricataCounts.low.toLocaleString() }}</div>
               <div class="d">Low priority events</div>
             </button>
           </div>
 
           <!-- Recent Alerts -->
-          <div v-if="filteredSuricataAlerts.length > 0" class="panel" style="margin:0">
+          <div v-if="suricataError" class="panel" role="alert" style="margin:0 0 16px;padding:14px 18px;color:var(--danger-fg)">{{ suricataError }}</div>
+          <div v-if="suricataAlerts.length > 0" class="panel" style="margin:0">
             <div class="ph">
               <div>
                 <h3>Recent Alerts</h3>
-                <div style="font-size:12px;color:var(--fg-3);margin-top:3px">Showing {{ displaySuricataAlerts.length }} of {{ filteredSuricataAlerts.length }} intrusion detection alerts</div>
+                <div style="font-size:12px;color:var(--fg-3);margin-top:3px">Showing {{ suricataAlerts.length }} of {{ totalAlerts.toLocaleString() }} intrusion detection alerts</div>
               </div>
               <div v-if="totalPages > 1" class="pager">
-                <button @click="currentPage = Math.max(1, currentPage - 1)" :disabled="currentPage === 1"><ChevronLeftIcon /></button>
-                <span class="pinfo">Page {{ currentPage }} of {{ totalPages }}</span>
-                <button @click="currentPage = Math.min(totalPages, currentPage + 1)" :disabled="currentPage === totalPages"><ChevronRightIcon /></button>
+                <button aria-label="Previous page" @click="currentPage = Math.max(1, currentPage - 1)" :disabled="currentPage === 1"><ChevronLeftIcon /></button>
+                <span class="pinfo">Page {{ currentPage.toLocaleString() }} of {{ totalPages.toLocaleString() }}</span>
+                <button aria-label="Next page" @click="currentPage = Math.min(totalPages, currentPage + 1)" :disabled="currentPage === totalPages"><ChevronRightIcon /></button>
               </div>
             </div>
             <div v-scroll-hint class="divide-y divide-border" style="max-height:600px;overflow-y:auto">
               <SuricataAlertCard
-                v-for="alert in displaySuricataAlerts"
+                v-for="alert in suricataAlerts"
                 :key="alert.alert_id || alert.timestamp"
                 :alert="alert"
                 :banned-ips="decisions"
@@ -506,13 +506,13 @@
             </div>
             <div class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
               <span class="mono" style="font-size:11px;color:var(--fg-4)">
-                Showing {{ ((currentPage - 1) * pageSize) + 1 }} to {{ Math.min(currentPage * pageSize, totalAlerts) }} of {{ totalAlerts }} alert(s)
+                Showing {{ ((currentPage - 1) * pageSize) + 1 }} to {{ Math.min(currentPage * pageSize, totalAlerts) }} of {{ totalAlerts.toLocaleString() }} alert(s)
               </span>
             </div>
           </div>
 
           <!-- Empty State -->
-          <div v-else class="panel" style="margin:0">
+          <div v-else-if="!suricataError" class="panel" style="margin:0">
             <div class="px-4 py-12 text-center">
               <ShieldExclamationIcon class="mx-auto h-16 w-16" style="color:var(--fg-4)" />
               <h3 class="mt-4 text-lg font-medium" style="color:var(--fg)">No Alerts Detected</h3>
@@ -684,7 +684,7 @@
             </div>
             <div class="audit-stats">
               <div class="as"><b>{{ stats.totalBans || 0 }}</b><span>Active Bans</span></div>
-              <div class="as"><b>{{ stats.totalAgents || 0 }}</b><span>Protected Agents</span></div>
+              <div class="as"><b>{{ auditData.summary?.agentsProtected || 0 }}/{{ stats.totalAgents || 0 }}</b><span>Protected Agents</span></div>
             </div>
           </div>
 
@@ -722,15 +722,15 @@
                         <div class="px-4 py-3">
                           <div class="flex items-center justify-between">
                             <div class="flex items-center space-x-2">
-                              <div :class="['w-2 h-2 rounded-full', auditData.detectionDetails?.serviceRunning ? 'bg-success-500' : 'bg-error-500']"></div>
+                              <div :class="['w-2 h-2 rounded-full', allDetecting ? 'bg-success-500' : 'bg-error-500']"></div>
                               <span class="text-sm text-text">Suricata Service</span>
                             </div>
-                            <span :class="['text-sm font-medium', auditData.detectionDetails?.serviceRunning ? 'text-primary-600 dark:text-primary-400' : 'text-primary-600 dark:text-primary-400']">
-                              {{ auditData.detectionDetails?.serviceRunning ? 'Running' : 'Stopped' }}
+                            <span class="text-sm font-medium text-primary-600 dark:text-primary-400">
+                              Running on {{ auditData.detectionDetails?.sitesRunning || 0 }} of {{ auditData.detectionDetails?.sites || 0 }}
                             </span>
                           </div>
                           <p class="text-xs text-text-secondary mt-1 ml-4">
-                            {{ auditData.detectionDetails?.serviceRunning ? '+30 points' : '0 points' }}
+                            +{{ Math.round(30 * (auditData.detectionDetails?.sitesRunning || 0) / (auditData.detectionDetails?.sites || 1)) }} points (max 30)
                           </p>
                         </div>
 
@@ -869,7 +869,7 @@
               </router-link>
               <div class="sumrow">
                 <span class="sri"><ChartPieIcon /></span>
-                <div class="srb"><b>Ban Coverage</b><span>Critical IPs banned</span></div>
+                <div class="srb"><b>Ban Coverage</b><span>Attackers banned (7d)</span></div>
                 <div class="srv"><b>{{ auditData.summary?.banCoverage || 0 }}%</b><span>{{ auditData.summary?.unbannedAttackers || 0 }} not banned</span></div>
               </div>
               <router-link to="/sites" class="sumrow">
@@ -1144,7 +1144,7 @@ import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu
 import { apiRequest } from '@/config/api'
 import { formatIP } from '@/utils/ipFormat.js'
 import { apiErrorText } from '@/utils/apiErrorText'
-import { banResult, checkBanTarget, ipSortKey, isPrivateBanTarget } from '@/utils/manualBan'
+import { banResult, checkBanTarget, isPrivateBanTarget } from '@/utils/manualBan'
 import CrowdSecHistoryChart from '@/components/charts/CrowdSecHistoryChart.vue'
 import CategoryMiniChart from '@/components/charts/CategoryMiniChart.vue'
 import GeoMap from '@/components/charts/GeoMap.vue'
@@ -1160,7 +1160,8 @@ import { useToast } from '@/composables/useToast'
 import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
 import { useThreatIntel } from '@/composables/useThreatIntel'
 import { useGeolocation } from '@/composables/useGeolocation'
-import { useAlertLoader } from '@/composables/useAlertLoader'
+import { useBanList } from '@/composables/useBanList'
+import { scoreSecurity } from '@/utils/securityAudit'
 import { useChartThemeStore } from '@/stores/chartTheme'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 
@@ -1196,13 +1197,6 @@ const {
 
 const geoLookupResults = ref(new Map())
 
-// Web Worker for background alert loading
-const {
-  isLoading: workerLoading,
-  suricataAlerts: workerSuricataAlerts,
-  loadSuricataAlertsForAgents
-} = useAlertLoader()
-
 // Tooltip state
 const tooltipVisible = ref(false)
 const tooltipGeoData = ref(null)
@@ -1223,16 +1217,15 @@ const showAddBanModal = ref(false)
 const showDeleteConfirmModal = ref(false)
 const banToDelete = ref(null)
 
-const alerts = ref([])
 const agents = ref([])
 // Alphabetical (case-insensitive) agent list for the agent dropdowns.
 const sortedAgents = computed(() =>
   [...(agents.value ?? [])].sort((a, b) =>
     String(a.id).localeCompare(String(b.id), undefined, { sensitivity: 'base', numeric: true }))
 )
+// Bans of the addresses in the shown alerts, automatic and manual.
 const decisions = ref([])
 const historyData = ref([])
-const suricataHistoryData = ref([])
 const selectedTimeRange = ref('1d')
 const selectedDataSource = ref('consolidated')
 
@@ -1300,8 +1293,11 @@ const suricataTimeRange = computed(() => (
 // Pagination state for Intrusion tab
 const currentPage = ref(1)
 const pageSize = ref(25) // Show 25 alerts per page
-const totalAlerts = ref(0)
-
+const suricataCounts = ref({ critical: 0, high: 0, medium: 0, low: 0 })
+// Alerts of the selected severities; no selection means all.
+const totalAlerts = computed(() => Object.entries(suricataCounts.value)
+  .filter(([severity]) => !selectedSeverities.value.length || selectedSeverities.value.includes(severity))
+  .reduce((sum, [, count]) => sum + count, 0))
 // Computed total pages
 const totalPages = computed(() => {
   return Math.ceil(totalAlerts.value / pageSize.value)
@@ -1333,21 +1329,12 @@ const stats = ref({
   blockedIPs: 0,
   ipv4Count: 0,
   ipv6Count: 0,
-  ipv4BanCount: 0,
-  ipv6BanCount: 0
+  activeCrowdSec: 0
 })
 
 const topScenarios = ref([])
 
-// Suricata/Intrusion Detection System data
-const suricataStats = ref({
-  alerts_critical: 0,
-  alerts_high: 0,
-  alerts_medium: 0,
-  alerts_low: 0,
-  total_alerts: 0
-})
-
+// Intrusion Detection System data
 const suricataAlerts = ref([])
 const selectedSuricataAlert = ref(null)
 
@@ -1386,71 +1373,9 @@ const attackTrend = ref([])         // [{ date, crowdsec, suricata }] local deci
 const agentHealth = ref([])         // [{ agentId, alerts, okRate, dropped, csMem, csCpu, running }]
 const metricsExtrasLoading = ref(false)
 
-// Filtered Suricata alerts based on selected severities (time range handled by backend API)
-const filteredSuricataAlerts = computed(() => {
-  return suricataAlerts.value.filter(alert => {
-    // Agent filter
-    if (selectedAgentId.value && alert.agent_id !== selectedAgentId.value) {
-      return false
-    }
-    // Severity filter
-    if (selectedSeverities.value.length > 0) {
-      const severity = alert.severity?.toLowerCase() || 'unknown'
-      if (!selectedSeverities.value.includes(severity)) {
-        return false
-      }
-    }
-    return true
-  })
-})
-
-// Display alerts with pagination
-const displaySuricataAlerts = computed(() => {
-  const start = (currentPage.value - 1) * pageSize.value
-  const end = start + pageSize.value
-  const paginatedAlerts = filteredSuricataAlerts.value.slice(start, end)
-
-  // Update total count for pagination
-  totalAlerts.value = filteredSuricataAlerts.value.length
-
-  return paginatedAlerts
-})
-
-// Calculate Statistics Cards from filtered alerts (client-side, respects time filter)
-const computedSuricataStats = computed(() => {
-  const stats = {
-    alerts_critical: 0,
-    alerts_high: 0,
-    alerts_medium: 0,
-    alerts_low: 0,
-    total_alerts: 0
-  }
-
-  // Count alerts by severity from filtered alerts (respects agent filter)
-  filteredSuricataAlerts.value.forEach(alert => {
-    const severity = alert.severity?.toLowerCase() || 'unknown'
-    if (severity === 'critical') stats.alerts_critical++
-    else if (severity === 'high') stats.alerts_high++
-    else if (severity === 'medium') stats.alerts_medium++
-    else if (severity === 'low') stats.alerts_low++
-  })
-
-  stats.total_alerts = stats.alerts_critical + stats.alerts_high + stats.alerts_medium + stats.alerts_low
-
-  return stats
-})
-
-// Sorting state for ban tables
-const manualBansSortColumn = ref<string | null>(null)
-const manualBansSortOrder = ref<'asc' | 'desc' | null>(null)
-const crowdsecBansSortColumn = ref<string | null>(null)
-const crowdsecBansSortOrder = ref<'asc' | 'desc' | null>(null)
-
-// Pagination state for ban tables
-const manualBansPage = ref(1)
-const manualBansPerPage = ref(10)
-const crowdsecBansPage = ref(1)
-const crowdsecBansPerPage = ref(10)
+// The bans tab: manual bans always of all sites, automatic ones of the selected site.
+const manualBans = useBanList('manual', () => '', () => performGeoLookups())
+const automaticBans = useBanList('automatic', () => selectedAgentId.value, () => performGeoLookups())
 
 const manualBan = ref({
   ipAddress: '',
@@ -1530,21 +1455,8 @@ const securityCategories = [
 // bans in one chart, so the ~99% blocklist buried everything. Replaced by the
 // Threat Activity + Detection Health panels above.)
 
-// Filter decisions to show only manual bans (created via frontend)
-// Helper: Calculate time range in milliseconds
-const getTimeRangeMs = (range: string): number => {
-  const ranges = {
-    '1h': 60 * 60 * 1000,
-    '1d': 24 * 60 * 60 * 1000,
-    '1w': 7 * 24 * 60 * 60 * 1000,
-    '1m': 30 * 24 * 60 * 60 * 1000,
-    '1y': 365 * 24 * 60 * 60 * 1000
-  }
-  return ranges[range] || ranges['1d']
-}
-
 // Helper: Map frontend time range values to backend API values
-// Backend API expects: 1h, 24h, 7d, 30d
+// Backend API expects: 1h, 24h, 7d, 30d, 1y
 // Frontend uses: 1h, 1d, 1W, 1M, 1Y
 const mapTimeRangeToAPI = (range: string): string => {
   const mapping = {
@@ -1552,160 +1464,10 @@ const mapTimeRangeToAPI = (range: string): string => {
     '1d': '24h',
     '1W': '7d',
     '1M': '30d',
-    '1Y': '30d'  // Backend max is 30d for Suricata alerts
+    '1Y': '1y'
   }
   return mapping[range] || '24h'
 }
-
-const manualBans = computed(() => {
-  // Manual bans are ALWAYS shown regardless of time filter
-  // Only 'manual' origin represents bans created via frontend or CLI by admins
-  // 'cscli' is used by automated systems (Suricata, CrowdSec) and should not appear here
-  return decisions.value.filter(d => {
-    // Only include 'manual' origin - truly manual bans created by administrators
-    if (d.origin !== 'manual') {
-      return false
-    }
-
-    // No time filter for manual bans - show all manual bans
-    return true
-  })
-})
-
-// Filter decisions to show only automatic bans (CrowdSec, Suricata, CAPI, etc.)
-// NOTE: No time filter applied - we want to see ALL active bans regardless of when they were created
-const crowdsecBans = computed(() => {
-  const now = new Date()
-
-  return decisions.value.filter(d => {
-    // Filter out manual bans - only show automatic bans from security systems
-    if (d.origin === 'manual') {
-      return false
-    }
-
-    // Apply agent filter
-    if (selectedAgentId.value && d.agent_id !== selectedAgentId.value) {
-      return false
-    }
-
-    // Only show active bans (not expired)
-    if (d.is_active === false) {
-      return false
-    }
-
-    // If expires_at exists, check if it's in the future
-    if (d.expires_at) {
-      const expiresAt = new Date(d.expires_at)
-      if (expiresAt <= now) {
-        return false
-      }
-    }
-
-    return true
-  })
-})
-
-// Sorted manual bans (3-state sorting: asc → desc → none)
-const sortedManualBans = computed(() => {
-  if (!manualBansSortColumn.value || !manualBansSortOrder.value) {
-    return manualBans.value
-  }
-
-  const sorted = [...manualBans.value].sort((a, b) => {
-    const column = manualBansSortColumn.value
-    let aValue = a[column]
-    let bValue = b[column]
-
-    // Handle null/undefined values
-    if (aValue === null || aValue === undefined) aValue = ''
-    if (bValue === null || bValue === undefined) bValue = ''
-
-    // Special handling for different column types
-    if (column === 'ip_address') {
-      // By value, not by text
-      aValue = ipSortKey(aValue)
-      bValue = ipSortKey(bValue)
-    } else if (column === 'expires_at') {
-      // Sort by timestamp (null = Permanent = far future)
-      if (!aValue) return manualBansSortOrder.value === 'asc' ? 1 : -1
-      if (!bValue) return manualBansSortOrder.value === 'asc' ? -1 : 1
-      aValue = new Date(aValue).getTime()
-      bValue = new Date(bValue).getTime()
-    } else {
-      // String comparison for other columns
-      aValue = String(aValue).toLowerCase()
-      bValue = String(bValue).toLowerCase()
-    }
-
-    if (aValue < bValue) return manualBansSortOrder.value === 'asc' ? -1 : 1
-    if (aValue > bValue) return manualBansSortOrder.value === 'asc' ? 1 : -1
-    return 0
-  })
-
-  return sorted
-})
-
-// Paginated manual bans
-const paginatedManualBans = computed(() => {
-  const start = (manualBansPage.value - 1) * manualBansPerPage.value
-  const end = start + manualBansPerPage.value
-  return sortedManualBans.value.slice(start, end)
-})
-
-const manualBansTotalPages = computed(() => {
-  return Math.ceil(sortedManualBans.value.length / manualBansPerPage.value)
-})
-
-// Sorted CrowdSec bans (3-state sorting: asc → desc → none)
-const sortedCrowdsecBans = computed(() => {
-  if (!crowdsecBansSortColumn.value || !crowdsecBansSortOrder.value) {
-    return crowdsecBans.value
-  }
-
-  const sorted = [...crowdsecBans.value].sort((a, b) => {
-    const column = crowdsecBansSortColumn.value
-    let aValue = a[column]
-    let bValue = b[column]
-
-    // Handle null/undefined values
-    if (aValue === null || aValue === undefined) aValue = ''
-    if (bValue === null || bValue === undefined) bValue = ''
-
-    // Special handling for different column types
-    if (column === 'ip_address') {
-      // By value, not by text
-      aValue = ipSortKey(aValue)
-      bValue = ipSortKey(bValue)
-    } else if (column === 'expires_at') {
-      // Sort by timestamp (null = Permanent = far future)
-      if (!aValue) return crowdsecBansSortOrder.value === 'asc' ? 1 : -1
-      if (!bValue) return crowdsecBansSortOrder.value === 'asc' ? -1 : 1
-      aValue = new Date(aValue).getTime()
-      bValue = new Date(bValue).getTime()
-    } else {
-      // String comparison for other columns
-      aValue = String(aValue).toLowerCase()
-      bValue = String(bValue).toLowerCase()
-    }
-
-    if (aValue < bValue) return crowdsecBansSortOrder.value === 'asc' ? -1 : 1
-    if (aValue > bValue) return crowdsecBansSortOrder.value === 'asc' ? 1 : -1
-    return 0
-  })
-
-  return sorted
-})
-
-// Paginated CrowdSec bans
-const paginatedCrowdsecBans = computed(() => {
-  const start = (crowdsecBansPage.value - 1) * crowdsecBansPerPage.value
-  const end = start + crowdsecBansPerPage.value
-  return sortedCrowdsecBans.value.slice(start, end)
-})
-
-const crowdsecBansTotalPages = computed(() => {
-  return Math.ceil(sortedCrowdsecBans.value.length / crowdsecBansPerPage.value)
-})
 
 // Geolocation helper functions
 const getGeoData = (ip) => {
@@ -1716,8 +1478,8 @@ const getGeoData = (ip) => {
 const performGeoLookups = async () => {
   if (!geolocationAvailable.value) return
 
-  // Collect IPs from both decisions and Suricata alerts
-  const decisionIps = decisions.value.map(d => d.ip_address).filter(Boolean)
+  // The addresses on screen: both ban tables and the alert feed
+  const decisionIps = [...manualBans.bans, ...automaticBans.bans].map(d => d.ip_address).filter(Boolean)
   const suricataIps = suricataAlerts.value.map(a => a.src_ip).filter(Boolean)
   const ips = [...new Set([...decisionIps, ...suricataIps])]
 
@@ -1757,15 +1519,6 @@ const loadQuickStats = async () => {
       agents.value = serversData || []
     }
     stats.value.totalAgents = filteredAgents.value.length
-
-    // Reset stats before re-aggregation
-    stats.value.totalBans = 0
-    stats.value.blockedIPs = 0
-    stats.value.ipv4Count = 0
-    stats.value.ipv6Count = 0
-    stats.value.ipv4BanCount = 0
-    stats.value.ipv6BanCount = 0
-    stats.value.recentAlerts = 0
 
     // Use lightweight COUNT APIs for instant metrics display
     let totalBans = 0
@@ -1816,19 +1569,11 @@ const loadQuickStats = async () => {
       // presence of `statistics` instead, which both response shapes satisfy.
       if (suricataStats?.statistics) {
         totalSuricataAlerts += suricataStats.statistics.total_count || 0
-
-        // Store stats for later use
-        suricataStats.value = {
-          total_alerts: suricataStats.statistics.total_count || 0,
-          alerts_critical: suricataStats.statistics.critical_count || 0,
-          alerts_high: suricataStats.statistics.high_count || 0,
-          alerts_medium: suricataStats.statistics.medium_count || 0,
-          alerts_low: suricataStats.statistics.low_count || 0
-        }
       }
     })
 
     stats.value.totalBans = totalBans
+    stats.value.activeCrowdSec = filteredAgents.value.filter(agent => agent.crowdsec_running).length
     stats.value.blockedIPs = totalBlockedIPs
     stats.value.ipv4Count = totalIPv4
     stats.value.ipv6Count = totalIPv6
@@ -2108,95 +1853,15 @@ const attackCompoDonut = computed(() => {
   return { ...geo, total, arcs, solid: null }
 })
 
-// Load detailed data (alerts, decisions) - LAZY after quick stats
+// Load the ban tables and what is derived from the bans - LAZY after quick stats
 const loadDetailedSecurityData = async () => {
-  try {
-    // Reset before re-loading
-    alerts.value = []
-    decisions.value = []
-    const allAlerts = []
-    const allDecisions = []
-
-    // Load decisions from ALL agents (manual bans must always be visible)
-    // Load alerts only from filtered agents
-    const detailDataPromises = agents.value.map(async (agent) => {
-      try {
-        const [alertsData, decisionsData] = await Promise.all([
-          apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/alerts?limit=500`),
-          apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/decisions?limit=500`)
-        ])
-
-        return { agent, alertsData, decisionsData }
-      } catch (error) {
-        console.error(`Failed to load detailed data for agent ${agent.id}:`, error)
-        return { agent, alertsData: null, decisionsData: null }
-      }
-    })
-
-    const detailResults = await Promise.all(detailDataPromises)
-
-    const isFilteredAgent = (agentId) => {
-      if (!selectedAgentId.value) return true
-      return agentId === selectedAgentId.value
-    }
-
-    detailResults.forEach(({ agent, alertsData, decisionsData }) => {
-      // Alerts only from filtered agent(s)
-      if (isFilteredAgent(agent.id) && alertsData?.success && alertsData.alerts) {
-        allAlerts.push(...alertsData.alerts)
-      }
-
-      if (decisionsData?.success && decisionsData.decisions) {
-        agent.recent_alerts = decisionsData.decisions.length
-        const agentDecisions = decisionsData.decisions.map(d => ({
-          ...d,
-          agent_id: agent.id
-        }))
-        allDecisions.push(...agentDecisions)
-      }
-    })
-
-    // Sort and store
-    allAlerts.sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-    alerts.value = allAlerts
-
-    allDecisions.sort((a, b) => {
-      if (!a.expires_at) return 1
-      if (!b.expires_at) return -1
-      return new Date(a.expires_at) - new Date(b.expires_at)
-    })
-    decisions.value = allDecisions
-
-    // Count active bans by IP version
-    let ipv4Bans = 0
-    let ipv6Bans = 0
-    allDecisions.forEach(decision => {
-      if (decision.is_active && decision.ip_address) {
-        if (decision.ip_address.includes(':')) {
-          ipv6Bans++
-        } else if (decision.ip_address.includes('.')) {
-          ipv4Bans++
-        }
-      }
-    })
-
-    stats.value.ipv4BanCount = ipv4Bans
-    stats.value.ipv6BanCount = ipv6Bans
-
-    // Calculate top scenarios
-    calculateTopScenarios(allAlerts)
-
-    // Perform geolocation lookups for all IPs
-    await performGeoLookups()
-
-    // Note: Threat intel data is loaded on-demand when clicking on an IP
-    // Bulk preloading removed due to external API latency issues
-
-    // Load top categories
-    await loadTopCategories()
-  } catch (error) {
-    console.error('Failed to load detailed security data:', error)
-  }
+  await Promise.all([
+    manualBans.load(),
+    automaticBans.load(),
+    loadBansOfAlerts(),
+    loadBanDomains(),
+    loadTopCategories()
+  ])
 }
 
 // Legacy function for compatibility - now calls quick + detailed
@@ -2205,64 +1870,54 @@ const loadSecurityData = async () => {
   await loadDetailedSecurityData()
 }
 
-// Load Suricata/IDS data from all agents using Web Worker
+// One page of alerts with the counts per severity. The server selects them: a
+// site raises up to a hundred thousand alerts per week.
+const suricataError = ref('')
+let suricataRequest = 0
 const loadSuricataData = async () => {
+  const current = ++suricataRequest
+  const params = new URLSearchParams({
+    time_range: mapTimeRangeToAPI(selectedTimeRangeIntrusion.value),
+    limit: pageSize.value,
+    offset: (currentPage.value - 1) * pageSize.value
+  })
+  if (selectedAgentId.value) params.set('agent_id', selectedAgentId.value)
+  if (selectedSeverities.value.length) params.set('severity', selectedSeverities.value.join(','))
   try {
-    if (filteredAgents.value.length === 0) {
-      console.error('[DEBUG] loadSuricataData: EXITING EARLY - No agents loaded!')
-      return
-    }
-
-    // Reset stats
-    suricataStats.value = {
-      alerts_critical: 0,
-      alerts_high: 0,
-      alerts_medium: 0,
-      alerts_low: 0,
-      total_alerts: 0
-    }
-
-    // Auth rides the httpOnly auth-token cookie, sent automatically by the
-    // worker's same-origin fetch via credentials:'include'; no bearer token needed.
-    const apiUrl = import.meta.env.VITE_API_URL || window.location.origin
-
-    // Use Web Worker for background loading (non-blocking)
-    const apiTimeRange = mapTimeRangeToAPI(selectedTimeRangeIntrusion.value)
-    await loadSuricataAlertsForAgents(filteredAgents.value, null, apiUrl, 0, apiTimeRange)
-
-    // Web Worker populates workerSuricataAlerts - copy to local suricataAlerts
-    // Add agent_name to each alert for display
-    const enrichedAlerts = workerSuricataAlerts.value.map(alert => ({
+    const data = await apiRequest(`/api/v1/admin/suricata/alerts/page?${params}`)
+    if (current !== suricataRequest) return
+    suricataCounts.value = { critical: 0, high: 0, medium: 0, low: 0, ...data.counts }
+    suricataAlerts.value = (data.alerts || []).map(alert => ({
       ...alert,
+      alert_id: alert.alert_id || alert.id,
       agent_name: alert.agent_id
     }))
-
-    // Sort alerts by timestamp (newest first)
-    enrichedAlerts.sort((a, b) => {
-      const aTime = new Date(a.timestamp || a.created_at || 0)
-      const bTime = new Date(b.timestamp || b.created_at || 0)
-      return bTime - aTime
-    })
-
-    // Store ALL alerts for client-side time filtering
-    suricataAlerts.value = enrichedAlerts
-
-    // NOTE: recentAlerts is deliberately NOT recomputed here. It is owned by
-    // loadQuickStats' accurate COUNT API (stats.value.recentAlerts =
-    // totalSuricataAlerts). Overwriting it with the LOADED array lengths here
-    // clobbered that with a worker/limit/time-window-dependent number -- which
-    // was 0 for the busiest agent (its full alert set is not loaded into the
-    // table), making Total Alerts read 0 exactly where it should be highest.
-
-    // Suricata alerts arrive asynchronously via the web worker -- after the
-    // initial decision-only geolocation lookup. Re-run the lookup now that the
-    // attacking IPs are known so that country flags show for ALL alert IPs, not
-    // just those that also triggered a ban. batchLookupIPs caches, so this only
-    // fetches the not-yet-resolved IPs.
-    await performGeoLookups()
-
+    suricataError.value = ''
+    if (currentPage.value > 1 && currentPage.value > totalPages.value) {
+      currentPage.value = Math.max(1, totalPages.value)
+      return
+    }
+    await Promise.all([loadBansOfAlerts(), performGeoLookups()])
   } catch (error) {
+    if (current !== suricataRequest) return
+    // The old page stays: an empty feed would read as "no attacks".
     console.error('Failed to load Suricata data:', error)
+    suricataError.value = `The alerts could not be loaded: ${apiErrorText(error) || 'unknown error'}`
+  }
+}
+
+// Which addresses of the shown alerts are banned, on any site.
+const loadBansOfAlerts = async () => {
+  const ips = [...new Set(suricataAlerts.value.map(alert => alert.src_ip).filter(Boolean))]
+  if (!ips.length) {
+    decisions.value = []
+    return
+  }
+  try {
+    const data = await apiRequest(`/api/v1/admin/crowdsec/bans?limit=200&ips=${encodeURIComponent(ips.join(','))}`)
+    decisions.value = data.bans || []
+  } catch (error) {
+    console.error('Failed to load the bans of the shown alerts:', error)
   }
 }
 
@@ -2293,56 +1948,8 @@ const loadTopCategories = async () => {
   }
 }
 
-// Calculate top attack scenarios
-const calculateTopScenarios = (alertsList) => {
-  // Calculate domain percentages based on current filter (consolidated, crowdsec, suricata) and time range
-  const now = new Date()
-  const timeRangeMs = getTimeRangeMs(selectedTimeRange.value)
-
-  // Filter decisions based on agent, time range and data source
-  const filteredDecisions = decisions.value.filter(d => {
-    // Agent filter
-    if (selectedAgentId.value && d.agent_id !== selectedAgentId.value) {
-      return false
-    }
-    // Apply time filter
-    if (d.created_at) {
-      const createdAt = new Date(d.created_at)
-      const timeDiff = now - createdAt
-      if (timeDiff > timeRangeMs) {
-        return false
-      }
-    }
-
-    // Apply data source filter
-    if (selectedDataSource.value === 'crowdsec') {
-      return d.origin === 'crowdsec' || d.origin === 'capi' || d.origin === 'lists'
-    } else if (selectedDataSource.value === 'suricata') {
-      return d.origin === 'suricata'
-    }
-    // For consolidated, include all
-    return true
-  })
-
-  // Count by domain (Backend uses UPPERCASE keys)
-  const domainCounts = {
-    'RECONNAISSANCE': 0,
-    'UNAUTHORIZED ACCESS': 0,
-    'EXECUTION & EXPLOITATION': 0,
-    'COMMAND & CONTROL': 0,
-    'EXFILTRATION & IMPACT': 0,
-    'POLICY & REPUTATION': 0
-  }
-
-  filteredDecisions.forEach(decision => {
-    const domain = decision.threat_domain || 'POLICY & REPUTATION'
-    if (domainCounts[domain] !== undefined) {
-      domainCounts[domain]++
-    }
-  })
-
-  const total = filteredDecisions.length
-
+// Bans in force by threat domain, for the selected time range and source
+const loadBanDomains = async () => {
   // Helper function to convert UPPERCASE domain names to normal case
   const formatDomainName = (name: string) => {
     const nameMap = {
@@ -2356,7 +1963,19 @@ const calculateTopScenarios = (alertsList) => {
     return nameMap[name] || name
   }
 
-  const domains = Object.entries(domainCounts)
+  const params = new URLSearchParams({ range: selectedTimeRange.value })
+  if (selectedAgentId.value) params.set('agent_id', selectedAgentId.value)
+  if (selectedDataSource.value !== 'consolidated') params.set('engine', selectedDataSource.value)
+  let summary
+  try {
+    summary = (await apiRequest(`/api/v1/admin/crowdsec/bans/summary?${params}`)).summary
+  } catch (error) {
+    console.error('Failed to load the ban domains:', error)
+    return
+  }
+  const total = summary?.total || 0
+
+  const domains = Object.entries(summary?.by_domain || {})
     .map(([name, count]) => ({
       name: formatDomainName(name),
       count,
@@ -2447,176 +2066,11 @@ const loadCrowdSecHistory = async () => {
   }
 }
 
-// Load Suricata statistics/history data (aggregate from all agents)
-const loadSuricataHistory = async () => {
-  if (filteredAgents.value.length === 0) {
-    suricataHistoryData.value = []
-    return
-  }
-
-  try {
-    // Use filtered agents - query and let API return empty if Suricata not available
-    const agentsWithSuricata = filteredAgents.value
-
-    if (agentsWithSuricata.length === 0) {
-      suricataHistoryData.value = []
-      return
-    }
-
-    // Backend supports: 1h, 24h, 7d, 30d
-    // Map frontend time range format to backend format
-    const timeRangeMap = {
-      '1h': '1h',
-      '1d': '24h',
-      '1W': '7d',
-      '1M': '30d',
-      '1Y': '30d'  // Backend supports up to 30d for Suricata alerts, client-side filtering handles full year
-    }
-    const backendTimeRange = timeRangeMap[selectedTimeRange.value] || '24h'
-
-    // Load ALL alerts from all agents to build comprehensive time series
-    // No limit - get complete dataset for the selected time range
-    const allAlertsData = await Promise.all(
-      agentsWithSuricata.map(async (agent) => {
-        try {
-          const data = await apiRequest(
-            `/api/v1/admin/suricata/alerts?agent_id=${agent.id}&time_range=${backendTimeRange}&limit=0`,
-            { method: 'GET' }
-          )
-          // API returns {data: {alerts: [...]}} structure
-          const alerts = data?.data?.alerts || data?.alerts || []
-          return alerts
-        } catch (error) {
-          console.error(`Failed to load Suricata alerts for agent ${agent.id}:`, error)
-          return []
-        }
-      })
-    )
-
-    // Flatten all alerts
-    const allAlerts = allAlertsData.flat()
-
-    // Build time series with same aggregation as CrowdSec
-    const timeSeriesMap = new Map()
-    const nowMs = Date.now()
-    const nowSec = nowMs / 1000
-
-    // Same aggregation config as CrowdSec
-    const aggregationConfig = {
-      '1h': { bucketSize: 30, rangeSeconds: 3600 },        // 30s buckets
-      '1d': { bucketSize: 900, rangeSeconds: 86400 },      // 15min buckets
-      '1W': { bucketSize: 7200, rangeSeconds: 604800 },    // 2h buckets
-      '1M': { bucketSize: 43200, rangeSeconds: 2592000 },  // 12h buckets
-      '1Y': { bucketSize: 315360, rangeSeconds: 31536000 } // ~3.65 days buckets
-    }
-
-    const config = aggregationConfig[selectedTimeRange.value] || aggregationConfig['1d']
-    const startTimeSec = nowSec - config.rangeSeconds
-
-    // Group alerts by time buckets
-    let processedAlerts = 0
-    allAlerts.forEach(alert => {
-      // Parse timestamp - can be ISO string or Unix timestamp
-      let timestampSec
-      const rawTimestamp = alert.timestamp || alert.created_at
-
-      if (typeof rawTimestamp === 'string') {
-        // ISO string like "2025-10-18T19:45:35.958186+02:00"
-        timestampSec = new Date(rawTimestamp).getTime() / 1000
-      } else if (typeof rawTimestamp === 'number') {
-        // Already Unix timestamp (could be seconds or milliseconds)
-        timestampSec = rawTimestamp > 10000000000 ? rawTimestamp / 1000 : rawTimestamp
-      } else {
-        return // Skip invalid timestamps
-      }
-
-      if (!isNaN(timestampSec) && timestampSec >= startTimeSec) {
-        processedAlerts++
-        // Round to bucket boundary (in seconds)
-        const bucketTimestamp = Math.floor(timestampSec / config.bucketSize) * config.bucketSize
-
-        if (!timeSeriesMap.has(bucketTimestamp)) {
-          timeSeriesMap.set(bucketTimestamp, {
-            timestamp: bucketTimestamp,
-            total_alerts: 0,
-            alerts_critical: 0,
-            alerts_high: 0,
-            alerts_medium: 0,
-            alerts_low: 0
-          })
-        }
-
-        const bucket = timeSeriesMap.get(bucketTimestamp)
-        bucket.total_alerts++
-
-        const severity = (alert.severity || '').toLowerCase()
-        if (severity.includes('critical') || severity === '1') bucket.alerts_critical++
-        else if (severity.includes('high') || severity === '2') bucket.alerts_high++
-        else if (severity.includes('medium') || severity === '3') bucket.alerts_medium++
-        else bucket.alerts_low++
-      }
-    })
-
-    // Convert to array and sort by timestamp
-    const timeSeries = Array.from(timeSeriesMap.values()).sort((a, b) => a.timestamp - b.timestamp)
-
-    // Also load current statistics for the stat cards
-    const allStatsData = await Promise.all(
-      agentsWithSuricata.map(async (agent) => {
-        try {
-          const data = await apiRequest(
-            `/api/v1/admin/suricata/statistics?agent_id=${agent.id}&time_range=24h`,
-            { method: 'GET' }
-          )
-          return data?.statistics || null
-        } catch (error) {
-          return null
-        }
-      })
-    )
-
-    // Aggregate stats for the cards
-    const aggregatedStats = {
-      total_alerts: 0,
-      alerts_by_severity: { critical: 0, high: 0, medium: 0, low: 0 },
-      auto_bans_triggered: 0,
-      packets_analyzed: 0,
-      average_drop_rate: 0,
-      timeSeries: timeSeries
-    }
-
-    let validAgents = 0
-    allStatsData.filter(s => s !== null).forEach(stats => {
-      aggregatedStats.total_alerts += stats.total_alerts || 0
-      aggregatedStats.alerts_by_severity.critical += stats.alerts_by_severity?.critical || 0
-      aggregatedStats.alerts_by_severity.high += stats.alerts_by_severity?.high || 0
-      aggregatedStats.alerts_by_severity.medium += stats.alerts_by_severity?.medium || 0
-      aggregatedStats.alerts_by_severity.low += stats.alerts_by_severity?.low || 0
-      aggregatedStats.auto_bans_triggered += stats.auto_bans_triggered || 0
-      aggregatedStats.packets_analyzed += stats.packets_analyzed || 0
-      aggregatedStats.average_drop_rate += stats.average_drop_rate || 0
-      validAgents++
-    })
-
-    if (validAgents > 0) {
-      aggregatedStats.average_drop_rate = aggregatedStats.average_drop_rate / validAgents
-    }
-
-    suricataHistoryData.value = [aggregatedStats]
-  } catch (error) {
-    console.error('Failed to load Suricata history:', error)
-    suricataHistoryData.value = []
-  }
-}
-
-// Load both CrowdSec and Suricata history
+// Load the history of the selected source
 const loadHistory = async () => {
   isLoadingHistory.value = true
   try {
-    await Promise.all([
-      loadCrowdSecHistory(),
-      loadSuricataHistory()
-    ])
+    await loadCrowdSecHistory()
   } finally {
     isLoadingHistory.value = false
   }
@@ -2640,7 +2094,7 @@ const selectTimeRange = async (range: string) => {
 // Watch selectedDataSource and reload history when it changes
 watch(selectedDataSource, async () => {
   await loadHistory()
-  calculateTopScenarios([]) // Recalculate top scenarios when data source changes
+  await loadBanDomains()
 })
 
 // Watch selectedCategorySource and reload categories when it changes
@@ -2649,14 +2103,14 @@ watch(selectedCategorySource, async () => {
 })
 
 // Watch selectedTimeRange and recalculate top scenarios
-watch(selectedTimeRange, () => {
-  calculateTopScenarios([]) // Recalculate top scenarios when time range changes
-})
+watch(selectedTimeRange, () => loadBanDomains())
 
 // Watch selectedTimeRangeIntrusion and reload Suricata alerts when it changes
-watch(selectedTimeRangeIntrusion, async () => {
-  await loadSuricataData()
-})
+watch([selectedTimeRangeIntrusion, selectedSeverities, selectedAgentId], () => {
+  if (currentPage.value === 1) return loadSuricataData()
+  currentPage.value = 1
+}, { deep: true })
+watch(currentPage, () => loadSuricataData())
 
 // Metrics-tab time filter: persist the choice and reload the reworked panels.
 watch(selectedTimeRangeMetrics, async (v) => {
@@ -2797,42 +2251,6 @@ const formatExpiry = (expiresAt) => {
   if (days > 0) return `${days}d ${hours % 24}h`
   if (hours > 0) return `${hours}h`
   return '<1h'
-}
-
-// Sort manual bans table (3-state: asc → desc → none)
-const sortManualBansBy = (column: string) => {
-  if (manualBansSortColumn.value === column) {
-    // Same column clicked: cycle through states
-    if (manualBansSortOrder.value === 'asc') {
-      manualBansSortOrder.value = 'desc'
-    } else if (manualBansSortOrder.value === 'desc') {
-      // Third click: clear sorting
-      manualBansSortColumn.value = null
-      manualBansSortOrder.value = null
-    }
-  } else {
-    // Different column clicked: start with ascending
-    manualBansSortColumn.value = column
-    manualBansSortOrder.value = 'asc'
-  }
-}
-
-// Sort CrowdSec bans table (3-state: asc → desc → none)
-const sortCrowdsecBansBy = (column: string) => {
-  if (crowdsecBansSortColumn.value === column) {
-    // Same column clicked: cycle through states
-    if (crowdsecBansSortOrder.value === 'asc') {
-      crowdsecBansSortOrder.value = 'desc'
-    } else if (crowdsecBansSortOrder.value === 'desc') {
-      // Third click: clear sorting
-      crowdsecBansSortColumn.value = null
-      crowdsecBansSortOrder.value = null
-    }
-  } else {
-    // Different column clicked: start with ascending
-    crowdsecBansSortColumn.value = column
-    crowdsecBansSortOrder.value = 'asc'
-  }
 }
 
 // Open add manual ban modal
@@ -3036,7 +2454,8 @@ const auditData = ref({
     systemHealth: 0
   },
   detectionDetails: {
-    serviceRunning: false,
+    sites: 0,
+    sitesRunning: 0,
     alertsDetected: 0,
     criticalAlerts: 0,
     uniqueAttackers: 0,
@@ -3058,319 +2477,50 @@ const auditData = ref({
 
 const auditRunning = ref(false)
 
-// Run the security audit
+// Whether the engines run on a site, null when that is not known.
+const loadServiceStatus = async (agent) => {
+  const running = (request) => request.then(value => value === true, () => null)
+  const [crowdsec, suricata] = await Promise.all([
+    running(apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/statistics`).then(data => !!data.statistics.service_running)),
+    running(apiRequest(`/api/v1/admin/suricata/status?agent_id=${agent.id}`).then(data => !!data.data?.service_running))
+  ])
+  return { id: agent.id, crowdsec, suricata }
+}
+
+// Run the security audit over the last 7 days
 const runSecurityAudit = async () => {
   auditRunning.value = true
-
   try {
-    // Initialize audit results
-    const findings = []
-    let checksPerformed = 0
-    let passed = 0
-    let warnings = 0
-    let failed = 0
-
-    // Category scores (0-100)
-    let detectionScore = 100
-    let preventionScore = 100
-    let correlationScore = 100
-    let systemHealthScore = 100
-
-    // ========================================
-    // FETCH FRESH 7D DATA FOR AUDIT
-    // ========================================
-    let totalAlerts = 0
-    let criticalAlerts = 0
-    let highAlerts = 0
-
-    // Fetch Suricata statistics for 7 days from filtered agents
-    for (const agent of filteredAgents.value) {
-      try {
-        const statsResponse = await apiRequest(
-          `/api/v1/admin/suricata/alert-statistics?agent_id=${agent.id}&time_range=7d`
-        )
-        if (statsResponse?.statistics) {
-          totalAlerts += statsResponse.statistics.total_count || 0
-          criticalAlerts += statsResponse.statistics.critical_count || 0
-          highAlerts += statsResponse.statistics.high_count || 0
-        }
-      } catch (err) {
-        console.warn(`Failed to fetch Suricata stats for agent ${agent.id}:`, err)
-      }
-    }
-
-    // ========================================
-    // 1. DETECTION CHECKS - HYBRID APPROACH
-    // Score = Service Health + Active Monitoring + Response Rate
-    // ========================================
-
-    // Start detection score at 0 and build up (additive model)
-    detectionScore = 0
-
-    // Check Suricata service status (is it generating alerts?)
-    const serviceRunning = totalAlerts > 0 || agents.value.length > 0
-    checksPerformed++
-
-    // 1a. Service Health Check (+30 points max)
-    if (serviceRunning) {
-      detectionScore += 30
-      passed++
-    } else {
-      failed++
-      findings.push({
-        type: 'error',
-        title: 'Suricata Not Detecting',
-        description: 'No alerts detected in 7 days - verify Suricata is running and monitoring traffic',
-        priority: 'critical'
-      })
-    }
-
-    // 1b. Active Monitoring Check (+20 points)
-    checksPerformed++
-    if (totalAlerts > 0) {
-      detectionScore += 20
-      passed++
-    } else {
-      warnings++
-      findings.push({
-        type: 'info',
-        title: 'No Alerts Detected',
-        description: 'No alerts in 7 days - either no threats or Suricata needs attention',
-        priority: 'low'
-      })
-    }
-
-    // 1c. Response Rate - How many attackers got banned? (+50 points max)
-    checksPerformed++
-    const activeBans = stats.value.totalBans || 0
-    const agentFilteredBans = selectedAgentId.value
-      ? crowdsecBans.value.filter(b => b.origin === 'suricata' && b.agent_id === selectedAgentId.value)
-      : crowdsecBans.value.filter(b => b.origin === 'suricata')
-    const suricataBans = agentFilteredBans.length
-
-    // Get unique attacker IPs from filtered alerts
-    const agentFilteredAlerts = selectedAgentId.value
-      ? suricataAlerts.value.filter(a => a.agent_id === selectedAgentId.value)
-      : suricataAlerts.value
-    const uniqueAttackerIPs = new Set(agentFilteredAlerts.map(a => a.src_ip)).size
-    const responseRate = uniqueAttackerIPs > 0
-      ? Math.min(100, Math.round((activeBans / uniqueAttackerIPs) * 100))
-      : (activeBans > 0 ? 100 : 0)
-
-    // Add up to 50 points based on response rate
-    const responsePoints = Math.round(responseRate * 0.5)
-    detectionScore += responsePoints
-
-    if (responseRate >= 80) {
-      passed++
-    } else if (responseRate >= 50) {
-      passed++
-    } else if (uniqueAttackerIPs > 10) {
-      warnings++
-      findings.push({
-        type: 'warning',
-        title: 'Low Response Rate',
-        description: `Only ${responseRate}% of detected attackers are banned - consider stricter auto-ban rules`,
-        priority: 'medium'
-      })
-    } else {
-      passed++
-    }
-
-    // Store detection details for the Popover breakdown
-    const detectionDetails = {
-      serviceRunning,
-      alertsDetected: totalAlerts,
-      criticalAlerts,
-      uniqueAttackers: uniqueAttackerIPs,
-      bannedAttackers: activeBans,
-      responseRate
-    }
-
-    // Critical alerts finding (informational - doesn't reduce score since detection is WORKING)
-    if (criticalAlerts > 0) {
-      findings.push({
-        type: 'error',
-        title: 'Critical Alerts Require Attention',
-        description: `${criticalAlerts} critical severity alerts detected - review and respond`,
-        priority: 'critical'
-      })
-    }
-
-    if (highAlerts > 100) {
-      findings.push({
-        type: 'warning',
-        title: 'High Volume of Threats',
-        description: `${highAlerts.toLocaleString()} high severity alerts - consider additional protection`,
-        priority: 'high'
-      })
-    }
-
-    // ========================================
-    // 2. PREVENTION CHECKS (Ban effectiveness)
-    // ========================================
-    checksPerformed++
-
-    // Check if auto-banning is working (Suricata -> CrowdSec integration)
-    if (totalAlerts > 0 && suricataBans === 0) {
-      preventionScore -= 25
-      failed++
-      findings.push({
-        type: 'error',
-        title: 'Suricata Auto-Ban Not Active',
-        description: 'Alerts detected but no automatic bans from Suricata - check integration',
-        priority: 'high'
-      })
-    } else if (suricataBans > 0) {
-      passed++
-    } else {
-      passed++
-    }
-
-    checksPerformed++
-    // Calculate ban coverage for display
-    const bannedCount = activeBans
-    const banCoverage = uniqueAttackerIPs > 0 ? Math.min(100, Math.round((bannedCount / uniqueAttackerIPs) * 100)) : 100
-
-    if (banCoverage < 50 && uniqueAttackerIPs > 10) {
-      preventionScore -= 20
-      warnings++
-      findings.push({
-        type: 'warning',
-        title: 'Low Ban Coverage',
-        description: `Only ${banCoverage}% of attacking IPs are banned - consider stricter auto-ban rules`,
-        priority: 'medium'
-      })
-    } else {
-      passed++
-    }
-
-    // ========================================
-    // 3. CORRELATION CHECKS (Cross-system analysis)
-    // ========================================
-    checksPerformed++
-
-    // Check if both CrowdSec and Suricata are providing data
-    const crowdsecDecisions = decisions.value.filter(d => d.origin === 'crowdsec' || d.origin === 'capi').length
-    const suricataDecisions = decisions.value.filter(d => d.origin === 'suricata').length
-
-    if (crowdsecDecisions === 0 && suricataDecisions === 0) {
-      correlationScore -= 30
-      failed++
-      findings.push({
-        type: 'error',
-        title: 'No Security Decisions Active',
-        description: 'Neither CrowdSec nor Suricata have active bans - check service status',
-        priority: 'critical'
-      })
-    } else if (crowdsecDecisions === 0 || suricataDecisions === 0) {
-      correlationScore -= 15
-      warnings++
-      const missing = crowdsecDecisions === 0 ? 'CrowdSec' : 'Suricata'
-      findings.push({
-        type: 'warning',
-        title: `${missing} Not Contributing`,
-        description: `No active bans from ${missing} - verify service is running`,
-        priority: 'medium'
-      })
-    } else {
-      passed++
-    }
-
-    // ========================================
-    // 4. SYSTEM HEALTH CHECKS
-    // ========================================
-    checksPerformed++
-
-    // Check agent count
-    const protectedAgents = stats.value.totalAgents || 0
-    if (protectedAgents === 0) {
-      systemHealthScore -= 40
-      failed++
-      findings.push({
-        type: 'error',
-        title: 'No Protected Agents',
-        description: 'No agents configured - security monitoring is not active',
-        priority: 'critical'
-      })
-    } else {
-      passed++
-    }
-
-    checksPerformed++
-    // Check for stale data (no recent alerts might indicate monitoring issues)
-    if (totalAlerts === 0 && protectedAgents > 0) {
-      systemHealthScore -= 10
-      warnings++
-      findings.push({
-        type: 'info',
-        title: 'No Recent Alerts',
-        description: 'No alerts in the selected time period - verify Suricata is monitoring traffic',
-        priority: 'low'
-      })
-    } else {
-      passed++
-    }
-
-    // ========================================
-    // Calculate final scores
-    // ========================================
-
-    // Clamp scores to 0-100
-    detectionScore = Math.max(0, Math.min(100, detectionScore))
-    preventionScore = Math.max(0, Math.min(100, preventionScore))
-    correlationScore = Math.max(0, Math.min(100, correlationScore))
-    systemHealthScore = Math.max(0, Math.min(100, systemHealthScore))
-
-    // Calculate overall score (weighted average)
-    const overallScore = Math.round(
-      (detectionScore * 0.30) +
-      (preventionScore * 0.30) +
-      (correlationScore * 0.20) +
-      (systemHealthScore * 0.20)
-    )
-
-    // Sort findings by priority
-    const priorityOrder = { critical: 0, high: 1, medium: 2, low: 3 }
-    findings.sort((a, b) => priorityOrder[a.priority] - priorityOrder[b.priority])
-
-    // Update audit data
-    auditData.value = {
-      overallScore,
-      checksPerformed,
-      passed,
-      warnings,
-      failed,
-      lastRun: new Date().toISOString(),
-      categories: {
-        detection: detectionScore,
-        prevention: preventionScore,
-        correlation: correlationScore,
-        systemHealth: systemHealthScore
-      },
-      detectionDetails,
-      findings,
-      summary: {
-        suricataAlerts: totalAlerts,
-        suricataCritical: criticalAlerts,
-        suricataHigh: highAlerts,
-        activeBans,
-        autoBans: suricataBans,
-        banCoverage,
-        unbannedAttackers: Math.max(0, uniqueAttackerIPs - bannedCount),
-        agentsProtected: protectedAgents
-      }
-    }
-
-    showToast('Audit Complete', `Security score: ${overallScore}/100`, overallScore >= 70 ? 'success' : 'warning')
-
+    const site = selectedAgentId.value ? `&agent_id=${encodeURIComponent(selectedAgentId.value)}` : ''
+    const [sites, alertPage, banData, coverage] = await Promise.all([
+      Promise.all(filteredAgents.value.map(loadServiceStatus)),
+      apiRequest(`/api/v1/admin/suricata/alerts/page?time_range=7d&limit=1${site}`),
+      apiRequest(`/api/v1/admin/crowdsec/bans/summary?${site.slice(1)}`),
+      apiRequest(`/api/v1/admin/crowdsec/bans/coverage?range=7d${site}`)
+    ])
+    const counts = alertPage.counts
+    const result = scoreSecurity({
+      sites,
+      alerts: { total: Object.values(counts).reduce((sum, n) => sum + n, 0), critical: counts.critical, high: counts.high },
+      bans: banData.summary,
+      attackers: coverage.attackers,
+      banned: coverage.banned
+    })
+    auditData.value = { ...result, lastRun: new Date().toISOString() }
+    showToast('Audit Complete', `Security score: ${result.overallScore}/100`, result.overallScore >= 70 ? 'success' : 'warning')
   } catch (error) {
+    // The last result stays; a score from missing data would be made up.
     console.error('Security audit failed:', error)
-    showToast('Audit Failed', 'Could not complete security audit', 'error')
+    showToast('Audit Failed', apiErrorText(error) || 'Could not complete security audit', 'error')
   } finally {
     auditRunning.value = false
   }
 }
+
+const allDetecting = computed(() => {
+  const details = auditData.value.detectionDetails
+  return details.sites > 0 && details.sitesRunning === details.sites
+})
 
 // Format audit timestamp
 const formatAuditTime = (isoString) => {
@@ -3517,53 +2667,40 @@ onMounted(async () => {
     console.error('Failed to load security data:', error)
     isLoading.value = false
   }
+})
 
-  // Subscribe to real-time security updates
-  const unsubscribeBanCount = on('security_ban_count_update', (data) => {
-    if (data && typeof data.count === 'number') {
-      stats.value.totalBans = data.count
-    }
-  })
+// One cycle of the periodic refresh. The Metrics panels fan out one request per
+// agent, so they are refreshed only while that tab is on screen -- the activeTab
+// watcher brings them current the moment it opens.
+const refreshCycle = async () => {
+  if (isLoading.value) return
+  await Promise.allSettled([
+    loadQuickStats(),
+    loadSuricataData(),
+    loadHistory(),
+    manualBans.load(),
+    automaticBans.load(),
+    activeTab.value === 'metrics' ? loadMetricsExtras() : null
+  ])
+}
 
-  // Note: Disabled WebSocket alert count update because we use consolidated CrowdSec + Suricata counts
-  // const unsubscribeAlertCount = on('security_alert_count_update', (data) => {
-  //   if (data && typeof data.count === 'number') {
-  //     stats.value.recentAlerts = data.count
-  //   }
-  // })
+// Nothing polls while the browser tab is in the background: a hidden page has
+// nobody reading it. Coming back catches up at once.
+const refreshInterval = setInterval(() => { if (!document.hidden) refreshCycle() }, 30000)
+const onVisible = () => { if (!document.hidden) refreshCycle() }
+document.addEventListener('visibilitychange', onVisible)
 
-  // Auto-refresh alerts every 30 seconds
-  // One cycle of the periodic refresh. The Metrics panels (What's Attacking Us,
-  // Attack Pressure, engine health) used to be missing here entirely, so they
-  // froze at whatever the initial load produced and only moved again on a range
-  // change or a manual refresh. They fan out one request per agent, so they are
-  // refreshed only while that tab is actually on screen -- the activeTab watcher
-  // brings them current the moment it opens.
-  const refreshCycle = async () => {
-    await loadSuricataData()
-    await loadHistory() // Also refresh history data for up-to-date charts
-    if (activeTab.value === 'metrics') await loadMetricsExtras()
-  }
+// The live count is that of all sites.
+const unsubscribeBanCount = on('security_ban_count_update', (data) => {
+  if (!selectedAgentId.value && typeof data?.count === 'number') stats.value.totalBans = data.count
+})
 
-  // Nothing polls while the browser tab is in the background: a hidden page has
-  // nobody reading it, and one cycle costs several requests per agent.
-  const alertsRefreshInterval = setInterval(() => {
-    if (document.hidden) return
-    refreshCycle()
-  }, 30000)
-
-  // Coming back to a backgrounded tab must not show whatever was on screen when
-  // the user left, so catch up immediately instead of waiting out the interval.
-  const onVisible = () => { if (!document.hidden) refreshCycle() }
-  document.addEventListener('visibilitychange', onVisible)
-
-  // Cleanup on unmount
-  onUnmounted(() => {
-    unsubscribeBanCount()
-    // unsubscribeAlertCount() // Disabled - see above
-    clearInterval(alertsRefreshInterval)
-    document.removeEventListener('visibilitychange', onVisible)
-  })
+// Registered here and not after an await, where Vue no longer knows the
+// component: the timer went on after leaving the page.
+onUnmounted(() => {
+  clearInterval(refreshInterval)
+  document.removeEventListener('visibilitychange', onVisible)
+  unsubscribeBanCount()
 })
 </script>
 

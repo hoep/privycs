@@ -230,8 +230,16 @@ describe('suricataApi', () => {
       'ban_duration_low'
     ])('should validate %s format', async (field) => {
       await expect(updateSuricataConfig('agent-123', { [field]: 'invalid' })).rejects.toThrow(
-        `Invalid duration format for ${field}`
+        'invalid is not a duration'
       )
+    })
+
+    it('sends days as hours, which is what the gateway understands', async () => {
+      apiRequest.mockResolvedValue({ status: 'success' })
+      const config = { ban_duration_high: '7d', ban_duration_low: '30m' }
+      await updateSuricataConfig('agent-123', config)
+      expect(apiRequest.mock.calls[0][1].data).toEqual({ agent_id: 'agent-123', ban_duration_high: '168h', ban_duration_low: '30m' })
+      expect(config.ban_duration_high).toBe('7d')
     })
   })
 
@@ -258,6 +266,7 @@ describe('suricataApi', () => {
       expect(validateCIDR('192.168.1.0/16')).toBe(true)
       expect(validateCIDR('172.16.0.0/12')).toBe(true)
       expect(validateCIDR('0.0.0.0/0')).toBe(true)
+      expect(validateCIDR('2001:db8::/32, 10.0.0.0/8')).toBe(true)
     })
 
     it('should reject malformed CIDRs', () => {

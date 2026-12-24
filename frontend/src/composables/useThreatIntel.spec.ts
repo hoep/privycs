@@ -124,11 +124,16 @@ describe('useThreatIntel lookup + cache', () => {
     expect(ti.getCachedResult('1.2.3.4')?.ip).toBe('1.2.3.4')
   })
 
-  it('lookupIP returns null and swallows API errors', async () => {
+  it('lookupIP passes the failure on and asks again next time', async () => {
     apiRequest.mockRejectedValueOnce(new Error('net down'))
     const ti = useThreatIntel()
-    const result = await ti.lookupIP('9.9.9.9')
-    expect(result).toBeNull()
+    await expect(ti.lookupIP('9.9.9.9')).rejects.toThrow('net down')
+    const answer = { ip: '9.9.9.9', queried_at: new Date().toISOString() }
+    apiRequest.mockResolvedValueOnce({ success: true, data: { ...answer, service_errors: { otx: 'timeout' } } })
+    expect((await ti.lookupIP('9.9.9.9'))?.service_errors).toEqual({ otx: 'timeout' })
+    // incomplete, so it is not kept
+    apiRequest.mockResolvedValueOnce({ success: true, data: answer })
+    expect((await ti.lookupIP('9.9.9.9'))?.service_errors).toBeUndefined()
   })
 
   it('batchLookupIPs returns empty for no input and de-duplicates IPs', async () => {

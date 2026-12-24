@@ -87,17 +87,15 @@
           <div><b>Test Results</b><div class="sub">Test IP: {{ testResults.test_ip }}</div></div>
         </div>
         <div class="scard-b">
-          <div v-if="testResults.success">
-            <div class="setrow">
-              <div class="t">Risk Score</div>
-              <span :class="['px-2 py-1 rounded text-sm font-medium', getRiskLevelClass(testResults.risk_level)]">{{ testResults.risk_score }}% ({{ testResults.risk_level }})</span>
-            </div>
-            <div v-for="(result, service) in testResults.service_results" :key="service" class="setrow">
-              <div class="t">{{ formatServiceName(service) }}</div>
-              <span class="keytag" :style="result.success ? '' : 'color:var(--danger-fg);background:rgba(238,66,61,.12);border-color:rgba(238,66,61,.3)'">{{ result.success ? 'OK' : 'Failed' }}</span>
-            </div>
+          <div v-for="(result, service) in testResults.service_results" :key="service" class="setrow">
+            <div class="t">{{ formatServiceName(service) }}<div v-if="result.error" class="fh">{{ result.error }}</div></div>
+            <span class="keytag" :style="result.success ? '' : 'color:var(--danger-fg);background:rgba(238,66,61,.12);border-color:rgba(238,66,61,.3)'">{{ result.success ? 'OK' : 'Failed' }}</span>
           </div>
-          <div v-else class="text-error-600 dark:text-error-400 text-sm">{{ testResults.error }}</div>
+          <div v-if="testResults.risk_level && Object.values(testResults.service_results || {}).some(r => r.success)" class="setrow">
+            <div class="t">Risk Score</div>
+            <span :class="['px-2 py-1 rounded text-sm font-medium', getRiskLevelClass(testResults.risk_level)]">{{ testResults.risk_score }}% ({{ testResults.risk_level }})</span>
+          </div>
+          <div v-if="!testResults.service_results" class="text-error-600 dark:text-error-400 text-sm">{{ testResults.error }}</div>
         </div>
       </div>
     </template>

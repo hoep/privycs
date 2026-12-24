@@ -10,6 +10,7 @@
  */
 
 import { apiRequest } from '@/config/api'
+import { validateMultipleCIDRs } from '@/utils/cidrValidation'
 
 const API_BASE = '/api/v1/admin/suricata'
 
@@ -263,9 +264,14 @@ export async function updateSuricataConfig(agentId, config) {
     'ban_duration_low'
   ]
 
+  config = { ...config }
   for (const field of durationFields) {
     if (config[field] && !validateDuration(config[field])) {
-      throw new Error(`Invalid duration format for ${field}`)
+      throw new Error(`${config[field]} is not a duration. Use for example 30m, 24h or 7d.`)
+    }
+    // The gateway knows hours, minutes and seconds only.
+    if (config[field]?.endsWith('d')) {
+      config[field] = `${parseInt(config[field], 10) * 24}h`
     }
   }
 
@@ -330,51 +336,7 @@ export function validateCIDR(cidr) {
   }
 
   // Support multiple CIDRs separated by comma, semicolon, or newline
-  const cidrs = cidr.split(/[,;\n]/).map(c => c.trim()).filter(c => c)
-
-  if (cidrs.length === 0) {
-    return false
-  }
-
-  // Validate each CIDR
-  for (const singleCidr of cidrs) {
-    if (!validateSingleCIDR(singleCidr)) {
-      return false
-    }
-  }
-
-  return true
-}
-
-/**
- * Validate single CIDR notation
- * @param {string} cidr - Single CIDR to validate
- * @returns {boolean} True if valid
- */
-function validateSingleCIDR(cidr) {
-  const cidrRegex = /^(\d{1,3}\.){3}\d{1,3}\/\d{1,2}$/
-  if (!cidrRegex.test(cidr)) {
-    return false
-  }
-
-  const [ip, mask] = cidr.split('/')
-  const maskNum = parseInt(mask, 10)
-
-  // Validate mask (0-32)
-  if (maskNum < 0 || maskNum > 32) {
-    return false
-  }
-
-  // Validate IP octets
-  const octets = ip.split('.')
-  for (const octet of octets) {
-    const num = parseInt(octet, 10)
-    if (num < 0 || num > 255) {
-      return false
-    }
-  }
-
-  return true
+  return validateMultipleCIDRs(cidr).valid
 }
 
 /**

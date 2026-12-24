@@ -422,10 +422,22 @@ const seedBlockedEvents = async () => {
   }
 }
 
+// Registered here and not after an await, where Vue no longer knows the
+// component: the subscriptions stayed after leaving the page.
+let unsubscribeAlert = () => {}
+let unsubscribeBlocked = () => {}
+let left = false
+onUnmounted(() => {
+  left = true
+  unsubscribeAlert()
+  unsubscribeBlocked()
+})
+
 onMounted(async () => {
   await checkGeolocationStatus()
   await loadData()
   await seedBlockedEvents()
+  if (left) return
 
   // Live feed: prepend each new Suricata alert as it arrives (all time ranges).
   // The gateway broadcasts one message per stored alert (whitelisted-source
@@ -434,7 +446,7 @@ onMounted(async () => {
   // Ensure the shared WS is up even when arriving directly on /alerts (the
   // dashboard normally owns its lifecycle); connect() is idempotent.
   connect()
-  const unsubscribeAlert = on('suricata_security_alert', async (data) => {
+  unsubscribeAlert = on('suricata_security_alert', async (data) => {
     if (!data || !data.alert_id) return
     // Respect the active agent filter
     if (selectedAgentId.value && data.agent_id !== selectedAgentId.value) return
@@ -476,7 +488,7 @@ onMounted(async () => {
   })
 
   // Live: an already-blocked IP re-attacked -> add a low "Banned" feed entry
-  const unsubscribeBlocked = on('system_activity_update', (data) => {
+  unsubscribeBlocked = on('system_activity_update', (data) => {
     if (!data || data.event_type !== 'suricata_threat_blocked') return
     const ip = data.target_name || (data.metadata && data.metadata.ip_address)
     if (!ip) return
@@ -497,12 +509,6 @@ onMounted(async () => {
       source: 'blocked'
     }
     blockedEvents.value = [entry, ...blockedEvents.value].slice(0, 500)
-  })
-
-  // Cleanup on unmount
-  onUnmounted(() => {
-    unsubscribeAlert()
-    unsubscribeBlocked()
   })
 })
 

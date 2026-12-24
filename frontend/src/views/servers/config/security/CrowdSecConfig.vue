@@ -92,7 +92,7 @@
           <!-- Check / Refresh / Sync -->
           <AppTooltip text="Check for CrowdSec updates">
             <button
-              @click="checkForUpdates"
+              @click="checkForUpdates()"
               :disabled="isCheckingUpdates"
               class="btn btn-ghost btn-sm"
             >
@@ -585,6 +585,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { useToast } from '@/composables/useToast'
+import { apiErrorText } from '@/utils/apiErrorText'
 import { useWebSocket } from '@/composables/useWebSocket'
 import { apiRequest } from '@/config/api.js'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
@@ -823,9 +824,8 @@ const loadWhitelistStatus = async () => {
     const dbData = await apiRequest(`/api/v1/admin/agent/${props.serverId}/crowdsec/whitelist`, { method: 'GET' })
     const entries = dbData?.entries || dbData?.whitelist || []
     whitelistDbCount.value = Array.isArray(entries) ? entries.length : 0
-    // Agent count is assumed synced after last successful sync
-    // The badge shows DB count vs agent-reported count from the last file_update message
-    whitelistAgentCount.value = whitelistDbCount.value // Assume synced until proven otherwise
+    // The gateway marks an entry when the site has confirmed it.
+    whitelistAgentCount.value = Array.isArray(entries) ? entries.filter(entry => entry.sync_status === 'synced').length : 0
   } catch (err) {
     // Non-fatal
   }
@@ -1136,7 +1136,7 @@ const serviceStart = async () => {
     }
   } catch (error) {
     console.error('Failed to start CrowdSec service:', error)
-    showToast('Start Failed', error.message || 'Could not start CrowdSec service', 'error')
+    showToast('Start Failed', apiErrorText(error) || 'Could not start CrowdSec service', 'error')
   } finally {
     isServiceControlling.value = false
   }
@@ -1157,7 +1157,7 @@ const serviceStop = async () => {
     }
   } catch (error) {
     console.error('Failed to stop CrowdSec service:', error)
-    showToast('Stop Failed', error.message || 'Could not stop CrowdSec service', 'error')
+    showToast('Stop Failed', apiErrorText(error) || 'Could not stop CrowdSec service', 'error')
   } finally {
     isServiceControlling.value = false
   }
@@ -1178,7 +1178,7 @@ const serviceRestart = async () => {
     }
   } catch (error) {
     console.error('Failed to restart CrowdSec service:', error)
-    showToast('Restart Failed', error.message || 'Could not restart CrowdSec service', 'error')
+    showToast('Restart Failed', apiErrorText(error) || 'Could not restart CrowdSec service', 'error')
   } finally {
     isServiceControlling.value = false
   }

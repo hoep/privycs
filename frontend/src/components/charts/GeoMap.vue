@@ -50,7 +50,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M5 5l14 14"/></svg>
           </span>
         </div>
-        <div class="v tabular-nums">{{ totalBans }}</div>
+        <div class="v tabular-nums">{{ totalBans.toLocaleString() }}</div>
         <div class="d">In selected time range</div>
       </div>
       <div class="dx-kpi">
@@ -81,7 +81,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16"/></svg>
           </span>
         </div>
-        <div class="v tabular-nums">{{ uniqueIPs }}</div>
+        <div class="v tabular-nums">{{ uniqueIPs.toLocaleString() }}</div>
         <div class="d">Across all {{ selectedDataType === 'bans' ? 'bans' : 'alerts' }}</div>
       </div>
     </div>
@@ -99,7 +99,7 @@
           <svg class="mx-auto h-12 w-12" style="color:var(--fg-4)" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
           </svg>
-          <p class="mt-4 text-sm" style="color:var(--fg-3)">Failed to load geographic data</p>
+          <p class="mt-4 text-sm" style="color:var(--fg-3)">{{ errorText || 'Failed to load geographic data' }}</p>
         </div>
       </div>
       <div v-else ref="chartRef" class="geo-map"></div>
@@ -136,14 +136,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import * as echarts from 'echarts'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { ShieldExclamationIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
+import { apiErrorText } from '@/utils/apiErrorText'
 import { useGeolocation } from '@/composables/useGeolocation'
 import { useTheme } from '@/composables/useTheme'
-import { useToast } from '@/composables/useToast'
 import { useChartThemeStore } from '@/stores/chartTheme'
 import { useChartTheme } from '@/composables/useChartTheme'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
@@ -154,15 +154,8 @@ interface GeoBanData {
   count: number
   latitude: number
   longitude: number
-  ips: string[]
-}
-
-interface AttackVector {
-  from: [number, number] // [longitude, latitude] of attacker
-  to: [number, number]   // [longitude, latitude] of agent
-  attackerIp: string
-  agentId: string
-  timestamp: Date
+  unique_ips: number
+  agents: Record<string, number> // attacked sites with their share of the count
 }
 
 const props = defineProps<{
@@ -172,7 +165,6 @@ const props = defineProps<{
 
 const { isDark } = useTheme()
 const { batchLookupIPs } = useGeolocation()
-const { warning } = useToast()
 const chartThemeStore = useChartThemeStore()
 const { tooltipColors } = useChartTheme()
 
@@ -203,19 +195,18 @@ const getErrorColorRGBA = (opacity: number = 0.8) => {
 
 const chartRef = ref<HTMLElement | null>(null)
 let chartInstance: echarts.ECharts | null = null
+let mapReady = false
 
 const isLoading = ref(true)
 const hasError = ref(false)
+const errorText = ref('')
 const selectedDataType = ref('bans')
 const selectedTimeRange = ref('1h') // Default: 1 hour
 const geoBanData = ref<GeoBanData[]>([])
-const attackVectors = ref<AttackVector[]>([])
 // Geolocated agent positions (the attack targets) — vectors point from each
 // aggressor data point to these.
-const agentLocations = ref<Array<[number, number]>>([])
+const agentLocations = ref<Map<string, [number, number]>>(new Map())
 const showAttackVectors = ref(true) // Default: visible (aggressor -> agent)
-const attackVectorTimeRange = ref('1d') // Default: 1 day
-
 const dataTypes = [
   { label: 'Bans', value: 'bans' },
   { label: 'Alerts', value: 'alerts' }
@@ -229,13 +220,6 @@ const timeRanges = [
   { label: '1Y', value: '1y' }
 ]
 
-const attackVectorTimeRanges = [
-  { label: '1H', value: '1h' },
-  { label: '1D', value: '1d' },
-  { label: '1W', value: '1w' },
-  { label: '1M', value: '1m' }
-]
-
 // Computed statistics
 const totalBans = computed(() => {
   return geoBanData.value.reduce((sum, item) => sum + item.count, 0)
@@ -245,13 +229,7 @@ const totalCountries = computed(() => {
   return new Set(geoBanData.value.map(item => item.country_code)).size
 })
 
-const uniqueIPs = computed(() => {
-  const allIPs = new Set<string>()
-  geoBanData.value.forEach(item => {
-    item.ips.forEach(ip => allIPs.add(ip))
-  })
-  return allIPs.size
-})
+const uniqueIPs = computed(() => geoBanData.value.reduce((sum, item) => sum + item.unique_ips, 0))
 
 const topCountry = computed(() => {
   if (geoBanData.value.length === 0) return { name: null, count: 0 }
@@ -289,316 +267,55 @@ const topCountriesList = computed(() => {
   }))
 })
 
-// Load ban/alert data with geolocation
-const loadBanData = async () => {
-  isLoading.value = true
-  hasError.value = false
-
-  try {
-    // Calculate time range
-    const now = new Date()
-    let startTime: Date
-
-    switch (selectedTimeRange.value) {
-      case '1h':
-        startTime = new Date(now.getTime() - 60 * 60 * 1000)
-        break
-      case '1d':
-        startTime = new Date(now.getTime() - 24 * 60 * 60 * 1000)
-        break
-      case '1w':
-        startTime = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-        break
-      case '1m':
-        startTime = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
-        break
-      case '1y':
-        startTime = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000)
-        break
-      default:
-        startTime = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-    }
-
-    // Load servers
-    const servers = await apiRequest('/api/servers')
-    if (!servers || servers.length === 0) {
-      geoBanData.value = []
-      return
-    }
-
-    // Filter servers if serverId or selectedAgentId is provided
-    const targetServers = props.selectedAgentId
-      ? servers.filter(s => s.id === props.selectedAgentId)
-      : props.serverId
-        ? servers.filter(s => s.id === props.serverId)
-        : servers
-
-    // Geolocate the agents themselves (the attack targets) so vectors can
-    // converge on the agent positions derived from each agent's public IP.
-    const agentTargetIps = targetServers
-      .map((s: any) => s.public_ip || s.publicIp || s.public_ipv4 || s.endpoint || s.host)
-      .filter(Boolean)
-    if (agentTargetIps.length > 0) {
-      try {
-        const agentGeoResults = await batchLookupIPs(agentTargetIps)
-        agentLocations.value = agentTargetIps
-          .map((ip: string) => agentGeoResults.get(ip))
-          .filter((g: any) => g && g.longitude != null && g.latitude != null)
-          .map((g: any) => [g.longitude, g.latitude] as [number, number])
-      } catch {
-        agentLocations.value = []
-      }
-    } else {
-      agentLocations.value = []
-    }
-
-    // Collect all IPs from all agents with their counts
-    const ipCounts = new Map<string, number>()
-
-    if (selectedDataType.value === 'bans') {
-      // Load Bans
-      // Clear attack vectors when showing bans
-      attackVectors.value = []
-
-      for (const server of targetServers) {
-        try {
-          // Load CrowdSec decisions (bans)
-          const response = await apiRequest(`/api/v1/admin/agent/${server.id}/crowdsec/decisions`)
-
-          if (response.success && response.decisions) {
-            response.decisions.forEach((decision: any) => {
-              if (!decision.ip_address) return
-
-              // Check if ban is within time range
-              const banTime = decision.created_at ? new Date(decision.created_at) : null
-              if (banTime && banTime >= startTime) {
-                const currentCount = ipCounts.get(decision.ip_address) || 0
-                ipCounts.set(decision.ip_address, currentCount + 1)
-              }
-            })
-          }
-        } catch (error) {
-          console.error(`Failed to load decisions for agent ${server.id}:`, error)
-        }
-      }
-    } else {
-      // Load Alerts - CONSOLIDATED (CrowdSec + Suricata)
-      // Collect alert data for attack vectors (only for 1h timeframe)
-      const alertsForVectors: Array<{ attackerIp: string, agentId: string, agentPublicIp: string, timestamp: Date }> = []
-
-      for (const server of targetServers) {
-        try {
-          // Load CrowdSec alerts
-          const crowdsecResponse = await apiRequest(`/api/v1/admin/agent/${server.id}/crowdsec/alerts?limit=1000`)
-
-          if (crowdsecResponse.success && crowdsecResponse.alerts) {
-
-            crowdsecResponse.alerts.forEach((alert: any) => {
-              if (!alert.ip_address) return
-
-              // Check if alert is within time range
-              const alertTime = alert.created_at ? new Date(alert.created_at) : null
-              if (alertTime && alertTime >= startTime) {
-                const currentCount = ipCounts.get(alert.ip_address) || 0
-                ipCounts.set(alert.ip_address, currentCount + 1)
-
-                // Collect for attack vectors based on selected timeframe
-                let vectorTimeLimit: Date
-                switch (attackVectorTimeRange.value) {
-                  case '1h':
-                    vectorTimeLimit = new Date(now.getTime() - 60 * 60 * 1000)
-                    break
-                  case '1d':
-                    vectorTimeLimit = new Date(now.getTime() - 24 * 60 * 60 * 1000)
-                    break
-                  case '1w':
-                    vectorTimeLimit = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-                    break
-                  case '1m':
-                    vectorTimeLimit = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
-                    break
-                  default:
-                    vectorTimeLimit = new Date(now.getTime() - 24 * 60 * 60 * 1000)
-                }
-
-                if (alertTime >= vectorTimeLimit) {
-                  // Try multiple fields for agent IP
-                  const targetIp = server.public_ip || server.publicIp || server.public_ipv4 || server.endpoint || server.host || null
-
-                  if (targetIp) {
-                    alertsForVectors.push({
-                      attackerIp: alert.ip_address,
-                      agentId: server.id,
-                      agentPublicIp: targetIp,
-                      timestamp: alertTime
-                    })
-                  }
-                }
-              }
-            })
-          }
-
-          // Load Suricata alerts (consolidated with CrowdSec)
-          // Convert selectedTimeRange to API format for Suricata
-          let suricataTimeRange = '24h' // Default
-          switch (selectedTimeRange.value) {
-            case '1h':
-              suricataTimeRange = '1h'
-              break
-            case '1d':
-              suricataTimeRange = '24h'
-              break
-            case '1w':
-              suricataTimeRange = '7d'
-              break
-            case '1m':
-              suricataTimeRange = '30d'
-              break
-          }
-
-          const suricataResponse = await apiRequest(`/api/v1/admin/suricata/alerts?agent_id=${server.id}&time_range=${suricataTimeRange}&limit=0`)
-
-          if (suricataResponse.status === 'success' && suricataResponse.data?.alerts) {
-
-            suricataResponse.data.alerts.forEach((alert: any) => {
-              // Suricata alerts use 'src_ip' field instead of 'ip_address'
-              const alertIp = alert.src_ip || alert.ip_address
-              if (!alertIp) return
-
-              // Check if alert is within time range (timestamp field)
-              const alertTime = alert.timestamp || alert.created_at ? new Date(alert.timestamp || alert.created_at) : null
-              if (alertTime && alertTime >= startTime) {
-                const currentCount = ipCounts.get(alertIp) || 0
-                ipCounts.set(alertIp, currentCount + 1)
-
-                // Collect for attack vectors based on selected timeframe
-                let vectorTimeLimit: Date
-                switch (attackVectorTimeRange.value) {
-                  case '1h':
-                    vectorTimeLimit = new Date(now.getTime() - 60 * 60 * 1000)
-                    break
-                  case '1d':
-                    vectorTimeLimit = new Date(now.getTime() - 24 * 60 * 60 * 1000)
-                    break
-                  case '1w':
-                    vectorTimeLimit = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-                    break
-                  case '1m':
-                    vectorTimeLimit = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
-                    break
-                  default:
-                    vectorTimeLimit = new Date(now.getTime() - 24 * 60 * 60 * 1000)
-                }
-
-                if (alertTime >= vectorTimeLimit) {
-                  // Try multiple fields for agent IP
-                  const targetIp = server.public_ip || server.publicIp || server.public_ipv4 || server.endpoint || server.host || null
-
-                  if (targetIp) {
-                    alertsForVectors.push({
-                      attackerIp: alertIp,
-                      agentId: server.id,
-                      agentPublicIp: targetIp,
-                      timestamp: alertTime
-                    })
-                  }
-                }
-              }
-            })
-          }
-
-        } catch (error) {
-          console.error(`Failed to load alerts for agent ${server.id}:`, error)
-        }
-      }
-
-      // Build attack vectors based on selected timeframe
-      if (alertsForVectors.length > 0) {
-        // Collect all IPs that need geolocation (attackers + agents)
-        const attackerIps = [...new Set(alertsForVectors.map(a => a.attackerIp))]
-        const agentIps = [...new Set(alertsForVectors.map(a => a.agentPublicIp))]
-        const allVectorIps = [...attackerIps, ...agentIps]
-
-        // Batch lookup geolocation for all IPs
-        const vectorGeoResults = await batchLookupIPs(allVectorIps)
-
-        // Build attack vectors
-        const vectors: AttackVector[] = []
-        alertsForVectors.forEach(alert => {
-          const attackerGeo = vectorGeoResults.get(alert.attackerIp)
-          const agentGeo = vectorGeoResults.get(alert.agentPublicIp)
-
-          if (attackerGeo && agentGeo && attackerGeo.longitude && attackerGeo.latitude && agentGeo.longitude && agentGeo.latitude) {
-            vectors.push({
-              from: [attackerGeo.longitude, attackerGeo.latitude],
-              to: [agentGeo.longitude, agentGeo.latitude],
-              attackerIp: alert.attackerIp,
-              agentId: alert.agentId,
-              timestamp: alert.timestamp
-            })
-          }
-        })
-
-        attackVectors.value = vectors
-      } else {
-        attackVectors.value = []
-      }
-    }
-
-    // Get unique IPs
-    const uniqueIPsList = Array.from(ipCounts.keys())
-
-    if (uniqueIPsList.length === 0) {
-      geoBanData.value = []
-      return
-    }
-
-    // Batch lookup geolocation for all IPs
-    const geoResults = await batchLookupIPs(uniqueIPsList)
-
-    // Aggregate by location (group by coordinates rounded to ~100km)
-    const locationMap = new Map<string, GeoBanData>()
-
-    geoResults.forEach((geoData, ip) => {
-      if (!geoData || !geoData.latitude || !geoData.longitude) return
-
-      // Round coordinates to ~1 degree (~100km)
-      const roundedLat = Math.round(geoData.latitude)
-      const roundedLng = Math.round(geoData.longitude)
-      const locationKey = `${geoData.country_code}_${roundedLat}_${roundedLng}`
-
-      const existing = locationMap.get(locationKey)
-      const banCount = ipCounts.get(ip) || 1
-
-      if (existing) {
-        existing.count += banCount
-        existing.ips.push(ip)
-      } else {
-        locationMap.set(locationKey, {
-          country: geoData.country,
-          country_code: geoData.country_code,
-          count: banCount,
-          latitude: geoData.latitude,
-          longitude: geoData.longitude,
-          ips: [ip]
-        })
-      }
-    })
-
-    geoBanData.value = Array.from(locationMap.values())
-  } catch (error) {
-    console.error('Failed to load ban data:', error)
-    hasError.value = true
-  } finally {
-    isLoading.value = false
-  }
+// Positions of the sites, the targets of the vectors
+const loadAgentLocations = async () => {
+  const servers = (await apiRequest('/api/servers')) || []
+  const addresses = new Map<string, string>()
+  servers.forEach((s: any) => {
+    const ip = s.public_ip || s.publicIp || s.public_ipv4 || s.endpoint || s.host
+    if (ip) addresses.set(s.id, ip)
+  })
+  const geo = await batchLookupIPs([...new Set(addresses.values())])
+  const positions = new Map<string, [number, number]>()
+  addresses.forEach((ip, id) => {
+    const g: any = geo.get(ip)
+    if (g?.longitude != null && g?.latitude != null) positions.set(id, [g.longitude, g.latitude])
+  })
+  agentLocations.value = positions
 }
 
-// Create ECharts map
-const createChart = async () => {
-  if (!chartRef.value) return
+// The server counts and locates the addresses: a month has a million alerts.
+let request = 0
+const loadBanData = async () => {
+  const current = ++request
+  isLoading.value = true
+  hasError.value = false
+  errorText.value = ''
+  const params = new URLSearchParams({ kind: selectedDataType.value, range: selectedTimeRange.value })
+  const agent = props.selectedAgentId || props.serverId
+  if (agent) params.set('agent_id', agent)
+  try {
+    const [data] = await Promise.all([
+      apiRequest(`/api/v1/admin/security/attack-map?${params}`),
+      loadAgentLocations().catch(error => console.error('Failed to locate the sites:', error))
+    ])
+    if (current !== request) return
+    geoBanData.value = data.locations || []
+  } catch (error) {
+    if (current !== request) return
+    console.error('Failed to load the attack map:', error)
+    errorText.value = apiErrorText(error)
+    hasError.value = true
+  }
+  isLoading.value = false
+}
 
-  await nextTick()
+const MAX_VECTORS = 300
+
+// Create ECharts map
+const createChart = () => {
+  // Without a size there is nothing to draw on; the observer calls again.
+  if (!mapReady || !chartRef.value?.offsetWidth || !chartRef.value.offsetHeight) return
 
   // Dispose existing chart
   if (chartInstance) {
@@ -631,15 +348,16 @@ const createChart = async () => {
   const maxBans = Math.max(...geoBanData.value.map(d => d.count), 1)
   const minBans = Math.min(...geoBanData.value.map(d => d.count), 0)
 
-  // Attack vectors: animated arrows from each aggressor data point converging
-  // onto the agent position(s) they attack (agent geolocation from agent IP).
-  const fanVectors = agentLocations.value.length > 0
-    ? scatterData.flatMap(p =>
-        agentLocations.value
-          .filter(agent => agent[0] !== p.value[0] || agent[1] !== p.value[1])
-          .map(agent => ({ coords: [[p.value[0], p.value[1]], [agent[0], agent[1]]] }))
-      )
-    : []
+  // Attack vectors: animated arrows from the strongest sources to the sites they
+  // attack. More than a few hundred animated lines bring the browser to a halt.
+  const fanVectors = geoBanData.value
+    .flatMap(item => Object.entries(item.agents).map(([id, count]) => ({
+      count, from: [item.longitude, item.latitude], to: agentLocations.value.get(id)
+    })))
+    .filter(v => v.to && (v.to[0] !== v.from[0] || v.to[1] !== v.from[1]))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, MAX_VECTORS)
+    .map(v => ({ coords: [v.from, v.to] }))
 
   const dark = isDark.value
   const option: echarts.EChartsOption = {
@@ -747,72 +465,35 @@ const createChart = async () => {
 const selectDataType = async (type: string) => {
   selectedDataType.value = type
   await loadBanData()
-  await createChart()
 }
 
 // Time range selection
 const selectTimeRange = async (range: string) => {
   selectedTimeRange.value = range
 
-  // Show warning for large time ranges
-  if (range === '1w') {
-    warning('Large time range selected - Loading data for 1 week may take a moment...', 7000)
-  } else if (range === '1m') {
-    warning('Large time range selected - Loading data for 1 month may take longer...', 7000)
-  } else if (range === '1y') {
-    warning('Very large time range selected - Loading data for 1 year may take significant time...', 10000)
-  }
-
   await loadBanData()
-  await createChart()
-}
-
-// Attack vector time range selection
-const selectAttackVectorTimeRange = async (range: string) => {
-  attackVectorTimeRange.value = range
-  await loadBanData()
-  await createChart()
 }
 
 // Handle theme changes
-watch(isDark, async () => {
-  await createChart()
+watch(isDark, () => createChart())
+
+watch(() => props.selectedAgentId, () => loadBanData())
+
+// The map is drawn as soon as its container has a size, which it gets when the
+// tab is opened, and follows every later change.
+const resizeObserver = new ResizeObserver(() => {
+  if (chartInstance) chartInstance.resize()
+  else createChart()
 })
-
-watch(() => props.selectedAgentId, async () => {
-  await loadBanData()
-  await createChart()
+const disposeChart = () => {
+  chartInstance?.dispose()
+  chartInstance = null
+}
+watch(chartRef, (element) => {
+  resizeObserver.disconnect()
+  disposeChart()
+  if (element) resizeObserver.observe(element)
 })
-
-// Handle window resize
-const handleResize = () => {
-  if (chartInstance) {
-    chartInstance.resize()
-  }
-}
-
-// Wait for container to have valid dimensions
-const waitForContainerDimensions = async (): Promise<void> => {
-  return new Promise((resolve) => {
-    const checkDimensions = () => {
-      if (chartRef.value) {
-        const { offsetWidth, offsetHeight } = chartRef.value
-
-        // Only proceed when container has non-zero dimensions
-        if (offsetWidth > 0 && offsetHeight > 0) {
-          resolve()
-        } else {
-          // Keep checking until dimensions are valid
-          requestAnimationFrame(checkDimensions)
-        }
-      } else {
-        // Container ref not available yet, check again
-        requestAnimationFrame(checkDimensions)
-      }
-    }
-    checkDimensions()
-  })
-}
 
 onMounted(async () => {
   // Register world map from local GeoJSON
@@ -821,39 +502,20 @@ onMounted(async () => {
     if (!response.ok) {
       throw new Error(`Failed to fetch world map: ${response.status}`)
     }
-
-    const worldGeoJSON = await response.json()
-
-    // Register the map with echarts
-    echarts.registerMap('world', worldGeoJSON)
-
+    echarts.registerMap('world', await response.json())
+    mapReady = true
   } catch (error) {
     console.error('[GeoMap] Failed to load world map:', error)
     hasError.value = true
+    isLoading.value = false
     return
   }
-
-  // Load data first
   await loadBanData()
-
-  // Wait for Vue to finish rendering the DOM
-  await nextTick()
-
-  // Wait for container to have actual dimensions before creating chart
-  await waitForContainerDimensions()
-
-  // Now create the chart with proper dimensions
-  await createChart()
-
-  window.addEventListener('resize', handleResize)
 })
 
 onUnmounted(() => {
-  if (chartInstance) {
-    chartInstance.dispose()
-    chartInstance = null
-  }
-  window.removeEventListener('resize', handleResize)
+  resizeObserver.disconnect()
+  disposeChart()
 })
 </script>
 

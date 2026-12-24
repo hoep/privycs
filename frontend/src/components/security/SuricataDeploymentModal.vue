@@ -101,19 +101,11 @@
                   </div>
                 </div>
 
-                <!-- Mode Selection -->
-                <div>
-                  <AppRadioGroup
-                    v-model="config.mode"
-                    label="Operation Mode"
-                    layout="inline"
-                    :options="[
-                      { value: 'ids', label: 'IDS (Detection only)' },
-                      { value: 'ips', label: 'IPS (Inline prevention)' },
-                    ]"
-                  />
-                  <p class="fh">IDS mode monitors traffic, IPS mode can block threats</p>
-                </div>
+                <!-- What it does: Suricata detects, the firewall blocks -->
+                <p class="fh">
+                  Suricata watches the traffic and reports threats. The sources are blocked by the
+                  automatic bans, which you can set up after the installation.
+                </p>
 
                 <!-- Validation Errors -->
                 <div v-if="validationError" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
@@ -230,7 +222,6 @@
 
 <script>
 import { ref, computed } from 'vue'
-import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import {
   Dialog,
@@ -268,7 +259,6 @@ export default {
     ClockIcon,
     ArrowPathIcon,
     XMarkIcon,
-    AppRadioGroup,
     AppListbox
   },
   props: {

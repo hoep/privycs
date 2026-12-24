@@ -1,5 +1,6 @@
 import { ref, computed } from 'vue'
 import { apiRequest } from '@/config/api'
+import { apiErrorText } from '@/utils/apiErrorText'
 
 // ============================================================================
 // Type Definitions
@@ -51,6 +52,7 @@ export interface ThreatIntelResult {
   risk_score: number
   risk_level: 'critical' | 'high' | 'medium' | 'low'
   threat_summary: string
+  service_errors?: Record<string, string> // services that did not answer and why
   queried_at: string
   cached: boolean
   cache_expires_at?: string
@@ -197,6 +199,7 @@ export function useThreatIntel() {
   /**
    * Lookup threat intelligence for a single IP address
    * Uses client-side cache and deduplicates concurrent requests
+   * Throws when no service could answer
    */
   const lookupIP = async (ip: string, skipCache: boolean = false): Promise<ThreatIntelResult | null> => {
     if (!ip) return null
@@ -226,8 +229,8 @@ export function useThreatIntel() {
 
         if (response.success && response.data) {
           const result: ThreatIntelResult = response.data
-          // Cache the result client-side
-          lookupCache.set(ip, result)
+          // An incomplete answer is asked for again next time
+          if (!result.service_errors) lookupCache.set(ip, result)
           return result
         }
 
@@ -236,9 +239,6 @@ export function useThreatIntel() {
           threatIntelConfigured.value = false
         }
 
-        return null
-      } catch (error) {
-        console.error(`[ThreatIntel] Failed to lookup IP ${ip}:`, error)
         return null
       } finally {
         pendingLookups.delete(ip)
@@ -380,7 +380,7 @@ export function useThreatIntel() {
     test_ip: string
     risk_score?: number
     risk_level?: string
-    service_results?: Record<string, { success: boolean; data?: unknown }>
+    service_results?: Record<string, { success: boolean; data?: unknown; error?: string }>
     error?: string
   }> => {
     try {
@@ -394,7 +394,7 @@ export function useThreatIntel() {
       return {
         success: false,
         test_ip: '8.8.8.8',
-        error: String(error)
+        error: apiErrorText(error)
       }
     }
   }

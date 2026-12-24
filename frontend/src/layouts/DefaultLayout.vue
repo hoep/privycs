@@ -155,44 +155,10 @@ const loadSecurityAlertsCount = async () => {
   }
 
   try {
-    const servers = await apiRequest('/api/servers')
-    if (!servers || servers.length === 0) {
-      securityAlertsCount.value = 0
-      return
-    }
-
-    let totalAlerts = 0
-    const now = new Date()
-    const oneHourAgo = now - (60 * 60 * 1000)
-
-    for (const server of servers) {
-      // Load CrowdSec alerts
-      try {
-        const response = await apiRequest(`/api/v1/admin/agent/${server.id}/crowdsec/alerts?limit=100`)
-        if (response.success && response.alerts) {
-          const recentAlerts = response.alerts.filter(alert => {
-            if (!alert.created_at) return false
-            const alertDate = new Date(alert.created_at)
-            return alertDate >= oneHourAgo
-          })
-          totalAlerts += recentAlerts.length
-        }
-      } catch (error) {
-        console.error(`Failed to load CrowdSec alerts for agent ${server.id}:`, error)
-      }
-
-      // Load Suricata alerts - use API time filter for accuracy
-      try {
-        const response = await apiRequest(`/api/v1/admin/suricata/alerts?agent_id=${server.id}&time_range=1h&limit=0`)
-        if (response.status === 'success' && response.data?.alerts) {
-          totalAlerts += response.data.alerts.length
-        }
-      } catch (error) {
-        console.error(`Failed to load Suricata alerts for agent ${server.id}:`, error)
-      }
-    }
-
-    securityAlertsCount.value = totalAlerts
+    // Counted by the database; loading the alerts of every site just to count
+    // them took several thousand rows on every page.
+    const response = await apiRequest('/api/v1/admin/security/recent-alerts')
+    securityAlertsCount.value = response.count || 0
   } catch (error) {
     console.error('Failed to load security alerts count:', error)
     securityAlertsCount.value = 0

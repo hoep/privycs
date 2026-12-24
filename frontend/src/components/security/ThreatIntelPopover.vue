@@ -196,7 +196,7 @@
                   </div>
                 </div>
                 <div v-else class="px-3 py-2 text-xs text-text-secondary italic">
-                  No data available
+                  {{ threatData.service_errors?.abuseipdb || 'No data available' }}
                 </div>
               </div>
 
@@ -237,7 +237,7 @@
                   </div>
                 </div>
                 <div v-else class="px-3 py-2 text-xs text-text-secondary italic">
-                  No data available
+                  {{ threatData.service_errors?.greynoise || 'No data available' }}
                 </div>
               </div>
 
@@ -286,7 +286,7 @@
                   </div>
                 </div>
                 <div v-else class="px-3 py-2 text-xs text-text-secondary italic">
-                  No data available
+                  {{ threatData.service_errors?.otx || 'No data available' }}
                 </div>
               </div>
             </div>
@@ -323,6 +323,7 @@ import {
   ClockIcon,
   ArrowPathIcon
 } from '@heroicons/vue/24/outline'
+import { apiErrorText } from '@/utils/apiErrorText'
 import { useThreatIntel, type ThreatIntelResult } from '@/composables/useThreatIntel'
 
 const props = defineProps<{
@@ -400,11 +401,11 @@ const loadThreatData = async () => {
     if (result) {
       threatData.value = result
     }
+    hasLoaded.value = true
   } catch (e) {
-    error.value = String(e)
+    error.value = apiErrorText(e)
   } finally {
     isLoading.value = false
-    hasLoaded.value = true
   }
 }
 
