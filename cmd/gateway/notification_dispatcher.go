@@ -378,20 +378,20 @@ func (d *NotificationDispatcher) SendTestNotificationToUser(userID string) ([]ch
 		Metadata:  map[string]interface{}{"trigger": "manual test"},
 	}
 	var results []channelTestResult
-	try := func(enabled bool, channel string, send func() error) {
+	try := func(enabled bool, channel, label string, send func() error) {
 		if !enabled {
 			return
 		}
-		result := channelTestResult{Channel: channel}
-		if err := send(); err != nil {
-			result.Error = err.Error()
+		result := channelTestResult{Channel: label}
+		if err := d.deliver(channel, userID, event, send); err != nil {
+			result.Error = deliveryErrorText(err)
 		}
 		results = append(results, result)
 	}
-	try(prefs.PushoverEnabled, "Pushover", func() error { return d.deliverPushover(userID, event) })
-	try(prefs.EmailEnabled && prefs.Email != "", "E-mail", func() error { return d.deliverEmail(*prefs, event) })
-	try(prefs.TelegramEnabled, "Telegram", func() error { return d.deliverTelegram(userID, event) })
-	try(prefs.WebhookEnabled, "Webhook", func() error { return d.deliverWebhook(userID, event) })
+	try(prefs.PushoverEnabled, channelPushover, "Pushover", func() error { return d.deliverPushover(userID, event) })
+	try(prefs.EmailEnabled && prefs.Email != "", channelEmail, "E-mail", func() error { return d.deliverEmail(*prefs, event) })
+	try(prefs.TelegramEnabled, channelTelegram, "Telegram", func() error { return d.deliverTelegram(userID, event) })
+	try(prefs.WebhookEnabled, channelWebhook, "Webhook", func() error { return d.deliverWebhook(userID, event) })
 	if len(results) == 0 {
 		return nil, fmt.Errorf("user has no enabled notification channels")
 	}
@@ -423,18 +423,9 @@ func (d *NotificationDispatcher) notifyUser(user UserNotificationPrefs, event No
 	}
 }
 
-// logDelivery records the outcome of a delivery.
-func logDelivery(channel, userID string, event NotificationEvent, err error) {
-	if err != nil {
-		logger.Error("Failed to send %s notification %q to user %s: %v", channel, event.Title, userID, err)
-		return
-	}
-	logger.Info("%s notification sent to user %s: %s", channel, userID, event.Title)
-}
-
 // sendPushoverNotification sends a notification via Pushover
 func (d *NotificationDispatcher) sendPushoverNotification(userID string, event NotificationEvent) {
-	logDelivery("Pushover", userID, event, d.deliverPushover(userID, event))
+	_ = d.deliver(channelPushover, userID, event, func() error { return d.deliverPushover(userID, event) })
 }
 
 func (d *NotificationDispatcher) deliverPushover(userID string, event NotificationEvent) error {
@@ -465,7 +456,7 @@ func (d *NotificationDispatcher) deliverPushover(userID string, event Notificati
 
 // sendEmailNotification sends a notification via Email
 func (d *NotificationDispatcher) sendEmailNotification(user UserNotificationPrefs, event NotificationEvent) {
-	logDelivery("E-mail", user.UserID, event, d.deliverEmail(user, event))
+	_ = d.deliver(channelEmail, user.UserID, event, func() error { return d.deliverEmail(user, event) })
 }
 
 func (d *NotificationDispatcher) deliverEmail(user UserNotificationPrefs, event NotificationEvent) error {
@@ -903,7 +894,9 @@ func CreateHealthAlertEvent(alertType NotificationEventType, source string, metr
 
 // sendTelegramNotification sends a notification via Telegram
 func (d *NotificationDispatcher) sendTelegramNotification(userID string, event NotificationEvent) {
-	go func() { logDelivery("Telegram", userID, event, d.deliverTelegram(userID, event)) }()
+	go func() {
+		_ = d.deliver(channelTelegram, userID, event, func() error { return d.deliverTelegram(userID, event) })
+	}()
 }
 
 func (d *NotificationDispatcher) deliverTelegram(userID string, event NotificationEvent) error {
@@ -917,7 +910,9 @@ func (d *NotificationDispatcher) deliverTelegram(userID string, event Notificati
 
 // sendWebhookNotification sends a notification via Webhook
 func (d *NotificationDispatcher) sendWebhookNotification(userID string, event NotificationEvent) {
-	go func() { logDelivery("Webhook", userID, event, d.deliverWebhook(userID, event)) }()
+	go func() {
+		_ = d.deliver(channelWebhook, userID, event, func() error { return d.deliverWebhook(userID, event) })
+	}()
 }
 
 func (d *NotificationDispatcher) deliverWebhook(userID string, event NotificationEvent) error {

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 
@@ -50,6 +49,9 @@ func (h *AlertsHandler) RegisterRoutes(router *mux.Router, authMiddleware *AuthM
 	router.HandleFunc("/api/v1/alerts/create", authMiddleware.RequireAdmin(h.CreateAlert))
 	router.HandleFunc("/api/v1/alerts/active", authMiddleware.RequireAPIAccess(h.GetActiveAlerts))
 	router.HandleFunc("/api/v1/alerts/history", authMiddleware.RequireAPIAccess(h.GetAlertHistory))
+	router.HandleFunc("/api/v1/alerts/history/counts", authMiddleware.RequireAPIAccess(h.GetAlertHistoryCounts))
+	// Holds the addresses of the users.
+	router.HandleFunc("/api/v1/alerts/deliveries", authMiddleware.RequireAdmin(h.GetNotificationDeliveries))
 	router.HandleFunc("/api/v1/alerts/statistics", authMiddleware.RequireAPIAccess(h.GetAlertStatistics))
 	router.HandleFunc("/api/v1/alerts/acknowledge", authMiddleware.RequireAdmin(h.AcknowledgeAlert))
 	router.HandleFunc("/api/v1/alerts/resolve", authMiddleware.RequireAdmin(h.ResolveAlert))
@@ -119,17 +121,11 @@ func (h *AlertsHandler) GetAlertHistory(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Parse query parameters
-	hours := 24
-	if h := r.URL.Query().Get("hours"); h != "" {
-		if parsed, err := strconv.Atoi(h); err == nil {
-			hours = parsed
-		}
-	}
-
+	hours, limit, offset := historyPage(r)
 	category := r.URL.Query().Get("category")
 	severity := r.URL.Query().Get("severity")
 
-	alerts, err := h.repository.GetAlertHistory(r.Context(), hours, category, severity)
+	alerts, err := h.repository.GetAlertHistory(r.Context(), hours, category, severity, limit, offset)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to get alert history", err)
 		return

@@ -121,7 +121,7 @@ func (d *NotificationDispatcher) sendDueEmailDigests(now time.Time) error {
 	}
 	for _, entry := range due {
 		event := digestEvent(entry.user.EmailFrequency, entry.rows, entry.more, now)
-		logDelivery("E-mail digest", entry.user.UserID, event, d.deliverEmail(entry.user, event))
+		_ = d.deliver(channelEmail, entry.user.UserID, event, func() error { return d.deliverEmail(entry.user, event) })
 	}
 	return nil
 }

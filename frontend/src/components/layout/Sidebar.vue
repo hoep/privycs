@@ -312,6 +312,7 @@ import {
   CalculatorIcon,
   ComputerDesktopIcon,
   ClipboardDocumentListIcon,
+  InboxArrowDownIcon,
 } from '@heroicons/vue/24/outline'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import packageJson from '../../../package.json'
@@ -868,6 +869,11 @@ const navigationItems = computed(() => [
     to: '/alerts',
     icon: BellIcon,
     badge: securityAlertsCount.value > 0 ? securityAlertsCount.value.toString() : null,
+  },
+  {
+    name: 'Notifications',
+    to: '/notifications',
+    icon: InboxArrowDownIcon,
   },
   {
     name: 'Audit Log',

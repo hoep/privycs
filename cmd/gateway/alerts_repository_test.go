@@ -162,7 +162,7 @@ func TestAlertsRepo_GetHistory_NoFilters(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows(cols).
 			AddRow(1, "a", "t", "info", "c", "T", "M", nil, nil, time.Now(),
 				nil, nil, false, nil, nil, nil, nil, nil, []byte(`{}`), []byte(`{}`), []byte(`{}`)))
-	got, err := r.GetAlertHistory(context.Background(), 24, "", "")
+	got, err := r.GetAlertHistory(context.Background(), 24, "", "", 100, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,9 +181,9 @@ func TestAlertsRepo_GetHistory_BothFilters(t *testing.T) {
 		"server_id", "agent_id", "hostname", "actions_available", "actions_taken", "metadata",
 	}
 	mock.ExpectQuery(`AND category = \$1\s+AND severity = \$2`).
-		WithArgs("system", "critical").
+		WithArgs("system", "critical", 100, 0).
 		WillReturnRows(sqlmock.NewRows(cols))
-	if _, err := r.GetAlertHistory(context.Background(), 12, "system", "critical"); err != nil {
+	if _, err := r.GetAlertHistory(context.Background(), 12, "system", "critical", 100, 0); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -192,7 +192,7 @@ func TestAlertsRepo_GetHistory_QueryError(t *testing.T) {
 	t.Parallel()
 	r, mock := newAlertsRepoForTest(t)
 	mock.ExpectQuery(`FROM system_alerts_history`).WillReturnError(errors.New("boom"))
-	if _, err := r.GetAlertHistory(context.Background(), 1, "", ""); err == nil {
+	if _, err := r.GetAlertHistory(context.Background(), 1, "", "", 100, 0); err == nil {
 		t.Fatal("expected error")
 	}
 }

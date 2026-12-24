@@ -265,8 +265,23 @@ func (s *PushoverService) ValidateCredentials(ctx context.Context, userID, userK
 	return &pushoverResp, nil
 }
 
-// SendNotification sends a push notification via Pushover
+// SendNotification sends a push notification via Pushover and records the
+// attempt, also when it already fails at the settings of the user.
 func (s *PushoverService) SendNotification(ctx context.Context, userID string, msg *PushoverMessage) error {
+	db := s.getDB()
+	var logID string
+	if err := repository.NewPushoverSQL(db).InsertNotificationLogRow(ctx, userID, msg.Title, msg.Message, msg.Priority).Scan(&logID); err != nil {
+		logger.Warning("Failed to log notification: %v", err)
+	}
+	if err := s.applyPushoverSettings(ctx, userID, msg); err != nil {
+		s.updateNotificationLog(db, logID, "failed", "", err.Error())
+		return err
+	}
+	return s.sendPushoverMessage(ctx, userID, logID, msg)
+}
+
+// applyPushoverSettings adds the keys and the preferences of the user.
+func (s *PushoverService) applyPushoverSettings(ctx context.Context, userID string, msg *PushoverMessage) error {
 	db := s.getDB()
 
 	// Get user's Pushover config
@@ -329,20 +344,12 @@ func (s *PushoverService) SendNotification(ctx context.Context, userID string, m
 		msg.Timestamp = time.Now().Unix()
 	}
 
-	// Send notification
-	return s.sendPushoverMessage(ctx, userID, msg)
+	return nil
 }
 
 // sendPushoverMessage sends the actual message to Pushover API
-func (s *PushoverService) sendPushoverMessage(ctx context.Context, userID string, msg *PushoverMessage) error {
+func (s *PushoverService) sendPushoverMessage(ctx context.Context, userID, logID string, msg *PushoverMessage) error {
 	db := s.getDB()
-
-	// Log notification attempt
-	var logID string
-	err := repository.NewPushoverSQL(db).InsertNotificationLogRow(ctx, userID, msg.Title, msg.Message, msg.Priority).Scan(&logID)
-	if err != nil {
-		logger.Warning("Failed to log notification: %v", err)
-	}
 
 	// Build form data
 	data := url.Values{}

@@ -673,6 +673,16 @@ const routes: RouteRecordRaw[] = [
       title: 'Security Alerts'
     }
   },
+  // Stored alerts and what was sent to whom
+  {
+    path: '/notifications',
+    name: 'Notifications',
+    component: () => import('@/views/NotificationsView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Notifications'
+    }
+  },
   // Analytics Center
   {
     path: '/analytics',

@@ -378,6 +378,16 @@ func (w *CleanupWorker) runCleanup() {
 		}
 	}
 
+	// The delivery log had no retention either.
+	if !isDryRun {
+		if res, err := w.gateway.dbManager.GetDB().ExecContext(ctx,
+			`DELETE FROM notification_logs WHERE created_at < NOW() - INTERVAL '1 year'`); err != nil {
+			logger.Warning("[CleanupWorker] delivery log retention failed: %v", err)
+		} else if n, _ := res.RowsAffected(); n > 0 {
+			totalRowsDeleted += int(n)
+		}
+	}
+
 	duration := time.Since(startTime)
 	durationMs := int(duration.Milliseconds())
 

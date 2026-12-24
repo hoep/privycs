@@ -77,7 +77,7 @@ func TestD1PushNotiServSendPushoverMessageLogsAndFails(t *testing.T) {
 		Message:  "Body",
 	}
 
-	if err := svc.sendPushoverMessage(context.Background(), "user-1", msg); err == nil {
+	if err := svc.sendPushoverMessage(context.Background(), "user-1", "", msg); err == nil {
 		t.Fatal("expected error from sendPushoverMessage against an invalid endpoint, got nil")
 	}
 }

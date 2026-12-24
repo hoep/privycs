@@ -231,8 +231,40 @@ func (r *AlertsRepository) GetActiveAlerts(ctx context.Context) ([]*SystemAlert,
 	return alerts, nil
 }
 
-// GetAlertHistory retrieves alert history with optional filters
-func (r *AlertsRepository) GetAlertHistory(ctx context.Context, hours int, category string, severity string) ([]*SystemAlert, error) {
+// AlertHistoryCount is the number of stored alerts of one severity and category.
+type AlertHistoryCount struct {
+	Severity string `json:"severity"`
+	Category string `json:"category"`
+	Count    int    `json:"count"`
+}
+
+// CountAlertHistory counts the stored alerts of the last hours.
+func (r *AlertsRepository) CountAlertHistory(ctx context.Context, hours int) ([]AlertHistoryCount, error) {
+	rows, err := r.getDB().QueryContext(ctx, `
+		SELECT COALESCE(severity, ''), COALESCE(category, ''), COUNT(*)
+		FROM system_alerts_history
+		WHERE created_at > NOW() - make_interval(hours => $1)
+		GROUP BY 1, 2`, hours)
+	if err != nil {
+		return nil, fmt.Errorf("failed to count the alert history: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	counts := []AlertHistoryCount{}
+	for rows.Next() {
+		var c AlertHistoryCount
+		if err := rows.Scan(&c.Severity, &c.Category, &c.Count); err != nil {
+			return nil, fmt.Errorf("failed to count the alert history: %w", err)
+		}
+		counts = append(counts, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to count the alert history: %w", err)
+	}
+	return counts, nil
+}
+
+// GetAlertHistory retrieves one page of the alert history with optional filters
+func (r *AlertsRepository) GetAlertHistory(ctx context.Context, hours int, category string, severity string, limit, offset int) ([]*SystemAlert, error) {
 	// COALESCE for the same three columns as GetActiveAlerts, plus actions_taken,
 	// which this query also selects and which is NULL in every row of the table.
 	query := `
@@ -264,7 +296,8 @@ func (r *AlertsRepository) GetAlertHistory(ctx context.Context, hours int, categ
 		args = append(args, severity)
 	}
 
-	baseQuery += " ORDER BY created_at DESC LIMIT 100"
+	baseQuery += fmt.Sprintf(" ORDER BY created_at DESC, id DESC LIMIT $%d OFFSET $%d", argCount+1, argCount+2)
+	args = append(args, limit, offset)
 
 	rows, err := r.getDB().QueryContext(ctx, baseQuery, args...)
 	if err != nil {

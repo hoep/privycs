@@ -115,11 +115,14 @@ func (g *Gateway) HandleTestTelegram(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
-	err := g.notificationDispatcher.telegramService.SendNotification(ctx, claims.UserID,
-		"Privycs Test Notification", "This is a test message from Privycs. If you see this, Telegram notifications are working.", "info")
+	event := NotificationEvent{Title: "Privycs Test Notification",
+		Message: "This is a test message from Privycs. If you see this, Telegram notifications are working."}
+	err := g.notificationDispatcher.deliver(channelTelegram, claims.UserID, event, func() error {
+		return g.notificationDispatcher.telegramService.SendNotification(ctx, claims.UserID, event.Title, event.Message, "info")
+	})
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": err.Error()})
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": deliveryErrorText(err)})
 		return
 	}
 
@@ -158,7 +161,7 @@ func (g *Gateway) HandleTestNotification(w http.ResponseWriter, r *http.Request)
 	results, err := g.notificationDispatcher.SendTestNotificationToUser(targetUserID)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": err.Error()})
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": deliveryErrorText(err)})
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -195,7 +198,7 @@ func (g *Gateway) HandleSelfTestNotification(w http.ResponseWriter, r *http.Requ
 	results, err := g.notificationDispatcher.SendTestNotificationToUser(claims.UserID)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": err.Error()})
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": deliveryErrorText(err)})
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -220,7 +223,7 @@ func (g *Gateway) HandleValidateTelegramBot(w http.ResponseWriter, r *http.Reque
 	username, err := g.notificationDispatcher.telegramService.ValidateBotToken(req.BotToken)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": err.Error()})
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": deliveryErrorText(err)})
 		return
 	}
 
@@ -313,11 +316,14 @@ func (g *Gateway) HandleTestWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
-	err := g.notificationDispatcher.webhookService.SendNotification(ctx, claims.UserID,
-		"test", "Privycs Test", "This is a test webhook from Privycs.", "info", "system_event", nil)
+	event := NotificationEvent{Title: "Privycs Test", Message: "This is a test webhook from Privycs."}
+	err := g.notificationDispatcher.deliver(channelWebhook, claims.UserID, event, func() error {
+		return g.notificationDispatcher.webhookService.SendNotification(ctx, claims.UserID,
+			"test", event.Title, event.Message, "info", "system_event", nil)
+	})
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": err.Error()})
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": deliveryErrorText(err)})
 		return
 	}
 
