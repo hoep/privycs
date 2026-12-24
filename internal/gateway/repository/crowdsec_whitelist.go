@@ -75,7 +75,7 @@ func (r *WhitelistRepository) CreateEntry(ctx context.Context, entry *WhitelistE
 			updated_at = NOW(),
 			cidr_notation = EXCLUDED.cidr_notation,
 			whitelist_type = EXCLUDED.whitelist_type,
-			reason = EXCLUDED.reason,
+			reason = COALESCE(NULLIF(EXCLUDED.reason, ''), crowdsec_whitelist.reason),
 			source = EXCLUDED.source,
 			sync_status = EXCLUDED.sync_status
 		RETURNING id, created_at, updated_at`

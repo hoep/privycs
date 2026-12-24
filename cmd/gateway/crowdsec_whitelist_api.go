@@ -105,6 +105,18 @@ func (g *Gateway) handleAddWhitelistEntry(w http.ResponseWriter, r *http.Request
 	// Broadcast update to frontend
 	g.broadcastWhitelistUpdate(agentID, "created", entry)
 
+	if req.DeferSync {
+		w.Header().Set("Content-Type", "application/json")
+		g.respondJSON(w, map[string]interface{}{
+			"success": true,
+			"message": fmt.Sprintf("Whitelist entry stored: %s", req.CIDRNotation),
+			"entry":   entry,
+			"is_cidr": isCIDR,
+			"applied": false,
+		})
+		return
+	}
+
 	// Push to the agent and WAIT: the operator must learn now if the entry is
 	// stored but not in force.
 	if err := syncWhitelistToAgentAndWait(r.Context(), g, agentID); err != nil {
@@ -404,4 +416,8 @@ func sendWhitelistSyncCommand(ctx context.Context, g *Gateway, agentID string) {
 type WhitelistEntryRequest struct {
 	CIDRNotation string `json:"cidr_notation"`
 	Reason       string `json:"reason"`
+	// DeferSync only stores the entry. An import adds many entries and pushes
+	// them once with .../whitelist/sync instead of restarting the firewall
+	// bouncer of the site for each of them.
+	DeferSync bool `json:"defer_sync"`
 }

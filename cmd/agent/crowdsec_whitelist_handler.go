@@ -106,85 +106,76 @@ func (w *WebSocketAgent) handleWhitelistSync(data map[string]interface{}) error 
 	// database for its duration, which makes any ban issued in that window fail
 	// with "database is closed". Most syncs carry the identical entry set, so
 	// skipping them removes the majority of those windows.
+	parserName, entriesWritten, parserLoaded := parserFileName, len(syncCmd.Entries), true
+	var problems []string
 	if NewCrowdSecParserWriter().WhitelistParserUnchanged(syncCmd.Entries) {
 		logger.Info("Whitelist sync %s: %d entries already applied, skipping rewrite and CrowdSec reload",
 			syncCmd.SyncID, len(syncCmd.Entries))
-		w.sendWhitelistSyncResponse(&syncResponseParams{
-			syncID:         syncCmd.SyncID,
-			success:        true,
-			entriesWritten: len(syncCmd.Entries),
-			parserLoaded:   true,
-			parserName:     parserFileName,
-		})
-		return nil
-	}
-
-	// Write parser file
-	parserName, entriesWritten, err := w.writeWhitelistParser(syncCmd.Entries)
-	if err != nil {
-		w.sendWhitelistSyncResponse(&syncResponseParams{
-			syncID:         syncCmd.SyncID,
-			success:        false,
-			errorMsg:       err.Error(),
-			entriesWritten: 0,
-			parserLoaded:   false,
-			parserName:     "",
-		})
-		return fmt.Errorf("failed to write parser: %w", err)
-	}
-
-	// Verify parser file
-	parserLoaded, err := w.verifyWhitelistParser(parserName)
-	if err != nil {
-		logger.Error("Parser verification failed: %v", err)
-		// Continue anyway - parser file was written
-	}
-
-	// Reload CrowdSec service. Without the reload the new whitelist is NOT in
-	// effect, so this is reported as a failure (it was reported as success).
-	crowdsecReloaded := true
-	reloadErr := ""
-	if err := w.reloadCrowdSecService(); err != nil {
-		logger.Warning("CrowdSec reload failed: %v", err)
-		crowdsecReloaded = false
-		reloadErr = fmt.Sprintf("whitelist written but CrowdSec did not reload, it is not in effect: %v", err)
-	}
-
-	// Sync to bouncer exclude_cidrs (prevents bouncer from blocking whitelisted IPs)
-	bouncerUpdated := false
-	if err := w.syncWhitelistToBouncerExcludeCIDRs(syncCmd.Entries); err != nil {
-		logger.Warning("Bouncer exclude_cidrs sync failed: %v", err)
 	} else {
-		bouncerUpdated = true
-		logger.Debug("Bouncer exclude_cidrs updated successfully")
-	}
+		parserName, entriesWritten, err = w.writeWhitelistParser(syncCmd.Entries)
+		if err != nil {
+			w.sendWhitelistSyncResponse(&syncResponseParams{
+				syncID:         syncCmd.SyncID,
+				success:        false,
+				errorMsg:       err.Error(),
+				entriesWritten: 0,
+				parserLoaded:   false,
+				parserName:     "",
+			})
+			return fmt.Errorf("failed to write parser: %w", err)
+		}
 
-	// Also sync to Suricata HOME_NET if Suricata is installed
-	suricataHomeNet, suricataUpdated := w.syncWhitelistHomeNet(syncCmd.Entries)
+		// Verify parser file
+		parserLoaded, err = w.verifyWhitelistParser(parserName)
+		if err != nil {
+			logger.Error("Parser verification failed: %v", err)
+			// Continue anyway - parser file was written
+		}
 
-	// Send success response (includes the effective HOME_NET so the gateway can
-	// record it -- keeps the DB's suricata_config.home_net accurate).
-	w.sendWhitelistSyncResponse(&syncResponseParams{
-		syncID:          syncCmd.SyncID,
-		success:         crowdsecReloaded,
-		errorMsg:        reloadErr,
-		entriesWritten:  entriesWritten,
-		parserLoaded:    parserLoaded,
-		parserName:      parserName,
-		suricataHomeNet: suricataHomeNet,
-	})
-
-	logger.Debug("Sync completed: syncID=%s, entries=%d, parser=%s, crowdsec=%t, bouncer=%t, suricata=%t",
-		syncCmd.SyncID, entriesWritten, parserName, crowdsecReloaded, bouncerUpdated, suricataUpdated)
-
-	if reloadErr != "" {
-		return fmt.Errorf("%s", reloadErr)
+		// Reload CrowdSec service. Without the reload the new whitelist is NOT in
+		// effect, so this is reported as a failure (it was reported as success).
+		if err := w.reloadCrowdSecService(); err != nil {
+			logger.Warning("CrowdSec reload failed: %v", err)
+			problems = append(problems, fmt.Sprintf("whitelist written but CrowdSec did not reload, it is not in effect: %v", err))
+		}
 	}
 
 	// Update file watcher debounce window to prevent sync loop
 	// This prevents file watcher from detecting the file change we just made
 	if w.whitelistFileWatcher != nil {
 		w.whitelistFileWatcher.UpdateDebounceWindow()
+	}
+
+	// The bouncer drops the packets: without this step a whitelisted address
+	// stays blocked, and a removed one stays exempt. It changes nothing when
+	// its list is current, so it also runs when the parser is unchanged and
+	// makes up for an earlier failure.
+	if err := w.syncWhitelistToBouncerExcludeCIDRs(syncCmd.Entries); err != nil {
+		logger.Warning("Bouncer exclude_cidrs sync failed: %v", err)
+		problems = append(problems, fmt.Sprintf("the firewall bouncer did not take over the whitelist: %v", err))
+	}
+
+	// Also sync to Suricata HOME_NET if Suricata is installed
+	suricataHomeNet, suricataUpdated := w.syncWhitelistHomeNet(syncCmd.Entries)
+
+	// Send the outcome (includes the effective HOME_NET so the gateway can
+	// record it -- keeps the DB's suricata_config.home_net accurate).
+	syncErr := strings.Join(problems, "; ")
+	w.sendWhitelistSyncResponse(&syncResponseParams{
+		syncID:          syncCmd.SyncID,
+		success:         syncErr == "",
+		errorMsg:        syncErr,
+		entriesWritten:  entriesWritten,
+		parserLoaded:    parserLoaded,
+		parserName:      parserName,
+		suricataHomeNet: suricataHomeNet,
+	})
+
+	logger.Debug("Sync completed: syncID=%s, entries=%d, parser=%s, suricata=%t, problems=%q",
+		syncCmd.SyncID, entriesWritten, parserName, suricataUpdated, syncErr)
+
+	if syncErr != "" {
+		return fmt.Errorf("%s", syncErr)
 	}
 
 	return nil
@@ -361,7 +352,8 @@ func (w *WebSocketAgent) syncWhitelistToBouncerExcludeCIDRs(entries []WhitelistE
 		}
 	}
 
-	if len(cidrs) == 0 {
+	if err := execCommand("test", "-f", bouncerConfig).Run(); err != nil {
+		logger.Debug("No firewall bouncer on this site, nothing to exclude")
 		return nil
 	}
 
@@ -374,6 +366,12 @@ func (w *WebSocketAgent) syncWhitelistToBouncerExcludeCIDRs(entries []WhitelistE
 	output, err := readFileWithSudo(bouncerConfig)
 	if err != nil {
 		return fmt.Errorf("failed to read bouncer config: %w", err)
+	}
+
+	// An empty whitelist ends the exemptions Privycs wrote, not a list the
+	// admin of the host keeps there.
+	if len(cidrs) == 0 && !strings.Contains(string(output), "# Privycs managed bouncer whitelist") {
+		return nil
 	}
 
 	configLines := strings.Split(string(output), "\n")
@@ -417,10 +415,12 @@ func (w *WebSocketAgent) syncWhitelistToBouncerExcludeCIDRs(entries []WhitelistE
 		return fmt.Errorf("cannot find insertion point in bouncer config")
 	}
 
-	// Build exclude_cidrs block
+	// Build exclude_cidrs block. An empty whitelist has none: the entries of
+	// the last one must not stay exempt.
 	var block []string
-	block = append(block, "# Privycs managed bouncer whitelist")
-	block = append(block, "exclude_cidrs:")
+	if len(cidrs) > 0 {
+		block = append(block, "# Privycs managed bouncer whitelist", "exclude_cidrs:")
+	}
 	for _, cidr := range cidrs {
 		block = append(block, fmt.Sprintf("  - \"%s\"", cidr))
 	}
@@ -433,6 +433,9 @@ func (w *WebSocketAgent) syncWhitelistToBouncerExcludeCIDRs(entries []WhitelistE
 
 	// Write back via temp file + sudo mv (unpredictable name prevents TOCTOU)
 	newContent := strings.Join(result, "\n")
+	if newContent == string(output) {
+		return nil // current already, no restart
+	}
 	tmpFile, err := os.CreateTemp("", "crowdsec-bouncer-*.yaml")
 	if err != nil {
 		return fmt.Errorf("failed to create temp file: %w", err)
@@ -450,9 +453,10 @@ func (w *WebSocketAgent) syncWhitelistToBouncerExcludeCIDRs(entries []WhitelistE
 	}
 
 	// Restart bouncer to apply
+	clearStartLimit("crowdsec-firewall-bouncer")
 	restartCmd := execCommand("systemctl", "restart", "crowdsec-firewall-bouncer")
 	if err := restartCmd.Run(); err != nil {
-		logger.Warning("Failed to restart bouncer (config written but not applied): %v", err)
+		return fmt.Errorf("its configuration was written but it did not restart: %w", err)
 	}
 
 	logger.Debug("Bouncer exclude_cidrs updated with %d entries", len(cidrs))
@@ -478,21 +482,14 @@ func (w *WebSocketAgent) syncWhitelistToBouncerExcludeCIDRs(entries []WhitelistE
 // record it in the DB (previously the DB's suricata_config.home_net drifted stale
 // because the agent applied HOME_NET locally but never reported it back).
 func (w *WebSocketAgent) syncWhitelistToSuricata(entries []WhitelistEntry) (string, error) {
-	if len(entries) == 0 {
-		logger.Debug("No whitelist entries to sync")
-		return "", nil
-	}
-
-	// Extract CIDR notations from entries
-	var cidrs []string
-	for _, entry := range entries {
-		if entry.CIDRNotation != "" {
-			cidrs = append(cidrs, entry.CIDRNotation)
-		}
-	}
-
+	configured := configuredSuricataHomeNet()
+	cidrs := mergeHomeNet(configured, entries)
 	if len(cidrs) == 0 {
-		return "", fmt.Errorf("no valid CIDR notations found in whitelist entries")
+		if len(entries) > 0 {
+			return "", fmt.Errorf("no valid CIDR notations found in whitelist entries")
+		}
+		// Nothing entered and nothing whitelisted: HOME_NET stays as it is.
+		return "", nil
 	}
 
 	// Format as comma-separated list for Suricata HOME_NET
@@ -507,6 +504,50 @@ func (w *WebSocketAgent) syncWhitelistToSuricata(entries []WhitelistEntry) (stri
 
 	logger.Debug("Successfully synchronized %d entries to Suricata HOME_NET", len(cidrs))
 	return homeNet, nil
+}
+
+// suricataHomeNetFile keeps the home networks an admin entered. HOME_NET itself
+// also carries the whitelist, so without this file the next whitelist sync
+// replaced what was entered.
+const suricataHomeNetFile = "/etc/suricata/privycs-home-net"
+
+// rememberSuricataHomeNet stores the home networks an admin entered.
+func rememberSuricataHomeNet(homeNet string) {
+	cmd := execCommand("tee", suricataHomeNetFile) // #nosec G204
+	cmd.Stdin = strings.NewReader(homeNet + "\n")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		logger.Warning("Failed to store the configured HOME_NET: %v - %s", err, string(output))
+	}
+}
+
+// configuredSuricataHomeNet returns the home networks an admin entered, "" when
+// none are known.
+func configuredSuricataHomeNet() string {
+	content, err := readFileWithSudo(suricataHomeNetFile)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(content))
+}
+
+// mergeHomeNet lists the configured networks followed by the whitelisted ones.
+func mergeHomeNet(configured string, entries []WhitelistEntry) []string {
+	var cidrs []string
+	seen := make(map[string]bool)
+	add := func(cidr string) {
+		cidr = strings.TrimSpace(cidr)
+		if cidr != "" && !seen[cidr] {
+			seen[cidr] = true
+			cidrs = append(cidrs, cidr)
+		}
+	}
+	for _, cidr := range strings.Split(strings.Trim(configured, "[]"), ",") {
+		add(cidr)
+	}
+	for _, entry := range entries {
+		add(entry.CIDRNotation)
+	}
+	return cidrs
 }
 
 // syncWhitelistHomeNet applies the whitelist to Suricata's HOME_NET when

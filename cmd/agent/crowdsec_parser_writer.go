@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -55,9 +56,32 @@ func NewCrowdSecParserWriter() *CrowdSecParserWriter {
 func (w *CrowdSecParserWriter) WhitelistParserUnchanged(entries []WhitelistEntry) bool {
 	existing, err := os.ReadFile(w.parserPath) // #nosec G304 -- parserPath is an internal, validated path
 	if err != nil {
-		return false
+		// No file and nothing to whitelist: there is nothing to write.
+		return os.IsNotExist(err) && len(entries) == 0
 	}
-	return string(existing) == w.generateParserYAML(entries)
+	return withoutGeneratedLine(string(existing)) == withoutGeneratedLine(w.generateParserYAML(entries))
+}
+
+// ownWhitelistFile is the content of the last file written by a sync.
+var ownWhitelistFile atomic.Value
+
+// isOwnWhitelistFile reports whether content is what the last sync wrote.
+func isOwnWhitelistFile(content string) bool {
+	own, ok := ownWhitelistFile.Load().(string)
+	return ok && own == withoutGeneratedLine(content)
+}
+
+// withoutGeneratedLine drops the line with the time the file was written,
+// which made two files with the same entries look different.
+func withoutGeneratedLine(content string) string {
+	lines := strings.Split(content, "\n")
+	kept := lines[:0]
+	for _, line := range lines {
+		if !strings.HasPrefix(line, "# Generated: ") {
+			kept = append(kept, line)
+		}
+	}
+	return strings.Join(kept, "\n")
 }
 
 func (w *CrowdSecParserWriter) WriteWhitelistParser(entries []WhitelistEntry) (string, int, error) {
@@ -73,7 +97,9 @@ func (w *CrowdSecParserWriter) WriteWhitelistParser(entries []WhitelistEntry) (s
 		return "", 0, fmt.Errorf("failed to create parser directory: %w", err)
 	}
 
-	// Write parser file
+	// Write parser file. Remember it first: the file watcher sees the new file
+	// while this is still running.
+	ownWhitelistFile.Store(withoutGeneratedLine(yamlContent))
 	if err := w.writeParserFile(yamlContent); err != nil {
 		return "", 0, fmt.Errorf("failed to write parser file: %w", err)
 	}

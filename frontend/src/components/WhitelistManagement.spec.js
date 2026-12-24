@@ -22,6 +22,7 @@ const getWhitelistEntries = vi.fn()
 const addWhitelistEntry = vi.fn()
 const updateWhitelistEntry = vi.fn()
 const deleteWhitelistEntry = vi.fn()
+const syncWhitelist = vi.fn()
 const addToast = vi.fn()
 
 // Real-ish validator: '/'-bearing inputs are CIDR, otherwise IP.
@@ -37,6 +38,7 @@ vi.mock('../services/whitelistApi', () => ({
   addWhitelistEntry: (...a) => addWhitelistEntry(...a),
   updateWhitelistEntry: (...a) => updateWhitelistEntry(...a),
   deleteWhitelistEntry: (...a) => deleteWhitelistEntry(...a),
+  syncWhitelist: (...a) => syncWhitelist(...a),
   validateIPOrCIDR: (...a) => validateIPOrCIDR(...a),
 }))
 vi.mock('../composables/useToast', () => ({
@@ -79,6 +81,7 @@ beforeEach(() => {
   addWhitelistEntry.mockReset().mockResolvedValue({})
   updateWhitelistEntry.mockReset().mockResolvedValue({})
   deleteWhitelistEntry.mockReset().mockResolvedValue({})
+  syncWhitelist.mockReset().mockResolvedValue({})
   addToast.mockReset()
   validateIPOrCIDR.mockClear()
 })
@@ -173,5 +176,66 @@ describe('WhitelistManagement', () => {
     expect(deleteWhitelistEntry).toHaveBeenCalledWith('agent-a', 3)
     expect(addToast).toHaveBeenCalledWith('Success', 'Whitelist entry deleted', 'success')
     expect(wrapper.vm.entryToDelete).toBeNull()
+  })
+
+  const importFile = (entries) => ({
+    target: { files: [{ name: 'list.json', text: async () => JSON.stringify({ entries }) }] }
+  })
+
+  it('import stores all entries, applies them once and names what failed', async () => {
+    getWhitelistEntries.mockResolvedValue({ entries: [{ id: 1, agent_id: 'agent-a', cidr_notation: '10.0.0.1' }] })
+    addWhitelistEntry.mockImplementation(async (_, entry) => {
+      if (entry.cidr_notation === '10.0.0.3') throw new Error('HTTP 500: broken')
+    })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const wrapper = mountCmp({ agentFilter: 'agent-a' })
+    await flushPromises()
+    await wrapper.vm.importWhitelist(importFile([
+      { cidr_notation: '10.0.0.1' }, { cidr_notation: '10.0.0.2' }, { cidr_notation: '10.0.0.3' },
+      { cidr_notation: '10.0.0.4' }, { cidr_notation: 'bad' }, { reason: 'no address' }
+    ]))
+    expect(addWhitelistEntry).toHaveBeenCalledWith('agent-a', { cidr_notation: '10.0.0.2', reason: 'Imported from list.json', defer_sync: true })
+    expect(syncWhitelist).toHaveBeenCalledTimes(1)
+    expect(addToast).toHaveBeenCalledWith('Import incomplete',
+      '2 imported, 1 already there, 3 failed: 10.0.0.3, bad, (entry without address)', 'warning')
+  })
+
+  it('import says when the site did not take the whitelist over', async () => {
+    syncWhitelist.mockRejectedValue(new Error('HTTP 502: offline'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const wrapper = mountCmp({ agentFilter: 'agent-a' })
+    await flushPromises()
+    await wrapper.vm.importWhitelist(importFile([{ cidr_notation: '10.0.0.2' }]))
+    expect(addToast).toHaveBeenCalledWith('Import incomplete', expect.stringContaining('not yet active'), 'warning')
+  })
+
+  it('import with nothing new does not bother the site', async () => {
+    const wrapper = mountCmp({ agentFilter: 'agent-a' })
+    await flushPromises()
+    await wrapper.vm.importWhitelist(importFile([]))
+    expect(syncWhitelist).not.toHaveBeenCalled()
+  })
+
+  it('marks the entries the gateway keeps itself', async () => {
+    getWhitelistEntries.mockResolvedValue({ entries: [
+      { id: 1, agent_id: 'agent-a', cidr_notation: '10.0.0.1', created_by: 'system' },
+      { id: 2, agent_id: 'agent-a', cidr_notation: '10.0.0.2', created_by: 'admin' }
+    ] })
+    const wrapper = mountCmp({ agentFilter: 'agent-a' })
+    await flushPromises()
+    expect(wrapper.text().match(/Automatic/g)).toHaveLength(1)
+  })
+
+  it('an entry stored but not applied closes the dialog and is listed', async () => {
+    addWhitelistEntry.mockRejectedValue(new Error('HTTP 502: Whitelist entry 10.0.0.9 was stored but NOT applied on the agent'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const wrapper = mountCmp({ agentFilter: 'agent-a' })
+    await flushPromises()
+    wrapper.vm.openAddModal()
+    wrapper.vm.formData.cidr_notation = '10.0.0.9'
+    await wrapper.vm.saveEntry()
+    expect(addToast).toHaveBeenCalledWith('Error', 'Whitelist entry 10.0.0.9 was stored but NOT applied on the agent', 'error')
+    expect(wrapper.vm.showEntryModal).toBe(false)
+    expect(getWhitelistEntries).toHaveBeenCalledTimes(2)
   })
 })

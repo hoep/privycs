@@ -40,7 +40,7 @@ var whitelistColumns = []string{
 var decisionColumns = []string{
 	"id", "agent_id", "decision_id", "ip_address", "decision_type", "origin",
 	"scenario", "scope", "value", "duration", "created_at", "expires_at",
-	"deleted_at", "is_active", "reason", "metadata", "created_by", "updated_at",
+	"deleted_at", "is_active", "reason", "metadata", "created_by", "updated_at", "cidr_range",
 }
 
 // newAutoBanServiceWithMock builds a SuricataAutoBanService whose whitelist and
@@ -280,7 +280,7 @@ func TestSuricataCheckExistingBan(t *testing.T) {
 		rows := sqlmock.NewRows(decisionColumns).AddRow(
 			int64(42), "agent-1", nil, "192.0.2.5", "ban", "crowdsec",
 			nil, nil, nil, nil, now, nil,
-			nil, true, nil, nil, nil, nil,
+			nil, true, nil, nil, nil, nil, nil,
 		)
 		mock.ExpectQuery(`FROM crowdsec_decisions`).
 			WithArgs("agent-1", "192.0.2.5").
@@ -301,7 +301,7 @@ func TestSuricataCheckExistingBan(t *testing.T) {
 		rows := sqlmock.NewRows(decisionColumns).AddRow(
 			int64(43), "agent-1", nil, "192.0.2.6", "ban", "crowdsec",
 			nil, nil, nil, nil, now, nil,
-			nil, false, nil, nil, nil, nil, // is_active = false
+			nil, false, nil, nil, nil, nil, nil, // is_active = false
 		)
 		mock.ExpectQuery(`FROM crowdsec_decisions`).
 			WithArgs("agent-1", "192.0.2.6").

@@ -1057,6 +1057,7 @@ func (w *WebSocketAgent) handleSuricataUpdateHomeNet(msg GatewayMessage) {
 	logger.Info("Updating HOME_NET to: %s", homeNet)
 
 	// Call the updateSuricataHomeNet function from suricata_config_manager.go
+	rememberSuricataHomeNet(homeNet)
 	if err := updateSuricataHomeNet(homeNet); err != nil {
 		logger.Error("Failed to update HOME_NET: %v", err)
 		w.sendHomeNetUpdateResponse(msg.RequestID, false, fmt.Sprintf("Failed to update HOME_NET: %v", err))

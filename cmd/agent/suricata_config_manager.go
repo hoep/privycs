@@ -69,6 +69,11 @@ func updateSuricataHomeNet(homeNet string) error {
 		return fmt.Errorf("failed to read suricata config: %w", err)
 	}
 
+	if current, err := updateHomeNetInYAML(string(content), homeNet); err == nil && current == string(content) {
+		logger.Debug("HOME_NET is current, Suricata is not reloaded")
+		return nil
+	}
+
 	// Create backup of current configuration using sudo
 	backupCmd := execCommand("tee", suricataConfigBackupPath) // #nosec G204
 	backupCmd.Stdin = strings.NewReader(string(content))

@@ -2,9 +2,12 @@ package main
 
 import (
 	"context"
+	"database/sql"
+	"net"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // s2sWhitelistReconcileInterval is how often trusted site-to-site peer endpoint IPs are
@@ -29,6 +32,34 @@ func (g *Gateway) StartS2SWhitelistReconciler() {
 	}
 }
 
+// endpointHostSQL is the host of p.endpoint without port and brackets:
+// 192.0.2.1:51820 and [2001:db8::1]:51820.
+const endpointHostSQL = `CASE WHEN p.endpoint LIKE '[%' THEN split_part(ltrim(p.endpoint, '['), ']', 1)
+	ELSE split_part(p.endpoint, ':', 1) END`
+
+// whitelistEndpointIPs returns the addresses an endpoint host stands for. A
+// name (DynDNS) is resolved; the list is empty when that fails.
+func whitelistEndpointIPs(ctx context.Context, host string) []net.IP {
+	if ip := net.ParseIP(host); ip != nil {
+		if ip.IsUnspecified() {
+			return nil
+		}
+		return []net.IP{ip}
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	addrs, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil {
+		logger.Debug("[S2S Whitelist] endpoint %s does not resolve: %v", host, err)
+		return nil
+	}
+	ips := make([]net.IP, 0, len(addrs))
+	for _, a := range addrs {
+		ips = append(ips, a.IP)
+	}
+	return ips
+}
+
 // reconcileS2SWhitelists ensures every site-to-site peer's remote endpoint IP is present
 // in the hosting agent's CrowdSec whitelist. Idempotent: only missing entries are
 // inserted, and only agents whose list changed get a whitelist-sync command. Safe to
@@ -47,7 +78,7 @@ func (g *Gateway) reconcileS2SWhitelists(ctx context.Context) {
 	// endpoints are not trusted s2s gateways. The peer endpoint IS the remote IP to trust,
 	// and the interface's agent is the side that must not ban it.
 	rows, err := db.QueryContext(ctx, `
-		SELECT DISTINCT i.agent_id, split_part(p.endpoint, ':', 1) AS peer_ip
+		SELECT DISTINCT i.agent_id, `+endpointHostSQL+` AS peer_host
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON i.id = p.interface_id
 		WHERE i.id IN (
@@ -55,32 +86,51 @@ func (g *Gateway) reconcileS2SWhitelists(ctx context.Context) {
 			UNION
 			SELECT site_b_interface_id FROM site_to_site_links WHERE site_b_interface_id IS NOT NULL
 		)
-		AND p.endpoint <> ''
-		AND split_part(p.endpoint, ':', 1) NOT IN ('', '0.0.0.0')
-		AND p.endpoint NOT LIKE '[%'`) // skip IPv6 bracket form (CrowdSec ipset is v4 here)
+		AND COALESCE(p.endpoint, '') <> ''`)
 	if err != nil {
 		logger.Error("[S2S Whitelist] reconcile query failed: %v", err)
 		return
 	}
 	defer rows.Close()
 
-	type pair struct{ agentID, ip string }
-	var pairs []pair
+	type pair struct{ agentID, host string }
+	var endpoints []pair
 	for rows.Next() {
 		var p pair
-		if err := rows.Scan(&p.agentID, &p.ip); err != nil {
+		if err := rows.Scan(&p.agentID, &p.host); err != nil {
 			logger.Error("[S2S Whitelist] row scan failed: %v", err)
 			return
 		}
-		pairs = append(pairs, p)
+		endpoints = append(endpoints, p)
 	}
 	if err := rows.Err(); err != nil {
 		logger.Error("[S2S Whitelist] rows error: %v", err)
 		return
 	}
 
+	// current holds the addresses of the peers per agent; unresolved the agents
+	// with a peer whose name did not resolve now, whose entries are kept.
+	current := make(map[string]bool)
+	unresolved := make(map[string]bool)
+	type entry struct {
+		agentID string
+		ip      net.IP
+	}
+	var entries []entry
+	for _, e := range endpoints {
+		ips := whitelistEndpointIPs(ctx, e.host)
+		if len(ips) == 0 {
+			unresolved[e.agentID] = true
+		}
+		for _, ip := range ips {
+			current[e.agentID+"|"+ip.String()] = true
+			entries = append(entries, entry{e.agentID, ip})
+		}
+	}
+
 	changed := make(map[string]bool)
-	for _, p := range pairs {
+	for _, e := range entries {
+		p := struct{ agentID, ip string }{e.agentID, e.ip.String()}
 		var exists bool
 		if err := db.QueryRowContext(ctx,
 			`SELECT EXISTS(SELECT 1 FROM crowdsec_whitelist WHERE agent_id = $1 AND host(ip_address) = $2)`,
@@ -91,7 +141,7 @@ func (g *Gateway) reconcileS2SWhitelists(ctx context.Context) {
 		if exists {
 			continue
 		}
-		cidr := p.ip + "/32"
+		cidr := security.NormalizeToCIDR(p.ip)
 		if _, err := db.ExecContext(ctx,
 			`INSERT INTO crowdsec_whitelist (agent_id, ip_address, cidr_notation, whitelist_type, reason, created_by)
 			 VALUES ($1, $2::inet, $3, 'cidr', 'site-to-site peer endpoint (auto-reconcile)', 'system')`,
@@ -108,29 +158,55 @@ func (g *Gateway) reconcileS2SWhitelists(ctx context.Context) {
 	// They stayed forever and exempted the old address from bans. Deliberately
 	// narrow: a lost entry for a live link lets CrowdSec ban the peer and
 	// kills the tunnel, so anything still used as an endpoint stays.
-	staleRows, err := db.QueryContext(ctx, `
-		DELETE FROM crowdsec_whitelist w
-		WHERE w.reason = 'site-to-site peer endpoint (auto-reconcile)'
-		  AND NOT EXISTS (
-			SELECT 1 FROM wireguard_peers p
-			JOIN wireguard_interfaces i ON i.id = p.interface_id
-			WHERE i.agent_id = w.agent_id
-			  AND split_part(p.endpoint, ':', 1) = host(w.ip_address))
-		RETURNING w.agent_id, host(w.ip_address)`)
-	if err != nil {
-		logger.Error("[S2S Whitelist] stale-entry cleanup failed: %v", err)
-	} else {
-		for staleRows.Next() {
-			var agentID, ip string
-			if staleRows.Scan(&agentID, &ip) == nil {
-				logger.Info("[S2S Whitelist] removed stale s2s whitelist entry %s on agent %s", ip, agentID)
-				changed[agentID] = true
-			}
+	for _, stale := range g.staleS2SWhitelistEntries(ctx, db, current, unresolved) {
+		if _, err := db.ExecContext(ctx, `DELETE FROM crowdsec_whitelist WHERE id = $1`, stale.id); err != nil {
+			logger.Error("[S2S Whitelist] stale-entry cleanup failed: %v", err)
+			continue
 		}
-		_ = staleRows.Close()
+		logger.Info("[S2S Whitelist] removed stale s2s whitelist entry %s on agent %s", stale.ip, stale.agentID)
+		changed[stale.agentID] = true
 	}
 
 	for agentID := range changed {
 		sendWhitelistSyncCommand(ctx, g, agentID)
 	}
+}
+
+type staleWhitelistEntry struct {
+	id          int64
+	agentID, ip string
+}
+
+// staleS2SWhitelistEntries lists the entries of this reconciler whose address
+// no WireGuard peer of the agent uses any more.
+func (g *Gateway) staleS2SWhitelistEntries(ctx context.Context, db *sql.DB, current, unresolved map[string]bool) []staleWhitelistEntry {
+	rows, err := db.QueryContext(ctx, `
+		SELECT w.id, w.agent_id, host(w.ip_address) FROM crowdsec_whitelist w
+		WHERE w.reason = 'site-to-site peer endpoint (auto-reconcile)'
+		  AND NOT EXISTS (
+			SELECT 1 FROM wireguard_peers p
+			JOIN wireguard_interfaces i ON i.id = p.interface_id
+			WHERE i.agent_id = w.agent_id
+			  AND lower(`+endpointHostSQL+`) = host(w.ip_address))`)
+	if err != nil {
+		logger.Error("[S2S Whitelist] stale-entry query failed: %v", err)
+		return nil
+	}
+	defer func() { _ = rows.Close() }()
+	var stale []staleWhitelistEntry
+	for rows.Next() {
+		var e staleWhitelistEntry
+		if err := rows.Scan(&e.id, &e.agentID, &e.ip); err != nil {
+			logger.Error("[S2S Whitelist] stale-entry scan failed: %v", err)
+			return nil
+		}
+		if !unresolved[e.agentID] && !current[e.agentID+"|"+e.ip] {
+			stale = append(stale, e)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		logger.Error("[S2S Whitelist] stale-entry rows error: %v", err)
+		return nil
+	}
+	return stale
 }

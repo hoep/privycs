@@ -12,7 +12,7 @@
     <div class="pnl-b">
       <!-- Agent-specific Whitelist Management (table + Add Entry preserved as-is) -->
       <WhitelistManagement
-        :agents="[serverId]"
+        :agents="[{ id: serverId }]"
         :agent-filter="serverId"
         :show-agent-column="false"
       />

@@ -372,6 +372,7 @@ func (w *WebSocketAgent) configureSuricata(interfaceName, homeNet, mode string) 
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to configure HOME_NET: %v", err)
 	}
+	rememberSuricataHomeNet(homeNet)
 
 	// Create log directory
 	cmd = execCommand("mkdir", "-p", "/var/log/suricata") // #nosec G204

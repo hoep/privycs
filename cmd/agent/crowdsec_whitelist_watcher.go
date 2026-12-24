@@ -58,13 +58,10 @@ func (w *WhitelistFileWatcher) Start() error {
 		return fmt.Errorf("failed to create parser directory: %w", err)
 	}
 
-	// Watch the parser file (fsnotify watches parent directory if file doesn't exist yet)
-	if err := w.watcher.Add(w.parserPath); err != nil {
-		// If file doesn't exist, watch directory instead
-		logger.Debug("File not found, watching directory: %s", parserDir)
-		if err := w.watcher.Add(parserDir); err != nil {
-			return fmt.Errorf("failed to watch parser directory: %w", err)
-		}
+	// Watch the directory, not the file: the file is replaced by a rename on
+	// every sync (and by most editors), and a watch on the file ends with it.
+	if err := w.watcher.Add(parserDir); err != nil {
+		return fmt.Errorf("failed to watch parser directory: %w", err)
 	}
 
 	// Start file monitoring goroutine
@@ -135,6 +132,12 @@ func (w *WhitelistFileWatcher) watchLoop() {
 func (w *WhitelistFileWatcher) handleFileChange() {
 	// Update last mod time to prevent sync loops
 	w.lastModTime = time.Now()
+
+	// Our own write is not a manual change.
+	if content, err := os.ReadFile(w.parserPath); err == nil && isOwnWhitelistFile(string(content)) {
+		logger.Debug("Whitelist file has the content of the last sync, ignored")
+		return
+	}
 
 	// Get file modification time
 	fileInfo, err := os.Stat(w.parserPath)

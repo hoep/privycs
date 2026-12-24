@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // wgClientWhitelistReconcileInterval is how often the set of currently-connected client
@@ -21,10 +22,10 @@ const wgClientWhitelistReason = "wg client endpoint (auto-reconcile)"
 // peer that handshaked within the active window. The 60-minute window is deliberately
 // generous: a client that handshaked shortly before a (false) ban is still whitelisted, so
 // it can reconnect instead of being stuck. Site-to-site peers are excluded -- they are the
-// remote gateway and are owned by StartS2SWhitelistReconciler. IPv6 bracket endpoints are
-// skipped (the CrowdSec firewall-bouncer ipset is IPv4 here).
+// remote gateway and are owned by StartS2SWhitelistReconciler. IPv6 endpoints count too:
+// the bouncer has an IPv6 set as well.
 const wgClientActiveEndpointsQuery = `
-	SELECT DISTINCT i.agent_id, split_part(p.endpoint, ':', 1) AS peer_ip
+	SELECT DISTINCT i.agent_id, lower(` + endpointHostSQL + `) AS peer_ip
 	FROM wireguard_peers p
 	JOIN wireguard_interfaces i ON i.id = p.interface_id
 	WHERE i.id NOT IN (
@@ -36,8 +37,7 @@ const wgClientActiveEndpointsQuery = `
 	AND p.last_handshake > now() - interval '60 minutes'
 	AND p.endpoint <> ''
 	AND split_part(p.endpoint, ':', 1) NOT IN ('', '0.0.0.0')
-	AND split_part(p.endpoint, ':', 1) ~ '^[0-9]{1,3}(\.[0-9]{1,3}){3}$'
-	AND p.endpoint NOT LIKE '[%'`
+	AND (p.endpoint ~ '^[0-9]{1,3}(\.[0-9]{1,3}){3}(:|$)' OR p.endpoint ~* '^\[[0-9a-f:]+\]')`
 
 // StartWGClientWhitelistReconciler proactively whitelists the public endpoint IPs of
 // currently-connected WireGuard client peers (shielded / mobile / router) in each hosting
@@ -110,7 +110,7 @@ func (g *Gateway) reconcileWGClientWhitelists(ctx context.Context) {
 		if exists {
 			continue
 		}
-		cidr := p.ip + "/32"
+		cidr := security.NormalizeToCIDR(p.ip)
 		if _, err := db.ExecContext(ctx,
 			`INSERT INTO crowdsec_whitelist (agent_id, ip_address, cidr_notation, whitelist_type, reason, created_by)
 			 VALUES ($1, $2::inet, $3, 'cidr', $4, 'system')`,

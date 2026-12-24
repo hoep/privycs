@@ -134,7 +134,7 @@ func fakeDnsmasqHostRestartFails(t *testing.T, existing string, testFails bool, 
 		if name == "dnsmasq" && testFails {
 			return exec.Command("false")
 		}
-		if name == "systemctl" && restartFailures > 0 {
+		if name == "systemctl" && args[0] == "restart" && restartFailures > 0 {
 			restartFailures--
 			return exec.Command("false")
 		}
@@ -152,7 +152,7 @@ func TestApplyDnsmasqSiteSettings_WritesTestsAndRestarts(t *testing.T) {
 	if len(*written) != 1 || !strings.Contains((*written)[0], "server=10.100.10.8\n") {
 		t.Errorf("written %v", *written)
 	}
-	if strings.Join(*cmds, "|") != "dnsmasq --test --conf-file=/etc/dnsmasq.d/00-privycs-base.conf|systemctl restart dnsmasq" {
+	if strings.Join(*cmds, "|") != "dnsmasq --test --conf-file=/etc/dnsmasq.d/00-privycs-base.conf|systemctl reset-failed dnsmasq|systemctl restart dnsmasq" {
 		t.Errorf("commands %v", *cmds)
 	}
 }
@@ -192,7 +192,7 @@ func TestApplyDnsmasqSiteSettings_RetriesRestartOnce(t *testing.T) {
 	if err := (&WebSocketAgent{}).applyDnsmasqSiteSettings(dnsmasqSiteSettings{Upstreams: []string{"10.100.10.8"}}); err != nil {
 		t.Fatalf("second attempt must succeed: %v", err)
 	}
-	if len(*written) != 1 || len(*cmds) != 3 {
+	if len(*written) != 1 || len(*cmds) != 5 {
 		t.Errorf("written %d, commands %v", len(*written), *cmds)
 	}
 }

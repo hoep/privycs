@@ -140,7 +140,12 @@
                     {{ entry.whitelist_type === 'ip' ? 'Single IP' : 'CIDR Subnet' }}
                   </span>
                 </td>
-                <td>{{ entry.reason || '—' }}</td>
+                <td>
+                  {{ entry.reason || '—' }}
+                  <AppTooltip v-if="isAutomatic(entry)" text="Kept up to date by the gateway, so your own sites and clients are never banned">
+                    <span class="pill">Automatic</span>
+                  </AppTooltip>
+                </td>
                 <td style="text-align:right">
                   <div class="rowact" style="justify-content:flex-end">
                     <AppTooltip text="Edit entry">
@@ -334,7 +339,9 @@
                       <span class="font-semibold" style="color:var(--fg)">{{ entryToDelete?.cidr_notation }}</span>
                       on agent
                       <span class="font-semibold" style="color:var(--fg)">{{ entryToDelete?.agent_id }}</span>?
-                      This action cannot be undone.
+                      <template v-if="isAutomatic(entryToDelete)">
+                        The gateway added this entry itself and adds it again as long as the address is in use.
+                      </template>
                     </p>
                   </div>
                   <button type="button" class="x" aria-label="Close" @click="showDeleteModal = false">
@@ -394,9 +401,11 @@ import {
   addWhitelistEntry,
   updateWhitelistEntry,
   deleteWhitelistEntry,
+  syncWhitelist,
   validateIPOrCIDR
 } from '../services/whitelistApi'
 import { useToast } from '../composables/useToast'
+import { apiErrorText } from '@/utils/apiErrorText'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
 
@@ -491,6 +500,11 @@ function sortBy(column) {
     sortColumn.value = column
     sortOrder.value = 'asc'
   }
+}
+
+// Written by the gateway itself (own addresses, tunnel peers, VPN clients).
+function isAutomatic(entry) {
+  return entry?.created_by === 'system'
 }
 
 async function loadAllEntries() {
@@ -640,7 +654,10 @@ async function saveEntry() {
     await loadAllEntries()
   } catch (error) {
     console.error('Failed to save entry:', error)
-    addToast('Error', error.message, 'error')
+    addToast('Error', apiErrorText(error), 'error')
+    // Stored without the site having taken it over: a second try would add it again.
+    if (/NOT applied/.test(error.message)) closeEntryModal()
+    await loadAllEntries()
   } finally {
     saving.value = false
   }
@@ -658,7 +675,12 @@ async function confirmDelete() {
     await loadAllEntries()
   } catch (error) {
     console.error('Failed to delete entry:', error)
-    addToast('Error', error.message, 'error')
+    addToast('Error', apiErrorText(error), 'error')
+    await loadAllEntries()
+    if (!allEntries.value.some(entry => entry.id === entryToDelete.value?.id)) {
+      showDeleteModal.value = false
+      entryToDelete.value = null
+    }
   } finally {
     deleting.value = false
   }
@@ -714,27 +736,50 @@ async function importWhitelist(event) {
 
     let imported = 0
     let skipped = 0
+    const failed = []
     const existingCIDRs = new Set(allEntries.value.map(e => e.cidr_notation))
 
     for (const entry of data.entries) {
-      if (!entry.cidr_notation) continue
-      if (existingCIDRs.has(entry.cidr_notation)) {
+      const cidr = typeof entry?.cidr_notation === 'string' ? entry.cidr_notation.trim() : ''
+      if (!validateIPOrCIDR(cidr).valid) {
+        failed.push(cidr || '(entry without address)')
+        continue
+      }
+      if (existingCIDRs.has(cidr)) {
         skipped++
         continue
       }
       try {
         await addWhitelistEntry(agentId, {
-          cidr_notation: entry.cidr_notation,
+          cidr_notation: cidr,
           reason: entry.reason || `Imported from ${file.name}`,
+          defer_sync: true,
         })
         imported++
-        existingCIDRs.add(entry.cidr_notation)
+        existingCIDRs.add(cidr)
       } catch (e) {
-        console.error(`Failed to import ${entry.cidr_notation}:`, e)
+        console.error(`Failed to import ${cidr}:`, e)
+        failed.push(cidr)
       }
     }
 
-    addToast('Import complete', `${imported} entries imported, ${skipped} skipped (duplicates)`, 'success')
+    const summary = [`${imported} imported`, `${skipped} already there`]
+    let applied = true
+    if (imported > 0) {
+      try {
+        await syncWhitelist(agentId)
+      } catch (e) {
+        console.error('Failed to apply the imported whitelist:', e)
+        applied = false
+        summary.push('not yet active: the site did not take the whitelist over')
+      }
+    }
+    if (failed.length > 0) {
+      const more = failed.length > 5 ? ` and ${failed.length - 5} more` : ''
+      summary.push(`${failed.length} failed: ${failed.slice(0, 5).join(', ')}${more}`)
+    }
+    const incomplete = failed.length > 0 || !applied
+    addToast(incomplete ? 'Import incomplete' : 'Import complete', summary.join(', '), incomplete ? 'warning' : 'success')
     await refreshData()
   } catch (e) {
     addToast('Import failed', `Invalid JSON file: ${e.message}`, 'error')

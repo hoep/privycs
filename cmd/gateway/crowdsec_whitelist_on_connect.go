@@ -24,8 +24,8 @@ const onConnectWhitelistSyncDebounce = 5 * time.Minute
 // entries were reconciled would otherwise never receive them. Pushing on connect
 // closes that gap for restarts, re-enrollments and blips alike.
 //
-// Debounced and a no-op when the agent has no entries, so it stays cheap; the
-// agent applies the same list idempotently and updates both its CrowdSec parser
+// Debounced, so it stays cheap. An empty list is sent as well: the last entry may
+// have been removed while the agent was offline. The agent applies the same list idempotently and updates both its CrowdSec parser
 // and Suricata HOME_NET.
 func (g *Gateway) syncWhitelistOnConnect(agentID string) {
 	if last, ok := whitelistConnectSyncAt.Load(agentID); ok {
@@ -43,7 +43,8 @@ func (g *Gateway) syncWhitelistOnConnect(agentID string) {
 
 	var n int
 	if err := db.QueryRowContext(context.Background(),
-		`SELECT count(*) FROM crowdsec_whitelist WHERE agent_id = $1 AND is_active`, agentID).Scan(&n); err != nil || n == 0 {
+		`SELECT count(*) FROM crowdsec_whitelist WHERE agent_id = $1 AND is_active`, agentID).Scan(&n); err != nil {
+		logger.Error("[Whitelist] Failed to count the entries of agent %s: %v", agentID, err)
 		return
 	}
 

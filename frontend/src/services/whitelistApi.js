@@ -25,6 +25,7 @@ export async function getWhitelistEntries(agentId) {
  * @param {string} entry.cidr_notation - IP or CIDR (e.g., "192.168.1.0/24")
  * @param {string} entry.whitelist_type - Type: "ip" or "cidr"
  * @param {string} [entry.reason] - Reason for whitelisting
+ * @param {boolean} [entry.defer_sync] - Only store it, see syncWhitelist
  * @returns {Promise<Object>} Creation response
  */
 export async function addWhitelistEntry(agentId, entry) {
@@ -32,6 +33,15 @@ export async function addWhitelistEntry(agentId, entry) {
     method: 'POST',
     body: JSON.stringify(entry)
   })
+}
+
+/**
+ * Push the stored whitelist to the site and wait until it is in force
+ * @param {string} agentId - Agent ID
+ * @returns {Promise<Object>} Sync response
+ */
+export async function syncWhitelist(agentId) {
+  return await apiRequest(`${API_BASE}/agent/${agentId}/crowdsec/whitelist/sync`, { method: 'POST' })
 }
 
 /**

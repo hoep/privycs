@@ -8,6 +8,7 @@ import (
 
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // ============================================================================
@@ -112,7 +113,7 @@ func (g *Gateway) mergeWhitelistFileEntries(fileUpdate *WhitelistFileUpdateMessa
 	dbEntriesMap := make(map[string]*repository.WhitelistEntry)
 	for i := range dbEntries {
 		entry := &dbEntries[i]
-		dbEntriesMap[entry.CIDRNotation] = entry
+		dbEntriesMap[security.NormalizeToCIDR(entry.CIDRNotation)] = entry
 	}
 
 	// Track entries to add (new from file)
@@ -120,6 +121,8 @@ func (g *Gateway) mergeWhitelistFileEntries(fileUpdate *WhitelistFileUpdateMessa
 
 	// Process each file entry
 	for _, fileEntry := range fileUpdate.Entries {
+		// The file always has a prefix, the database a bare address as entered.
+		fileEntry.CIDRNotation = security.NormalizeToCIDR(fileEntry.CIDRNotation)
 		if dbEntry, exists := dbEntriesMap[fileEntry.CIDRNotation]; exists {
 			// Entry exists in DB - update source to 'manual' if needed
 			if dbEntry.Source == nil || *dbEntry.Source != "manual" {
