@@ -206,7 +206,7 @@ func (r *CrowdSecRepository) CountAttackers(ctx context.Context, agentID string,
 func (r *CrowdSecRepository) CountRecentAlerts(ctx context.Context) (count int, err error) {
 	err = r.getDB().QueryRowContext(ctx, `
 		SELECT (SELECT COUNT(*) FROM suricata_alerts WHERE timestamp >= NOW() - INTERVAL '1 hour')
-			+ (SELECT COUNT(*) FROM crowdsec_alerts WHERE created_at >= NOW() - INTERVAL '1 hour')`).Scan(&count)
+			+ (SELECT COUNT(*) FROM crowdsec_alerts WHERE created_at >= NOW() - INTERVAL '1 hour' AND `+crowdsecOwnAlert+`)`).Scan(&count)
 	return count, err
 }
 

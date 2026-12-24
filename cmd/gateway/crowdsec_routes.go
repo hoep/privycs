@@ -82,6 +82,7 @@ func (g *Gateway) registerCrowdSecRoutes(router *mux.Router, authMiddleware *Aut
 		"/api/v1/admin/crowdsec/bans/coverage": g.handleAttackerCoverage,
 		"/api/v1/admin/security/recent-alerts": g.handleRecentAlertCount,
 		"/api/v1/admin/security/attack-map":    g.handleAttackMap,
+		"/api/v1/admin/security/alert-feed":    g.handleAlertFeed,
 	} {
 		router.HandleFunc(path,
 			authMiddleware.CORSMiddleware(

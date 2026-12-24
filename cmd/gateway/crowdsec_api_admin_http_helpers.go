@@ -127,18 +127,19 @@ func (g *Gateway) auditManualBan(r *http.Request, action, details string) {
 	if db == nil {
 		return
 	}
-	userID := ""
+	markAudited(r.Context())
+	userID, email := "", ""
 	if claims, ok := GetUserClaims(r); ok && claims != nil {
-		userID = claims.UserID
+		userID, email = claims.UserID, claims.Email
 	}
 	var ip interface{}
 	if parsed := net.ParseIP(trustedClientIP(r)); parsed != nil {
 		ip = parsed.String()
 	}
 	_, err := db.ExecContext(r.Context(), `
-		INSERT INTO auth_audit_log (user_id, action, event_type, metadata, ip_address, user_agent, success, created_at)
-		VALUES (NULLIF($1, ''), $2, $2, jsonb_build_object('details', $3::text), $4::inet, $5, true, NOW())`,
-		userID, action, details, ip, r.UserAgent())
+		INSERT INTO auth_audit_log (user_id, email, action, event_type, metadata, ip_address, user_agent, success, created_at)
+		VALUES (NULLIF($1, ''), NULLIF($6, ''), $2, $2, jsonb_build_object('details', $3::text), $4::inet, $5, true, NOW())`,
+		userID, action, details, ip, r.UserAgent(), email)
 	if err != nil {
 		logger.Warning("Failed to write audit entry %s: %v", action, err)
 	}

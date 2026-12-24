@@ -37,7 +37,7 @@ func TestAuditManualBan_WritesAuditLog(t *testing.T) {
 	r.Header.Set("User-Agent", "test-agent")
 	r = reqWithClaims(r, &JWTClaims{UserID: "u-1", Email: "ops@example.org"})
 	mock.ExpectExec(`INSERT INTO auth_audit_log`).
-		WithArgs("u-1", "IP_BANNED", "Banned 203.0.113.66 on a for 24h. Reason: test", "198.51.100.20", "test-agent").
+		WithArgs("u-1", "IP_BANNED", "Banned 203.0.113.66 on a for 24h. Reason: test", "198.51.100.20", "test-agent", "ops@example.org").
 		WillReturnResult(sqlmock.NewResult(1, 1))
 	g.auditManualBan(r, "IP_BANNED", "Banned 203.0.113.66 on a for 24h. Reason: test")
 	if err := mock.ExpectationsWereMet(); err != nil {

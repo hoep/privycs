@@ -118,12 +118,46 @@ func TestSecurityLists(t *testing.T) {
 		}
 	}
 	exec(`INSERT INTO crowdsec_alerts (agent_id, scenario, message, created_at) VALUES
-		('sl-a', 's', 'm', NOW()), ('sl-a', 's', 'm', NOW() - INTERVAL '2 hours')`)
+		('sl-a', 's', 'm', NOW()), ('sl-a', 's', 'm', NOW() - INTERVAL '2 hours'),
+		('sl-a', 'Suricata IDS Alert (Severity: high): copy of an alert above', 'm', NOW())`)
 	var recent struct{ Count int }
 	get(g.handleRecentAlertCount, "", http.StatusOK, &recent)
 	if recent.Count != 5 {
 		t.Errorf("%d alerts in the last hour, want 4 of Suricata and 1 of CrowdSec", recent.Count)
 	}
+
+	// The feed of the Alerts page: both engines, every attack once. An alert of
+	// an address that was already banned at that time is low: sl-2 came after
+	// the ban of its address, sl-1 before.
+	exec(`UPDATE crowdsec_decisions SET created_at = NOW() WHERE ip_address = '192.0.2.9'`)
+	for query, want := range map[string]string{
+		"":                            "s sl-1 sl-2 sl-3 sl-4 s map[critical:1 high:1 low:1 medium:3]",
+		"severity=critical,high":      "sl-1 sl-3 map[critical:1 high:1 low:1 medium:3]",
+		"severity=low":                "sl-2 map[critical:1 high:1 low:1 medium:3]",
+		"limit=2&offset=1":            "sl-1 sl-2 map[critical:1 high:1 low:1 medium:3]",
+		"agent_id=sl-b&time_range=1h": "sl-2 sl-3 sl-4 map[critical:0 high:1 low:1 medium:1]",
+		"severity=low&time_range=7d":  "sl-2 sl-5 map[critical:1 high:1 low:2 medium:3]",
+	} {
+		var page struct{ Alerts []feedAlert }
+		var numbers struct{ Counts map[string]int }
+		get(g.handleAlertFeed, query, http.StatusOK, &page)
+		get(g.handleAlertFeed, query+"&view=counts", http.StatusOK, &numbers)
+		text := ""
+		for _, a := range page.Alerts {
+			if a.Source == "crowdsec" {
+				a.ID = a.Title
+			}
+			text += a.ID + " "
+			if a.Banned != (a.IPAddress == "192.0.2.10") {
+				t.Errorf("%s: banned %v", a.ID, a.Banned)
+			}
+		}
+		if text += fmt.Sprint(numbers.Counts); text != want {
+			t.Errorf("feed %q: got %q, want %q", query, text, want)
+		}
+	}
+	get(g.handleAlertFeed, "severity=bad", http.StatusBadRequest, nil)
+
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	for kind, want := range map[string]int{"bans": 3, "alerts": 4} {
 		sources, err := repo.AttackSources(context.Background(), kind, banListFilter{Since: time.Now().Add(-time.Hour)})

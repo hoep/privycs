@@ -249,11 +249,7 @@ func (g *Gateway) handleGetCrowdSecAlerts(w http.ResponseWriter, r *http.Request
 	alerts, err := repo.GetAlerts(r.Context(), agentID, limit)
 	if err != nil {
 		logger.Error("Failed to get CrowdSec alerts for agent %s: %v", agentID, err)
-		w.Header().Set("Content-Type", "application/json")
-		g.respondJSON(w, map[string]interface{}{
-			"success": false,
-			"message": "Failed to get alerts",
-		})
+		respondWithError(w, http.StatusInternalServerError, "Failed to get alerts", err)
 		return
 	}
 

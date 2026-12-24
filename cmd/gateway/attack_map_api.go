@@ -27,7 +27,7 @@ func (r *CrowdSecRepository) AttackSources(ctx context.Context, kind string, f b
 			WHERE timestamp >= $1 AND ($2 = '' OR agent_id = $2) GROUP BY 1, 2
 			UNION ALL
 			SELECT ip_address, agent_id, COUNT(*) FROM crowdsec_alerts
-			WHERE created_at >= $1 AND ip_address IS NOT NULL AND ($2 = '' OR agent_id = $2) GROUP BY 1, 2
+			WHERE created_at >= $1 AND ip_address IS NOT NULL AND ` + crowdsecOwnAlert + ` AND ($2 = '' OR agent_id = $2) GROUP BY 1, 2
 		) s GROUP BY 1, 2`
 	if kind == "bans" {
 		query = `SELECT HOST(ip_address), agent_id, COUNT(*) FROM crowdsec_decisions
