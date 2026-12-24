@@ -305,37 +305,26 @@ func TestOpenVPNClientsRepo_UpdateLastRef_DBError(t *testing.T) {
 
 // ===== ReconcileConnectionStatus =====
 
-func TestOpenVPNClientsRepo_Reconcile_EmptyDelegatesToDisconnectAll(t *testing.T) {
+func TestOpenVPNClientsRepo_Reconcile_ReturnsEndedSessions(t *testing.T) {
 	t.Parallel()
-	r, mock := newOpenVPNClientsRepoForTest(t)
-	mock.ExpectExec(`UPDATE openvpn_clients SET is_connected = FALSE`).
-		WithArgs(1).
-		WillReturnResult(sqlmock.NewResult(0, 3))
-	if err := r.ReconcileConnectionStatus(context.Background(), 1, map[string]bool{}); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestOpenVPNClientsRepo_Reconcile_WithConnectedCNs(t *testing.T) {
-	t.Parallel()
-	r, mock := newOpenVPNClientsRepoForTest(t)
-	mock.ExpectExec(`certificate_cn != ALL\(\$2\)`).
-		WithArgs(1, sqlmock.AnyArg()).
-		WillReturnResult(sqlmock.NewResult(0, 2))
-	if err := r.ReconcileConnectionStatus(context.Background(), 1, map[string]bool{
-		"alice": true,
-		"bob":   true,
-	}); err != nil {
-		t.Fatal(err)
+	for _, connected := range []map[string]bool{{}, {"alice": true, "bob": true}} {
+		r, mock := newOpenVPNClientsRepoForTest(t)
+		mock.ExpectQuery(`certificate_cn != ALL\(\$2\)`).
+			WithArgs(1, sqlmock.AnyArg()).
+			WillReturnRows(sqlmock.NewRows([]string{"id", "name"}).AddRow(7, "carol").AddRow(8, "dave"))
+		gone, err := r.ReconcileConnectionStatus(context.Background(), 1, connected)
+		if err != nil || len(gone) != 2 || gone[7] != "carol" || gone[8] != "dave" {
+			t.Fatalf("%v %v", gone, err)
+		}
 	}
 }
 
 func TestOpenVPNClientsRepo_Reconcile_DBError(t *testing.T) {
 	t.Parallel()
 	r, mock := newOpenVPNClientsRepoForTest(t)
-	mock.ExpectExec(`certificate_cn != ALL`).
+	mock.ExpectQuery(`certificate_cn != ALL`).
 		WillReturnError(errors.New("boom"))
-	if err := r.ReconcileConnectionStatus(context.Background(), 1, map[string]bool{"x": true}); err == nil {
+	if _, err := r.ReconcileConnectionStatus(context.Background(), 1, map[string]bool{"x": true}); err == nil {
 		t.Fatal("expected error")
 	}
 }

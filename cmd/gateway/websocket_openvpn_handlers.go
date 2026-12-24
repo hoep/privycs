@@ -353,8 +353,12 @@ func (g *Gateway) handleOpenVPNClientStats(agent *AgentConnection, msg GatewayMe
 	}
 
 	// Mark clients NOT in the current stats as disconnected (reconciliation)
-	if err := clientRepo.ReconcileConnectionStatus(ctx, iface.ID, connectedClients); err != nil {
+	gone, err := clientRepo.ReconcileConnectionStatus(ctx, iface.ID, connectedClients)
+	if err != nil {
 		logger.Warning("Failed to reconcile OpenVPN client status: %v", err)
+	}
+	for id, name := range gone {
+		g.openvpnClientGone(agent.ID, id, iface.ID, iface.InterfaceName, name, 0, 0)
 	}
 
 	logger.Debug("OpenVPN stats for %s: %d clients connected", statsUpdate.InterfaceName, len(connectedClients))

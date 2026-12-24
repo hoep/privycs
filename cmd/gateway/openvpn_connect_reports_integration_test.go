@@ -90,6 +90,24 @@ func TestOpenVPNConnectReports_Integration(t *testing.T) {
 		t.Errorf("session start %v (%v), want %v", since, err, started)
 	}
 
+	// The statistics notice the end first; it has to be stored then too.
+	stats := func(cns ...string) {
+		clients := []map[string]interface{}{}
+		for _, cn := range cns {
+			clients = append(clients, map[string]interface{}{"common_name": cn, "real_address": "udp4:198.51.100.7:1194", "virtual_address": "10.70.0.2", "connected_since": started.Unix()})
+		}
+		g.handleOpenVPNClientStats(agent, GatewayMessage{Data: map[string]interface{}{"interface_name": "ovpn-a", "clients": clients}})
+	}
+	stats("laptop-cn")
+	if c, _, _ := state(900); !c {
+		t.Error("the statistics ended a running session")
+	}
+	stats()
+	if c, _, _ := state(900); c {
+		t.Error("still connected although the server does not know the client")
+	}
+	events("connected@ovpn-a connected@ovpn-a disconnected@ovpn-a connected@ovpn-a disconnected@ovpn-a")
+
 	// The same name on two interfaces: only a report that names one counts.
 	connect("unknown", "twice", "", 0)
 	if a, _, _ := state(901); a {
