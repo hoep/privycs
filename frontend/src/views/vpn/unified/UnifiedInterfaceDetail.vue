@@ -224,17 +224,17 @@ watch([protocol, interfaceId], () => {
         </div>
 
         <!-- Interface Header -->
-        <div v-else-if="interfaceData" class="flex items-center justify-between">
-          <div class="flex items-center space-x-4">
-            <div class="w-12 h-12 bg-primary-600 rounded-lg flex items-center justify-center">
+        <div v-else-if="interfaceData" class="flex flex-wrap items-center justify-between gap-4">
+          <div class="flex min-w-0 items-center space-x-4">
+            <div class="w-12 h-12 flex-shrink-0 bg-primary-600 rounded-lg flex items-center justify-center">
               <component :is="protocolIcon" class="h-7 w-7 text-white" />
             </div>
             <div>
-              <span class="ekg">// INTERFACEDATAINTERFACENAME</span>
+              <span class="ekg">// INTERFACE</span>
               <h1 class="text-2xl font-semibold text-text">
                 {{ interfaceData.interface_name }}
               </h1>
-              <div class="flex items-center space-x-3 mt-1">
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
                 <span :class="[statusBadgeClass, 'px-2.5 py-0.5 rounded-full text-xs font-medium capitalize']">
                   {{ interfaceData.status }}
                 </span>

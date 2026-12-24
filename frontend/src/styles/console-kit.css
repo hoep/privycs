@@ -990,6 +990,16 @@ body.light .dx-menu{background:#fff}
   .grid2, .grid2.even, .even, .form-row, .alts {
     grid-template-columns: 1fr;
   }
+  /* Strips that set their own column count inline: two per row, so labels and
+     icons are not cut off. */
+  .dx-kpis[style*="grid-template-columns"], .if-kpis[style*="grid-template-columns"], .s2s-kpis {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 12px;
+  }
+  .row2[style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+  /* Panel header: the buttons go below the title instead of out of the panel. */
+  .ph, .pnl-h, .ph > div, .pnl-h > div { flex-wrap: wrap; }
+  .dlg .dlg-foot, .dlg .foot-btns, .resv2 .rctrl, .scbox .sbh { flex-wrap: wrap; }
   /* Page header: stack the title and its actions instead of cramming one row. */
   .phead { gap: 12px; }
   .phead h1 { font-size: 21px; }

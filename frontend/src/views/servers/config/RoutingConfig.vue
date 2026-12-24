@@ -97,7 +97,7 @@
         </div>
 
         <!-- Rules table -->
-        <table v-else class="tbl">
+        <div v-else class="overflow-x-auto"><table class="tbl">
           <thead>
             <tr>
               <th>Priority</th>
@@ -171,7 +171,7 @@
               </td>
             </tr>
           </tbody>
-        </table>
+        </table></div>
       </div>
     </div>
 

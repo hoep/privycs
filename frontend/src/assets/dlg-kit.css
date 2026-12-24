@@ -42,7 +42,9 @@
   position: relative;
   z-index: 1;
   width: 1240px;
-  max-width: 100%;
+  /* No percentage here: a transition wrapper sizes itself by the dialog and
+     would ignore it, leaving the dialog cut off or off centre on a phone. */
+  max-width: calc(100vw - 32px);
   border: 1px solid var(--line-2);
   border-radius: 22px;
   background: var(--card);

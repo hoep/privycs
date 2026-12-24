@@ -132,7 +132,7 @@
       </div>
 
       <!-- Table -->
-      <table v-else class="tbl">
+      <div v-else class="overflow-x-auto"><table class="tbl">
         <thead>
           <tr>
             <th @click="toggleSort('name')" style="cursor:pointer">
@@ -226,7 +226,7 @@
             </td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
 
       <!-- Table footer -->
       <div class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">

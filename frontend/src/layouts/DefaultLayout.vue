@@ -43,22 +43,22 @@
         </div>
         <div class="flex items-center justify-between h-16 px-4 lg:px-6">
           <!-- Left side - Mobile menu toggle and breadcrumbs -->
-          <div class="flex items-center gap-4">
+          <div class="flex min-w-0 flex-1 items-center gap-4">
             <!-- Mobile menu button -->
             <button
               v-if="isMobile"
               @click="toggleSidebar"
-              class="p-2 rounded-md hover:bg-surface-secondary transition-colors lg:hidden"
+              class="p-2 flex-shrink-0 rounded-md hover:bg-surface-secondary transition-colors lg:hidden"
               aria-label="Toggle sidebar"
             >
               <Bars3Icon class="h-5 w-5 text-text-secondary" />
             </button>
 
-            <Breadcrumbs v-if="!hideSidebar" />
+            <Breadcrumbs v-if="!hideSidebar" class="min-w-0" />
           </div>
 
           <!-- Right side - User menu and theme toggle -->
-          <div class="flex items-center gap-4">
+          <div class="flex flex-shrink-0 items-center gap-2 pl-3 sm:gap-4">
             <!-- Theme Toggle (design template icons) -->
             <button @click="toggleTheme" class="ibtn" aria-label="Toggle theme">
               <svg v-if="isDark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.3 11.3l1.4 1.4M2 12h2m16 0h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4" /></svg>

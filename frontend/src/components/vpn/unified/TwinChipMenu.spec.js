@@ -54,7 +54,7 @@ function cloneLink(overrides = {}) {
 }
 
 const mountChip = (link) =>
-  mount(TwinChipMenu, { props: { link }, global: { stubs: { ...headlessStubs } } })
+  mount(TwinChipMenu, { props: { link }, global: { stubs: { ...headlessStubs, teleport: true }, directives: { floatMenu: {} } } })
 
 describe('TwinChipMenu', () => {
   it('puts the source on the left (bold) and clone on the right for a source role', () => {

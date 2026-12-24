@@ -150,8 +150,8 @@
             {{ roleFilter ? roleFilter.charAt(0).toUpperCase() + roleFilter.slice(1) : 'All Roles' }}
             <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
           </MenuButton>
-          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-            <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right dx-menu">
+          <Teleport to="body"><transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+            <MenuItems v-float-menu="'right'" class="w-56 origin-top-right dx-menu">
               <MenuItem v-slot="{ active }">
                 <button @click="roleFilter = ''; fetchUsers()" :class="{ active }">
                   <UsersIcon aria-hidden="true" />
@@ -177,7 +177,7 @@
                 </button>
               </MenuItem>
             </MenuItems>
-          </transition>
+          </transition></Teleport>
         </Menu>
     </div>
 
@@ -1072,8 +1072,8 @@
                         <span v-else class="text-text-tertiary italic">No user assigned</span>
                         <ChevronUpDownIcon class="ml-auto size-5 text-text-tertiary flex-shrink-0" aria-hidden="true" />
                       </MenuButton>
-                      <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                        <MenuItems class="absolute left-0 z-10 mt-1 w-80 origin-top-left max-h-96 overflow-auto dx-menu">
+                      <Teleport to="body"><transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+                        <MenuItems v-float-menu="'left'" class="w-80 origin-top-left max-h-96 overflow-auto dx-menu">
                           <div class="px-3 py-2">
                             <p class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">Assign User</p>
                           </div>
@@ -1098,7 +1098,7 @@
                             </MenuItem>
                           </div>
                         </MenuItems>
-                      </transition>
+                      </transition></Teleport>
                     </Menu>
                   </td>
                   <td>

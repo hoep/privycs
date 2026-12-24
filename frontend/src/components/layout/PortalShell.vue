@@ -23,6 +23,8 @@
           :to="item.to"
           class="pnav"
           :class="{ on: isActive(item) }"
+          :aria-label="item.label"
+          :title="item.label"
         >
           <span v-html="item.icon" />
           <span>{{ item.label }}</span>
@@ -38,7 +40,7 @@
             <div class="ue">{{ userEmail }}</div>
           </div>
         </div>
-        <button class="psignout" @click="logout">
+        <button class="psignout" aria-label="Sign Out" @click="logout">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h12"/></svg>
           <span>Sign Out</span>
         </button>

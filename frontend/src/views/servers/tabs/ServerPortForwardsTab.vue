@@ -53,7 +53,7 @@
 
       <!-- Forwards Table -->
       <template v-else>
-        <table class="tbl">
+        <div class="overflow-x-auto"><table class="tbl">
           <thead>
             <tr>
               <th>Proto</th>
@@ -112,7 +112,7 @@
               </td>
             </tr>
           </tbody>
-        </table>
+        </table></div>
         <div class="tbl-tools">
           <span style="font-family:var(--mono);font-size:12px;color:var(--fg-4)">
             {{ forwards.length }} service(s)

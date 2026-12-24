@@ -29,6 +29,8 @@ app.use(router)
 // Global directives
 import { scrollHint } from './directives/scrollHint'
 app.directive('scroll-hint', scrollHint)
+import floatMenu from './directives/floatMenu'
+app.directive('float-menu', floatMenu)
 
 // Mount application
 app.mount('#app')

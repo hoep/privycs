@@ -195,7 +195,7 @@
                 </button>
               </div>
             </div>
-            <table class="atbl">
+            <div class="overflow-x-auto"><table class="atbl">
               <thead>
                 <tr>
                   <th>
@@ -263,7 +263,7 @@
                   <td colspan="5" style="padding:48px 22px;text-align:center;color:var(--fg-4)">No aggregation data available</td>
                 </tr>
               </tbody>
-            </table>
+            </table></div>
             <div v-if="sortedTables.length > 0" class="pager">
               <span>Showing {{ paginationStart + 1 }} to {{ paginationEnd }} of {{ sortedTables.length }} table(s)</span>
               <div v-if="totalPages > 1" class="pg">
@@ -549,7 +549,7 @@
                   </button>
                 </div>
               </div>
-              <table class="atbl">
+              <div class="overflow-x-auto"><table class="atbl">
                 <thead>
                   <tr>
                     <th>
@@ -650,7 +650,7 @@
                     <td colspan="6" style="padding:48px 22px;text-align:center;color:var(--fg-4)">No table data available</td>
                   </tr>
                 </tbody>
-              </table>
+              </table></div>
               <div v-if="sortedDbTables.length > 0" class="pager">
                 <span>Showing {{ dbPaginationStart + 1 }} to {{ dbPaginationEnd }} of {{ sortedDbTables.length }} table(s)</span>
                 <div v-if="dbTotalPages > 1" class="pg">

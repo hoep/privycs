@@ -71,7 +71,7 @@
                       </button>
                     </div>
                   </div>
-                  <table v-if="a.devices.length" class="tbl w-full">
+                  <div v-if="a.devices.length" class="overflow-x-auto"><table class="tbl w-full">
                     <thead>
                       <tr><th>Device</th><th>Key</th><th>Tunnel address</th><th>Exits (all agents)</th></tr>
                     </thead>
@@ -87,7 +87,7 @@
                         </td>
                       </tr>
                     </tbody>
-                  </table>
+                  </table></div>
                 </div>
 
                 <p v-if="!loading && !accounts.length" class="text-sm text-text-secondary">No provider account registered.</p>

@@ -362,7 +362,7 @@
       </div>
 
       <!-- Table -->
-      <table v-else class="ltbl">
+      <div v-else class="overflow-x-auto"><table class="ltbl">
         <thead>
           <tr>
             <th>Link</th>
@@ -466,7 +466,7 @@
             </td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
     </div>
 
     <!-- ── Modals ─────────────────────────────────────────────────────────────── -->

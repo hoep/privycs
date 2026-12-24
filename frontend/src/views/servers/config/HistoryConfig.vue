@@ -66,7 +66,7 @@
           </div>
         </div>
         <div class="pnl-b hc-pnl-b">
-          <table class="tbl">
+          <div class="overflow-x-auto"><table class="tbl">
             <thead>
               <tr>
                 <th>Status</th>
@@ -120,7 +120,7 @@
                 </td>
               </tr>
             </tbody>
-          </table>
+          </table></div>
           <div class="tbl-tools hc-foot">
             <span class="mono hc-count">{{ filteredDriftHistory.length }} item(s)</span>
           </div>

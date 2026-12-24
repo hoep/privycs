@@ -273,7 +273,7 @@
                 <div style="font-size:12px;color:var(--fg-3);margin-top:3px">Manually blocked IPs across all agents</div>
               </div>
               <div class="flex items-center gap-3 flex-wrap">
-                <input v-model="manualBans.search" type="search" class="inp" maxlength="100" style="width:220px" placeholder="Search address, reason, site" aria-label="Search the manual bans" />
+                <input v-model="manualBans.search" type="search" class="input" maxlength="100" style="width:220px" placeholder="Search address, reason, site" aria-label="Search the manual bans" />
                 <div v-if="manualBans.totalPages > 1" class="pager">
                   <button aria-label="Previous page" @click="manualBans.page--" :disabled="manualBans.page === 1"><ChevronLeftIcon /></button>
                   <span class="pinfo">Page {{ manualBans.page.toLocaleString() }} of {{ manualBans.totalPages.toLocaleString() }}</span>
@@ -350,7 +350,7 @@
                 <div style="font-size:12px;color:var(--fg-3);margin-top:3px">Addresses blocked by CrowdSec and Suricata {{ selectedAgentId ? 'on this agent' : 'across all agents' }}</div>
               </div>
               <div class="flex items-center gap-3 flex-wrap">
-                <input v-model="automaticBans.search" type="search" class="inp" maxlength="100" style="width:220px" placeholder="Search address, reason, site" aria-label="Search the automatic bans" />
+                <input v-model="automaticBans.search" type="search" class="input" maxlength="100" style="width:220px" placeholder="Search address, reason, site" aria-label="Search the automatic bans" />
                 <div v-if="automaticBans.totalPages > 1" class="pager">
                   <button aria-label="Previous page" @click="automaticBans.page--" :disabled="automaticBans.page === 1"><ChevronLeftIcon /></button>
                   <span class="pinfo">Page {{ automaticBans.page.toLocaleString() }} of {{ automaticBans.totalPages.toLocaleString() }}</span>

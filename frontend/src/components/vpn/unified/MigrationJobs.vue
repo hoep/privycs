@@ -170,11 +170,11 @@
                   <MenuButton class="p-1 rounded-md text-text-secondary hover:bg-surface-tertiary hover:text-text transition-colors">
                     <EllipsisVerticalIcon class="h-5 w-5" />
                   </MenuButton>
-                  <transition
+                  <Teleport to="body"><transition
                     enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100"
                     leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95"
                   >
-                    <MenuItems class="absolute right-0 z-20 mt-1 w-52 origin-top-right divide-y divide-border rounded-md bg-surface border border-border shadow-lg focus:outline-none">
+                    <MenuItems v-float-menu="'right'" class="w-52 origin-top-right divide-y divide-border rounded-md bg-surface border border-border shadow-lg focus:outline-none">
                       <div class="py-1">
                         <MenuItem v-if="canRollback(job)" v-slot="{ active }">
                           <button
@@ -201,7 +201,7 @@
                         </MenuItem>
                       </div>
                     </MenuItems>
-                  </transition>
+                  </transition></Teleport>
                 </Menu>
               </td>
             </tr>

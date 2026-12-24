@@ -150,7 +150,7 @@
           </button>
         </div>
       </div>
-      <table class="tbl">
+      <div class="overflow-x-auto"><table class="tbl">
         <thead>
           <tr>
             <th>
@@ -252,7 +252,7 @@
             </td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
       <div class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
         <span class="mono" style="font-size:11px;color:var(--fg-4)">{{ totalFlows }} item(s)</span>
       </div>

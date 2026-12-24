@@ -452,7 +452,7 @@
       </div>
 
       <!-- Table -->
-      <table v-else class="atbl">
+      <div v-else class="overflow-x-auto"><table class="atbl">
         <thead>
           <tr>
             <th>Name</th>
@@ -503,7 +503,7 @@
             </td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
 
       <!-- Pager -->
       <div v-if="sortedDbBackups.length" class="pager">
@@ -572,7 +572,7 @@
       </div>
 
       <!-- Table -->
-      <table v-else class="atbl">
+      <div v-else class="overflow-x-auto"><table class="atbl">
         <thead>
           <tr>
             <th>Name</th>
@@ -617,7 +617,7 @@
             </td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
 
       <div v-if="sortedGwBackups.length" class="pager">
         <span>Showing {{ (gwPage - 1) * gwPerPage + 1 }} to {{ Math.min(gwPage * gwPerPage, sortedGwBackups.length) }} of {{ sortedGwBackups.length }} item(s)</span>
@@ -672,7 +672,7 @@
       </div>
 
       <!-- Table -->
-      <table v-else class="atbl">
+      <div v-else class="overflow-x-auto"><table class="atbl">
         <thead>
           <tr>
             <th>Name</th>
@@ -726,7 +726,7 @@
             </td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
 
       <div v-if="sortedAgBackups.length" class="pager">
         <span>Showing {{ (agPage - 1) * agPerPage + 1 }} to {{ Math.min(agPage * agPerPage, sortedAgBackups.length) }} of {{ sortedAgBackups.length }} item(s)</span>

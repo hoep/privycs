@@ -103,7 +103,7 @@
 
                     <div v-if="lastCheck.key_load && lastCheck.key_load.length">
                       <h3 class="text-sm font-semibold text-text mb-2">Active connections per key</h3>
-                      <table class="tbl w-full">
+                      <div class="overflow-x-auto"><table class="tbl w-full">
                         <thead>
                           <tr><th>Key</th><th>Active here</th><th>All agents</th><th>Limit</th><th>Status</th></tr>
                         </thead>
@@ -120,7 +120,7 @@
                             </td>
                           </tr>
                         </tbody>
-                      </table>
+                      </table></div>
                     </div>
                   </div>
                   <div v-if="exitFindings.length" class="space-y-2">
@@ -130,7 +130,7 @@
                       Excluded exits are not checked, not updated and not counted per key.
                       For a city without an active server the nearest city is suggested.
                     </p>
-                    <table class="tbl w-full">
+                    <div class="overflow-x-auto"><table class="tbl w-full">
                       <thead>
                         <tr><th>Exit</th><th>Status</th><th>Detail</th><th></th></tr>
                       </thead>
@@ -150,7 +150,7 @@
                           </td>
                         </tr>
                       </tbody>
-                    </table>
+                    </table></div>
                   </div>
                   <p v-else-if="settings.provider_catalog" class="text-xs text-text-secondary">
                     No check since the gateway started. A check runs after saving and every hour.

@@ -30,11 +30,11 @@
         :class="['min-w-0 max-w-[7rem] truncate', rightBold ? 'font-semibold text-text' : 'text-text-secondary']"
       >{{ rightLabel }}</span>
     </MenuButton>
-    <transition
+    <Teleport to="body"><transition
       enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100"
       leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95"
     >
-      <MenuItems class="absolute left-0 z-20 mt-1 w-72 origin-top-left divide-y divide-border rounded-md border border-border bg-surface shadow-lg focus:outline-none">
+      <MenuItems v-float-menu="'left'" class="w-72 origin-top-left divide-y divide-border rounded-md border border-border bg-surface shadow-lg focus:outline-none">
         <!-- Relationship summary -->
         <div class="px-3.5 py-2.5">
           <p class="text-sm font-semibold text-text">{{ headerTitle }}</p>
@@ -80,7 +80,7 @@
           </MenuItem>
         </div>
       </MenuItems>
-    </transition>
+    </transition></Teleport>
   </Menu>
 </template>
 

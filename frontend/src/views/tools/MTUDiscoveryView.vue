@@ -334,7 +334,7 @@
         </div>
 
         <!-- Results table -->
-        <table class="mtbl">
+        <div class="overflow-x-auto"><table class="mtbl">
           <thead>
             <tr>
               <th>Target</th>
@@ -375,7 +375,7 @@
               </td>
             </tr>
           </tbody>
-        </table>
+        </table></div>
 
         <!-- Empty / idle state -->
         <div v-if="!running && results.length === 0" style="padding:40px 0;text-align:center">

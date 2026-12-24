@@ -5,7 +5,7 @@
       <div class="py-6">
         <div class="flex items-center justify-between">
           <div>
-            <span class="ekg">// CURRENTMODE  HELP  HELP  DOCUMENTATION</span>
+            <span class="ekg">// {{ currentMode === 'help' ? 'HELP' : 'DOCUMENTATION' }}</span>
               <h1 class="text-2xl font-bold text-text">
               {{ currentMode === 'help' ? 'Help' : 'Documentation' }}
             </h1>

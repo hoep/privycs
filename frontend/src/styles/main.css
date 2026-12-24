@@ -595,20 +595,17 @@
     @apply mt-2 text-sm text-text-secondary;
   }
 
-  /* Table styles - GLOBAL: All columns visible without scrolling */
+  /* Table styles - GLOBAL */
   .table-card {
     @apply card overflow-hidden;
   }
 
-  /* Force all tables to fit container width without horizontal scroll */
+  /* A table fills its container. One that needs more room scrolls inside its
+     .overflow-x-auto box; without that the panel cuts off the last columns,
+     which are the action buttons. Menus in a table use v-float-menu. */
   table {
     @apply w-full;
     table-layout: auto;
-  }
-
-  /* Remove overflow-x-auto from table containers */
-  .overflow-x-auto:has(table) {
-    overflow-x: visible !important;
   }
 
   /* Compact table headers - NO uppercase for consistency */
