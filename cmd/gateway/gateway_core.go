@@ -30,6 +30,7 @@ func (g *Gateway) Start() error {
 	router.Use(BodySizeLimitMiddleware)   // 10MB max request body
 	router.Use(WriteRateLimitMiddleware)  // 60 writes/min per IP
 	router.Use(CSRFMiddleware)            // CSRF token validation for browser requests
+	router.Use(g.auditChanges(router))    // audit record of every change by a user
 
 	authMiddleware := NewAuthMiddleware(g)
 

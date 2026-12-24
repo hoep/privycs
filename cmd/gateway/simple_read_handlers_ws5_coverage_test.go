@@ -276,23 +276,19 @@ func TestHandleListEnrollmentTokens_DBError_500(t *testing.T) {
 
 // --- Gateway.HandleListAuditLog ---------------------------------------------
 //
-// The handler runs a COUNT query (its Scan error is intentionally ignored) and
-// then the paginated list query. The happy path registers both; the error path
-// fails the list query (the only one whose error produces a 500).
+// The handler runs a COUNT query and then the paginated list query; a failure of
+// either is a 500, so that the page never shows an empty log for a broken one.
 
 func TestHandleListAuditLog_Happy_ReturnsEvents(t *testing.T) {
 	g, mock := newReadHandlerGateway(t)
 	mock.ExpectQuery("SELECT COUNT\\(\\*\\) FROM").
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 
-	eventCols := []string{
-		"id", "user_id", "email", "action", "ip_address", "user_agent",
-		"success", "error_message", "metadata", "created_at", "event_type",
-	}
 	mock.ExpectQuery("ORDER BY created_at DESC").
-		WillReturnRows(sqlmock.NewRows(eventCols).AddRow(
+		WillReturnRows(auditEntryRows().AddRow(
 			"evt-1", "user-1", "a@example.com", "login",
 			"10.0.0.1", "agent/1", true, "", []byte(`{"k":"v"}`), time.Now(), "auth_login",
+			"", "", "", "", nil, nil,
 		))
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/audit", nil)
@@ -330,11 +326,7 @@ func TestHandleListAuditLog_Empty_ReturnsEmptyEvents(t *testing.T) {
 	g, mock := newReadHandlerGateway(t)
 	mock.ExpectQuery("SELECT COUNT\\(\\*\\) FROM").
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
-	eventCols := []string{
-		"id", "user_id", "email", "action", "ip_address", "user_agent",
-		"success", "error_message", "metadata", "created_at", "event_type",
-	}
-	mock.ExpectQuery("ORDER BY created_at DESC").WillReturnRows(sqlmock.NewRows(eventCols))
+	mock.ExpectQuery("ORDER BY created_at DESC").WillReturnRows(auditEntryRows())
 
 	req := httptest.NewRequest(http.MethodGet, "/x", nil)
 	w := httptest.NewRecorder()
@@ -351,7 +343,6 @@ func TestHandleListAuditLog_Empty_ReturnsEmptyEvents(t *testing.T) {
 
 func TestHandleListAuditLog_ListQueryError_500(t *testing.T) {
 	g, mock := newReadHandlerGateway(t)
-	// COUNT error is swallowed by the handler; the list query error drives the 500.
 	mock.ExpectQuery("SELECT COUNT\\(\\*\\) FROM").
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
 	mock.ExpectQuery("ORDER BY created_at DESC").WillReturnError(sql.ErrConnDone)

@@ -133,6 +133,7 @@ func (h *SiteToSiteWizardHandler) handleRotateLinkPSK(w http.ResponseWriter, r *
 
 // auditLinkPSK records the rotation attempt (never the key itself).
 func (h *SiteToSiteWizardHandler) auditLinkPSK(r *http.Request, linkID string, rotateErr error) {
+	markAudited(r.Context())
 	userID, username := auditActorFromRequest(r)
 	event := NewAuditEvent("s2s_link_psk_rotated", EventCategoryConfigChange, EventSeverityInfo,
 		userID, username, rotateErr == nil).

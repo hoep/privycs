@@ -300,22 +300,19 @@ func TestHandleListServices_DBError_500(t *testing.T) {
 
 // --- Gateway.HandleGetAuditStats --------------------------------------------
 //
-// Runs three queries against the auditEventsSource UNION: a COUNT/SUM
-// aggregate, a per-event-type grouping, and a recent-failures list. ALL three
-// query errors are intentionally swallowed (the handler always returns 200), so
-// the happy path registers all three and the "all queries fail" path still
-// asserts 200 with zeroed counts.
+// Runs three queries against the auditEventsSource UNION: the numbers, the
+// recent failures and the event types of the period.
 
 func TestHandleGetAuditStats_Happy_ComputesStats(t *testing.T) {
 	g, mock := newReadHandlerGateway(t)
-	mock.ExpectQuery(`SELECT COUNT\(\*\), COALESCE\(SUM`).
-		WillReturnRows(sqlmock.NewRows([]string{"count", "success", "fail"}).AddRow(10, 7, 3))
-	mock.ExpectQuery("GROUP BY COALESCE").
+	mock.ExpectQuery(`SELECT COUNT\(\*\), COUNT`).
+		WillReturnRows(sqlmock.NewRows([]string{"count", "success"}).AddRow(10, 7))
+	mock.ExpectQuery("WHERE NOT success AND").
+		WillReturnRows(auditEntryRows().AddRow("1", "", "bad@example.com", "login", "10.0.0.9", "", false, "invalid password", nil,
+			time.Now(), "failed_login", "", "", "", "", nil, nil))
+	mock.ExpectQuery("GROUP BY event_type").
 		WillReturnRows(sqlmock.NewRows([]string{"event_type", "count"}).
 			AddRow("auth_login", 6).AddRow("auth_logout", 4))
-	mock.ExpectQuery("success = false AND").
-		WillReturnRows(sqlmock.NewRows([]string{"email", "ip_address", "error_message", "created_at"}).
-			AddRow("bad@example.com", "10.0.0.9", "invalid password", time.Now()))
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/audit/stats?hours=12", nil)
 	w := httptest.NewRecorder()
@@ -348,23 +345,14 @@ func TestHandleGetAuditStats_Happy_ComputesStats(t *testing.T) {
 	}
 }
 
-// Every query failing still yields 200 with zeroed aggregate counts (the
-// handler deliberately ignores each query's error).
-func TestHandleGetAuditStats_AllQueriesFail_StillOKZeroed(t *testing.T) {
+// A failure is an error, not a log without events.
+func TestHandleGetAuditStats_QueryFails_500(t *testing.T) {
 	g, mock := newReadHandlerGateway(t)
-	mock.ExpectQuery(`SELECT COUNT\(\*\), COALESCE\(SUM`).WillReturnError(sql.ErrConnDone)
-	mock.ExpectQuery("GROUP BY COALESCE").WillReturnError(sql.ErrConnDone)
-	mock.ExpectQuery("success = false AND").WillReturnError(sql.ErrConnDone)
-
-	req := httptest.NewRequest(http.MethodGet, "/x", nil)
+	mock.ExpectQuery(`SELECT COUNT`).WillReturnError(sql.ErrConnDone)
 	w := httptest.NewRecorder()
-	g.HandleGetAuditStats(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("want 200 even when queries fail, got %d", w.Code)
-	}
-	if body := w.Body.String(); !contains(body, `"total":0`) || !contains(body, `"success":true`) {
-		t.Errorf("expected zeroed stats with success:true, got %s", body)
+	g.HandleGetAuditStats(w, httptest.NewRequest(http.MethodGet, "/x", nil))
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("want 500, got %d", w.Code)
 	}
 }
 

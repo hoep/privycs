@@ -169,6 +169,7 @@ func (h *ServerSettingsAPIHandler) recordConfigChange(
 		return
 	}
 
+	markAudited(r.Context())
 	userID, username := auditActorFromRequest(r)
 	event := NewAuditEvent(
 		"settings_"+section+"_updated",

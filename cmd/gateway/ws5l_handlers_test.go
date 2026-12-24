@@ -134,19 +134,13 @@ func TestWS5L_HandleDashboardStats_OK(t *testing.T) {
 
 // --- Gateway.HandleExportAuditLog -------------------------------------------
 //
-// One QueryContext over the auditEventsSource UNION subquery (FROM
-// auth_audit_log ... UNION ALL ... FROM system_activity_events). A successful
-// query streams a CSV; a query error surfaces as 500. With zero rows the
-// handler still writes the CSV header line (status defaults to 200).
+// A count and a query over auditEventsSource. The answer is a CSV; a query
+// error surfaces as 500. With zero rows there is still the header line.
 
 func TestWS5L_HandleExportAuditLog_Empty_CSVHeader(t *testing.T) {
 	g, mock := newReadHandlerGateway(t)
-	mock.ExpectQuery("FROM auth_audit_log").
-		WillReturnRows(sqlmock.NewRows([]string{
-			"id", "user_id", "email", "action",
-			"event_type", "ip_address",
-			"success", "error_message", "created_at",
-		}))
+	mock.ExpectQuery("SELECT COUNT").WillReturnRows(sqlmock.NewRows([]string{"n"}).AddRow(0))
+	mock.ExpectQuery("FROM auth_audit_log").WillReturnRows(auditEntryRows())
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/audit-log/export", nil)
 	w := httptest.NewRecorder()

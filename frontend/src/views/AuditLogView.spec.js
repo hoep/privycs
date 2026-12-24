@@ -175,4 +175,52 @@ describe('AuditLogView', () => {
     await flushPromises()
     expect(JSON.parse(localStorage.getItem('privycs:audit-time-range'))).toBe('30d')
   })
+
+  it('says that loading failed instead of showing an empty log', async () => {
+    apiRequest.mockRejectedValue(new Error('HTTP 500: Failed to query audit log'))
+    const wrapper = await mountView()
+    expect(wrapper.find('[role="alert"]').text()).toBe('Failed to query audit log')
+    expect(wrapper.text()).not.toContain('No audit events found')
+  })
+
+  it('uses the chosen hour and all filters for list, numbers and export', async () => {
+    const wrapper = await mountView()
+    wrapper.vm.filters.range = '1h'
+    wrapper.vm.filters.success = 'false'
+    wrapper.vm.filters.offset = 40
+    apiRequest.mockClear()
+    wrapper.vm.reload()
+    await flushPromises()
+    for (const [url] of apiRequest.mock.calls) {
+      const q = new URLSearchParams(url.split('?')[1])
+      expect(Math.round((Date.now() - new Date(q.get('start'))) / 60000)).toBe(60)
+      expect(q.get('success')).toBe('false')
+    }
+    expect(apiRequest.mock.calls[0][0]).toContain('offset=0')
+
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({ message: 'Export failed' }) })
+    vi.stubGlobal('fetch', fetchMock)
+    await wrapper.vm.exportCSV()
+    expect(fetchMock.mock.calls[0][0]).toContain('success=false')
+    expect(wrapper.vm.exporting).toBe(false)
+    vi.unstubAllGlobals()
+  })
+
+  it('opens the details of a row', async () => {
+    const wrapper = await mountView()
+    await wrapper.find('tr.is-row').trigger('click')
+    expect(wrapper.vm.selectedEvent.id).toBe(1)
+  })
+
+  it('ignores the late answer to an earlier filter', async () => {
+    const wrapper = await mountView()
+    let late
+    apiRequest.mockImplementationOnce(() => new Promise((resolve) => { late = resolve }))
+    wrapper.vm.reload()
+    wrapper.vm.reload()
+    await flushPromises()
+    late({ events: [], total: 0 })
+    await flushPromises()
+    expect(wrapper.vm.total).toBe(45)
+  })
 })

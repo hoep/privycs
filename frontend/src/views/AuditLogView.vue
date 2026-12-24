@@ -6,10 +6,10 @@
         <div>
           <span class="k">[ AUDIT LOG ]</span>
           <h1>Audit Log</h1>
-          <p class="sub">Authentication events, user actions, and security incidents.</p>
+          <p class="sub">Sign-ins, changes made by users, and security incidents.</p>
         </div>
         <div class="phact">
-          <button @click="exportCSV" class="btn btn-ghost btn-sm">
+          <button @click="exportCSV" :disabled="exporting" class="btn btn-ghost btn-sm">
             <ArrowDownTrayIcon class="h-4 w-4" /> Export CSV
           </button>
           <button @click="loadData" :disabled="loading" class="btn btn-ghost btn-sm">
@@ -48,7 +48,7 @@
       <div class="dx-tools">
         <div class="dx-search">
           <MagnifyingGlassIcon />
-          <input v-model="filters.search" @input="debouncedLoad" type="text" placeholder="Search email, IP, action..." />
+          <input v-model="filters.search" @input="debouncedLoad" type="text" placeholder="Search user, IP, action, site or entry..." />
         </div>
 
         <!-- Event type filter -->
@@ -57,10 +57,10 @@
           <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
             <MenuItems class="absolute left-0 z-20 mt-2 w-52 origin-top-left dx-menu max-h-72 overflow-y-auto">
               <MenuItem v-slot="{ active }">
-                <button :class="{ active }" @click="filters.event_type = ''; loadData()">All Events</button>
+                <button :class="{ active }" @click="filters.event_type = ''; reload()">All Events</button>
               </MenuItem>
               <MenuItem v-for="et in sortedEventTypes" :key="et" v-slot="{ active }">
-                <button :class="{ active }" @click="filters.event_type = et; loadData()">
+                <button :class="{ active }" @click="filters.event_type = et; reload()">
                   <span class="dot" :class="eventTypeColor(et)"></span>{{ et }}
                 </button>
               </MenuItem>
@@ -73,15 +73,15 @@
           <MenuButton class="dx-sel">{{ filters.success === '' ? 'All Status' : filters.success === 'true' ? 'Success' : 'Failed' }} <ChevronDownIcon /></MenuButton>
           <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
             <MenuItems class="absolute left-0 z-20 mt-2 w-40 origin-top-left dx-menu">
-              <MenuItem v-slot="{ active }"><button :class="{ active }" @click="filters.success = ''; loadData()">All Status</button></MenuItem>
-              <MenuItem v-slot="{ active }"><button :class="{ active }" @click="filters.success = 'true'; loadData()">Success</button></MenuItem>
-              <MenuItem v-slot="{ active }"><button :class="{ active }" @click="filters.success = 'false'; loadData()">Failed</button></MenuItem>
+              <MenuItem v-slot="{ active }"><button :class="{ active }" @click="filters.success = ''; reload()">All Status</button></MenuItem>
+              <MenuItem v-slot="{ active }"><button :class="{ active }" @click="filters.success = 'true'; reload()">Success</button></MenuItem>
+              <MenuItem v-slot="{ active }"><button :class="{ active }" @click="filters.success = 'false'; reload()">Failed</button></MenuItem>
             </MenuItems>
           </transition>
         </Menu>
 
         <label class="dx-sel" style="cursor:pointer;gap:8px">
-          <input type="checkbox" v-model="filters.include_system" @change="filters.offset = 0; loadData()" />
+          <input type="checkbox" v-model="filters.include_system" @change="reload()" />
           System events
         </label>
 
@@ -93,7 +93,7 @@
             v-for="tr in timeRanges"
             :key="tr.value"
             :class="{ on: filters.range === tr.value }"
-            @click="filters.range = tr.value; applyDateRange()"
+            @click="filters.range = tr.value; reload()"
           >{{ tr.label }}</button>
         </div>
       </div>
@@ -112,6 +112,7 @@
           </div>
         </div>
 
+        <div v-if="loadError" class="px-4 pt-4"><p class="load-error" role="alert">{{ loadError }}</p></div>
         <div v-if="loading" class="px-4 py-16 text-center">
           <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-r-transparent" style="border-color:var(--teal);border-right-color:transparent"></div>
         </div>
@@ -123,22 +124,24 @@
                 <th><button class="th-sort" @click="toggleSort('created_at')">Time<ChevronDownIcon v-if="filters.sort_by === 'created_at' && filters.sort_order === 'DESC'" /><ChevronUpIcon v-else-if="filters.sort_by === 'created_at' && filters.sort_order === 'ASC'" /></button></th>
                 <th><button class="th-sort" @click="toggleSort('email')">User<ChevronDownIcon v-if="filters.sort_by === 'email' && filters.sort_order === 'DESC'" /><ChevronUpIcon v-else-if="filters.sort_by === 'email' && filters.sort_order === 'ASC'" /></button></th>
                 <th><button class="th-sort" @click="toggleSort('event_type')">Event<ChevronDownIcon v-if="filters.sort_by === 'event_type' && filters.sort_order === 'DESC'" /><ChevronUpIcon v-else-if="filters.sort_by === 'event_type' && filters.sort_order === 'ASC'" /></button></th>
+                <th>Target</th>
                 <th>IP Address</th>
                 <th><button class="th-sort" @click="toggleSort('success')">Status<ChevronDownIcon v-if="filters.sort_by === 'success' && filters.sort_order === 'DESC'" /><ChevronUpIcon v-else-if="filters.sort_by === 'success' && filters.sort_order === 'ASC'" /></button></th>
                 <th>Error</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="event in events" :key="event.id">
+              <tr v-for="event in events" :key="event.id" class="is-row" tabindex="0" title="Show details" @click="selectedEvent = event" @keydown.enter="selectedEvent = event">
                 <td class="time-cell">{{ formatTime(event.created_at) }}</td>
                 <td class="user-cell" :title="event.email || event.user_id || '-'">{{ formatUserDisplay(event) }}</td>
                 <td><span class="ev-dot" :class="{ fail: !event.success }">{{ event.event_type || event.action }}</span></td>
+                <td class="target-cell" :title="targetOf(event)">{{ targetOf(event) || '-' }}</td>
                 <td class="ip-cell">{{ ['127.0.0.1/32', '127.0.0.1', '::1'].includes(event.ip_address) ? 'system' : (event.ip_address || '-') }}</td>
                 <td><span :class="event.success ? 'st-ok' : 'st-fail'">{{ event.success ? 'Success' : 'Failed' }}</span></td>
                 <td class="err-cell">{{ event.error_message || '' }}</td>
               </tr>
               <tr v-if="events.length === 0 && !loading">
-                <td colspan="6" style="text-align:center;padding:48px 18px;color:var(--fg-3);font-size:13px">No audit events found</td>
+                <td colspan="7" style="text-align:center;padding:48px 18px;color:var(--fg-3);font-size:13px">{{ loadError ? 'The audit log could not be loaded' : 'No audit events found' }}</td>
               </tr>
             </tbody>
           </table>
@@ -198,12 +201,23 @@
                       <div><span class="text-text-tertiary">Status:</span> <span class="ml-1 font-medium" :class="selectedEvent.success ? 'text-success-600' : 'text-danger-600'">{{ selectedEvent.success ? 'Success' : 'Failed' }}</span></div>
                       <div><span class="text-text-tertiary">User:</span> <span class="text-text ml-1">{{ selectedEvent.email || '-' }}</span></div>
                       <div><span class="text-text-tertiary">IP:</span> <span class="text-text font-mono ml-1">{{ selectedEvent.ip_address || '-' }}</span></div>
+                      <div v-if="targetOf(selectedEvent)"><span class="text-text-tertiary">Target:</span> <span class="text-text ml-1 break-all">{{ targetOf(selectedEvent) }}</span></div>
+                      <div v-if="selectedEvent.agent_id"><span class="text-text-tertiary">Site:</span> <span class="text-text ml-1">{{ selectedEvent.agent_id }}</span></div>
                       <div class="col-span-2"><span class="text-text-tertiary">Time:</span> <span class="text-text ml-1">{{ new Date(selectedEvent.created_at).toLocaleString() }}</span></div>
                     </div>
                     <div v-if="selectedEvent.error_message" class="bg-danger-50 dark:bg-danger-900/20 border border-danger-200 dark:border-danger-800 rounded-lg p-3">
                       <p class="text-xs font-medium text-danger-700 dark:text-danger-300">{{ selectedEvent.error_message }}</p>
                     </div>
                     <div v-if="selectedEvent.user_agent" class="text-xs text-text-tertiary truncate">{{ selectedEvent.user_agent }}</div>
+                    <div v-if="changes.length" class="bg-surface-secondary rounded-lg p-3 overflow-x-auto">
+                      <p class="text-xs font-medium text-text-secondary mb-1">Changes</p>
+                      <table class="chg">
+                        <thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead>
+                        <tbody>
+                          <tr v-for="c in changes" :key="c.field"><td>{{ c.field }}</td><td>{{ c.before }}</td><td>{{ c.after }}</td></tr>
+                        </tbody>
+                      </table>
+                    </div>
                     <div v-if="selectedEvent.metadata" class="bg-surface-secondary rounded-lg p-3">
                       <p class="text-xs font-medium text-text-secondary mb-1">Metadata</p>
                       <pre class="text-xs font-mono text-text-secondary overflow-x-auto">{{ JSON.stringify(selectedEvent.metadata, null, 2) }}</pre>
@@ -226,17 +240,25 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, toRef, watch } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted, toRef, watch } from 'vue'
 import { Menu, MenuButton, MenuItem, MenuItems, TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import { ClipboardDocumentListIcon, ArrowPathIcon, ArrowDownTrayIcon, MagnifyingGlassIcon, ChevronDownIcon, ChevronUpIcon, ChevronUpDownIcon, ChevronLeftIcon, ChevronRightIcon, CheckCircleIcon, ExclamationTriangleIcon, TagIcon, DocumentMagnifyingGlassIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
+import { useToast } from '@/composables/useToast'
+import { apiErrorText } from '@/utils/apiErrorText'
+import { auditChanges } from '@/utils/auditChanges'
+
+const toast = useToast()
 
 const loading = ref(true)
 const events = ref([])
 const total = ref(0)
 const stats = ref(null)
 const selectedEvent = ref(null)
+const loadError = ref('')
+const exporting = ref(false)
+const changes = computed(() => auditChanges(selectedEvent.value))
 const eventTypes = ref(['login', 'logout', 'failed_login', 'user_updated'])
 // Distinct event types (real DB values) rendered A->Z, case-insensitive.
 const sortedEventTypes = computed(() =>
@@ -281,7 +303,7 @@ const filters = reactive({
 // table is server-paginated, so a filter change has to rewind the offset and
 // refetch -- there is no watcher doing it.
 const { statCard } = useStatCardFilter(toRef(filters, 'success'), {
-  onChange: () => { filters.offset = 0; loadData() },
+  onChange: () => reload(),
 })
 
 watch(() => filters.range, (v) => {
@@ -293,12 +315,19 @@ const totalPages = computed(() => Math.ceil(total.value / filters.limit))
 let searchTimeout = null
 function debouncedLoad() {
   clearTimeout(searchTimeout)
-  searchTimeout = setTimeout(() => { filters.offset = 0; loadData() }, 300)
+  searchTimeout = setTimeout(reload, 300)
 }
+onUnmounted(() => clearTimeout(searchTimeout))
 
-function applyDateRange() {
+// Every changed filter starts at the first page: a later page of the old list
+// may not exist in the new one.
+function reload() {
   filters.offset = 0
   loadData()
+}
+
+function targetOf(event) {
+  return event.resource_name || event.resource_id || event.agent_id || ''
 }
 
 function toggleSort(col) {
@@ -308,7 +337,7 @@ function toggleSort(col) {
     filters.sort_by = col
     filters.sort_order = 'DESC'
   }
-  loadData()
+  reload()
 }
 
 function prevPage() {
@@ -361,71 +390,78 @@ function eventTypeColor(type) {
   }
 }
 
-function getDateParams() {
-  const now = new Date()
-  let start = ''
-  switch (filters.range) {
-    case '24h': start = new Date(now - 24 * 60 * 60 * 1000).toISOString(); break
-    case '7d': start = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString(); break
-    case '30d': start = new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString(); break
-    case '90d': start = new Date(now - 90 * 24 * 60 * 60 * 1000).toISOString(); break
-    default: start = ''
-  }
-  return start
+const RANGE_HOURS = { '1h': 1, '24h': 24, '7d': 7 * 24, '30d': 30 * 24, '90d': 90 * 24 }
+
+// The filters of the page, for the list, its numbers and the export alike.
+function filterParams() {
+  const params = new URLSearchParams()
+  if (filters.search) params.set('search', filters.search)
+  if (filters.event_type) params.set('event_type', filters.event_type)
+  if (filters.success) params.set('success', filters.success)
+  if (filters.include_system) params.set('include_system', 'true')
+  const hours = RANGE_HOURS[filters.range]
+  params.set('start', hours ? new Date(Date.now() - hours * 3600 * 1000).toISOString() : '1970-01-01T00:00:00Z')
+  return params
 }
 
+// Only the answer to the latest request counts: a slow older one must not
+// replace the list of the filter chosen since.
+let latestLoad = 0
+
 async function loadData() {
+  const load = ++latestLoad
   loading.value = true
   try {
-    const params = new URLSearchParams()
-    params.set('limit', filters.limit)
-    params.set('offset', filters.offset)
-    params.set('sort_by', filters.sort_by)
-    params.set('sort_order', filters.sort_order)
-    if (filters.search) params.set('search', filters.search)
-    if (filters.event_type) params.set('event_type', filters.event_type)
-    if (filters.success) params.set('success', filters.success)
-    if (filters.include_system) params.set('include_system', 'true')
-    const startDate = getDateParams()
-    if (startDate) params.set('start', startDate)
-
-    // Build stats params (same filters but without pagination)
-    const statsParams = new URLSearchParams()
-    if (filters.search) statsParams.set('search', filters.search)
-    if (filters.event_type) statsParams.set('event_type', filters.event_type)
-    if (filters.success) statsParams.set('success', filters.success)
-    if (startDate) statsParams.set('start', startDate)
-    if (filters.include_system) statsParams.set('include_system', 'true')
-    statsParams.set('hours', filters.range === 'all' ? '87600' : filters.range === '90d' ? '2160' : filters.range === '30d' ? '720' : filters.range === '7d' ? '168' : filters.range === '1h' ? '1' : '24')
-
+    const page = filterParams()
+    for (const key of ['limit', 'offset', 'sort_by', 'sort_order']) page.set(key, filters[key])
     const [eventsData, statsData] = await Promise.all([
-      apiRequest(`/api/v1/audit/log?${params}`),
-      apiRequest(`/api/v1/audit/stats?${statsParams}`)
+      apiRequest(`/api/v1/audit/log?${page}`),
+      apiRequest(`/api/v1/audit/stats?${filterParams()}`)
     ])
+    if (load !== latestLoad) return
 
+    loadError.value = ''
     events.value = eventsData.events || []
     total.value = eventsData.total || 0
     stats.value = statsData
-
-    // Update event types from unfiltered stats (so dropdown always shows all types)
-    if (statsData.by_event_type) {
-      const types = Object.keys(statsData.by_event_type).sort()
-      if (types.length > 0) eventTypes.value = types
-    }
+    const types = Object.keys(statsData.by_event_type || {})
+    if (types.length > 0) eventTypes.value = types
   } catch (e) {
-    console.error('Failed to load audit log:', e)
+    if (load !== latestLoad) return
+    // No entries is a statement about the log; it must not stand for a failure.
+    events.value = []
+    total.value = 0
+    stats.value = null
+    loadError.value = apiErrorText(e)
   } finally {
-    loading.value = false
+    if (load === latestLoad) loading.value = false
   }
 }
 
-function exportCSV() {
-  const start = getDateParams()
-  const params = new URLSearchParams()
-  if (start) params.set('start', start)
-  if (filters.include_system) params.set('include_system', 'true')
-  const qs = params.toString()
-  window.open('/api/v1/audit/export' + (qs ? '?' + qs : ''), '_blank')
+async function exportCSV() {
+  exporting.value = true
+  try {
+    const response = await fetch(`/api/v1/audit/export?${filterParams()}`, { credentials: 'include' })
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}))
+      throw new Error(body.message || body.error || `HTTP ${response.status}`)
+    }
+    const url = URL.createObjectURL(await response.blob())
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'audit_log.csv'
+    link.click()
+    URL.revokeObjectURL(url)
+    const count = Number(response.headers.get('X-Audit-Total'))
+    const limit = Number(response.headers.get('X-Audit-Limit'))
+    if (limit && count > limit) {
+      toast.warning(`${count} entries match, the file holds only the newest ${limit}. Choose a shorter period for the rest.`)
+    }
+  } catch (e) {
+    toast.error(`Export failed: ${apiErrorText(e)}`)
+  } finally {
+    exporting.value = false
+  }
 }
 
 onMounted(loadData)
@@ -472,6 +508,13 @@ onMounted(loadData)
 .st-ok{font-family:var(--mono);font-size:12.5px;font-weight:600;color:var(--ok-fg)}
 .st-fail{font-family:var(--mono);font-size:12.5px;font-weight:600;color:var(--danger-fg)}
 .err-cell{font-family:var(--mono);font-size:12px;color:var(--danger-fg);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.target-cell{font-size:13px;color:var(--fg-2);max-width:14rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.is-row{cursor:pointer}
+.load-error{color:var(--danger-fg);font-size:13px}
+.chg{width:100%;font-family:var(--mono);font-size:12px;color:var(--fg-2)}
+.chg th{text-align:left;color:var(--fg-3);font-weight:500}
+.chg th,.chg td{padding:3px 10px 3px 0;vertical-align:top;word-break:break-word}
 
 /* Pager */
 .pager{display:flex;align-items:center;gap:10px}

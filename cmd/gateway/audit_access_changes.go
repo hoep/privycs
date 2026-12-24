@@ -17,6 +17,7 @@ func recordAccessChange(db *sql.DB, r *http.Request, action, resourceType, resou
 	if db == nil {
 		return
 	}
+	markAudited(r.Context())
 	userID, username := auditActorFromRequest(r)
 	event := NewAuditEvent(action, EventCategoryConfigChange, EventSeverityInfo, userID, username, true).
 		WithUserContext(extractClientIP(r), r.UserAgent()).

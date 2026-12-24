@@ -565,6 +565,9 @@ func withAuthenticatedUser(ctx context.Context, claims *JWTClaims) context.Conte
 	if claims == nil {
 		return ctx
 	}
+	if a := auditedRequestFrom(ctx); a != nil {
+		a.claims = claims
+	}
 	if claims.UserID != "" {
 		ctx = context.WithValue(ctx, ctxKeyUserID, claims.UserID)
 	}

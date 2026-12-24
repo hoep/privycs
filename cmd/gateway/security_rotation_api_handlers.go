@@ -41,6 +41,7 @@ func (api *SecurityRotationAPI) newRotationAuditEvent(
 ) *AuditEvent {
 	// audit_events.username is NOT NULL and AuditEvent.Validate() requires it,
 	// but JWTClaims carries no username field -- fall back to the user ID.
+	markAudited(r.Context())
 	username := claims.Email
 	if username == "" {
 		username = claims.UserID

@@ -409,6 +409,7 @@ func (g *Gateway) afterIPSecClientChange(ctx context.Context, interfaceID int) {
 }
 
 func (g *Gateway) auditIPSecPPK(r *http.Request, action, resourceType string, resourceID int, mode string, opErr error) {
+	markAudited(r.Context())
 	userID, username := auditActorFromRequest(r)
 	event := NewAuditEvent(action, EventCategoryConfigChange, EventSeverityInfo, userID, username, opErr == nil).
 		WithUserContext(extractClientIP(r), r.UserAgent()).

@@ -163,6 +163,7 @@ func (g *Gateway) recordSiteChange(r *http.Request, action, agentID, module stri
 	if g.dbManager == nil || g.dbManager.GetDB() == nil {
 		return
 	}
+	markAudited(r.Context())
 	status := rec.status
 	if status == 0 {
 		status = http.StatusOK

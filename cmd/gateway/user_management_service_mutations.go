@@ -360,14 +360,17 @@ func (s *UserManagementService) notifyPasswordSetByAdmin(ctx context.Context, us
 //     "fix_auth_audit_log_event_type"), so both carry the same value.
 //   - `success` is NOT NULL; these events are only logged after the mutation
 //     succeeded.
-//   - `ip_address` is inet, so it must be NULL here rather than an empty string:
-//     this call site has no client IP, and the empty string is not valid inet input.
+//   - who and from where come from the context of the request; `ip_address` is
+//     inet, so it is NULL without an address: ” is not valid inet input.
 func (s *UserManagementService) LogAuditEvent(ctx context.Context, userID, eventType, details string) {
+	markAudited(ctx)
+	email, _ := ctx.Value(ctxKeyUserEmail).(string)
+	origin, _ := clientIPFromContext(ctx)
 	query := `
-		INSERT INTO auth_audit_log (user_id, action, event_type, metadata, ip_address, user_agent, success, created_at)
-		VALUES ($1, $2, $2, jsonb_build_object('details', $3::text), NULL, $4, true, NOW())
+		INSERT INTO auth_audit_log (user_id, action, event_type, metadata, ip_address, email, success, created_at)
+		VALUES ($1, $2, $2, jsonb_build_object('details', $3::text), NULLIF($4, '')::inet, NULLIF($5, ''), true, NOW())
 	`
-	_, err := s.db.ExecContext(ctx, query, userID, eventType, details, "System")
+	_, err := s.db.ExecContext(ctx, query, userID, eventType, details, origin.Trusted, email)
 	if err != nil {
 		logger.Warning("Failed to log audit event (user=%s, event=%s): %v", userID, eventType, err)
 	}

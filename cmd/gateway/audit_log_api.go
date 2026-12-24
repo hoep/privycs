@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"database/sql"
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
@@ -22,23 +24,26 @@ import (
 // names so the existing filter/sort/search/pagination clauses apply unchanged.
 // The constant contains no user input, so interpolating it via %s is safe.
 // audit_events holds configuration changes, key rotations, denied
-// authorizations and tracked commands. It used to be written but shown
-// nowhere: the audit log read only logins and two security events. The
-// default view leaves out the automatic commands of the built-in "system"
-// user (DNS sync and the like, over 75% of the rows); include_system=true
-// shows them.
+// authorizations and tracked commands. The default view leaves out the
+// automatic commands of the built-in "system" user (DNS sync and the like, over
+// 75% of the rows); include_system=true shows them. Its authentication events
+// are left out: they repeat the rows of auth_audit_log.
 const auditEventsSource = `(
 		SELECT id::text AS id, COALESCE(user_id,'') AS user_id, COALESCE(email,'') AS email,
-			action, COALESCE(ip_address::text,'') AS ip_address, COALESCE(user_agent,'') AS user_agent,
+			action, COALESCE(host(ip_address),'') AS ip_address, COALESCE(user_agent,'') AS user_agent,
 			success, COALESCE(error_message,'') AS error_message, metadata, created_at,
-			COALESCE(event_type, action) AS event_type
+			COALESCE(event_type, action) AS event_type,
+			'' AS agent_id, '' AS resource_type, '' AS resource_id, '' AS resource_name,
+			NULL::jsonb AS state_before, NULL::jsonb AS state_after
 		FROM auth_audit_log
 		UNION ALL
 		SELECT COALESCE(NULLIF(event_id,''), id::text) AS id, COALESCE(actor_id,'') AS user_id,
 			COALESCE(actor_username,'') AS email, event_type AS action,
-			COALESCE(actor_ip_address::text,'') AS ip_address, COALESCE(user_agent,'') AS user_agent,
+			COALESCE(host(actor_ip_address),'') AS ip_address, COALESCE(user_agent,'') AS user_agent,
 			COALESCE(success,false) AS success, COALESCE(error_message,'') AS error_message,
-			metadata, created_at, event_type
+			metadata, created_at, event_type,
+			'' AS agent_id, COALESCE(target_type,'') AS resource_type, COALESCE(target_id,'') AS resource_id,
+			COALESCE(target_name,'') AS resource_name, NULL::jsonb AS state_before, NULL::jsonb AS state_after
 		FROM system_activity_events
 		WHERE event_type IN ('unauthorized_access_attempt','rate_limit_exceeded')
 		UNION ALL
@@ -46,182 +51,134 @@ const auditEventsSource = `(
 			COALESCE(username,'') AS email, event_type AS action,
 			COALESCE(user_ip,'') AS ip_address, COALESCE(user_agent,'') AS user_agent,
 			COALESCE(success,false) AS success, COALESCE(error_message,'') AS error_message,
-			metadata, created_at, event_type
+			metadata, created_at, event_type,
+			COALESCE(agent_id,'') AS agent_id, COALESCE(resource_type,'') AS resource_type,
+			COALESCE(resource_id,'') AS resource_id, COALESCE(resource_name,'') AS resource_name,
+			state_before, state_after
 		FROM audit_events
-		WHERE deleted_at IS NULL
-			-- sign-ins and sign-outs are recorded in auth_audit_log above;
-			-- audit_events repeats them as auth_login/auth_logout.
-			AND event_type NOT IN ('auth_login', 'auth_logout') AND COALESCE(username,'') <> 'system'
+		WHERE deleted_at IS NULL AND event_category <> 'authentication'
 	) AS audit`
 
-const auditEventsSourceWithSystem = `(
-		SELECT id::text AS id, COALESCE(user_id,'') AS user_id, COALESCE(email,'') AS email,
-			action, COALESCE(ip_address::text,'') AS ip_address, COALESCE(user_agent,'') AS user_agent,
-			success, COALESCE(error_message,'') AS error_message, metadata, created_at,
-			COALESCE(event_type, action) AS event_type
-		FROM auth_audit_log
-		UNION ALL
-		SELECT COALESCE(NULLIF(event_id,''), id::text) AS id, COALESCE(actor_id,'') AS user_id,
-			COALESCE(actor_username,'') AS email, event_type AS action,
-			COALESCE(actor_ip_address::text,'') AS ip_address, COALESCE(user_agent,'') AS user_agent,
-			COALESCE(success,false) AS success, COALESCE(error_message,'') AS error_message,
-			metadata, created_at, event_type
-		FROM system_activity_events
-		WHERE event_type IN ('unauthorized_access_attempt','rate_limit_exceeded')
-		UNION ALL
-		SELECT id::text AS id, COALESCE(user_id,'') AS user_id,
-			COALESCE(username,'') AS email, event_type AS action,
-			COALESCE(user_ip,'') AS ip_address, COALESCE(user_agent,'') AS user_agent,
-			COALESCE(success,false) AS success, COALESCE(error_message,'') AS error_message,
-			metadata, created_at, event_type
-		FROM audit_events
-		WHERE deleted_at IS NULL
-			-- sign-ins and sign-outs are recorded in auth_audit_log above;
-			-- audit_events repeats them as auth_login/auth_logout.
-			AND event_type NOT IN ('auth_login', 'auth_logout')
-	) AS audit`
+// auditNotSystem leaves out the automatic commands.
+const auditNotSystem = "email <> 'system'"
 
-// auditSource picks the audit source for a request; both are constants.
-func auditSource(r *http.Request) string {
-	if r.URL.Query().Get("include_system") == "true" {
-		return auditEventsSourceWithSystem
+var likePattern = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
+// auditFilter turns the filters of a request into a WHERE clause. The list, its
+// numbers and the export use the same one.
+func auditFilter(r *http.Request) (string, []interface{}) {
+	q := r.URL.Query()
+	where := []string{"true"}
+	var args []interface{}
+	add := func(clause string, value interface{}) {
+		args = append(args, value)
+		where = append(where, strings.ReplaceAll(clause, "$?", fmt.Sprintf("$%d", len(args))))
 	}
-	return auditEventsSource
+	if q.Get("include_system") != "true" {
+		where = append(where, auditNotSystem)
+	}
+	if v := q.Get("event_type"); v != "" {
+		add("event_type = $?", v)
+	}
+	if v := q.Get("user_id"); v != "" {
+		add("user_id = $?", v)
+	}
+	switch q.Get("success") {
+	case "true":
+		where = append(where, "success")
+	case "false":
+		where = append(where, "NOT success")
+	}
+	if v := q.Get("search"); v != "" {
+		add(`(email ILIKE $? OR action ILIKE $? OR error_message ILIKE $? OR ip_address ILIKE $?
+			OR agent_id ILIKE $? OR resource_id ILIKE $? OR resource_name ILIKE $?)`, "%"+likePattern.Replace(v)+"%")
+	}
+	if t, err := time.Parse(time.RFC3339, q.Get("start")); err == nil {
+		add("created_at >= $?", t)
+	}
+	if t, err := time.Parse(time.RFC3339, q.Get("end")); err == nil {
+		add("created_at <= $?", t)
+	}
+	return strings.Join(where, " AND "), args
 }
 
-// HandleListAuditLog returns audit log entries from auth_audit_log with filtering
+// auditColumns are the columns scanAuditEntry reads.
+const auditColumns = `id, user_id, email, action, ip_address, user_agent, success, error_message, metadata,
+	created_at, event_type, agent_id, resource_type, resource_id, resource_name, state_before, state_after`
+
+// auditEntry is one line of the audit log.
+type auditEntry struct {
+	ID           string          `json:"id"`
+	UserID       string          `json:"user_id"`
+	Email        string          `json:"email"`
+	Action       string          `json:"action"`
+	IPAddress    string          `json:"ip_address"`
+	UserAgent    string          `json:"user_agent"`
+	Success      bool            `json:"success"`
+	ErrorMessage string          `json:"error_message"`
+	Metadata     json.RawMessage `json:"metadata,omitempty"`
+	CreatedAt    time.Time       `json:"created_at"`
+	EventType    string          `json:"event_type"`
+	AgentID      string          `json:"agent_id"`
+	ResourceType string          `json:"resource_type"`
+	ResourceID   string          `json:"resource_id"`
+	ResourceName string          `json:"resource_name"`
+	StateBefore  json.RawMessage `json:"state_before,omitempty"`
+	StateAfter   json.RawMessage `json:"state_after,omitempty"`
+}
+
+func scanAuditEntry(rows *sql.Rows) (auditEntry, error) {
+	var e auditEntry
+	var metadata, before, after []byte
+	err := rows.Scan(&e.ID, &e.UserID, &e.Email, &e.Action, &e.IPAddress, &e.UserAgent, &e.Success, &e.ErrorMessage,
+		&metadata, &e.CreatedAt, &e.EventType, &e.AgentID, &e.ResourceType, &e.ResourceID, &e.ResourceName, &before, &after)
+	e.Metadata, e.StateBefore, e.StateAfter = metadata, before, after
+	return e, err
+}
+
+// HandleListAuditLog returns one page of the audit log.
 func (g *Gateway) HandleListAuditLog(w http.ResponseWriter, r *http.Request) {
 	db := g.connectionPool.GetDB()
 
-	// Parse query parameters
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
 	if limit <= 0 || limit > 500 {
 		limit = 50
 	}
+	offset = max(offset, 0)
 
-	eventType := r.URL.Query().Get("event_type")
-	userID := r.URL.Query().Get("user_id")
-	success := r.URL.Query().Get("success")
-	search := r.URL.Query().Get("search")
-	startDate := r.URL.Query().Get("start")
-	endDate := r.URL.Query().Get("end")
+	where, args := auditFilter(r)
 	sortBy := r.URL.Query().Get("sort_by")
-	sortOrder := r.URL.Query().Get("sort_order")
-
-	// Build query
-	where := []string{"1=1"}
-	args := []interface{}{}
-	argIdx := 1
-
-	if eventType != "" {
-		where = append(where, fmt.Sprintf("event_type = $%d", argIdx))
-		args = append(args, eventType)
-		argIdx++
-	}
-	if userID != "" {
-		where = append(where, fmt.Sprintf("user_id = $%d", argIdx))
-		args = append(args, userID)
-		argIdx++
-	}
-	if success == "true" {
-		where = append(where, "success = true")
-	} else if success == "false" {
-		where = append(where, "success = false")
-	}
-	if search != "" {
-		where = append(where, fmt.Sprintf("(email ILIKE $%d OR action ILIKE $%d OR error_message ILIKE $%d OR ip_address::text ILIKE $%d)", argIdx, argIdx, argIdx, argIdx))
-		args = append(args, "%"+search+"%")
-		argIdx++
-	}
-	if startDate != "" {
-		if t, err := time.Parse(time.RFC3339, startDate); err == nil {
-			where = append(where, fmt.Sprintf("created_at >= $%d", argIdx))
-			args = append(args, t)
-			argIdx++
-		}
-	}
-	if endDate != "" {
-		if t, err := time.Parse(time.RFC3339, endDate); err == nil {
-			where = append(where, fmt.Sprintf("created_at <= $%d", argIdx))
-			args = append(args, t)
-			argIdx++
-		}
-	}
-
-	whereClause := strings.Join(where, " AND ")
-
-	// Validate sort
 	validSorts := map[string]bool{"created_at": true, "event_type": true, "email": true, "success": true, "action": true}
 	if !validSorts[sortBy] {
 		sortBy = "created_at"
 	}
-	if sortOrder != "ASC" {
-		sortOrder = "DESC"
+	sortOrder := "DESC"
+	if r.URL.Query().Get("sort_order") == "ASC" {
+		sortOrder = "ASC"
 	}
 
-	// Count total
 	var total int
-	// #nosec G201 -- the audit source is a constant; whereClause uses only $N placeholders; values flow through args slice
-	countQuery := fmt.Sprintf("SELECT COUNT(*) FROM %s WHERE %s", auditSource(r), whereClause)
-	_ = db.QueryRowContext(r.Context(), countQuery, args...).Scan(&total)
-
-	// Query events
-	// #nosec G201 -- the audit source is a constant; whereClause uses only $N placeholders; sortBy is allowlist-validated and sortOrder coerced to ASC/DESC
-	query := fmt.Sprintf(`
-		SELECT id, user_id, email, action,
-			ip_address, user_agent,
-			success, error_message, metadata, created_at,
-			event_type
-		FROM %s
-		WHERE %s
-		ORDER BY %s %s
-		LIMIT $%d OFFSET $%d`,
-		auditSource(r), whereClause, sortBy, sortOrder, argIdx, argIdx+1)
-
-	args = append(args, limit, offset)
-
-	rows, err := db.QueryContext(r.Context(), query, args...)
-	if err != nil {
-		logger.Info("[AuditLog] Query failed: %v", err)
+	// #nosec G202 -- the source is a constant and where holds only $N placeholders; values flow through args
+	if err := db.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM "+auditEventsSource+" WHERE "+where, args...).Scan(&total); err != nil {
+		logger.Error("[AuditLog] Count failed: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to query audit log", nil)
 		return
 	}
-	defer rows.Close()
 
-	events := make([]map[string]interface{}, 0)
-	for rows.Next() {
-		var id, userID, email, action, ipAddress, userAgent, errorMsg, eventType string
-		var success bool
-		var metadata []byte
-		var createdAt time.Time
-
-		if err := rows.Scan(&id, &userID, &email, &action, &ipAddress, &userAgent,
-			&success, &errorMsg, &metadata, &createdAt, &eventType); err != nil {
-			continue
-		}
-
-		event := map[string]interface{}{
-			"id":            id,
-			"user_id":       userID,
-			"email":         email,
-			"action":        action,
-			"event_type":    eventType,
-			"ip_address":    ipAddress,
-			"user_agent":    userAgent,
-			"success":       success,
-			"error_message": errorMsg,
-			"created_at":    createdAt,
-		}
-
-		if metadata != nil {
-			var meta interface{}
-			if json.Unmarshal(metadata, &meta) == nil {
-				event["metadata"] = meta
-			}
-		}
-
-		events = append(events, event)
+	// #nosec G201 -- the source is a constant; where uses only $N placeholders; sortBy is allowlist-validated and sortOrder is ASC or DESC
+	query := fmt.Sprintf("SELECT %s FROM %s WHERE %s ORDER BY %s %s, id LIMIT $%d OFFSET $%d",
+		auditColumns, auditEventsSource, where, sortBy, sortOrder, len(args)+1, len(args)+2)
+	rows, err := db.QueryContext(r.Context(), query, append(args, limit, offset)...)
+	events := make([]auditEntry, 0, limit)
+	if err := readRows(rows, err, func() error {
+		e, err := scanAuditEntry(rows)
+		events = append(events, e)
+		return err
+	}); err != nil {
+		logger.Error("[AuditLog] Query failed: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query audit log", nil)
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -234,71 +191,69 @@ func (g *Gateway) HandleListAuditLog(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// HandleGetAuditStats returns audit statistics with the same filters as the log endpoint
+// HandleGetAuditStats returns the numbers of the audit log with the same filters
+// as the list, and the event types of the period for the filter menu.
 func (g *Gateway) HandleGetAuditStats(w http.ResponseWriter, r *http.Request) {
 	db := g.connectionPool.GetDB()
-
 	hours := 24
 	if h, err := strconv.Atoi(r.URL.Query().Get("hours")); err == nil && h > 0 {
 		hours = h
 	}
-
-	// Build WHERE clause from filters (same as HandleListAuditLog)
-	where := []string{"created_at >= $1"}
-	args := []interface{}{time.Now().Add(-time.Duration(hours) * time.Hour)}
-	argIdx := 2
-
-	if et := r.URL.Query().Get("event_type"); et != "" {
-		where = append(where, fmt.Sprintf("COALESCE(event_type, action) = $%d", argIdx))
-		args = append(args, et)
-		argIdx++
+	if q := r.URL.Query(); q.Get("start") == "" {
+		q.Set("start", time.Now().Add(-time.Duration(hours)*time.Hour).Format(time.RFC3339))
+		r = r.Clone(r.Context())
+		r.URL.RawQuery = q.Encode()
 	}
-	if s := r.URL.Query().Get("success"); s == "true" {
-		where = append(where, "success = true")
-	} else if s == "false" {
-		where = append(where, "success = false")
-	}
-	if search := r.URL.Query().Get("search"); search != "" {
-		where = append(where, fmt.Sprintf("(email ILIKE $%d OR action ILIKE $%d OR error_message ILIKE $%d OR ip_address::text ILIKE $%d)", argIdx, argIdx, argIdx, argIdx))
-		args = append(args, "%"+search+"%")
+	where, args := auditFilter(r)
+	fail := func(err error) {
+		logger.Error("[AuditLog] Statistics failed: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query audit statistics", nil)
 	}
 
-	whereClause := strings.Join(where, " AND ")
-
-	var total, successCount, failCount int
-	// #nosec G201 -- the audit source is a constant; whereClause uses only $N placeholders; values flow through args slice
-	_ = db.QueryRowContext(r.Context(), fmt.Sprintf("SELECT COUNT(*), COALESCE(SUM(CASE WHEN success THEN 1 ELSE 0 END),0), COALESCE(SUM(CASE WHEN NOT success THEN 1 ELSE 0 END),0) FROM %s WHERE %s", auditSource(r), whereClause), args...).Scan(&total, &successCount, &failCount)
-
-	// By event type (always unfiltered by event_type so dropdown stays complete)
-	typeArgs := []interface{}{args[0]} // only time filter
-	// #nosec G202 -- auditSource returns one of two constant sources; the time filter is a $1 placeholder
-	typeRows, _ := db.QueryContext(r.Context(), "SELECT COALESCE(event_type, action), COUNT(*) FROM "+auditSource(r)+" WHERE created_at >= $1 GROUP BY COALESCE(event_type, action) ORDER BY count DESC", typeArgs...)
-	byType := make(map[string]int)
-	if typeRows != nil {
-		for typeRows.Next() {
-			var t string
-			var c int
-			_ = typeRows.Scan(&t, &c)
-			byType[t] = c
-		}
-		_ = typeRows.Close()
+	var total, successCount int
+	// #nosec G202 -- the source is a constant and where holds only $N placeholders; values flow through args
+	if err := db.QueryRowContext(r.Context(), "SELECT COUNT(*), COUNT(*) FILTER (WHERE success) FROM "+
+		auditEventsSource+" WHERE "+where, args...).Scan(&total, &successCount); err != nil {
+		fail(err)
+		return
 	}
 
-	// Recent failures (with filters)
-	// #nosec G201 -- the audit source is a constant; whereClause uses only $N placeholders; values flow through args slice
-	failRows, _ := db.QueryContext(r.Context(), fmt.Sprintf(`SELECT COALESCE(email, ''), COALESCE(ip_address::text, ''), COALESCE(error_message, ''), created_at
-		FROM %s WHERE success = false AND %s ORDER BY created_at DESC LIMIT 5`, auditSource(r), whereClause), args...)
 	failures := make([]map[string]interface{}, 0)
-	if failRows != nil {
-		for failRows.Next() {
-			var email, ip, errMsg string
-			var at time.Time
-			_ = failRows.Scan(&email, &ip, &errMsg, &at)
-			failures = append(failures, map[string]interface{}{
-				"email": email, "ip_address": ip, "error": errMsg, "created_at": at,
-			})
-		}
-		_ = failRows.Close()
+	// #nosec G202 -- the source is a constant and where holds only $N placeholders; values flow through args
+	failRows, err := db.QueryContext(r.Context(), "SELECT "+auditColumns+" FROM "+auditEventsSource+
+		" WHERE NOT success AND "+where+" ORDER BY created_at DESC LIMIT 5", args...)
+	if err := readRows(failRows, err, func() error {
+		e, err := scanAuditEntry(failRows)
+		failures = append(failures, map[string]interface{}{
+			"email": e.Email, "ip_address": e.IPAddress, "error": e.ErrorMessage, "created_at": e.CreatedAt,
+		})
+		return err
+	}); err != nil {
+		fail(err)
+		return
+	}
+
+	// Only the period and the system switch: the menu must keep all types.
+	menu := r.Clone(r.Context())
+	q := menu.URL.Query()
+	for _, name := range []string{"event_type", "user_id", "success", "search"} {
+		q.Del(name)
+	}
+	menu.URL.RawQuery = q.Encode()
+	where, args = auditFilter(menu)
+	byType := make(map[string]int)
+	// #nosec G202 -- the source is a constant and where holds only $N placeholders; values flow through args
+	rows, err := db.QueryContext(r.Context(), "SELECT event_type, COUNT(*) FROM "+auditEventsSource+
+		" WHERE "+where+" GROUP BY event_type", args...)
+	if err := readRows(rows, err, func() error {
+		var name string
+		var count int
+		err := rows.Scan(&name, &count)
+		byType[name] = count
+		return err
+	}); err != nil {
+		fail(err)
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -306,58 +261,65 @@ func (g *Gateway) HandleGetAuditStats(w http.ResponseWriter, r *http.Request) {
 		"success":         true,
 		"total":           total,
 		"success_count":   successCount,
-		"failure_count":   failCount,
+		"failure_count":   total - successCount,
 		"by_event_type":   byType,
 		"recent_failures": failures,
 		"hours":           hours,
 	})
 }
 
-// HandleExportAuditLog exports audit log as CSV
+// auditExportLimit bounds an export. The header X-Audit-Total tells how many
+// entries match, so that the console can say when the file is not complete.
+const auditExportLimit = 50000
+
+// HandleExportAuditLog exports the entries the page shows, with all filters.
 func (g *Gateway) HandleExportAuditLog(w http.ResponseWriter, r *http.Request) {
 	db := g.connectionPool.GetDB()
-
-	// The page sends the selected start; it used to be ignored and the export
-	// was always the newest 10000 entries.
-	where := "1=1"
-	args := []interface{}{}
-	if start := r.URL.Query().Get("start"); start != "" {
-		if t, err := time.Parse(time.RFC3339, start); err == nil {
-			where = "created_at >= $1"
-			args = append(args, t)
-		}
+	where, args := auditFilter(r)
+	fail := func(err error) {
+		logger.Error("[AuditLog] Export failed: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Export failed", nil)
 	}
 
-	// #nosec G202 -- the audit source is a constant and where holds only a $1 placeholder; values flow through args
-	rows, err := db.QueryContext(r.Context(), `
-		SELECT id, user_id, email, action,
-			event_type, ip_address,
-			success, error_message, created_at
-		FROM `+auditSource(r)+` WHERE `+where+` ORDER BY created_at DESC LIMIT 10000`, args...)
-	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Export failed", nil)
+	var total int
+	// #nosec G202 -- the source is a constant and where holds only $N placeholders; values flow through args
+	if err := db.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM "+auditEventsSource+" WHERE "+where, args...).Scan(&total); err != nil {
+		fail(err)
 		return
 	}
-	defer rows.Close()
-
-	w.Header().Set("Content-Type", "text/csv")
-	w.Header().Set("Content-Disposition", "attachment; filename=audit_log.csv")
-	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"ID", "UserID", "Email", "Action", "EventType", "IPAddress", "Success", "ErrorMessage", "CreatedAt"})
-
-	for rows.Next() {
-		var id, userID, email, action, eventType, ip, errMsg string
-		var success bool
-		var createdAt time.Time
-		if err := rows.Scan(&id, &userID, &email, &action, &eventType, &ip, &success, &errMsg, &createdAt); err != nil {
-			continue
+	// Written to memory first: a failure halfway must not look like a whole file.
+	var out bytes.Buffer
+	cw := csv.NewWriter(&out)
+	_ = cw.Write([]string{"ID", "UserID", "Email", "Action", "EventType", "IPAddress", "Success", "ErrorMessage", "CreatedAt",
+		"Site", "ResourceType", "ResourceID", "ResourceName", "Before", "After", "Metadata"})
+	// #nosec G201 -- the source is a constant; where uses only $N placeholders; values flow through args
+	rows, err := db.QueryContext(r.Context(), fmt.Sprintf("SELECT %s FROM %s WHERE %s ORDER BY created_at DESC, id LIMIT %d",
+		auditColumns, auditEventsSource, where, auditExportLimit), args...)
+	if err := readRows(rows, err, func() error {
+		e, err := scanAuditEntry(rows)
+		if err != nil {
+			return err
 		}
-		_ = cw.Write([]string{
-			csvSafe(id), csvSafe(userID), csvSafe(email), csvSafe(action), csvSafe(eventType),
-			csvSafe(ip), strconv.FormatBool(success), csvSafe(errMsg), createdAt.Format(time.RFC3339),
+		return cw.Write([]string{
+			csvSafe(e.ID), csvSafe(e.UserID), csvSafe(e.Email), csvSafe(e.Action), csvSafe(e.EventType),
+			csvSafe(e.IPAddress), strconv.FormatBool(e.Success), csvSafe(e.ErrorMessage), e.CreatedAt.Format(time.RFC3339),
+			csvSafe(e.AgentID), csvSafe(e.ResourceType), csvSafe(e.ResourceID), csvSafe(e.ResourceName),
+			csvSafe(string(e.StateBefore)), csvSafe(string(e.StateAfter)), csvSafe(string(e.Metadata)),
 		})
+	}); err != nil {
+		fail(err)
+		return
 	}
 	cw.Flush()
+
+	recordAccessChange(db, r, "audit_log_exported", "audit_log", "", "", map[string]interface{}{
+		"entries": min(float64(total), auditExportLimit), "filters": r.URL.RawQuery,
+	})
+	w.Header().Set("Content-Type", "text/csv")
+	w.Header().Set("Content-Disposition", "attachment; filename=audit_log.csv")
+	w.Header().Set("X-Audit-Total", strconv.Itoa(total))
+	w.Header().Set("X-Audit-Limit", strconv.Itoa(auditExportLimit))
+	_, _ = w.Write(out.Bytes())
 }
 
 // csvSafe neutralises spreadsheet formulas. Fields such as the e-mail of a
