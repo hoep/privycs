@@ -10,7 +10,7 @@
  *   - protocolLabel() maps protocol slugs to display names
  *   - jobDetail() prefers error_message (failed) -> progress_detail ->
  *     "N of M items"
- *   - canRollback() only when done/failed AND a target_interface_id exists
+ *   - canRollback() only when failed AND a target_interface_id exists
  *   - clampPct() clamps progress to 0..100
  *   - timeAgo() humanizes timestamps; the stat cards count per kind; the
  *     status filter narrows the visible rows; the select-all checkbox.
@@ -170,10 +170,12 @@ describe('MigrationJobs', () => {
     expect(wrapper.text()).toContain('Migrations and digital-twin clones will appear here.')
   })
 
-  it('exposes rollback eligibility: done/failed with a target interface only', async () => {
+  it('exposes rollback eligibility: failed with a target interface only', async () => {
     const wrapper = await mountJobs()
     const vm = wrapper.vm
-    expect(vm.canRollback({ status: 'completed', target_interface_id: 1 })).toBe(true)
+    expect(vm.canRollback({ status: 'completed', target_interface_id: 1 })).toBe(false)
+    expect(vm.canRollback({ status: 'failed', target_interface_id: 1 })).toBe(true)
+    expect(vm.noRollbackHint({ status: 'completed', migration_mode: 'move' })).toContain('move the interface back')
     expect(vm.canRollback({ status: 'failed', target_interface_id: null })).toBe(false)
     expect(vm.canRollback({ status: 'deploying', target_interface_id: 9 })).toBe(false)
   })

@@ -186,7 +186,7 @@
                           </button>
                         </MenuItem>
                         <div v-if="!canRollback(job)" class="px-3 py-2 text-xs text-text-secondary">
-                          No rollback available
+                          {{ noRollbackHint(job) }}
                         </div>
                       </div>
                       <div class="py-1">
@@ -425,12 +425,12 @@ const jobDetail = (job) => {
   return ''
 }
 
-// Rollback is only meaningful once a migration has produced a clone to
-// undo — completed jobs, or failed jobs that may have deployed partially.
-const canRollback = (job) => {
-  const k = statusKind(job.status)
-  return (k === 'done' || k === 'failed') && !!job.target_interface_id
-}
+// Rollback removes what a failed job has left on the target site. The gateway
+// refuses it for completed jobs: after a move the target is the only copy.
+const canRollback = (job) => statusKind(job.status) === 'failed' && !!job.target_interface_id
+const noRollbackHint = (job) => statusKind(job.status) === 'done'
+  ? (job.migration_mode === 'move' ? 'Completed. To undo it, move the interface back.' : 'Completed. To undo it, delete the clone.')
+  : 'No rollback available'
 
 const timeAgo = (iso) => {
   if (!iso) return '—'
