@@ -18,7 +18,7 @@ func TestCreateDecision_RevivesExistingAgentIPRow(t *testing.T) {
 	r, mock := newCrowdSecRepoForTest(t)
 	now := time.Now()
 	mock.ExpectQuery(`INSERT INTO crowdsec_decisions .*ON CONFLICT \(agent_id, ip_address\) DO UPDATE SET.*` +
-		`origin\s+= CASE WHEN crowdsec_decisions.is_active AND crowdsec_decisions.origin = 'manual' THEN 'manual' ELSE EXCLUDED.origin END.*` +
+		`origin\s+= CASE WHEN crowdsec_decisions.is_active AND crowdsec_decisions.origin = 'manual' AND EXCLUDED.origin <> 'manual' THEN 'manual' ELSE EXCLUDED.origin END.*` +
 		`is_active\s+= EXCLUDED.is_active.*deleted_at\s+= NULL`).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at", "updated_at"}).AddRow(int64(42), now, now))
 	reason := "Repeated login attempts"

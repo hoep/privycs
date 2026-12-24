@@ -360,11 +360,14 @@ func (r *CrowdSecReporter) reportRecentAlerts() {
 // lists them compressed (2001:470:1:...): with two forms the ipset pass did
 // not recognise a decision's IP, reported it a second time as a
 // community-blocklist entry without decision id, and that copy overwrote the
-// real decision on the gateway. Values that are not a plain IP (ranges) are
-// returned unchanged.
+// real decision on the gateway. The same goes for ranges. Other values (a
+// country, an AS) are returned unchanged.
 func canonicalDecisionIP(v string) string {
 	if ip := net.ParseIP(v); ip != nil {
 		return ip.String()
+	}
+	if _, network, err := net.ParseCIDR(v); err == nil {
+		return network.String()
 	}
 	return v
 }

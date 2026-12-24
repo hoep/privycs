@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -264,6 +265,10 @@ type banFanoutResult struct {
 	Synced  []string          `json:"synced"`
 	Skipped map[string]string `json:"skipped,omitempty"`
 	Failed  map[string]string `json:"failed,omitempty"`
+	// Unchanged sites had a ban that lasts at least as long.
+	Unchanged []string `json:"unchanged,omitempty"`
+	// Offline sites could not be asked; they catch up when they reconnect.
+	Offline []string `json:"offline,omitempty"`
 }
 
 // record folds a single agent outcome into the result. Safe for concurrent use.
@@ -281,77 +286,83 @@ func (r *banFanoutResult) record(mu *sync.Mutex, agentID string, err error) {
 	}
 }
 
-// syncManualBanToAllAgents replicates a manual ban to all other connected agents.
-// Each agent is asked FIRST and the decision row is written only for the agents
-// that confirmed the rule, so a row never claims a ban the host does not have.
-// The fan-out runs in parallel: total latency stays bounded by one timeout
-// instead of growing with the number of agents.
-// Returns nil when there is no other connected agent.
-func (g *Gateway) syncManualBanToAllAgents(ctx context.Context, sourceAgentID string, ipAddress net.IP, req CrowdSecDecisionRequest, username string, banConfig *banDurationConfig) *banFanoutResult {
+// offlineSites returns the sites that are not connected, without the pseudo
+// site of the gateway host, which has no connection by design.
+func (g *Gateway) offlineSites(ctx context.Context) []string {
+	rows, err := g.dbManager.GetDB().QueryContext(ctx, `
+		SELECT agent_id FROM agent_configurations
+		WHERE agent_id NOT IN ('privycs-system', 'privycs-gateway') ORDER BY agent_id`)
+	if err != nil {
+		logger.Error("[BAN-SYNC] Failed to read the offline sites: %v", err)
+		return nil
+	}
+	defer func() { _ = rows.Close() }()
+	var offline []string
+	for rows.Next() {
+		var agentID string
+		if err := rows.Scan(&agentID); err != nil {
+			logger.Error("[BAN-SYNC] Failed to read an offline site: %v", err)
+			return offline
+		}
+		if g.GetAgentByID(agentID) == nil {
+			offline = append(offline, agentID)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		logger.Error("[BAN-SYNC] Failed to read the offline sites: %v", err)
+	}
+	return offline
+}
+
+// syncManualBanToAllAgents replicates a manual ban to all other connected
+// agents, in parallel: total latency stays bounded by one timeout instead of
+// growing with the number of agents. Returns nil when there is no other agent.
+func (g *Gateway) syncManualBanToAllAgents(ctx context.Context, sourceAgentID string, target *net.IPNet, req CrowdSecDecisionRequest, username string, banConfig *banDurationConfig) *banFanoutResult {
+	return g.fanOutBan(ctx, sourceAgentID, "ban of "+banTargetText(target), func(agentID string) (bool, error) {
+		_, existing, err := g.applyManualBan(ctx, agentID, target, req, username, banConfig)
+		return existing != nil, err
+	})
+}
+
+// fanOutBan runs apply for every other connected agent and collects what
+// happened. apply reports whether nothing had to be changed.
+func (g *Gateway) fanOutBan(ctx context.Context, sourceAgentID, what string, apply func(agentID string) (bool, error)) *banFanoutResult {
 	agentIDs := g.otherConnectedAgents(sourceAgentID)
-	if len(agentIDs) == 0 {
+	offline := g.offlineSites(ctx)
+	if len(agentIDs) == 0 && len(offline) == 0 {
 		return nil
 	}
 
-	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	result := &banFanoutResult{
 		Skipped: make(map[string]string),
 		Failed:  make(map[string]string),
+		Offline: offline,
 	}
-
 	var mu sync.Mutex
 	var wg sync.WaitGroup
-
 	for _, targetAgentID := range agentIDs {
 		wg.Add(1)
 		go func(targetAgentID string) {
 			defer wg.Done()
-
-			// Already banned on this agent: leave the existing row alone.
-			existing, err := repo.GetDecisionByIP(ctx, targetAgentID, ipAddress)
-			if err != nil {
-				result.record(&mu, targetAgentID, fmt.Errorf("failed to check existing ban: %w", err))
+			unchanged, err := apply(targetAgentID)
+			switch {
+			case err == nil && unchanged:
+				mu.Lock()
+				result.Unchanged = append(result.Unchanged, targetAgentID)
+				mu.Unlock()
 				return
+			case isCrowdSecMissingOnAgent(err):
+				logger.Info("[BAN-SYNC] Agent %s has no CrowdSec, nothing to do for the %s", targetAgentID, what)
+			case err != nil:
+				logger.Warning("[BAN-SYNC] The %s was NOT applied on agent %s: %v", what, targetAgentID, err)
 			}
-			if existing != nil {
-				logger.Info("[BAN-SYNC] IP %s already banned on %s, skipping", ipAddress, targetAgentID)
-				result.record(&mu, targetAgentID, nil)
-				return
-			}
-
-			// Ask the agent FIRST -- persist only what it confirms.
-			if err := sendBlockCommandToAgent(g, targetAgentID, req); err != nil {
-				if isCrowdSecMissingOnAgent(err) {
-					logger.Info("[BAN-SYNC] Agent %s has no CrowdSec, nothing to enforce for %s", targetAgentID, ipAddress)
-				} else {
-					logger.Warning("[BAN-SYNC] Ban for %s NOT applied on agent %s: %v", ipAddress, targetAgentID, err)
-				}
-				result.record(&mu, targetAgentID, err)
-				return
-			}
-
-			decision := createDecision(targetAgentID, ipAddress, req, username, banConfig)
-			if err := storeDecision(ctx, g, targetAgentID, decision); err != nil {
-				// The rule IS on the host but we could not record it. Roll the
-				// agent back so the kernel and the database agree again.
-				logger.Error("[BAN-SYNC] Ban for %s applied on agent %s but NOT stored: %v - rolling back on the agent", ipAddress, targetAgentID, err)
-				if rollbackErr := sendUnblockCommandToAgent(g, targetAgentID, req.IPAddress); rollbackErr != nil {
-					logger.Error("[BAN-SYNC] Rollback of the unrecorded ban for %s on agent %s FAILED: %v - the host still blocks this IP with no decision row", ipAddress, targetAgentID, rollbackErr)
-				}
-				result.record(&mu, targetAgentID, fmt.Errorf("ban applied on the agent but not stored: %w", err))
-				return
-			}
-
-			logger.Info("[BAN-SYNC] Manual ban for %s confirmed by agent %s", ipAddress, targetAgentID)
-			result.record(&mu, targetAgentID, nil)
+			result.record(&mu, targetAgentID, err)
 		}(targetAgentID)
 	}
-
 	wg.Wait()
 
-	logger.Info("[BAN-SYNC] Manual ban for %s: %d confirmed, %d skipped, %d failed",
-		ipAddress, len(result.Synced), len(result.Skipped), len(result.Failed))
-
+	logger.Info("[BAN-SYNC] The %s: %d confirmed, %d unchanged, %d skipped, %d failed, %d offline",
+		what, len(result.Synced), len(result.Unchanged), len(result.Skipped), len(result.Failed), len(result.Offline))
 	return result
 }
 
@@ -360,55 +371,18 @@ func (g *Gateway) syncManualBanToAllAgents(ctx context.Context, sourceAgentID st
 // never answered still blocks the IP, and the database must keep saying so.
 // Returns nil when there is no other connected agent.
 func (g *Gateway) syncManualUnbanToAllAgents(ctx context.Context, sourceAgentID string, ipAddress net.IP, ipStr string) *banFanoutResult {
-	agentIDs := g.otherConnectedAgents(sourceAgentID)
-	if len(agentIDs) == 0 {
-		return nil
-	}
-
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
-	result := &banFanoutResult{
-		Skipped: make(map[string]string),
-		Failed:  make(map[string]string),
-	}
-
-	var mu sync.Mutex
-	var wg sync.WaitGroup
-
-	for _, targetAgentID := range agentIDs {
-		wg.Add(1)
-		go func(targetAgentID string) {
-			defer wg.Done()
-
-			// Ask the agent FIRST. cscli treats "no decision found" as success,
-			// so an agent that never had the ban confirms without complaining.
-			if err := sendUnblockCommandToAgent(g, targetAgentID, ipStr); err != nil {
-				if isCrowdSecMissingOnAgent(err) {
-					logger.Info("[BAN-SYNC] Agent %s has no CrowdSec, nothing to unblock for %s", targetAgentID, ipStr)
-				} else {
-					logger.Warning("[BAN-SYNC] Unblock of %s NOT applied on agent %s: %v", ipStr, targetAgentID, err)
-				}
-				result.record(&mu, targetAgentID, err)
-				return
-			}
-
-			// DeleteDecision errors when there is no active row for this agent --
-			// which is exactly the case for every agent that never had the ban.
-			// That is not a failure of the unblock, so it is not reported as one.
-			if err := repo.DeleteDecision(ctx, targetAgentID, ipAddress); err != nil {
-				logger.Debug("[BAN-SYNC] No active decision row for %s on agent %s: %v", ipStr, targetAgentID, err)
-			}
-
-			logger.Info("[BAN-SYNC] Unblock of %s confirmed by agent %s", ipStr, targetAgentID)
-			result.record(&mu, targetAgentID, nil)
-		}(targetAgentID)
-	}
-
-	wg.Wait()
-
-	logger.Info("[BAN-SYNC] Unblock of %s: %d confirmed, %d skipped, %d failed",
-		ipStr, len(result.Synced), len(result.Skipped), len(result.Failed))
-
-	return result
+	return g.fanOutBan(ctx, sourceAgentID, "unban of "+ipStr, func(agentID string) (bool, error) {
+		// Ask the agent FIRST. cscli treats "no decision found" as success,
+		// so an agent that never had the ban confirms without complaining.
+		if err := sendUnblockCommandToAgent(g, agentID, ipStr); err != nil {
+			return false, err
+		}
+		if err := repo.DeleteDecision(ctx, agentID, ipAddress); err != nil && !errors.Is(err, errNoActiveDecision) {
+			return false, fmt.Errorf("unbanned, but the record could not be removed: %w", err)
+		}
+		return false, nil
+	})
 }
 
 // sendBlockCommandToAgent sends the block command to an agent and WAITS for the

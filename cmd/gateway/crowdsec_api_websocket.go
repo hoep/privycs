@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"net"
 	"strings"
 	"time"
 
@@ -272,6 +271,7 @@ func (g *Gateway) handleCrowdSecDecisionsFullSync(agent *AgentConnection, msg Ga
 	// payload), pinning Postgres backends at full CPU on the gateway.
 	activeIPs := make(map[string]bool)
 	decisions := make([]*CrowdSecDecision, 0, len(decisionsArray))
+	skipped := 0
 
 	// Parse + normalize each decision (no DB calls in this loop)
 	for _, decisionInterface := range decisionsArray {
@@ -298,10 +298,18 @@ func (g *Gateway) handleCrowdSecDecisionsFullSync(agent *AgentConnection, msg Ga
 			// Else: Keep as 'cscli' only for truly manual CLI bans (rare).
 		}
 
-		if decision.IPAddress != nil {
-			activeIPs[decision.IPAddress.String()] = true
+		// Decisions can also be about a country or an AS. The table is keyed by
+		// address, and one row without an address made the whole batch fail.
+		if decision.IPAddress == nil {
+			skipped++
+			continue
 		}
+		activeIPs[decision.IPAddress.String()] = true
 		decisions = append(decisions, decision)
+	}
+
+	if skipped > 0 {
+		logger.Debug("Full sync of agent %s: %d decisions without an address skipped", agentID, skipped)
 	}
 
 	// Single batch upsert. Returns count of rows where a write actually
@@ -359,11 +367,15 @@ func (g *Gateway) handleCrowdSecDecisionsFullSync(agent *AgentConnection, msg Ga
 		}
 	}
 
-	// 4. NOTE: DO NOT mark unsynchronized Suricata bans as inactive!
-	// Suricata Auto-Bans are created locally WITHOUT decision_id and are valid bans.
-	// They should only be deactivated based on expires_at time, not sync status.
-	// Previous logic was incorrectly removing all Suricata auto-bans.
-	// unsyncedCount := 0 // Disabled - Suricata bans are local and don't need sync
+	// 4. Suricata and CLI bans are not removed because ONE sync lacks them: a
+	// ban made a moment ago is not in a list that was read before it. A ban the
+	// site has not reported for a while is gone there, and a row that says
+	// otherwise keeps the auto-ban from banning the address again.
+	g.deactivateVanishedDecisions(agentID, activeIPs)
+
+	// 5. Manual bans are meant for all sites. Bring this one up to date with
+	// what was banned or unbanned while it was offline.
+	go g.catchUpManualBans(agentID, activeIPs)
 
 	logger.Info("[SUCCESS] Full sync reconciliation completed for agent %s: %d active, %d expired, %d orphaned",
 		agentID, len(activeIPs), expiredCount, orphanedCount)
@@ -385,8 +397,12 @@ func extractDecisionStringFields(decision *CrowdSecDecision, data map[string]int
 		decision.DecisionID = &val
 	}
 	if val, ok := data["ip_address"].(string); ok {
-		if ip := net.ParseIP(val); ip != nil {
-			decision.IPAddress = ip
+		if network, err := parseBanTarget(val); err == nil {
+			decision.IPAddress = network.IP
+			if !isSingleAddress(network) {
+				cidr := network.String()
+				decision.CIDRRange = &cidr
+			}
 		}
 	}
 	if val, ok := data["decision_type"].(string); ok {

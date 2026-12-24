@@ -31,8 +31,10 @@ import (
 //     that don't reflect a real change. expires_at is the authoritative
 //     renewal signal. `NOT is_active` is in the diff so a deactivated row is
 //     always revived even when no other field changed.
-//   - origin='manual' is preserved across syncs via CASE expression — manual
-//     bans must never be overwritten by an agent's CrowdSec-CLI origin.
+//   - origin='manual' of an ACTIVE ban is preserved across syncs via CASE
+//     expression — manual bans must never be overwritten by an agent's
+//     CrowdSec-CLI origin. A revived row is a new ban: it takes origin and start
+//     from the sync, and does not inherit the reason of a ban of another origin.
 //   - Chunk size 1500: each row carries 25 placeholders, so 1500×25 = 37,500
 //     params well under PostgreSQL's 65,535 hard limit. Chunks beyond this
 //     would silently fail with "too many bind parameters".
@@ -65,8 +67,9 @@ func (r *CrowdSecRepository) UpsertDecisionsBatch(ctx context.Context, decisions
 
 // dedupeDecisionsByConflictKey collapses decisions that share the conflict target
 // of upsertDecisionsChunk -- the unique index on (agent_id, ip_address) -- keeping
-// the LAST occurrence, which is what the per-row UPSERT loop this batch replaced
-// used to leave behind.
+// the one that ends last (no end counts as last), because that is how long the
+// address stays banned. Of equal ones the last occurrence wins, which is what the
+// per-row UPSERT loop this batch replaced used to leave behind.
 //
 // This is not an optimization, it is a correctness requirement. PostgreSQL refuses
 // to let one INSERT ... ON CONFLICT DO UPDATE touch the same row twice:
@@ -95,13 +98,23 @@ func dedupeDecisionsByConflictKey(decisions []*CrowdSecDecision) []*CrowdSecDeci
 		}
 		key := d.AgentID + "|" + d.IPAddress.String()
 		if i, seen := pos[key]; seen {
-			out[i] = d // last write wins, exactly as the sequential loop behaved
+			if !endsBefore(d.ExpiresAt, out[i].ExpiresAt) {
+				out[i] = d
+			}
 			continue
 		}
 		pos[key] = len(out)
 		out = append(out, d)
 	}
 	return out
+}
+
+// endsBefore compares two ban ends; nil means the ban does not end.
+func endsBefore(a, b *time.Time) bool {
+	if a == nil {
+		return false
+	}
+	return b == nil || a.Before(*b)
 }
 
 func (r *CrowdSecRepository) upsertDecisionsChunk(ctx context.Context, chunk []*CrowdSecDecision) (int, error) {
@@ -211,7 +224,11 @@ func (r *CrowdSecRepository) upsertDecisionsChunk(ctx context.Context, chunk []*
 		DO UPDATE SET
 			decision_id   = EXCLUDED.decision_id,
 			decision_type = EXCLUDED.decision_type,
-			origin        = CASE WHEN crowdsec_decisions.origin = 'manual' THEN 'manual' ELSE EXCLUDED.origin END,
+			cidr_range    = EXCLUDED.cidr_range,
+			origin        = CASE WHEN crowdsec_decisions.is_active AND crowdsec_decisions.origin = 'manual' THEN 'manual' ELSE EXCLUDED.origin END,
+			reason        = CASE WHEN crowdsec_decisions.is_active OR crowdsec_decisions.origin = EXCLUDED.origin THEN crowdsec_decisions.reason ELSE EXCLUDED.reason END,
+			created_by    = CASE WHEN crowdsec_decisions.is_active OR crowdsec_decisions.origin = EXCLUDED.origin THEN crowdsec_decisions.created_by ELSE EXCLUDED.created_by END,
+			created_at    = CASE WHEN crowdsec_decisions.is_active THEN crowdsec_decisions.created_at ELSE NOW() END,
 			scenario      = EXCLUDED.scenario,
 			scope         = EXCLUDED.scope,
 			value         = EXCLUDED.value,
@@ -222,6 +239,7 @@ func (r *CrowdSecRepository) upsertDecisionsChunk(ctx context.Context, chunk []*
 			updated_at    = NOW()
 		WHERE crowdsec_decisions.decision_id   IS DISTINCT FROM EXCLUDED.decision_id
 		   OR crowdsec_decisions.decision_type IS DISTINCT FROM EXCLUDED.decision_type
+		   OR crowdsec_decisions.cidr_range IS DISTINCT FROM EXCLUDED.cidr_range
 		   OR (crowdsec_decisions.origin <> 'manual'
 		         AND crowdsec_decisions.origin IS DISTINCT FROM EXCLUDED.origin)
 		   OR crowdsec_decisions.scenario   IS DISTINCT FROM EXCLUDED.scenario

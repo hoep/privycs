@@ -64,9 +64,9 @@ func (r *CrowdSecRepository) CreateDecision(ctx context.Context, decision *Crowd
 			decision_id   = EXCLUDED.decision_id,
 			cidr_range    = EXCLUDED.cidr_range,
 			decision_type = EXCLUDED.decision_type,
-			origin        = CASE WHEN crowdsec_decisions.is_active AND crowdsec_decisions.origin = 'manual' THEN 'manual' ELSE EXCLUDED.origin END,
-			reason        = CASE WHEN crowdsec_decisions.is_active AND crowdsec_decisions.origin = 'manual' THEN crowdsec_decisions.reason ELSE EXCLUDED.reason END,
-			created_by    = CASE WHEN crowdsec_decisions.is_active AND crowdsec_decisions.origin = 'manual' THEN crowdsec_decisions.created_by ELSE EXCLUDED.created_by END,
+			origin        = CASE WHEN crowdsec_decisions.is_active AND crowdsec_decisions.origin = 'manual' AND EXCLUDED.origin <> 'manual' THEN 'manual' ELSE EXCLUDED.origin END,
+			reason        = CASE WHEN crowdsec_decisions.is_active AND crowdsec_decisions.origin = 'manual' AND EXCLUDED.origin <> 'manual' THEN crowdsec_decisions.reason ELSE EXCLUDED.reason END,
+			created_by    = CASE WHEN crowdsec_decisions.is_active AND crowdsec_decisions.origin = 'manual' AND EXCLUDED.origin <> 'manual' THEN crowdsec_decisions.created_by ELSE EXCLUDED.created_by END,
 			scenario      = EXCLUDED.scenario,
 			scope         = EXCLUDED.scope,
 			value         = EXCLUDED.value,
@@ -84,14 +84,10 @@ func (r *CrowdSecRepository) CreateDecision(ctx context.Context, decision *Crowd
 			mitre_tactic_id           = EXCLUDED.mitre_tactic_id,
 			classification_confidence = EXCLUDED.classification_confidence,
 			classified_at             = EXCLUDED.classified_at,
-			created_at    = CASE WHEN crowdsec_decisions.is_active THEN crowdsec_decisions.created_at ELSE NOW() END,
+			created_at    = CASE WHEN crowdsec_decisions.is_active AND EXCLUDED.origin <> 'manual' THEN crowdsec_decisions.created_at ELSE NOW() END,
 			deleted_at    = NULL,
 			updated_at    = NOW()
 		RETURNING id, created_at, updated_at`
-
-	// Debug: Log what we're about to insert
-	fmt.Printf("[DEBUG] CreateDecision - IP: %s, CIDR: %v, Type: %s, Origin: %s, ThreatDomain: %v, Subcategory: %v\n",
-		decision.IPAddress.String(), decision.CIDRRange, decision.DecisionType, decision.Origin, threatDomain.String, threatSubcategoryName.String)
 
 	err := r.getDB().QueryRowContext(ctx,
 		query,
@@ -274,9 +270,10 @@ func (r *CrowdSecRepository) GetDecisionByIP(ctx context.Context, agentID string
 		SELECT
 			id, agent_id, decision_id, ip_address, decision_type, origin,
 			scenario, scope, value, duration, created_at, expires_at,
-			deleted_at, is_active, reason, metadata, created_by, updated_at
+			deleted_at, is_active, reason, metadata, created_by, updated_at, cidr_range
 		FROM crowdsec_decisions
 		WHERE agent_id = $1 AND ip_address = $2 AND is_active = TRUE
+		AND (expires_at IS NULL OR expires_at > NOW())
 		ORDER BY created_at DESC
 		LIMIT 1`
 
@@ -288,7 +285,7 @@ func (r *CrowdSecRepository) GetDecisionByIP(ctx context.Context, agentID string
 	err := r.getDB().QueryRowContext(ctx, query, agentID, ipAddress.String()).Scan(
 		&d.ID, &d.AgentID, &d.DecisionID, &ipStr, &d.DecisionType, &d.Origin,
 		&d.Scenario, &d.Scope, &d.Value, &durationStr, &d.CreatedAt, &d.ExpiresAt,
-		&d.DeletedAt, &d.IsActive, &d.Reason, &metadataBytes, &d.CreatedBy, &d.UpdatedAt,
+		&d.DeletedAt, &d.IsActive, &d.Reason, &metadataBytes, &d.CreatedBy, &d.UpdatedAt, &d.CIDRRange,
 	)
 
 	if err == sql.ErrNoRows {

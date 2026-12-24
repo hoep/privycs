@@ -219,7 +219,7 @@ func TestShieldBypassNetworks_WireGuardHasNone(t *testing.T) {
 // maxUncheckedRowLoops is the number of "for rows.Next()" loops in this package
 // whose function never looks at rows.Err(): such a loop takes a broken-off
 // result for the whole list. It may only go down. New code uses readRows.
-const maxUncheckedRowLoops = 230
+const maxUncheckedRowLoops = 229
 
 func TestNoNewUncheckedRowLoops(t *testing.T) {
 	files, err := os.ReadDir(".")

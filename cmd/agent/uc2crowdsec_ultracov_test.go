@@ -203,10 +203,8 @@ func TestUc2CrowdsecReportMetricsInstalled(t *testing.T) {
 	if metrics["bouncer_mode"] != "ipset" {
 		t.Errorf("bouncer_mode = %v, want ipset", metrics["bouncer_mode"])
 	}
-	// getIPSetSize counts any line containing "." or ":" that is not a known
-	// header; the "Members:" line has a colon, so it counts alongside the IP.
-	if metrics["ipset_size_v4"].(int) != 2 {
-		t.Errorf("ipset_size_v4 = %v, want 2", metrics["ipset_size_v4"])
+	if metrics["ipset_size_v4"].(int) != 1 {
+		t.Errorf("ipset_size_v4 = %v, want 1", metrics["ipset_size_v4"])
 	}
 	if metrics["collections_count"].(int) != 1 {
 		t.Errorf("collections_count = %v, want 1", metrics["collections_count"])

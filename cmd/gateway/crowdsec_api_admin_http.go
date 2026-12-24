@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"strconv"
 	"time"
@@ -349,117 +348,106 @@ func (g *Gateway) handleBlockIP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Validate IP/CIDR using security package
-	isIP, isCIDR, err := validateIPOrCIDRInput(req.IPAddress)
+	target, err := parseBanTarget(req.IPAddress)
 	if err != nil {
-		respondWithError(w, http.StatusBadRequest, "Invalid IP/CIDR", err)
+		respondWithError(w, http.StatusBadRequest, "Invalid IP address or network", err)
 		return
 	}
-
-	// Parse IP for database storage (use first IP from CIDR or single IP)
-	ipAddress := services.ParseIPForStorage(req.IPAddress, isIP, isCIDR)
-	if ipAddress == nil {
-		respondWithError(w, http.StatusBadRequest, "Failed to parse IP address", nil)
-		return
-	}
-
-	// Validate decision type and get username
+	req.IPAddress = banTargetText(target)
 	req.DecisionType = services.NormalizeDecisionType(req.DecisionType)
 	username := extractUsername(r)
 
-	// Calculate ban duration
+	// Without a duration the site bans for its default of 4 hours, while the
+	// console would show a ban without an end.
+	if req.Duration == nil || *req.Duration == "" {
+		fallback := defaultManualBanDuration
+		req.Duration = &fallback
+	}
 	banConfig, err := calculateBanConfig(req.Duration, req.IPAddress)
 	if err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid duration", err)
 		return
 	}
 
-	// Check if IP is already banned
-	repo := NewCrowdSecRepository(g.dbManager.GetDB)
-	existingDecision, err := repo.GetDecisionByIP(r.Context(), agentID, ipAddress)
+	refusal, err := g.banRefusal(r.Context(), target, trustedClientIP(r))
 	if err != nil {
-		logger.Error("Failed to check existing decision for agent %s, IP %s: %v", agentID, ipAddress, err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to check existing bans", nil)
+		logger.Error("Failed to check whether %s may be banned: %v", target, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to check the address against the sites and whitelists, nothing was banned", nil)
 		return
 	}
-	if existingDecision != nil {
-		logger.Info("IP %s is already banned for agent %s (decision_id: %d)", ipAddress, agentID, existingDecision.ID)
-		w.Header().Set("Content-Type", "application/json")
-		g.respondJSON(w, map[string]interface{}{
-			"success":        false,
-			"message":        fmt.Sprintf("IP %s is already banned", req.IPAddress),
-			"decision_id":    existingDecision.ID,
-			"already_banned": true,
-		})
+	if refusal != "" {
+		respondWithError(w, http.StatusConflict, refusal, nil)
 		return
 	}
 
-	// Apply the ban on the agent FIRST and wait for its answer. This is an
-	// admin-initiated action with a human waiting for the response, so a
-	// synchronous round-trip is both safe and required: the operator must learn
-	// at the moment they click that the ban did not land. Nothing is persisted
-	// before the agent has confirmed the rule -- crowdsec_decisions has no
-	// pending state, so a row written ahead of the agent would simply be a lie.
-	if err := sendBlockCommandToAgent(g, agentID, req); err != nil {
+	// The selected site first: an admin-initiated action with a human waiting,
+	// who must learn right away that the ban did not land.
+	decision, existing, err := g.applyManualBan(r.Context(), agentID, target, req, username, banConfig)
+	if err != nil {
 		logger.Error("Manual block for %s NOT applied on agent %s: %v", req.IPAddress, agentID, err)
-		respondWithError(w, http.StatusBadGateway,
-			fmt.Sprintf("%s was NOT blocked: the agent did not apply the rule", req.IPAddress), err)
+		respondWithError(w, http.StatusBadGateway, fmt.Sprintf("%s was not banned on the selected site", req.IPAddress), err)
 		return
 	}
 
-	// Create and store decision - the agent has confirmed the rule exists
-	decision := createDecision(agentID, ipAddress, req, username, banConfig)
-	if err := storeDecision(r.Context(), g, agentID, decision); err != nil {
-		logger.Error("Failed to store decision for agent %s, IP %s: %v", agentID, ipAddress, err)
+	// All other sites: each one is asked and only those that confirm get a row.
+	fanout := g.syncManualBanToAllAgents(r.Context(), agentID, target, req, username, banConfig)
 
-		// The rule IS on the host now. Roll the agent back so that the kernel and
-		// the database agree again, and tell the operator exactly what happened.
-		message := fmt.Sprintf("%s was blocked on the agent but could not be recorded - the block was rolled back", req.IPAddress)
-		if rollbackErr := sendUnblockCommandToAgent(g, agentID, req.IPAddress); rollbackErr != nil {
-			logger.Error("Rollback of the unrecorded block for %s on agent %s FAILED: %v - the host still blocks this IP with no decision row", req.IPAddress, agentID, rollbackErr)
-			message = fmt.Sprintf("%s was blocked on the agent but could NOT be recorded and the rollback failed - the agent still blocks this IP", req.IPAddress)
+	if existing != nil && (fanout == nil || len(fanout.Synced) == 0) {
+		response := map[string]interface{}{
+			"success":        false,
+			"message":        alreadyBannedMessage(req.IPAddress, existing),
+			"decision_id":    existing.ID,
+			"already_banned": true,
 		}
-
-		respondWithError(w, http.StatusInternalServerError, message, err)
+		addFanout(response, fanout)
+		w.Header().Set("Content-Type", "application/json")
+		g.respondJSON(w, response)
 		return
+	}
+	if decision != nil {
+		broadcastDecisionUpdates(g, decision)
+	} else {
+		decision = existing
 	}
 
 	reason := ""
 	if req.Reason != nil {
 		reason = *req.Reason
 	}
-	duration := "default"
-	if req.Duration != nil && *req.Duration != "" {
-		duration = *req.Duration
-	}
-	g.auditManualBan(r, "IP_BANNED", fmt.Sprintf("Banned %s on %s for %s. Reason: %s", req.IPAddress, agentID, duration, reason))
-
-	// Broadcast and notify
-	broadcastDecisionUpdates(g, decision)
-
-	// Sync manual ban to ALL other connected agents (each one is asked and only
-	// the agents that confirm the rule get a decision row).
-	fanout := g.syncManualBanToAllAgents(r.Context(), agentID, ipAddress, req, username, banConfig)
+	g.auditManualBan(r, "IP_BANNED", fmt.Sprintf("Banned %s on all sites for %s. Reason: %s", req.IPAddress, *req.Duration, reason))
 
 	response := map[string]interface{}{
 		"success":     true,
-		"message":     fmt.Sprintf("%s blocked successfully", req.IPAddress),
+		"message":     fmt.Sprintf("%s is banned", req.IPAddress),
 		"decision_id": decision.ID,
-		"is_cidr":     isCIDR,
+		"is_cidr":     !isSingleAddress(target),
 	}
-	if fanout != nil {
-		response["synced_agents"] = fanout.Synced
-		response["skipped_agents"] = fanout.Skipped
-		response["failed_agents"] = fanout.Failed
-		if len(fanout.Failed) > 0 {
-			response["message"] = fmt.Sprintf("%s blocked on %s, but NOT applied on %d other agent(s)",
-				req.IPAddress, agentID, len(fanout.Failed))
-		}
-	}
-
-	// Return success response
+	addFanout(response, fanout)
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, response)
+}
+
+// defaultManualBanDuration is what cmd/agent uses when it gets none.
+const defaultManualBanDuration = "4h"
+
+func alreadyBannedMessage(target string, existing *CrowdSecDecision) string {
+	if existing.ExpiresAt == nil || time.Until(*existing.ExpiresAt) > permanentBanFrom {
+		return fmt.Sprintf("%s is already banned permanently", target)
+	}
+	return fmt.Sprintf("%s is already banned until %s. To shorten the ban, remove it first.",
+		target, existing.ExpiresAt.Format("2006-01-02 15:04 MST"))
+}
+
+// addFanout tells the console what happened on the other sites.
+func addFanout(response map[string]interface{}, fanout *banFanoutResult) {
+	if fanout == nil {
+		return
+	}
+	response["synced_agents"] = fanout.Synced
+	response["already_banned_agents"] = fanout.Unchanged
+	response["skipped_agents"] = fanout.Skipped
+	response["failed_agents"] = fanout.Failed
+	response["offline_agents"] = fanout.Offline
 }
 
 // handleUnblockIP manually unblocks an IP address
@@ -475,12 +463,37 @@ func (g *Gateway) handleUnblockIP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Validate IP address
-	ipAddress := net.ParseIP(req.IPAddress)
-	if ipAddress == nil {
-		respondWithError(w, http.StatusBadRequest, "Invalid IP address", nil)
+	target, err := parseBanTarget(req.IPAddress)
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid IP address or network", err)
 		return
 	}
+
+	repo := NewCrowdSecRepository(g.dbManager.GetDB)
+	existing, err := repo.GetDecisionByIP(r.Context(), agentID, target.IP)
+	if err != nil {
+		logger.Error("Failed to read the ban of %s on agent %s: %v", target, agentID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to read the ban, nothing was changed", nil)
+		return
+	}
+	switch {
+	case existing != nil && isSingleAddress(target):
+		// A row is identified by its first address; what it bans may be a network.
+		target = decisionNetwork(existing)
+	case existing == nil && isSingleAddress(target):
+		covering, err := g.coveringBan(r, agentID, target.IP)
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Failed to read the bans, nothing was changed", nil)
+			return
+		}
+		if covering != "" {
+			respondWithError(w, http.StatusConflict, fmt.Sprintf(
+				"%s is banned as part of the network %s. Remove that ban instead.", banTargetText(target), covering), nil)
+			return
+		}
+	}
+	req.IPAddress = banTargetText(target)
+	ipAddress := target.IP
 
 	// Remove the rule on the agent FIRST and wait for its answer. Deleting the
 	// row before the agent has confirmed would make the database stop reporting
@@ -496,7 +509,6 @@ func (g *Gateway) handleUnblockIP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Delete decision from database - the agent has confirmed the rule is gone
-	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	if err := repo.DeleteDecision(r.Context(), agentID, ipAddress); errors.Is(err, errNoActiveDecision) {
 		// Nothing active to remove: the address is not banned (any more).
 		logger.Info("Unblock of %s on agent %s: no active ban record, nothing to remove", req.IPAddress, agentID)
@@ -519,17 +531,9 @@ func (g *Gateway) handleUnblockIP(w http.ResponseWriter, r *http.Request) {
 
 	response := map[string]interface{}{
 		"success": true,
-		"message": fmt.Sprintf("IP %s unblocked successfully on all agents", req.IPAddress),
+		"message": fmt.Sprintf("%s is no longer banned", req.IPAddress),
 	}
-	if fanout != nil {
-		response["synced_agents"] = fanout.Synced
-		response["skipped_agents"] = fanout.Skipped
-		response["failed_agents"] = fanout.Failed
-		if len(fanout.Failed) > 0 {
-			response["message"] = fmt.Sprintf("IP %s unblocked on %s, but still blocked on %d other agent(s)",
-				req.IPAddress, agentID, len(fanout.Failed))
-		}
-	}
+	addFanout(response, fanout)
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, response)

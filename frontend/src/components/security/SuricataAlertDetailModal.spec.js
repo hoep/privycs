@@ -87,6 +87,12 @@ describe('SuricataAlertDetailModal', () => {
     expect(wrapper.vm.isIpBanned).toBe(false)
   })
 
+  it('an automatic ban leaves the ban button, a manual one does not', () => {
+    const ban = (origin) => mountModal({ bannedIps: [{ ip_address: baseAlert.src_ip, origin, is_active: true }] })
+    expect(ban('suricata').text()).toContain('Ban Source IP')
+    expect(ban('manual').text()).not.toContain('Ban Source IP')
+  })
+
   it('isIpBanned: matches by crowdsec_decision_id and honours is_active', () => {
     const active = mountModal({
       alert: { ...baseAlert, crowdsec_decision_id: 'dec-1' },

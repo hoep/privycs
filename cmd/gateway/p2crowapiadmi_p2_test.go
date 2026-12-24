@@ -48,7 +48,7 @@ func TestP2CrowApiAdmi_SyncManualBanToAllAgents_NoOtherAgentsReturnsNil(t *testi
 		agents:    map[string]*AgentConnection{},
 	}
 	req := CrowdSecDecisionRequest{IPAddress: "1.2.3.4", DecisionType: "ban"}
-	synced := g.syncManualBanToAllAgents(context.Background(), "source-agent", net.ParseIP("1.2.3.4"), req, "admin", nil)
+	synced := g.syncManualBanToAllAgents(context.Background(), "source-agent", mustBanTarget(t, "1.2.3.4"), req, "admin", nil)
 	if synced != nil {
 		t.Errorf("expected nil sync list when there are no other connected agents, got %v", synced)
 	}
@@ -66,7 +66,7 @@ func TestP2CrowApiAdmi_SyncManualBanToAllAgents_ExcludesSourceAgentOnly(t *testi
 	// The only connected agent is the source itself, so after exclusion
 	// there are zero candidate agents and the function must short-circuit
 	// (returning nil) rather than dereferencing anything DB-related.
-	synced := g.syncManualBanToAllAgents(context.Background(), "source-agent", net.ParseIP("1.2.3.4"), req, "admin", nil)
+	synced := g.syncManualBanToAllAgents(context.Background(), "source-agent", mustBanTarget(t, "1.2.3.4"), req, "admin", nil)
 	if synced != nil {
 		t.Errorf("expected nil sync list, got %v", synced)
 	}
@@ -111,4 +111,13 @@ func TestP2CrowApiAdmi_SendBlockCommandToAgent_NilDurationAndReason(t *testing.T
 	if err := sendBlockCommandToAgent(g, "not-connected-agent", req); err == nil {
 		t.Error("expected an error for an unconnected agent, got nil")
 	}
+}
+
+func mustBanTarget(t *testing.T, text string) *net.IPNet {
+	t.Helper()
+	target, err := parseBanTarget(text)
+	if err != nil {
+		t.Fatalf("parseBanTarget(%q): %v", text, err)
+	}
+	return target
 }

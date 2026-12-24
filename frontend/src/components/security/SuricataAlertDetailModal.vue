@@ -234,7 +234,7 @@
                   Copy JSON
                 </button>
                 <button
-                  v-if="!isIpBanned"
+                  v-if="!isBannedByHand"
                   @click="banIP"
                   :disabled="isBanning"
                   class="btn btn-primary"
@@ -369,6 +369,13 @@ export default {
       return false
     })
 
+    // Only a manual ban applies to all sites; an automatic one ends after some
+    // hours, so the address can still be banned by hand.
+    const isBannedByHand = computed(() => (props.bannedIps || []).some(decision =>
+      decision.origin === 'manual' && decision.is_active === true &&
+      decision.ip_address === props.alert.src_ip
+    ))
+
     const formatCategory = (category) => {
       return formatCategoryHelper(category)
     }
@@ -407,6 +414,7 @@ export default {
       severityIconClass,
       severityBadgeClass,
       isIpBanned,
+      isBannedByHand,
       formatCategory,
       formatTimestamp,
       copyToClipboard,

@@ -281,13 +281,18 @@ func (w *WebSocketAgent) crowdsecUnblockIP(args map[string]interface{}) *Command
 		}
 	}
 
-	// Validate IP address
-	if err := security.ValidateIPAddress(ipAddress); err != nil {
+	// Validate the address or network
+	_, isRange, err := security.ValidateIPOrCIDR(ipAddress)
+	if err != nil {
 		logger.Error("Invalid IP address %s: %v", ipAddress, err)
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("invalid IP address: %v", err),
 		}
+	}
+	selector := "--ip"
+	if isRange {
+		selector = "--range"
 	}
 
 	// Validate sudo command
@@ -301,7 +306,7 @@ func (w *WebSocketAgent) crowdsecUnblockIP(args map[string]interface{}) *Command
 
 	cmdArgs := []string{
 		"cscli", "decisions", "delete",
-		"--ip", ipAddress,
+		selector, ipAddress,
 	}
 
 	// Validate all arguments
@@ -367,7 +372,7 @@ func getIPSetSize(ipsetName string) int {
 		if line == "" || strings.HasPrefix(line, "Name:") ||
 			strings.HasPrefix(line, "Type:") || strings.HasPrefix(line, "Header:") ||
 			strings.HasPrefix(line, "Size in memory:") || strings.HasPrefix(line, "References:") ||
-			strings.HasPrefix(line, "Number of entries:") {
+			strings.HasPrefix(line, "Number of entries:") || strings.HasPrefix(line, "Members:") {
 			continue
 		}
 		// Count lines that look like IPs

@@ -179,3 +179,77 @@ func (r *CrowdSecRepository) MarkOrphanedDecisionsInactive(agentID string, activ
 
 	return int(rowsAffected), nil
 }
+
+// ListUnreportedDecisionIPs returns the addresses of active Suricata and CLI
+// bans that are not among the reported ones.
+func (r *CrowdSecRepository) ListUnreportedDecisionIPs(ctx context.Context, agentID string, reported map[string]bool) ([]string, error) {
+	rows, err := r.getDB().QueryContext(ctx, `
+		SELECT host(ip_address) FROM crowdsec_decisions
+		WHERE agent_id = $1 AND is_active AND origin IN ('suricata', 'cscli')`, agentID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list decisions: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var missing []string
+	for rows.Next() {
+		var ip string
+		if err := rows.Scan(&ip); err != nil {
+			return nil, fmt.Errorf("failed to scan decision address: %w", err)
+		}
+		if !reported[ip] {
+			missing = append(missing, ip)
+		}
+	}
+	return missing, rows.Err()
+}
+
+// DeactivateDecisions ends the Suricata and CLI bans of the given addresses.
+func (r *CrowdSecRepository) DeactivateDecisions(ctx context.Context, agentID string, ips []string) (int64, error) {
+	result, err := r.getDB().ExecContext(ctx, `
+		UPDATE crowdsec_decisions
+		SET is_active = false, updated_at = NOW()
+		WHERE agent_id = $1 AND is_active AND origin IN ('suricata', 'cscli')
+		  AND ip_address = ANY($2::inet[])`, agentID, pq.Array(ips))
+	if err != nil {
+		return 0, fmt.Errorf("failed to deactivate decisions: %w", err)
+	}
+	return result.RowsAffected()
+}
+
+// ManualBanRow is a manual ban as one site has it.
+type ManualBanRow struct {
+	AgentID      string
+	Target       string // address or network
+	DecisionType string
+	Active       bool // active and not run out
+	CreatedAt    time.Time
+	ExpiresAt    *time.Time
+	DeletedAt    *time.Time // set when an admin removed it
+	Reason       *string
+	CreatedBy    string
+}
+
+// ListManualBans returns the manual bans of all sites that were made or
+// removed since the given time.
+func (r *CrowdSecRepository) ListManualBans(ctx context.Context, since time.Time) ([]ManualBanRow, error) {
+	rows, err := r.getDB().QueryContext(ctx, `
+		SELECT agent_id, COALESCE(NULLIF(cidr_range, ''), host(ip_address)), decision_type,
+		       is_active AND (expires_at IS NULL OR expires_at > NOW()),
+		       created_at, expires_at, deleted_at, reason, COALESCE(created_by, '')
+		FROM crowdsec_decisions
+		WHERE origin = 'manual' AND (created_at > $1 OR deleted_at > $1)`, since)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list manual bans: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []ManualBanRow
+	for rows.Next() {
+		var b ManualBanRow
+		if err := rows.Scan(&b.AgentID, &b.Target, &b.DecisionType, &b.Active,
+			&b.CreatedAt, &b.ExpiresAt, &b.DeletedAt, &b.Reason, &b.CreatedBy); err != nil {
+			return nil, fmt.Errorf("failed to scan manual ban: %w", err)
+		}
+		out = append(out, b)
+	}
+	return out, rows.Err()
+}

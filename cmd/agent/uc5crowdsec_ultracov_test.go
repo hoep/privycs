@@ -180,9 +180,8 @@ func TestUc5CrowdsecGetIPSetSize(t *testing.T) {
 	uc5CrowdsecSwapExec(t, func(name string, args ...string) *exec.Cmd {
 		return uc5CrowdsecOK(out)
 	})
-	// "Members:" contains a colon so it also counts; two IP lines plus it = 3.
-	if got := getIPSetSize("crowdsec-blacklists"); got != 3 {
-		t.Errorf("getIPSetSize = %d, want 3", got)
+	if got := getIPSetSize("crowdsec-blacklists"); got != 2 {
+		t.Errorf("getIPSetSize = %d, want 2", got)
 	}
 
 	uc5CrowdsecSwapExec(t, func(name string, args ...string) *exec.Cmd {

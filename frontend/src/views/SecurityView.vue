@@ -318,6 +318,7 @@
                           <FlagIcon :country-code="getGeoData(decision.ip_address)?.country_code" :show-tooltip="false" size="lg" />
                         </span>
                         <ThreatIntelPopover :ip="decision.ip_address" />
+                        <AppTooltip v-if="bannedPrefix(decision)" :text="`The whole network ${formatIP(decision.cidr_range)} is banned`"><span>{{ bannedPrefix(decision) }}</span></AppTooltip>
                       </span>
                     </td>
                     <td><div class="mono-cell scenario-cell" :title="manualBanLabel(decision)">{{ manualBanLabel(decision) }}</div></td>
@@ -393,6 +394,7 @@
                           <FlagIcon :country-code="getGeoData(decision.ip_address)?.country_code" :show-tooltip="false" size="lg" />
                         </span>
                         <ThreatIntelPopover :ip="decision.ip_address" />
+                        <AppTooltip v-if="bannedPrefix(decision)" :text="`The whole network ${formatIP(decision.cidr_range)} is banned`"><span>{{ bannedPrefix(decision) }}</span></AppTooltip>
                       </span>
                     </td>
                     <td><div class="mono-cell scenario-cell" :title="decision.scenario || 'N/A'">{{ decision.scenario || 'N/A' }}</div></td>
@@ -923,7 +925,7 @@
                   <div>
                     <span class="k"><span class="br">[</span> MANUAL IP BAN <span class="br">]</span></span>
                     <DialogTitle as="h3">Manual IP Ban</DialogTitle>
-                    <p class="sub">Block an IP address manually with custom duration and reason.</p>
+                    <p class="sub">Block an IP address or network on all sites.</p>
                   </div>
                   <button type="button" class="x" aria-label="Close" @click="showAddBanModal = false">
                     <XMarkIcon aria-hidden="true" />
@@ -935,12 +937,13 @@
                     <div style="display:flex;flex-direction:column;gap:18px">
                       <!-- Agent Selector -->
                       <div>
-                        <label class="flabel">Target Agent <span class="req">*</span></label>
+                        <label class="flabel">Confirming site <span class="req">*</span></label>
                         <AppListbox
                           v-model="manualBan.agentId"
                           :options="agentListboxOptions"
                           placeholder="Select an agent"
                         />
+                        <div class="fhint">The ban applies to all sites. This one is banned first and has to confirm it.</div>
                       </div>
 
                       <!-- IP Address or CIDR Input -->
@@ -953,12 +956,13 @@
                           type="text"
                           required
                           @input="validateIPOrCIDR"
-                          placeholder="e.g., 192.168.1.100 or 192.168.1.0/24"
+                          placeholder="e.g., 203.0.113.7 or 2001:db8::/48"
                           :class="['inp', 'mono', ipValidationError ? 'inp-err' : '']"
                         />
                         <div v-if="ipValidationError" class="fhint fhint-err">{{ ipValidationError }}</div>
+                        <div v-else-if="isPrivateBanTarget(manualBan.ipAddress)" class="fhint" style="color:var(--warn-fg)">This is a private address. Devices of your own sites or VPN clients may lose access.</div>
                         <div v-else-if="manualBan.ipAddress" class="fhint"><span class="teal">Valid {{ isCIDR ? 'CIDR subnet' : 'IP address' }}</span></div>
-                        <div v-else class="fhint">Enter a single IP (e.g., 192.168.1.100) or CIDR subnet (e.g., 192.168.1.0/24)</div>
+                        <div v-else class="fhint">A single IPv4 or IPv6 address, or a network such as 203.0.113.0/24</div>
                       </div>
 
                       <!-- Duration Selector -->
@@ -1054,7 +1058,7 @@
                     <p class="sub">
                       Are you sure you want to delete the ban for
                       <b>{{ formatIP(banToDelete?.cidr_range || banToDelete?.ip_address) }}</b>?
-                      This action cannot be undone. The IP/subnet will be immediately unblocked on the agent.
+                      It is unblocked on all sites right away.
                     </p>
                   </div>
                   <button type="button" class="x" aria-label="Close" @click="showDeleteConfirmModal = false; banToDelete = null">
@@ -1139,6 +1143,8 @@ import {
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItem, MenuItems, Popover, PopoverButton, PopoverPanel } from '@headlessui/vue'
 import { apiRequest } from '@/config/api'
 import { formatIP } from '@/utils/ipFormat.js'
+import { apiErrorText } from '@/utils/apiErrorText'
+import { banResult, checkBanTarget, ipSortKey, isPrivateBanTarget } from '@/utils/manualBan'
 import CrowdSecHistoryChart from '@/components/charts/CrowdSecHistoryChart.vue'
 import CategoryMiniChart from '@/components/charts/CategoryMiniChart.vue'
 import GeoMap from '@/components/charts/GeoMap.vue'
@@ -1461,74 +1467,10 @@ const cancelButtonRef = ref(null)
 // Validate IP or CIDR notation
 const validateIPOrCIDR = () => {
   const input = manualBan.value.ipAddress.trim()
-
-  if (!input) {
-    ipValidationError.value = ''
-    isCIDR.value = false
-    return
-  }
-
-  // Check for CIDR notation
-  if (input.includes('/')) {
-    const parts = input.split('/')
-    if (parts.length !== 2) {
-      ipValidationError.value = 'Invalid CIDR format. Use IP/prefix (e.g., 192.168.1.0/24)'
-      isCIDR.value = false
-      return
-    }
-
-    const [ip, prefix] = parts
-
-    // Validate IP part
-    if (!isValidIP(ip)) {
-      ipValidationError.value = 'Invalid IP address in CIDR notation'
-      isCIDR.value = false
-      return
-    }
-
-    // Validate prefix
-    const prefixNum = parseInt(prefix, 10)
-    const isIPv4 = ip.includes('.')
-    const maxPrefix = isIPv4 ? 32 : 128
-
-    if (isNaN(prefixNum) || prefixNum < 0 || prefixNum > maxPrefix) {
-      ipValidationError.value = `Invalid CIDR prefix. Must be 0-${maxPrefix} for ${isIPv4 ? 'IPv4' : 'IPv6'}`
-      isCIDR.value = false
-      return
-    }
-
-    ipValidationError.value = ''
-    isCIDR.value = true
-  } else {
-    // Validate as single IP
-    if (!isValidIP(input)) {
-      ipValidationError.value = 'Invalid IP address format'
-      isCIDR.value = false
-      return
-    }
-
-    ipValidationError.value = ''
-    isCIDR.value = false
-  }
-}
-
-// Helper function to validate IP address
-const isValidIP = (ip) => {
-  // IPv4 pattern
-  const ipv4Pattern = /^(\d{1,3}\.){3}\d{1,3}$/
-  // IPv6 pattern (simplified)
-  const ipv6Pattern = /^([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}$|^::$|^::1$/
-
-  if (ipv4Pattern.test(ip)) {
-    // Validate IPv4 octets
-    const octets = ip.split('.')
-    return octets.every(octet => {
-      const num = parseInt(octet, 10)
-      return num >= 0 && num <= 255
-    })
-  }
-
-  return ipv6Pattern.test(ip)
+  const result = input ? checkBanTarget(input) : { isNetwork: false, error: '' }
+  ipValidationError.value = result.error
+  isCIDR.value = result.isNetwork
+  return !!input && !result.error
 }
 
 // Duration options for ban selection
@@ -1663,19 +1605,6 @@ const crowdsecBans = computed(() => {
   })
 })
 
-// Helper function to convert IP address to numeric value for proper sorting
-const ipToNumber = (ip) => {
-  if (!ip) return 0
-  // Remove CIDR notation if present (e.g., "192.168.1.1/24" -> "192.168.1.1")
-  const cleanIp = ip.split('/')[0]
-  const parts = cleanIp.split('.')
-  if (parts.length !== 4) return 0
-  // Convert IPv4 to single number: a.b.c.d -> (a*256³ + b*256² + c*256 + d)
-  return parts.reduce((acc, octet, index) => {
-    return acc + (parseInt(octet) || 0) * Math.pow(256, 3 - index)
-  }, 0)
-}
-
 // Sorted manual bans (3-state sorting: asc → desc → none)
 const sortedManualBans = computed(() => {
   if (!manualBansSortColumn.value || !manualBansSortOrder.value) {
@@ -1693,9 +1622,9 @@ const sortedManualBans = computed(() => {
 
     // Special handling for different column types
     if (column === 'ip_address') {
-      // Numeric IP sorting
-      aValue = ipToNumber(aValue)
-      bValue = ipToNumber(bValue)
+      // By value, not by text
+      aValue = ipSortKey(aValue)
+      bValue = ipSortKey(bValue)
     } else if (column === 'expires_at') {
       // Sort by timestamp (null = Permanent = far future)
       if (!aValue) return manualBansSortOrder.value === 'asc' ? 1 : -1
@@ -1744,9 +1673,9 @@ const sortedCrowdsecBans = computed(() => {
 
     // Special handling for different column types
     if (column === 'ip_address') {
-      // Numeric IP sorting
-      aValue = ipToNumber(aValue)
-      bValue = ipToNumber(bValue)
+      // By value, not by text
+      aValue = ipSortKey(aValue)
+      bValue = ipSortKey(bValue)
     } else if (column === 'expires_at') {
       // Sort by timestamp (null = Permanent = far future)
       if (!aValue) return crowdsecBansSortOrder.value === 'asc' ? 1 : -1
@@ -2907,7 +2836,14 @@ const sortCrowdsecBansBy = (column: string) => {
 }
 
 // Open add manual ban modal
+const resetManualBan = () => {
+  manualBan.value = { ipAddress: '', duration: '24h', reason: '', agentId: '' }
+  ipValidationError.value = ''
+  isCIDR.value = false
+}
+
 const openAddBanModal = () => {
+  resetManualBan()
   // Pre-select first agent if available
   if (agents.value.length > 0) {
     manualBan.value.agentId = agents.value[0].id
@@ -2949,10 +2885,12 @@ const getSeverityDotClass = (severity: string) => {
 
 // Handle ban from alert card - pre-fill IP and agent
 const handleBanFromAlert = async (alert) => {
-  // Check if IP is already banned by checking the decisions array (already loaded)
-  // Check both 'value' and 'ip_address' fields since some decisions only have ip_address populated
+  // A manual ban is in force on all sites. An automatic one ends after some
+  // hours and only covers the site that detected the attack, so it must not
+  // keep anyone from banning the address for longer and everywhere.
   const existingBan = decisions.value.find(decision =>
-    (decision.value === alert.src_ip || decision.ip_address === alert.src_ip) &&
+    decision.ip_address === alert.src_ip &&
+    decision.origin === 'manual' &&
     decision.is_active === true
   )
 
@@ -2960,7 +2898,7 @@ const handleBanFromAlert = async (alert) => {
     // IP is already banned - show notification instead of opening dialog
     showToast(
       'IP Already Banned',
-      `${alert.src_ip} is already banned${existingBan.origin ? ` (Origin: ${existingBan.origin})` : ''}`,
+      `${alert.src_ip} is already banned by hand on all sites`,
       'warning'
     )
     return
@@ -2971,7 +2909,8 @@ const handleBanFromAlert = async (alert) => {
 
   // Wait a moment for the modal to close before opening the ban modal
   setTimeout(() => {
-    // IP is not banned - proceed with ban dialog
+    resetManualBan()
+
     // Pre-fill IP address from alert source
     manualBan.value.ipAddress = alert.src_ip
 
@@ -2993,73 +2932,53 @@ const addManualBan = async () => {
     return
   }
 
+  if (!validateIPOrCIDR()) return
+
+  const ban = { ...manualBan.value }
+  const targetIP = ban.ipAddress.trim()
+
   isSubmitting.value = true
-  const targetIP = manualBan.value.ipAddress
-
   try {
-    const data = await apiRequest(`/api/v1/admin/agent/${manualBan.value.agentId}/crowdsec/block`, {
+    // The server answers after the sites have confirmed, so its answer is final.
+    const data = await apiRequest(`/api/v1/admin/agent/${ban.agentId}/crowdsec/block`, {
       method: 'POST',
-      body: JSON.stringify({
+      data: {
         ip_address: targetIP,
-        duration: manualBan.value.duration,
-        reason: manualBan.value.reason,
+        duration: ban.duration,
+        reason: ban.reason,
         decision_type: 'ban'
-      })
+      }
     })
-
-    if (data.success) {
-      // Close modal and reset form
-      showAddBanModal.value = false
-      manualBan.value = { ipAddress: '', duration: '24h', reason: '', agentId: '' }
-
-      // Show info toast - request sent
-      showToast('Ban Request Sent', `Applying ban for IP ${targetIP}...`, 'info')
-
-      // Refresh security data
-      await loadSecurityData()
-
-      // Wait 2 seconds for agent to process, then verify
-      setTimeout(async () => {
-        await loadSecurityData()
-
-        // Check if the ban appears in the decisions list (CIDR-aware)
-        const banFound = decisions.value.some(d => {
-          // Extract base IP from CIDR if present
-          const baseIP = targetIP.includes('/') ? targetIP.split('/')[0] : targetIP
-          const decisionIP = d.ip_address
-
-          // Match: exact IP, IP with /32 (IPv4) or /128 (IPv6), or base IP from CIDR
-          return decisionIP === targetIP ||
-                 decisionIP === `${targetIP}/32` ||
-                 decisionIP === baseIP ||
-                 decisionIP === `${baseIP}/32`
-        })
-
-        if (banFound) {
-          showToast('Ban Applied', `${targetIP} has been successfully banned`, 'success')
-        } else {
-          showToast('Ban Verification Failed', `Could not verify ban for ${targetIP}`, 'error')
-        }
-      }, 2000)
-    } else if (data.already_banned) {
-      // IP is already banned - show warning toast
-      showToast('IP Already Banned', data.message || `${targetIP} is already banned`, 'warning')
-      // Don't throw error, just close modal
-      showAddBanModal.value = false
-      manualBan.value = { ipAddress: '', duration: '24h', reason: '', agentId: '' }
-    } else {
-      throw new Error(data.message || 'Failed to add ban')
+    if (!data.success && !data.already_banned) {
+      throw new Error(data.message || 'The ban was not applied')
     }
+
+    showAddBanModal.value = false
+    const result = banResult(data)
+    if (data.success) {
+      showToast('IP Banned', result.message, result.type)
+    } else {
+      showToast('IP Already Banned', result.message, 'warning')
+    }
+    await loadSecurityData()
   } catch (error) {
     console.error('Failed to add ban:', error)
-    showToast('Ban Failed', error.message || 'Could not add ban', 'error')
+    showToast('Ban Failed', apiErrorText(error) || 'Could not add ban', 'error')
   } finally {
     isSubmitting.value = false
   }
 }
 
+
 // Delete manual ban - open confirmation modal
 // A manual ban shows the reason the admin entered; without one, "Manual ban".
+// "/24" for a banned network, empty for a single address.
+const bannedPrefix = (decision) => {
+  const prefix = (decision.cidr_range || '').split('/')[1]
+  const single = decision.ip_address?.includes(':') ? '128' : '32'
+  return prefix && prefix !== single ? `/${prefix}` : ''
+}
+
 const manualBanLabel = (decision) => {
   if (decision.origin === 'manual') return decision.reason || 'Manual ban'
   return decision.scenario || 'Manual ban'
@@ -3080,20 +2999,19 @@ const confirmDeleteBan = async () => {
   try {
     const data = await apiRequest(`/api/v1/admin/agent/${decision.agent_id}/crowdsec/unblock`, {
       method: 'POST',
-      body: JSON.stringify({
-        ip_address: decision.ip_address
-      })
+      data: { ip_address: decision.cidr_range || decision.ip_address }
     })
 
     if (data.success) {
-      showToast('Ban Deleted', `Successfully removed ban for ${decision.cidr_range || decision.ip_address}`, 'success')
+      const result = banResult(data)
+      showToast('Ban Deleted', result.message, result.type)
       await loadSecurityData()
     } else {
       throw new Error(data.message || 'Failed to delete ban')
     }
   } catch (error) {
     console.error('Failed to delete ban:', error)
-    showToast('Delete Failed', error.message || 'Could not delete ban', 'error')
+    showToast('Delete Failed', apiErrorText(error) || 'Could not delete ban', 'error')
   } finally {
     banToDelete.value = null
   }
