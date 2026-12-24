@@ -25,11 +25,6 @@ func TestD1WebsOpenClieProcessOpenVPNAutoRouting(t *testing.T) {
 	g.processOpenVPNAutoRouting("agent-1", "wg0", "cn-1", "10.0.0.1:51820", "10.8.0.2")
 }
 
-func TestD1WebsOpenClieProcessOpenVPNAutoRoutingByCommonName(t *testing.T) {
-	g := d1WebsOpenClieNewGateway(t)
-	g.processOpenVPNAutoRoutingByCommonName("agent-1", "cn-1", "10.0.0.1:51820", "10.8.0.2")
-}
-
 func TestD1WebsOpenClieGetOpenVPNClientBypassNetworks(t *testing.T) {
 	g := d1WebsOpenClieNewGateway(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

@@ -41,6 +41,7 @@ func TestOLMExtractInterfaceFromPath(t *testing.T) {
 	}{
 		{"systemd runtime status", "/run/openvpn-server/status-ovnShield1.log", "ovnShield1"},
 		{"systemd runtime hyphenated iface", "/run/openvpn-server/status-ovn-mobile-2.log", "ovn-mobile-2"},
+		{"status next to the log", "/var/log/openvpn/status-ovpn-office.log", "ovpn-office"},
 		{"traditional subdir", "/var/log/openvpn/ovnMobile1/status.log", "ovnMobile1"},
 		{"flat default status", "/var/log/openvpn/status.log", "unknown"},
 		{"unrelated path", "/tmp/random.log", "unknown"},

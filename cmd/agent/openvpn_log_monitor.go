@@ -160,6 +160,7 @@ func (m *OpenVPNLogMonitor) sendFullStatusUpdate() {
 			clients := m.getConnectedClientsWithDetailsFromStatus(statusFile)
 			log.Printf("[DEBUG] agent: OpenVPN status sync - file %s: found %d clients", statusFile, len(clients))
 			for _, client := range clients {
+				client.InterfaceName = m.extractInterfaceFromPath(statusFile)
 				clientsMap[client.CommonName] = client
 			}
 		}
@@ -214,7 +215,7 @@ func (m *OpenVPNLogMonitor) detectClientChanges(currentClients map[string]OpenVP
 			err := m.agent.SendMessage(GatewayMessage{
 				Type: "openvpn_client_connect",
 				Data: map[string]interface{}{
-					"interface_name":  "unknown", // Status files don't always have interface info
+					"interface_name":  client.InterfaceName,
 					"client_name":     cn,
 					"common_name":     cn,
 					"real_address":    client.RealAddress,
@@ -240,7 +241,7 @@ func (m *OpenVPNLogMonitor) detectClientChanges(currentClients map[string]OpenVP
 			err := m.agent.SendMessage(GatewayMessage{
 				Type: "openvpn_client_disconnect",
 				Data: map[string]interface{}{
-					"interface_name":  "unknown",
+					"interface_name":  client.InterfaceName,
 					"client_name":     cn,
 					"common_name":     cn,
 					"real_address":    client.RealAddress,
@@ -273,6 +274,7 @@ type OpenVPNClientInfo struct {
 	BytesReceived      string `json:"bytes_received"`
 	BytesSent          string `json:"bytes_sent"`
 	ConnectedSince     string `json:"connected_since"`
+	InterfaceName      string `json:"interface_name,omitempty"` // "unknown" when the status file does not tell
 }
 
 // getConnectedClientsFromStatus reads a status file and returns list of connected client names
@@ -495,18 +497,13 @@ func (m *OpenVPNLogMonitor) extractInterfaceFromPath(path string) string {
 	// /var/log/openvpn/status.log -> "unknown"
 	// /var/log/openvpn/ovnMobile1/status.log -> "ovnMobile1"
 	// /run/openvpn-server/status-ovnShield1.log -> "ovnShield1"
+	// /var/log/openvpn/status-ovnShield1.log -> "ovnShield1"
 
-	// Check for systemd format: /run/openvpn-server/status-<interface>.log
-	if strings.Contains(path, "/run/openvpn-server/status-") {
-		// Extract interface name from filename
-		filename := filepath.Base(path)
-		// Remove "status-" prefix and ".log" suffix
-		if strings.HasPrefix(filename, "status-") && strings.HasSuffix(filename, ".log") {
-			interfaceName := strings.TrimPrefix(filename, "status-")
-			interfaceName = strings.TrimSuffix(interfaceName, ".log")
-			if interfaceName != "" {
-				return interfaceName
-			}
+	// status-<interface>.log, in the systemd runtime directory or next to the log
+	filename := filepath.Base(path)
+	if strings.HasPrefix(filename, "status-") && strings.HasSuffix(filename, ".log") {
+		if name := strings.TrimSuffix(strings.TrimPrefix(filename, "status-"), ".log"); name != "" {
+			return name
 		}
 	}
 
@@ -855,9 +852,10 @@ func (m *OpenVPNLogMonitor) isClientStillConnected(clientName string) bool {
 	}
 
 	// Also check interface-specific status files
-	interfaceStatusGlob := "/var/log/openvpn/*/status.log"
-	if matches, err := glob(interfaceStatusGlob); err == nil {
-		statusFiles = append(statusFiles, matches...)
+	for _, interfaceStatusGlob := range []string{"/var/log/openvpn/status-*.log", "/var/log/openvpn/*/status.log"} {
+		if matches, err := glob(interfaceStatusGlob); err == nil {
+			statusFiles = append(statusFiles, matches...)
+		}
 	}
 
 	// Check systemd runtime status files (used by openvpn-server@.service)

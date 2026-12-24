@@ -22,7 +22,6 @@ import (
 //
 // This file provides:
 // - processOpenVPNAutoRouting: Main routing setup for connected clients
-// - processOpenVPNAutoRoutingByCommonName: Routing when interface is unknown
 // - TriggerMissingOpenVPNRouting: Trigger routing for clients missing rules
 // - ProcessCrossProtocolHealthRerouting: Health-based rerouting
 //
@@ -105,6 +104,13 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 		logger.Error("Failed to update OpenVPN client status: %v", err)
 	}
 
+	// The connect line in the log comes before the client gets its address; the
+	// report with the address follows and sets up the routing.
+	if virtualAddress == "" {
+		logger.Debug("OpenVPN client %s has no address yet, routing follows with the next report", commonName)
+		return
+	}
+
 	// 3. Check if this is an overlay_clients interface
 	if interfaceRole != "overlay_clients" {
 		logger.Debug("OpenVPN interface %s is not overlay_clients (role=%s), skipping auto-routing",
@@ -183,6 +189,7 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 
 	if err != nil {
 		logger.Error("Failed to update routing rule for OpenVPN client %d: %v", clientID, err)
+		globalOverlayAppliedState.invalidate(cacheKey)
 		return
 	}
 
@@ -214,6 +221,8 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 
 	if err != nil {
 		logger.Error("Failed to apply routing for OpenVPN client %d: %v", clientID, err)
+		// Not applied: the next report has to try again instead of skipping.
+		globalOverlayAppliedState.invalidate(cacheKey)
 		g.logOpenVPNRoutingEvent(ctx, agentID, clientID, exit.ExitID, string(exit.Protocol), overlayRoutingPolicy, realAddress, false, err.Error())
 		// Continue to send bypass networks even if routing fails
 		// Bypass networks are independent and should still be applied
@@ -349,41 +358,6 @@ func (g *Gateway) logOpenVPNRoutingEvent(ctx context.Context, agentID string, cl
 	if err != nil {
 		logger.Error("Failed to log OpenVPN routing event: %v", err)
 	}
-}
-
-// processOpenVPNAutoRoutingByCommonName handles auto-routing when interface_name is unknown
-// It looks up the client by common_name across all interfaces for the agent
-func (g *Gateway) processOpenVPNAutoRoutingByCommonName(agentID, commonName, realAddress, virtualAddress string) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-
-	db := g.dbManager.GetDB()
-
-	// Query to find the client and interface by common_name across all interfaces for this agent
-	var clientID, interfaceID int
-	var interfaceName, interfaceRole string
-	var overlayProviderID sql.NullInt64
-	var overlayProviderVPNType sql.NullString
-	var overlayRoutingPolicy string
-
-	err := repository.NewOpenVPNSQL(db).GetClientByCNAndAgentRow(ctx, agentID, commonName).Scan(
-		&clientID, &interfaceID, &interfaceName, &interfaceRole,
-		&overlayProviderID, &overlayProviderVPNType, &overlayRoutingPolicy,
-	)
-
-	if err != nil {
-		if err == sql.ErrNoRows {
-			logger.Warning("OpenVPN client not found by common_name: cn=%s, agent=%s", commonName, agentID)
-		} else {
-			logger.Error("Failed to query OpenVPN client by common_name: %v", err)
-		}
-		return
-	}
-
-	logger.Debug("Found OpenVPN client by common_name: id=%d, interface=%s, role=%s", clientID, interfaceName, interfaceRole)
-
-	// Delegate to the main auto-routing function now that we have the interface name
-	g.processOpenVPNAutoRouting(agentID, interfaceName, commonName, realAddress, virtualAddress)
 }
 
 // getUnifiedRoutingEngine returns the UnifiedRoutingEngine instance
@@ -645,6 +619,7 @@ func (g *Gateway) TriggerMissingOpenVPNRouting() (int, error) {
 			client.ClientID, client.CommonName, client.InterfaceName)
 
 		// Trigger the auto-routing process
+		globalOverlayAppliedState.invalidate(fmt.Sprintf("ovpn:%d", client.ClientID))
 		go g.processOpenVPNAutoRouting(
 			client.AgentID,
 			client.InterfaceName,
@@ -797,7 +772,9 @@ func (g *Gateway) RepairEmptyOpenVPNRoutingTables() (int, error) {
 		logger.Info("[REPAIR-ROUTING] Repairing empty routing table for OpenVPN client %d (%s) on %s",
 			client.ClientID, client.CommonName, client.InterfaceName)
 
-		// Trigger the auto-routing process to re-apply
+		// Trigger the auto-routing process to re-apply. The table is gone, so
+		// the remembered decision must not count as applied.
+		globalOverlayAppliedState.invalidate(fmt.Sprintf("ovpn:%d", client.ClientID))
 		g.processOpenVPNAutoRouting(
 			client.AgentID,
 			client.InterfaceName,

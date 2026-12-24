@@ -199,7 +199,7 @@ func TestWS5OpenVPNSQL_UpdateRoutingPolicyByClientID(t *testing.T) {
 func TestWS5OpenVPNSQL_UpdateClientConnectionStatus(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 
-	mock.ExpectExec(`UPDATE openvpn_clients\s+SET is_connected = true,\s+real_address = \$1,\s+virtual_address = \$2,.*WHERE id = \$3`).
+	mock.ExpectExec(`UPDATE openvpn_clients\s+SET is_connected = true,\s+real_address = COALESCE\(NULLIF\(\$1, ''\), real_address\),\s+virtual_address = COALESCE\(NULLIF\(\$2, ''\)::inet, virtual_address\),.*WHERE id = \$3`).
 		WithArgs("1.2.3.4", "10.8.0.2", 7).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
@@ -257,7 +257,7 @@ func TestWS5OpenVPNSQL_ListInterfaceOverlayBypassNetworksRows(t *testing.T) {
 func TestWS5OpenVPNSQL_InsertClientEvent(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 
-	mock.ExpectExec(`INSERT INTO openvpn_client_events \(\s*interface_name, agent_id, common_name, event_type,\s+real_address, virtual_address, created_at\s*\) VALUES \(\$1, \$2, \$3, \$4, \$5, \$6, NOW\(\)\)`).
+	mock.ExpectExec(`INSERT INTO openvpn_client_events \(\s*interface_name, agent_id, common_name, event_type,\s+real_address, virtual_address, created_at\s*\) VALUES \(\$1, \$2, \$3, \$4, NULLIF\(\$5, ''\), NULLIF\(\$6, ''\)::inet, NOW\(\)\)`).
 		WithArgs("tun0", "agent1", "cn", "connect", "1.2.3.4", "10.8.0.2").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 

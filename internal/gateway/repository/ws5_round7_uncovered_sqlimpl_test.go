@@ -391,27 +391,6 @@ func TestRound7_OV_GetClientForAutoRoutingRow(t *testing.T) {
 	}
 }
 
-func TestRound7_OV_GetClientByCNAndAgentRow(t *testing.T) {
-	db, mock := testutil.NewSQLMock(t)
-	mock.ExpectQuery(`(?s)FROM openvpn_clients c\s+JOIN openvpn_interfaces i.*ORDER BY c\.updated_at DESC`).
-		WithArgs("agentA", "client.cn").
-		WillReturnRows(sqlmock.NewRows([]string{"id", "iid", "iface_name", "role", "prov_iface", "prov_type", "policy"}).
-			AddRow(1, 2, "ovpn0", "overlay_clients", 5, "wireguard", "lowest_latency"))
-
-	var cid, iid, provIface int
-	var ifaceName, role, provType, policy string
-	if err := NewOpenVPNSQL(db).GetClientByCNAndAgentRow(context.Background(), "agentA", "client.cn").
-		Scan(&cid, &iid, &ifaceName, &role, &provIface, &provType, &policy); err != nil {
-		t.Fatalf("scan: %v", err)
-	}
-	if ifaceName != "ovpn0" {
-		t.Fatalf("got iface=%s", ifaceName)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("unmet: %v", err)
-	}
-}
-
 func TestRound7_OV_ListClientPeerBypassNetworksRows(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 	mock.ExpectQuery(`(?s)FROM peer_bypass_networks\s+WHERE openvpn_client_id = \$1`).

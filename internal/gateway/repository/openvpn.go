@@ -435,14 +435,10 @@ type OpenVPNRepository interface {
 	// Pattern-D row-handoff.
 	GetClientForAutoRoutingRow(ctx context.Context, interfaceName, agentID, commonName string) *sql.Row
 
-	// GetClientByCNAndAgentRow returns *sql.Row with the 7-col
-	// projection used by processOpenVPNAutoRoutingByCommonName for
-	// the "interface_name unknown -- search all interfaces" path.
-	// Distinct from GetClientForAutoRoutingRow because the WHERE
-	// clause omits the interface_name binding and the ORDER BY +
-	// LIMIT 1 disambiguate when multiple interfaces have a row
-	// with the same CN. Pattern-D row-handoff.
-	GetClientByCNAndAgentRow(ctx context.Context, agentID, commonName string) *sql.Row
+	// ListClientsByCNAndAgentRows returns id, interface id, interface name and
+	// connected of an agent's clients with this certificate name. The client
+	// name counts only when no certificate name matches.
+	ListClientsByCNAndAgentRows(ctx context.Context, agentID, commonName string) (*sql.Rows, error)
 
 	// UpdateClientConnectionStatus marks an openvpn_clients row as
 	// connected and stamps the connection metadata: real_address,

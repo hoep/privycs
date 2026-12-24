@@ -55,6 +55,7 @@ func (g *Gateway) handleOpenVPNClientConnect(agent *AgentConnection, msg Gateway
 		CommonName     string `json:"common_name"`
 		RealAddress    string `json:"real_address"`
 		VirtualAddress string `json:"virtual_address"`
+		ConnectedSince int64  `json:"connected_since"` // Unix time, only from the management interface
 	}
 
 	data, _ := json.Marshal(msg.Data)
@@ -98,67 +99,98 @@ func (g *Gateway) handleOpenVPNClientConnect(agent *AgentConnection, msg Gateway
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	clientRepo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
-	now := time.Now()
-	statusUpdate := &ConnectionStatusUpdate{
-		IsConnected:    true,
-		RealAddress:    realAddress,
-		VirtualAddress: connectEvent.VirtualAddress,
-		ConnectedSince: &now,
-	}
-
-	// If interface_name is unknown, try to find the client across all interfaces for this agent
-	if connectEvent.InterfaceName == "" || connectEvent.InterfaceName == "unknown" {
-		// Update by common_name across all interfaces for this agent
-		if err := clientRepo.UpdateConnectionStatusByCommonNameAllInterfaces(ctx, agent.ID, clientName, statusUpdate); err != nil {
-			logger.Error("Failed to update client connection status (all interfaces): %v", err)
-		} else {
-			logger.Info("OpenVPN client connected: %s (found via common_name search)", clientName)
-			// Broadcast to frontend even without specific interface info
-			g.broadcastOpenVPNClientConnected(0, "unknown", clientName, connectEvent.CommonName, connectEvent.RealAddress, connectEvent.VirtualAddress)
-			// Trigger auto-routing (will need to discover interface from DB)
-			go g.processOpenVPNAutoRoutingByCommonName(agent.ID, clientName, realAddress, connectEvent.VirtualAddress)
-		}
+	client := g.findReportedOpenVPNClient(ctx, agent.ID, connectEvent.InterfaceName, clientName)
+	if client == nil {
 		return
 	}
 
-	// If interface_name is known, use the original logic
-	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
-	iface, err := interfaceRepo.GetByName(ctx, agent.ID, connectEvent.InterfaceName)
-	if err != nil {
-		logger.Warning("OpenVPN interface not found: %s, trying common_name search", connectEvent.InterfaceName)
-		// Fallback: try to find by common_name across all interfaces
-		if err := clientRepo.UpdateConnectionStatusByCommonNameAllInterfaces(ctx, agent.ID, clientName, statusUpdate); err != nil {
-			logger.Error("Failed to update client connection status (fallback): %v", err)
-		} else {
-			logger.Info("OpenVPN client connected: %s (found via fallback search)", clientName)
-			// Broadcast to frontend with the interface name we received
-			g.broadcastOpenVPNClientConnected(0, connectEvent.InterfaceName, clientName, connectEvent.CommonName, connectEvent.RealAddress, connectEvent.VirtualAddress)
-			// Trigger auto-routing (will need to discover interface from DB)
-			go g.processOpenVPNAutoRoutingByCommonName(agent.ID, clientName, realAddress, connectEvent.VirtualAddress)
-		}
-		return
-	}
-
-	if err := clientRepo.UpdateConnectionStatusByCommonName(ctx, iface.ID, clientName, statusUpdate); err != nil {
-		logger.Error("Failed to update client connection status: %v", err)
+	// The site reports one connect up to three times (log line, status file,
+	// management interface), and again after every reconnect of the agent. Only
+	// the first report starts a session; the others add what was not known yet.
+	var err error
+	if client.isConnected {
+		err = repository.NewOpenVPNSQL(g.dbManager.GetDB()).UpdateClientConnectionStatus(ctx, realAddress, connectEvent.VirtualAddress, client.id)
 	} else {
-		logger.Info("OpenVPN client connected: %s on %s", clientName, connectEvent.InterfaceName)
+		connectedSince := time.Now()
+		if connectEvent.ConnectedSince > 0 {
+			connectedSince = time.Unix(connectEvent.ConnectedSince, 0)
+		}
+		err = NewOpenVPNClientsRepository(g.dbManager.GetDB()).UpdateConnectionStatus(ctx, client.id, &ConnectionStatusUpdate{
+			IsConnected:    true,
+			RealAddress:    realAddress,
+			VirtualAddress: connectEvent.VirtualAddress,
+			ConnectedSince: &connectedSince,
+		})
+	}
+	if err != nil {
+		logger.Error("Failed to update client connection status: %v", err)
 	}
 
-	// Store event audit record
+	if g.openvpnClientStateChanged(client.id, true) {
+		logger.Info("OpenVPN client connected: %s on %s", clientName, client.interfaceName)
+		g.broadcastOpenVPNClientConnected(client.interfaceID, client.interfaceName, clientName, connectEvent.CommonName, connectEvent.RealAddress, connectEvent.VirtualAddress)
+	}
+
 	go func() {
-		if err := g.storeOpenVPNClientEvent("connected", clientName, realAddress, connectEvent.VirtualAddress, connectEvent.InterfaceName, agent.ID); err != nil {
+		if err := g.storeOpenVPNClientEvent("connected", clientName, realAddress, connectEvent.VirtualAddress, client.interfaceName, agent.ID); err != nil {
 			logger.Warning("Failed to store OpenVPN client connect event: %v", err)
 		}
 	}()
 
-	// Broadcast client connected event to frontend
-	g.broadcastOpenVPNClientConnected(iface.ID, connectEvent.InterfaceName, clientName, connectEvent.CommonName, connectEvent.RealAddress, connectEvent.VirtualAddress)
-
 	// Trigger cross-protocol auto-routing for overlay clients (Phase 7.2)
 	// This uses the UnifiedRoutingEngine to select and apply optimal exit routing
-	go g.processOpenVPNAutoRouting(agent.ID, connectEvent.InterfaceName, clientName, realAddress, connectEvent.VirtualAddress)
+	go g.processOpenVPNAutoRouting(agent.ID, client.interfaceName, clientName, realAddress, connectEvent.VirtualAddress)
+}
+
+// reportedOpenVPNClient is the client a site's connect or disconnect report
+// means, as the database knew it before the report.
+type reportedOpenVPNClient struct {
+	id, interfaceID int
+	interfaceName   string
+	isConnected     bool
+}
+
+// findReportedOpenVPNClient looks up the client of a report. Reports taken from
+// the OpenVPN log carry no interface name; the certificate name is enough as
+// long as only one interface of the site has it. nil: nothing to do, the reason
+// is logged. An ambiguous report is dropped, the management interface repeats
+// it with the interface name.
+func (g *Gateway) findReportedOpenVPNClient(ctx context.Context, agentID, interfaceName, clientName string) *reportedOpenVPNClient {
+	rows, err := repository.NewOpenVPNSQL(g.dbManager.GetDB()).ListClientsByCNAndAgentRows(ctx, agentID, clientName)
+	var all, named []*reportedOpenVPNClient
+	if err = readRows(rows, err, func() error {
+		c := &reportedOpenVPNClient{}
+		if err := rows.Scan(&c.id, &c.interfaceID, &c.interfaceName, &c.isConnected); err != nil {
+			return err
+		}
+		all = append(all, c)
+		if c.interfaceName == interfaceName {
+			named = append(named, c)
+		}
+		return nil
+	}); err != nil {
+		logger.Error("Failed to look up OpenVPN client %s of agent %s: %v", clientName, agentID, err)
+		return nil
+	}
+	if len(named) > 0 {
+		return named[0]
+	}
+	switch len(all) {
+	case 0:
+		logger.Warning("OpenVPN client %s reported by agent %s is not in the database", clientName, agentID)
+		return nil
+	case 1:
+		return all[0]
+	}
+	logger.Debug("OpenVPN client %s exists on %d interfaces of agent %s, waiting for a report with the interface name", clientName, len(all), agentID)
+	return nil
+}
+
+// openvpnClientStateChanged records whether a client is connected and reports
+// whether that is news, so that repeated reports are announced once.
+func (g *Gateway) openvpnClientStateChanged(clientID int, connected bool) bool {
+	previous, known := g.openvpnAnnounced.Swap(clientID, connected)
+	return !known || previous != connected
 }
 
 // handleOpenVPNClientDisconnect processes client disconnection events
@@ -186,61 +218,33 @@ func (g *Gateway) handleOpenVPNClientDisconnect(agent *AgentConnection, msg Gate
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	clientRepo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
-	statusUpdate := &ConnectionStatusUpdate{
-		IsConnected:    false,
-		RealAddress:    "",
-		VirtualAddress: "",
-		BytesReceived:  disconnectEvent.BytesReceived,
-		BytesSent:      disconnectEvent.BytesSent,
-	}
-
-	// If interface_name is unknown, try to find the client across all interfaces
-	if disconnectEvent.InterfaceName == "" || disconnectEvent.InterfaceName == "unknown" {
-		if err := clientRepo.UpdateConnectionStatusByCommonNameAllInterfaces(ctx, agent.ID, clientName, statusUpdate); err != nil {
-			logger.Error("Failed to update client disconnection status (all interfaces): %v", err)
-		} else {
-			logger.Info("OpenVPN client disconnected: %s (found via common_name search, RX: %d, TX: %d)",
-				clientName, disconnectEvent.BytesReceived, disconnectEvent.BytesSent)
-			// Broadcast to frontend
-			g.broadcastOpenVPNClientDisconnected(0, "unknown", clientName, disconnectEvent.BytesReceived, disconnectEvent.BytesSent)
-		}
+	client := g.findReportedOpenVPNClient(ctx, agent.ID, disconnectEvent.InterfaceName, clientName)
+	if client == nil {
 		return
 	}
 
-	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
-	iface, err := interfaceRepo.GetByName(ctx, agent.ID, disconnectEvent.InterfaceName)
-	if err != nil {
-		logger.Warning("OpenVPN interface not found: %s, trying common_name search", disconnectEvent.InterfaceName)
-		// Fallback: try to find by common_name across all interfaces
-		if err := clientRepo.UpdateConnectionStatusByCommonNameAllInterfaces(ctx, agent.ID, clientName, statusUpdate); err != nil {
-			logger.Error("Failed to update client disconnection status (fallback): %v", err)
-		} else {
-			logger.Info("OpenVPN client disconnected: %s (found via fallback search, RX: %d, TX: %d)",
-				clientName, disconnectEvent.BytesReceived, disconnectEvent.BytesSent)
-			// Broadcast to frontend with the interface name we received
-			g.broadcastOpenVPNClientDisconnected(0, disconnectEvent.InterfaceName, clientName, disconnectEvent.BytesReceived, disconnectEvent.BytesSent)
-		}
-		return
-	}
-
-	if err := clientRepo.UpdateConnectionStatusByCommonName(ctx, iface.ID, clientName, statusUpdate); err != nil {
+	if err := NewOpenVPNClientsRepository(g.dbManager.GetDB()).UpdateConnectionStatus(ctx, client.id, &ConnectionStatusUpdate{
+		IsConnected:   false,
+		BytesReceived: disconnectEvent.BytesReceived,
+		BytesSent:     disconnectEvent.BytesSent,
+	}); err != nil {
 		logger.Error("Failed to update client disconnection status: %v", err)
 	}
 
-	logger.Info("OpenVPN client disconnected: %s on %s (RX: %d, TX: %d)",
-		clientName, disconnectEvent.InterfaceName,
-		disconnectEvent.BytesReceived, disconnectEvent.BytesSent)
+	g.openvpnClientGone(agent.ID, client.id, client.interfaceID, client.interfaceName, clientName, disconnectEvent.BytesReceived, disconnectEvent.BytesSent)
+}
 
-	// Store event audit record
+// openvpnClientGone announces and records the end of a client's session.
+func (g *Gateway) openvpnClientGone(agentID string, clientID, interfaceID int, interfaceName, clientName string, bytesReceived, bytesSent int64) {
+	if g.openvpnClientStateChanged(clientID, false) {
+		logger.Info("OpenVPN client disconnected: %s on %s (RX: %d, TX: %d)", clientName, interfaceName, bytesReceived, bytesSent)
+		g.broadcastOpenVPNClientDisconnected(interfaceID, interfaceName, clientName, bytesReceived, bytesSent)
+	}
 	go func() {
-		if err := g.storeOpenVPNClientEvent("disconnected", clientName, "", "", disconnectEvent.InterfaceName, agent.ID); err != nil {
+		if err := g.storeOpenVPNClientEvent("disconnected", clientName, "", "", interfaceName, agentID); err != nil {
 			logger.Warning("Failed to store OpenVPN client disconnect event: %v", err)
 		}
 	}()
-
-	// Broadcast client disconnected event to frontend
-	g.broadcastOpenVPNClientDisconnected(iface.ID, disconnectEvent.InterfaceName, clientName, disconnectEvent.BytesReceived, disconnectEvent.BytesSent)
 }
 
 // handleOpenVPNClientStats processes client statistics updates
@@ -515,6 +519,7 @@ func (g *Gateway) handleOpenVPNStatusSync(agent *AgentConnection, msg GatewayMes
 				} else {
 					logger.Info("OpenVPN status sync - marked client %s as disconnected (after %d missed syncs)", clientName, missedCount)
 					disconnectedCount++
+					g.openvpnClientGone(agent.ID, client.ID, iface.ID, iface.InterfaceName, clientName, 0, 0)
 
 					// Clear the missed sync counter after successful disconnect
 					g.openvpnMissedSyncsMutex.Lock()
@@ -591,7 +596,9 @@ func (g *Gateway) handleOpenVPNStatusSync(agent *AgentConnection, msg GatewayMes
 					connectedCount++
 
 					// Broadcast connection to frontend
-					g.broadcastOpenVPNClientConnected(iface.ID, iface.InterfaceName, clientName, clientName, realAddress, virtualAddress)
+					if g.openvpnClientStateChanged(client.ID, true) {
+						g.broadcastOpenVPNClientConnected(iface.ID, iface.InterfaceName, clientName, clientName, realAddress, virtualAddress)
+					}
 				}
 			}
 		}

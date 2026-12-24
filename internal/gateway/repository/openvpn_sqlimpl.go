@@ -1683,40 +1683,34 @@ func (r *OpenVPNSQL) GetClientForAutoRoutingRow(ctx context.Context, interfaceNa
 	`, interfaceName, agentID, commonName)
 }
 
-// GetClientByCNAndAgentRow migrated from
-// cmd/gateway/websocket_openvpn_client_connected_handler.go's
-// processOpenVPNAutoRoutingByCommonName. SQL preserved verbatim
-// including ORDER BY updated_at DESC LIMIT 1 disambiguation.
-func (r *OpenVPNSQL) GetClientByCNAndAgentRow(ctx context.Context, agentID, commonName string) *sql.Row {
-	return r.db.QueryRowContext(ctx, `
-		SELECT
-			c.id,
-			i.id,
-			i.interface_name,
-			i.interface_role,
-			i.overlay_provider_interface_id,
-			i.overlay_provider_vpn_type,
-			COALESCE(i.overlay_routing_policy, 'lowest_latency')
-		FROM openvpn_clients c
-		JOIN openvpn_interfaces i ON c.interface_id = i.id
-		WHERE i.agent_id = $1 AND c.certificate_cn = $2
-		ORDER BY c.updated_at DESC
-		LIMIT 1
+// ListClientsByCNAndAgentRows returns the clients of an agent with this
+// certificate name: id, interface id, interface name, connected. The client name
+// counts only when no certificate name matches.
+func (r *OpenVPNSQL) ListClientsByCNAndAgentRows(ctx context.Context, agentID, commonName string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT id, interface_id, interface_name, is_connected FROM (
+			SELECT c.id, i.id AS interface_id, i.interface_name, COALESCE(c.is_connected, false) AS is_connected,
+			       COALESCE(c.certificate_cn = $2, false) AS by_cn,
+			       bool_or(COALESCE(c.certificate_cn = $2, false)) OVER () AS any_cn
+			FROM openvpn_clients c
+			JOIN openvpn_interfaces i ON i.id = c.interface_id
+			WHERE i.agent_id = $1 AND (c.certificate_cn = $2 OR c.client_name = $2)
+		) m
+		WHERE by_cn = any_cn
+		ORDER BY id
 	`, agentID, commonName)
 }
 
-// UpdateClientConnectionStatus migrated from
-// cmd/gateway/websocket_openvpn_client_connected_handler.go's
-// processOpenVPNAutoRouting status update. SQL preserved verbatim
-// including the dual NOW() timestamps on connected_since and
-// last_ref.
+// UpdateClientConnectionStatus marks a client as connected and fills in the
+// addresses that are known. An address that is not known yet and the start of
+// the session stay as they are.
 func (r *OpenVPNSQL) UpdateClientConnectionStatus(ctx context.Context, realAddress, virtualAddress string, clientID int) error {
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE openvpn_clients
 		SET is_connected = true,
-			real_address = $1,
-			virtual_address = $2,
-			connected_since = NOW(),
+			real_address = COALESCE(NULLIF($1, ''), real_address),
+			virtual_address = COALESCE(NULLIF($2, '')::inet, virtual_address),
+			connected_since = COALESCE(connected_since, NOW()),
 			last_ref = NOW(),
 			updated_at = NOW()
 		WHERE id = $3
@@ -1760,16 +1754,14 @@ func (r *OpenVPNSQL) ListClientPeerBypassNetworksRows(ctx context.Context, clien
 	`, clientID)
 }
 
-// InsertClientEvent migrated from
-// cmd/gateway/websocket_openvpn_client_connected_handler.go's
-// storeOpenVPNClientEvent. SQL preserved verbatim including the
-// literal NOW() created_at.
+// InsertClientEvent appends a connect or disconnect record. An address that is
+// not known is stored as NULL.
 func (r *OpenVPNSQL) InsertClientEvent(ctx context.Context, interfaceName, agentID, commonName, eventType, realAddress, virtualAddress string) error {
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO openvpn_client_events (
 			interface_name, agent_id, common_name, event_type,
 			real_address, virtual_address, created_at
-		) VALUES ($1, $2, $3, $4, $5, $6, NOW())
+		) VALUES ($1, $2, $3, $4, NULLIF($5, ''), NULLIF($6, '')::inet, NOW())
 	`, interfaceName, agentID, commonName, eventType, realAddress, virtualAddress)
 	return err
 }

@@ -261,7 +261,7 @@ func (r *OpenVPNClientsRepository) UpdateConnectionStatus(ctx context.Context, i
 	query := `
 		UPDATE openvpn_clients SET
 			is_connected = $1,
-			real_address = NULLIF($2, '')::inet,
+			real_address = host(NULLIF($2, '')::inet),
 			virtual_address = NULLIF($3, '')::inet,
 			bytes_received = $4, bytes_sent = $5, connected_since = $6,
 			last_ref = NOW(), updated_at = NOW()
@@ -287,7 +287,7 @@ func (r *OpenVPNClientsRepository) UpdateConnectionStatusByCommonName(ctx contex
 	query := `
 		UPDATE openvpn_clients SET
 			is_connected = $1,
-			real_address = NULLIF($2, '')::inet,
+			real_address = host(NULLIF($2, '')::inet),
 			virtual_address = NULLIF($3, '')::inet,
 			bytes_received = $4, bytes_sent = $5, connected_since = $6,
 			last_ref = NOW(), updated_at = NOW()
@@ -304,36 +304,6 @@ func (r *OpenVPNClientsRepository) UpdateConnectionStatusByCommonName(ctx contex
 	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected == 0 {
 		return fmt.Errorf("client with CN %s not found on interface %d", commonName, interfaceID)
-	}
-	return nil
-}
-
-// UpdateConnectionStatusByCommonNameAllInterfaces updates connection status for a client
-// across all interfaces belonging to a specific agent (used when interface_name is unknown)
-func (r *OpenVPNClientsRepository) UpdateConnectionStatusByCommonNameAllInterfaces(ctx context.Context, agentID string, commonName string, status *ConnectionStatusUpdate) error {
-	query := `
-		UPDATE openvpn_clients c SET
-			is_connected = $1,
-			real_address = NULLIF($2, '')::inet,
-			virtual_address = NULLIF($3, '')::inet,
-			bytes_received = $4, bytes_sent = $5, connected_since = $6,
-			last_ref = NOW(), updated_at = NOW()
-		FROM openvpn_interfaces i
-		WHERE c.interface_id = i.id
-			AND i.agent_id = $7
-			AND (c.certificate_cn = $8 OR c.client_name = $8)
-	`
-
-	result, err := r.db.ExecContext(ctx, query,
-		status.IsConnected, status.RealAddress, status.VirtualAddress,
-		status.BytesReceived, status.BytesSent, status.ConnectedSince, agentID, commonName)
-	if err != nil {
-		return fmt.Errorf("failed to update connection status by CN (all interfaces): %w", err)
-	}
-
-	rowsAffected, _ := result.RowsAffected()
-	if rowsAffected == 0 {
-		return fmt.Errorf("client with CN/name %s not found for agent %s", commonName, agentID)
 	}
 	return nil
 }

@@ -259,37 +259,6 @@ func TestOpenVPNClientsRepo_UpdateConnectionStatusByCN_DBError(t *testing.T) {
 	}
 }
 
-// ===== UpdateConnectionStatusByCommonNameAllInterfaces =====
-
-func TestOpenVPNClientsRepo_UpdateConnectionStatusByCN_AllInterfaces_Happy(t *testing.T) {
-	t.Parallel()
-	r, mock := newOpenVPNClientsRepoForTest(t)
-	mock.ExpectExec(`FROM openvpn_interfaces i`).
-		WillReturnResult(sqlmock.NewResult(0, 1))
-	if err := r.UpdateConnectionStatusByCommonNameAllInterfaces(context.Background(), "agent-1", "alice", &ConnectionStatusUpdate{}); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestOpenVPNClientsRepo_UpdateConnectionStatusByCN_AllInterfaces_NotFound(t *testing.T) {
-	t.Parallel()
-	r, mock := newOpenVPNClientsRepoForTest(t)
-	mock.ExpectExec(`FROM openvpn_interfaces`).
-		WillReturnResult(sqlmock.NewResult(0, 0))
-	if err := r.UpdateConnectionStatusByCommonNameAllInterfaces(context.Background(), "a", "x", &ConnectionStatusUpdate{}); err == nil {
-		t.Fatal("expected error")
-	}
-}
-
-func TestOpenVPNClientsRepo_UpdateConnectionStatusByCN_AllInterfaces_DBError(t *testing.T) {
-	t.Parallel()
-	r, mock := newOpenVPNClientsRepoForTest(t)
-	mock.ExpectExec(`FROM openvpn_interfaces`).WillReturnError(errors.New("boom"))
-	if err := r.UpdateConnectionStatusByCommonNameAllInterfaces(context.Background(), "a", "x", &ConnectionStatusUpdate{}); err == nil {
-		t.Fatal("expected error")
-	}
-}
-
 // ===== DisconnectAllClients =====
 
 func TestOpenVPNClientsRepo_DisconnectAllClients_Happy(t *testing.T) {

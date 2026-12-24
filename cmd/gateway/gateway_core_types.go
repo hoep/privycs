@@ -134,6 +134,7 @@ type Gateway struct {
 	subnetAllocator *OverlaySubnetAllocator
 	// OpenVPN client sync debouncing - tracks consecutive missed syncs before marking disconnected
 	// Key: "agentID:clientName", Value: count of consecutive syncs where client was missing
+	openvpnAnnounced        sync.Map // client id -> connected, as last announced to the UI
 	openvpnMissedSyncs      map[string]int
 	openvpnMissedSyncsMutex sync.Mutex
 	// Exit health rerouter for immediate client rerouting when exits become unhealthy
