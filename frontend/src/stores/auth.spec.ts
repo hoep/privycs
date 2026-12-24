@@ -236,30 +236,48 @@ describe('auth store', () => {
     })
   })
 
-  describe('refreshAccessToken', () => {
-    it('throws when no refresh token is available', async () => {
+  describe('session renewal', () => {
+    const me = (minutes: number) => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ user: { id: 'u1', role: 'user' }, session: { expires_at: '2030-01-01T00:00:00Z', timeout_minutes: minutes } })
+    })
+    const refreshed = { ok: true, status: 200, json: async () => ({ token: 't2', refresh_token: 'r2' }) }
+
+    it('exchanges the cookie and learns the new end of the session', async () => {
+      const fetchMock = vi.fn().mockResolvedValueOnce(refreshed).mockResolvedValueOnce(me(30))
+      vi.stubGlobal('fetch', fetchMock)
       const store = useAuthStore()
-      await expect(store.refreshAccessToken()).rejects.toThrow('No refresh token available')
+      expect(await store.renewSession()).toBe(true)
+      expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/auth/refresh')
+      expect(store.token).toBe('t2')
+      expect(store.sessionExpiresAt).toBe(Date.parse('2030-01-01T00:00:00Z'))
+      expect(localStorage.getItem('session-timeout-minutes')).toBe('30')
     })
 
-    it('updates tokens in-memory on a successful refresh', async () => {
-      vi.useFakeTimers()
-      const token = makeJWT({ exp: Math.floor(Date.now() / 1000) + 3600 })
-      const newToken = makeJWT({ exp: Math.floor(Date.now() / 1000) + 3600 })
-      ;(authService.login as any).mockResolvedValue({
-        success: true,
-        requires_mfa: false,
-        token,
-        refresh_token: 'r-old',
-        user: { id: '1', email: 'a@b.c', role: 'admin', avatar: 'x' }
-      })
-      ;(authService.refreshToken as any).mockResolvedValue({ token: newToken, refresh_token: 'r-new' })
+    it('tells a refusal from a server that cannot be reached', async () => {
       const store = useAuthStore()
-      // refreshToken is an internal ref; hydrate it in-memory via a login flow.
-      await store.login({ email: 'a@b.c', password: 'x' } as any)
-      const res = await store.refreshAccessToken()
-      expect(res.token).toBe(newToken)
-      expect(store.token).toBe(newToken)
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401 }))
+      expect(await store.renewSession()).toBe(false)
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 502 }))
+      await expect(store.renewSession()).rejects.toThrow('502')
+    })
+
+    it('after a reload only renews the expired session of someone who is never signed out', async () => {
+      const denied = { ok: false, status: 401 }
+      const fetchMock = vi.fn().mockResolvedValue(denied)
+      vi.stubGlobal('fetch', fetchMock)
+      localStorage.setItem('session-timeout-minutes', '30')
+      await useAuthStore().initAuth()
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+
+      setActivePinia(createPinia())
+      localStorage.setItem('session-timeout-minutes', '0')
+      vi.stubGlobal('fetch', vi.fn()
+        .mockResolvedValueOnce(denied).mockResolvedValueOnce(refreshed).mockResolvedValue(me(0)))
+      const store = useAuthStore()
+      await store.initAuth()
+      expect(store.isAuthenticated).toBe(true)
     })
   })
 

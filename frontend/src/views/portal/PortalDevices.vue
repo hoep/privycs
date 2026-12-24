@@ -10,6 +10,13 @@
         <span>Loading your devices…</span>
       </div>
 
+      <!-- could not be loaded -->
+      <div v-else-if="loadError && devices.length === 0" class="pempty">
+        <b>Your devices could not be loaded</b>
+        <span>{{ loadError }}</span>
+        <button class="pbtn pbtn-ghost" style="margin-top:12px" @click="loadDevices">Try again</button>
+      </div>
+
       <!-- empty -->
       <div v-else-if="devices.length === 0" class="pempty">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M11 18h2"/></svg>
@@ -20,20 +27,20 @@
       <!-- devices -->
       <div v-else>
         <div v-for="device in devices" :key="device.id + device.type" class="pdev">
-          <span class="dmk"><ProtocolLogo :protocol="device.type === 'wireguard' ? 'wireguard' : 'ipsec'" size="md" /></span>
+          <span class="dmk"><ProtocolLogo :protocol="device.type" size="md" /></span>
           <div class="dm">
             <div class="dn">
               <b>{{ device.name || 'Unnamed Device' }}</b>
               <span class="st" :class="{ off: !device.is_connected }"></span>
             </div>
             <div class="meta">
-              {{ device.type === 'wireguard' ? 'WireGuard' : 'IPSec' }} ·
+              {{ protocolName(device) }} ·
               {{ device.interface }} @ {{ device.agent }}
             </div>
-            <div v-if="device.allowed_ips" class="ip">{{ device.allowed_ips }}</div>
+            <div v-if="deviceAddress(device)" class="ip">{{ deviceAddress(device) }}</div>
           </div>
           <div class="da">
-            <button v-if="device.type === 'wireguard'" class="dl" title="Download config" @click="openConfigModal(device)">
+            <button class="dl" title="Download config" @click="openConfigModal(device)">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>
             </button>
             <button class="del" title="Remove device" @click="confirmDelete(device)">
@@ -85,6 +92,10 @@
                   <button type="button" class="x" aria-label="Close" @click="showDeleteConfirm = false">
                     <XMarkIcon aria-hidden="true" />
                   </button>
+                </div>
+
+                <div v-if="deleteError" class="dlg-body">
+                  <div class="pnote err">{{ deleteError }}</div>
                 </div>
 
                 <div class="dlg-foot dlg-foot--end">
@@ -153,14 +164,32 @@
                     <span style="font-size:13.5px;color:var(--danger-fg)">{{ configError }}</span>
                   </div>
 
+                  <!-- IPSec: a profile per platform -->
+                  <template v-else-if="configDevice?.type === 'ipsec'">
+                    <p style="margin:0;font-size:13.5px;line-height:1.5;color:var(--fg-2)">
+                      Choose the profile for your device. On iPhone, iPad and Mac open the file and install it in the
+                      settings. On Android open it with the strongSwan app.
+                    </p>
+                    <div class="flex flex-wrap gap-3" style="margin-top:16px">
+                      <button type="button" class="btn btn-primary" :disabled="!!profileLoading" @click="downloadIPSecProfile('ios')">
+                        <ArrowDownTrayIcon aria-hidden="true" />
+                        {{ profileLoading === 'ios' ? 'Downloading…' : 'iPhone, iPad, Mac' }}
+                      </button>
+                      <button type="button" class="btn btn-primary" :disabled="!!profileLoading" @click="downloadIPSecProfile('android')">
+                        <ArrowDownTrayIcon aria-hidden="true" />
+                        {{ profileLoading === 'android' ? 'Downloading…' : 'Android' }}
+                      </button>
+                    </div>
+                  </template>
+
                   <!-- Content -->
                   <template v-else>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 gap-4" :class="{ 'sm:grid-cols-2': hasQR }">
                       <div>
                         <h4 class="sec-t">Configuration Preview</h4>
                         <div style="margin-top:8px;max-height:16rem;overflow:auto;white-space:pre;font-family:var(--mono);font-size:12px;line-height:1.5;background:var(--surface-2);border:1px solid var(--line);border-radius:11px;padding:14px">{{ configText }}</div>
                       </div>
-                      <div>
+                      <div v-if="hasQR">
                         <h4 class="sec-t">QR Code (Mobile Import)</h4>
                         <div class="rounded-xl flex items-center justify-center h-64" style="margin-top:8px;background:#fff">
                           <canvas v-show="!qrError" ref="qrCanvas" class="max-w-full max-h-full"></canvas>
@@ -171,7 +200,7 @@
 
                     <div class="flex items-start gap-2" style="margin-top:16px;background:var(--surface-2);border:1px solid var(--line-2);border-radius:11px;padding:12px 14px">
                       <InformationCircleIcon aria-hidden="true" style="width:17px;height:17px;flex:none;margin-top:1px;color:var(--teal)" />
-                      <span style="font-size:13px;line-height:1.45;color:var(--fg-2)">Scan with the WireGuard or AmneziaWG mobile app to import instantly, or download the .conf for desktop.</span>
+                      <span style="font-size:13px;line-height:1.45;color:var(--fg-2)">{{ appHint }}</span>
                     </div>
                   </template>
                 </div>
@@ -180,7 +209,7 @@
                   <div class="foot-btns">
                     <button type="button" class="btn btn-ghost" @click="closeConfigModal">Close</button>
                     <button
-                      v-if="!configLoading && !configError"
+                      v-if="configText && !configLoading && !configError"
                       type="button"
                       class="btn btn-ghost"
                       @click="copyConfig"
@@ -189,7 +218,7 @@
                       {{ copied ? 'Copied!' : 'Copy' }}
                     </button>
                     <button
-                      v-if="!configLoading && !configError"
+                      v-if="configText && !configLoading && !configError"
                       type="button"
                       class="btn btn-primary"
                       @click="downloadConfigFile"
@@ -221,6 +250,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import QRCode from 'qrcode'
 import { apiRequest } from '@/config/api'
+import { apiErrorText } from '@/utils/apiErrorText'
 import PortalShell from '@/components/layout/PortalShell.vue'
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 
@@ -229,6 +259,8 @@ const devices = ref([])
 const showDeleteConfirm = ref(false)
 const deleteTarget = ref(null)
 const deleting = ref(false)
+const deleteError = ref('')
+const loadError = ref('')
 
 const showConfigModal = ref(false)
 const configDevice = ref(null)
@@ -238,6 +270,17 @@ const configError = ref('')
 const qrCanvas = ref(null)
 const qrError = ref('')
 const copied = ref(false)
+const profileLoading = ref('')
+
+const PROTOCOLS = { wireguard: 'WireGuard', openvpn: 'OpenVPN', ipsec: 'IPSec' }
+const protocolName = (d) => (d.obfuscation_enabled ? 'AmneziaWG' : PROTOCOLS[d.type] || d.type)
+const deviceAddress = (d) => d.address || d.allowed_ips
+const hasQR = computed(() => configDevice.value?.type === 'wireguard')
+const appHint = computed(() => {
+  if (configDevice.value?.type === 'openvpn') return 'Download the .ovpn file and import it into OpenVPN Connect or another OpenVPN client.'
+  if (configDevice.value?.obfuscation_enabled) return 'Scan with the AmneziaWG mobile app to import instantly, or download the .conf for desktop. The plain WireGuard app cannot connect to this server.'
+  return 'Scan with the WireGuard mobile app to import instantly, or download the .conf for desktop.'
+})
 
 const subtitle = computed(() => {
   const n = devices.value.length
@@ -246,17 +289,20 @@ const subtitle = computed(() => {
   return `${n} device${n === 1 ? '' : 's'} · download a config or remove a device you no longer use.`
 })
 
+// The refresh in the background keeps the last list when it fails.
 async function loadDevices() {
-  loading.value = true
   try {
     const data = await apiRequest('/api/v1/self/devices')
     devices.value = data.devices || []
-  } catch { devices.value = [] }
-  finally { loading.value = false }
+    loadError.value = ''
+  } catch (e) {
+    loadError.value = apiErrorText(e)
+  } finally { loading.value = false }
 }
 
 function confirmDelete(device) {
   deleteTarget.value = device
+  deleteError.value = ''
   showDeleteConfirm.value = true
 }
 
@@ -267,6 +313,7 @@ async function openConfigModal(device) {
   qrError.value = ''
   copied.value = false
   showConfigModal.value = true
+  if (device.type === 'ipsec') return
   configLoading.value = true
   try {
     const data = await apiRequest(`/api/v1/self/devices/${device.id}/config?type=${device.type}`)
@@ -276,10 +323,10 @@ async function openConfigModal(device) {
     }
   } catch (e) {
     console.error('Failed to load config:', e)
-    configError.value = 'Failed to load configuration. Please try again.'
+    configError.value = apiErrorText(e)
   } finally {
     configLoading.value = false
-    if (configText.value) {
+    if (configText.value && hasQR.value) {
       await nextTick()
       await renderDeviceQR()
     }
@@ -307,15 +354,28 @@ async function renderDeviceQR() {
   catch (e) { try { await render('L') } catch (e2) { qrError.value = `Config too large for a QR code (${cfg.length} bytes) — use the download below.` } }
 }
 
-function downloadConfigFile() {
-  if (!configText.value) return
-  const blob = new Blob([configText.value], { type: 'text/plain' })
+function saveFile(blob, extension) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `${configDevice.value?.name || 'privycs'}.conf`
+  a.download = `${configDevice.value?.name || 'privycs'}.${extension}`
   a.click()
   URL.revokeObjectURL(url)
+}
+
+function downloadConfigFile() {
+  if (!configText.value) return
+  saveFile(new Blob([configText.value], { type: 'text/plain' }), configDevice.value?.type === 'openvpn' ? 'ovpn' : 'conf')
+}
+
+async function downloadIPSecProfile(format) {
+  profileLoading.value = format
+  try {
+    const blob = await apiRequest(`/api/v1/connect/my-configs/ipsec-${configDevice.value.id}?format=${format}`, { responseType: 'blob' })
+    saveFile(blob, format === 'android' ? 'sswan' : 'mobileconfig')
+  } catch (e) {
+    configError.value = apiErrorText(e)
+  } finally { profileLoading.value = '' }
 }
 
 function copyConfig() {
@@ -345,12 +405,13 @@ function copyConfig() {
 async function deleteDevice() {
   if (!deleteTarget.value) return
   deleting.value = true
+  deleteError.value = ''
   try {
     await apiRequest(`/api/v1/self/devices/${deleteTarget.value.id}?type=${deleteTarget.value.type}`, { method: 'DELETE' })
     devices.value = devices.value.filter(d => !(d.id === deleteTarget.value.id && d.type === deleteTarget.value.type))
     showDeleteConfirm.value = false
   } catch (e) {
-    console.error('Failed to delete device:', e)
+    deleteError.value = apiErrorText(e)
   } finally { deleting.value = false }
 }
 

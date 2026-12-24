@@ -70,12 +70,12 @@ describe('PortalDashboard', () => {
     expect(urls).toContain('/api/v1/self/devices')
     expect(urls).toContain('/api/v1/self/sessions')
     expect(urls).toContain('/api/v1/self/activity')
-    expect(wrapper.vm.totalDevices).toBe(3)
+    expect(wrapper.vm.devices).toHaveLength(3)
     expect(wrapper.vm.connectedCount).toBe(2)
-    expect(wrapper.vm.sessionCount).toBe(2)
+    expect(wrapper.vm.sessions).toHaveLength(2)
   })
 
-  it('tolerates an individual endpoint failure with empty fallbacks', async () => {
+  it('says what could not be loaded instead of showing zero', async () => {
     apiRequest.mockReset()
     apiRequest.mockImplementation((url) => {
       if (url.includes('/self/devices')) return Promise.reject(new Error('down'))
@@ -83,9 +83,8 @@ describe('PortalDashboard', () => {
       return Promise.resolve({ activity: [] })
     })
     const { wrapper } = await mountView()
-    expect(wrapper.vm.totalDevices).toBe(0)
-    expect(wrapper.vm.connectedCount).toBe(0)
-    expect(wrapper.vm.sessionCount).toBe(2)
+    expect(wrapper.text()).toContain('could not be loaded: down')
+    expect(wrapper.findAll('.pstat .v').map(v => v.text())).toEqual(['–', '–', '2'])
   })
 
   it('firstName prefers the explicit name fields then falls back', async () => {

@@ -76,12 +76,50 @@ describe('PortalDevices.vue', () => {
     expect(wrapper.vm.loading).toBe(false)
   })
 
-  it('falls back to an empty list when loading fails', async () => {
+  it('shows why the list could not be loaded instead of an empty one', async () => {
     apiRequest.mockReset()
     apiRequest.mockRejectedValueOnce(new Error('nope'))
     const wrapper = await mountView()
-    expect(wrapper.vm.devices).toEqual([])
-    expect(wrapper.vm.loading).toBe(false)
+    expect(wrapper.text()).toContain('could not be loaded')
+    expect(wrapper.text()).toContain('nope')
+    expect(wrapper.text()).not.toContain('No devices assigned')
+  })
+
+  it('keeps the last list when a refresh fails', async () => {
+    const wrapper = await mountView()
+    apiRequest.mockRejectedValueOnce(new Error('nope'))
+    await wrapper.vm.loadDevices()
+    expect(wrapper.findAll('.pdev')).toHaveLength(2)
+  })
+
+  it('names the protocol of every device', async () => {
+    apiRequest.mockResolvedValue({ devices: [
+      { ...wgDevice, obfuscation_enabled: true }, { ...ipsecDevice, id: 3, type: 'openvpn', address: '10.8.0.4' }, ipsecDevice
+    ] })
+    const wrapper = await mountView()
+    const text = wrapper.text()
+    expect(text).toContain('AmneziaWG')
+    expect(text).toContain('OpenVPN')
+    expect(text).toContain('10.8.0.4')
+    expect(wrapper.findAll('button.dl')).toHaveLength(3)
+  })
+
+  it('keeps the device and shows the reason when it was not removed', async () => {
+    const wrapper = await mountView()
+    wrapper.vm.confirmDelete(wgDevice)
+    apiRequest.mockRejectedValueOnce(new Error('HTTP 502: The device was not removed: the site is offline'))
+    await wrapper.vm.deleteDevice()
+    expect(wrapper.vm.deleteError).toContain('the site is offline')
+    expect(wrapper.vm.devices).toHaveLength(2)
+  })
+
+  it('downloads an IPSec profile for the chosen platform', async () => {
+    const wrapper = await mountView()
+    await wrapper.vm.openConfigModal(ipsecDevice)
+    apiRequest.mockRejectedValueOnce(new Error('HTTP 404: Config not found'))
+    await wrapper.vm.downloadIPSecProfile('android')
+    expect(apiRequest).toHaveBeenLastCalledWith('/api/v1/connect/my-configs/ipsec-2?format=android', { responseType: 'blob' })
+    expect(wrapper.vm.configError).toBe('Config not found')
   })
 
   it('subtitle pluralises the device count', async () => {

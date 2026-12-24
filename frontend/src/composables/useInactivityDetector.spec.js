@@ -1,116 +1,119 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-// The detector logs out via the auth store and warns via a toast. Both are
-// mocked so we can assert the timer-driven behaviour with fake timers.
-const logout = vi.fn()
-const authStore = { isAuthenticated: true, logout }
-vi.mock('@/stores/auth', () => ({ useAuthStore: () => authStore }))
-
+const authStore = {
+  isAuthenticated: true,
+  sessionTimeoutMinutes: null,
+  sessionExpiresAt: null,
+  logout: vi.fn(),
+  silentLogout: vi.fn(),
+  renewSession: vi.fn()
+}
 const addToast = vi.fn()
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => authStore }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ addToast }) }))
 
 import { useInactivityDetector } from './useInactivityDetector'
 
+const MINUTE = 60 * 1000
+const session = (timeout, expiresInMs) => {
+  localStorage.setItem('session-timeout-minutes', String(timeout))
+  localStorage.setItem('session-expires-at', String(Date.now() + expiresInMs))
+}
+const move = () => document.dispatchEvent(new Event('mousemove'))
+
 describe('useInactivityDetector', () => {
+  let detector
   beforeEach(() => {
     vi.useFakeTimers()
-    logout.mockReset()
-    addToast.mockReset()
-    authStore.isAuthenticated = true
+    vi.setSystemTime(new Date('2030-01-01T00:00:00Z'))
+    vi.clearAllMocks()
     localStorage.clear()
+    authStore.isAuthenticated = true
+    authStore.renewSession.mockImplementation(async () => {
+      const timeout = Number(localStorage.getItem('session-timeout-minutes')) || 24 * 60
+      localStorage.setItem('session-expires-at', String(Date.now() + timeout * MINUTE))
+      return true
+    })
+    detector = useInactivityDetector()
   })
-
   afterEach(() => {
+    detector.stopMonitoring()
     vi.useRealTimers()
   })
 
-  it('logs out after the configured timeout elapses', () => {
-    localStorage.setItem('session-timeout', '5') // 5 minutes
-    const { resetTimer, stopMonitoring } = useInactivityDetector()
-    resetTimer()
-
-    // Warning fires at 80% of 5min = 4min.
-    vi.advanceTimersByTime(4 * 60 * 1000)
-    expect(addToast).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'warning', title: 'Session Expiring Soon' })
-    )
-    expect(logout).not.toHaveBeenCalled()
-
-    // Logout fires at the full 5min.
-    vi.advanceTimersByTime(1 * 60 * 1000)
-    expect(logout).toHaveBeenCalledTimes(1)
-    expect(addToast).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'info', title: 'Session Expired' })
-    )
-    stopMonitoring()
+  it('warns, then signs out after the timeout without activity', async () => {
+    session(30, 30 * MINUTE)
+    detector.startMonitoring()
+    await vi.advanceTimersByTimeAsync(29.5 * MINUTE)
+    expect(addToast).toHaveBeenCalledTimes(1)
+    expect(authStore.logout).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(MINUTE)
+    expect(authStore.logout).toHaveBeenCalledTimes(1)
   })
 
-  it('never logs out when timeout is set to "never"', () => {
-    localStorage.setItem('session-timeout', 'never')
-    const { resetTimer, stopMonitoring } = useInactivityDetector()
-    resetTimer()
-    vi.advanceTimersByTime(60 * 60 * 1000) // 1 hour
-    expect(logout).not.toHaveBeenCalled()
-    expect(addToast).not.toHaveBeenCalled()
-    stopMonitoring()
+  it('keeps an active user signed in beyond the life of the token', async () => {
+    session(5, 5 * MINUTE)
+    detector.startMonitoring()
+    for (let i = 0; i < 30; i++) {
+      await vi.advanceTimersByTimeAsync(MINUTE)
+      move()
+    }
+    expect(authStore.renewSession.mock.calls.length).toBeGreaterThan(5)
+    expect(authStore.logout).not.toHaveBeenCalled()
+    expect(authStore.silentLogout).not.toHaveBeenCalled()
   })
 
-  it('does not arm timers when the user is unauthenticated', () => {
-    authStore.isAuthenticated = false
-    localStorage.setItem('session-timeout', '5')
-    const { resetTimer, stopMonitoring } = useInactivityDetector()
-    resetTimer()
-    vi.advanceTimersByTime(10 * 60 * 1000)
-    expect(logout).not.toHaveBeenCalled()
-    stopMonitoring()
+  it('counts activity in another tab', async () => {
+    session(5, 5 * MINUTE)
+    detector.startMonitoring()
+    for (let i = 0; i < 10; i++) {
+      await vi.advanceTimersByTimeAsync(MINUTE)
+      localStorage.setItem('session-last-activity', String(Date.now()))
+    }
+    expect(authStore.logout).not.toHaveBeenCalled()
   })
 
-  it('falls back to a 5-minute default for invalid timeout values', () => {
-    localStorage.setItem('session-timeout', 'garbage')
-    const { resetTimer, stopMonitoring } = useInactivityDetector()
-    resetTimer()
-    // Default 5min -> logout at 5min.
-    vi.advanceTimersByTime(5 * 60 * 1000)
-    expect(logout).toHaveBeenCalledTimes(1)
-    stopMonitoring()
+  it('does not take the first movement after a sleep for activity', () => {
+    session(5, 5 * MINUTE)
+    detector.startMonitoring()
+    vi.setSystemTime(Date.now() + 60 * MINUTE)
+    move()
+    expect(authStore.logout).toHaveBeenCalledTimes(1)
   })
 
-  it('resetTimer restarts the countdown, cancelling the previous timer', () => {
-    localStorage.setItem('session-timeout', '5')
-    const { resetTimer, stopMonitoring } = useInactivityDetector()
-    resetTimer()
-    vi.advanceTimersByTime(4.5 * 60 * 1000) // past the warning, before logout
-    resetTimer() // reset -> clears prior logout timer
-    vi.advanceTimersByTime(1 * 60 * 1000) // would have logged out without reset
-    expect(logout).not.toHaveBeenCalled()
-    stopMonitoring()
+  it('never signs out for inactivity when so chosen, but renews', async () => {
+    session(0, 24 * 60 * MINUTE)
+    detector.startMonitoring()
+    await vi.advanceTimersByTimeAsync(13 * 60 * MINUTE)
+    expect(authStore.logout).not.toHaveBeenCalled()
+    expect(authStore.renewSession).toHaveBeenCalledTimes(1)
   })
 
-  it('startMonitoring then stopMonitoring leaves no live logout timer', () => {
-    localStorage.setItem('session-timeout', '5')
-    const { startMonitoring, stopMonitoring } = useInactivityDetector()
-    startMonitoring()
-    stopMonitoring()
-    vi.advanceTimersByTime(10 * 60 * 1000)
-    expect(logout).not.toHaveBeenCalled()
+  it('signs out only when a refused session has really ended', async () => {
+    session(5, 5 * MINUTE)
+    authStore.renewSession.mockResolvedValue(false)
+    detector.startMonitoring()
+    for (let i = 0; i < 4; i++) { await vi.advanceTimersByTimeAsync(MINUTE); move() }
+    expect(authStore.silentLogout).not.toHaveBeenCalled()
+    for (let i = 0; i < 2; i++) { await vi.advanceTimersByTimeAsync(MINUTE); move() }
+    expect(authStore.silentLogout).toHaveBeenCalledTimes(1)
   })
 
-  it('exposes a global restart hook on window', () => {
-    useInactivityDetector()
-    expect(typeof window.restartInactivityTimer).toBe('function')
+  it('tries again when the server cannot be reached', async () => {
+    session(5, MINUTE)
+    authStore.renewSession.mockRejectedValue(new Error('HTTP 502'))
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    detector.startMonitoring()
+    await vi.advanceTimersByTimeAsync(2 * MINUTE)
+    expect(authStore.renewSession.mock.calls.length).toBeGreaterThan(3)
+    expect(authStore.silentLogout).not.toHaveBeenCalled()
   })
 
-  it('warns 1 minute before timeout for long durations (>5min)', () => {
-    localStorage.setItem('session-timeout', '10') // 10 minutes
-    const { resetTimer, stopMonitoring } = useInactivityDetector()
-    resetTimer()
-    // Warning at 10min - 1min = 9min.
-    vi.advanceTimersByTime(9 * 60 * 1000)
-    expect(addToast).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'warning' })
-    )
-    expect(logout).not.toHaveBeenCalled()
-    stopMonitoring()
+  it('does nothing while the gateway does not say how long the session lasts', async () => {
+    detector.startMonitoring()
+    await vi.advanceTimersByTimeAsync(24 * 60 * MINUTE)
+    expect(authStore.logout).not.toHaveBeenCalled()
+    expect(authStore.renewSession).not.toHaveBeenCalled()
   })
 })

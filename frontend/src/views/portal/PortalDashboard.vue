@@ -4,6 +4,8 @@
     <h1 class="ph1">Welcome back, {{ firstName }}</h1>
     <p class="ph1-sub">Manage your VPN devices, sessions and security settings.</p>
 
+    <div v-if="loadError" class="pnote err" style="margin-top:18px">Some information could not be loaded: {{ loadError }}</div>
+
     <!-- Stat cards -->
     <div class="pstats">
       <div class="pstat">
@@ -11,7 +13,7 @@
           <span class="l">Connected Now</span>
           <span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12.5a10 10 0 0 1 14 0M8 15.5a6 6 0 0 1 8 0M2 9.5a14 14 0 0 1 20 0"/><circle cx="12" cy="18.5" r="1" fill="currentColor"/></svg></span>
         </div>
-        <div class="v teal">{{ connectedCount }}</div>
+        <div class="v teal">{{ devices ? connectedCount : '–' }}</div>
         <div class="acc"></div>
       </div>
       <div class="pstat">
@@ -19,7 +21,7 @@
           <span class="l">Total Devices</span>
           <span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="2.5" width="10" height="19" rx="2.4"/></svg></span>
         </div>
-        <div class="v">{{ totalDevices }}</div>
+        <div class="v">{{ devices ? devices.length : '–' }}</div>
         <div class="acc"></div>
       </div>
       <div class="pstat">
@@ -27,7 +29,7 @@
           <span class="l">Active Sessions</span>
           <span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
         </div>
-        <div class="v">{{ sessionCount }}</div>
+        <div class="v">{{ sessions ? sessions.length : '–' }}</div>
         <div class="acc"></div>
       </div>
     </div>
@@ -49,7 +51,7 @@
     <!-- Recent activity (real, from /self/activity) -->
     <div class="pseclabel">Recent Activity</div>
     <div v-if="activity.length === 0" class="pempty" style="padding:32px 20px">
-      <span>No recent activity yet.</span>
+      <span>{{ loadError ? 'Recent activity is not available.' : 'No recent activity yet.' }}</span>
     </div>
     <div v-else class="pcard wide" style="margin:0">
       <div class="pcard-b" style="padding:6px 22px">
@@ -73,20 +75,21 @@
 import { ref, computed, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { apiRequest } from '@/config/api'
+import { apiErrorText } from '@/utils/apiErrorText'
 import PortalShell from '@/components/layout/PortalShell.vue'
 
 const authStore = useAuthStore()
-const devices = ref([])
-const sessions = ref([])
+// null: not (yet) loaded
+const devices = ref(null)
+const sessions = ref(null)
 const activity = ref([])
+const loadError = ref('')
 
 const firstName = computed(() => {
   const u = authStore.user
   return u?.firstName || u?.first_name || u?.email?.split('@')[0] || 'there'
 })
-const totalDevices = computed(() => devices.value.length)
-const connectedCount = computed(() => devices.value.filter(d => d.is_connected).length)
-const sessionCount = computed(() => sessions.value.length)
+const connectedCount = computed(() => (devices.value || []).filter(d => d.is_connected).length)
 
 // Map raw auth-audit action keys to human labels.
 const ACTION_LABELS = {
@@ -96,6 +99,8 @@ const ACTION_LABELS = {
   password_change: 'Password changed',
   token_refresh: 'Session refreshed',
   mfa_verified: 'Two-factor verified',
+  mfa_login: 'Signed in with two-factor code',
+  device_removed: 'Device removed',
 }
 function actionLabel(a) {
   return ACTION_LABELS[a.action] || (a.action || 'Activity').replace(/_/g, ' ')
@@ -113,14 +118,14 @@ function relTime(ts) {
   return new Date(ts).toLocaleDateString()
 }
 
+const load = (what) => apiRequest(`/api/v1/self/${what}`)
+  .then(data => data[what] || [])
+  .catch(e => { loadError.value = apiErrorText(e); return null })
+
 onMounted(async () => {
-  const [devData, sessData, actData] = await Promise.all([
-    apiRequest('/api/v1/self/devices').catch(() => ({ devices: [] })),
-    apiRequest('/api/v1/self/sessions').catch(() => ({ sessions: [] })),
-    apiRequest('/api/v1/self/activity').catch(() => ({ activity: [] })),
-  ])
-  devices.value = devData.devices || []
-  sessions.value = sessData.sessions || []
-  activity.value = actData.activity || []
+  const [devData, sessData, actData] = await Promise.all([load('devices'), load('sessions'), load('activity')])
+  devices.value = devData
+  sessions.value = sessData
+  activity.value = actData || []
 })
 </script>

@@ -1,170 +1,122 @@
-// Inactivity Detector Composable
-// Automatically logs out user after period of inactivity
+// Signs the user out after the chosen time without activity and keeps the
+// session alive until then. The access token lasts as long as that time, so
+// without renewing it an active user was signed out in the middle of the work.
+// All tabs share the last activity and the end of the session.
 
-import { onMounted, onUnmounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
+
+const TICK_MS = 5000
+const MINUTE_MS = 60 * 1000
+const RETRY_MS = 15 * 1000
+const ACTIVITY_KEY = 'session-last-activity'
+const EXPIRES_KEY = 'session-expires-at'
+const TIMEOUT_KEY = 'session-timeout-minutes'
+const EVENTS = ['mousedown', 'mousemove', 'keydown', 'scroll', 'touchstart', 'click', 'focus']
+
+const shared = (key) => Number(localStorage.getItem(key)) || 0
 
 export function useInactivityDetector() {
   const authStore = useAuthStore()
   const { addToast } = useToast()
 
-  let inactivityTimer = null
-  let warningTimer = null
+  let interval = null
   let lastActivity = Date.now()
+  let lastShared = 0
+  let warned = false
+  let renewing = false
+  let nextRenewal = 0
 
-  // Get timeout from localStorage (in minutes, default 5)
-  const getTimeoutMinutes = () => {
-    const timeout = localStorage.getItem('session-timeout')
-    if (timeout === 'never') return null
-    return parseInt(timeout) || 5
+  const timeoutMs = () => {
+    const stored = localStorage.getItem(TIMEOUT_KEY)
+    const minutes = stored !== null ? Number(stored) : authStore.sessionTimeoutMinutes
+    return minutes === null || Number.isNaN(minutes) ? null : minutes * MINUTE_MS
+  }
+  const idleMs = () => Date.now() - Math.max(lastActivity, shared(ACTIVITY_KEY))
+
+  const signOutIfIdle = () => {
+    const timeout = timeoutMs()
+    if (!timeout || idleMs() < timeout) return false
+    stopMonitoring()
+    addToast({
+      type: 'info',
+      title: 'Session Expired',
+      message: 'You have been logged out due to inactivity.',
+      duration: 5000
+    })
+    authStore.logout()
+    return true
   }
 
-  // Convert minutes to milliseconds
-  const getTimeoutMs = () => {
-    const minutes = getTimeoutMinutes()
-    if (minutes === null) return null
-    return minutes * 60 * 1000
-  }
+  const renewIfDue = async () => {
+    const expires = shared(EXPIRES_KEY) || authStore.sessionExpiresAt
+    const timeout = timeoutMs()
+    if (!expires || timeout === null || renewing || Date.now() < nextRenewal) return
+    const margin = timeout === 0 ? 12 * 60 * MINUTE_MS : Math.min(timeout / 2, 2 * MINUTE_MS)
+    if (expires - Date.now() > margin) return
 
-  // Get warning time (1 minute before timeout or 20% of timeout for short durations)
-  const getWarningMs = () => {
-    const timeoutMs = getTimeoutMs()
-    if (timeoutMs === null) return null
-    const oneMinute = 60 * 1000
-    // For short timeouts (5 min), warn at 4 min (80% of timeout)
-    // For longer timeouts, warn 1 minute before
-    if (timeoutMs <= 5 * 60 * 1000) {
-      return timeoutMs * 0.8
-    }
-    return timeoutMs - oneMinute
-  }
-
-  // Reset the inactivity timer
-  const resetTimer = () => {
-    lastActivity = Date.now()
-
-    // Clear existing timers
-    if (inactivityTimer) {
-      clearTimeout(inactivityTimer)
-      inactivityTimer = null
-    }
-    if (warningTimer) {
-      clearTimeout(warningTimer)
-      warningTimer = null
-    }
-
-    // Only set new timers if authenticated and timeout is not 'never'
-    if (authStore.isAuthenticated) {
-      const timeoutMs = getTimeoutMs()
-      const warningMs = getWarningMs()
-
-      if (timeoutMs === null) return // 'never' selected
-
-      // Set warning timer
-      if (warningMs) {
-        warningTimer = setTimeout(() => {
-          const remainingMinutes = Math.ceil((timeoutMs - warningMs) / 60000)
-          addToast({
-            type: 'warning',
-            title: 'Session Expiring Soon',
-            message: `Your session will expire in ${remainingMinutes} minute${remainingMinutes > 1 ? 's' : ''} due to inactivity.`,
-            duration: 10000
-          })
-        }, warningMs)
+    renewing = true
+    nextRenewal = Date.now() + RETRY_MS
+    try {
+      const renewed = await authStore.renewSession()
+      // Another tab may have renewed it in the meantime.
+      if (!renewed && shared(EXPIRES_KEY) <= Date.now() && interval) {
+        stopMonitoring()
+        authStore.silentLogout()
       }
-
-      // Set logout timer
-      inactivityTimer = setTimeout(() => {
-        addToast({
-          type: 'info',
-          title: 'Session Expired',
-          message: 'You have been logged out due to inactivity.',
-          duration: 5000
-        })
-        authStore.logout()
-      }, timeoutMs)
+    } catch (error) {
+      console.warn('The session could not be renewed, trying again:', error)
+    } finally {
+      renewing = false
     }
   }
 
-  // Activity events to track
-  const activityEvents = [
-    'mousedown',
-    'mousemove',
-    'keypress',
-    'keydown',
-    'scroll',
-    'touchstart',
-    'click',
-    'focus'
-  ]
+  const tick = () => {
+    if (!authStore.isAuthenticated || signOutIfIdle()) return
+    const timeout = timeoutMs()
+    if (timeout) {
+      const left = timeout - idleMs()
+      if (left > MINUTE_MS) {
+        warned = false
+      } else if (!warned) {
+        warned = true
+        addToast({
+          type: 'warning',
+          title: 'Session Expiring Soon',
+          message: 'Your session will expire in 1 minute due to inactivity.',
+          duration: 10000
+        })
+      }
+    }
+    renewIfDue()
+  }
 
-  // Throttle activity detection to avoid excessive timer resets
-  let activityThrottle = null
   const handleActivity = () => {
-    // Only reset if more than 1 second has passed since last reset
     const now = Date.now()
     if (now - lastActivity < 1000) return
-
-    if (activityThrottle) return
-    activityThrottle = setTimeout(() => {
-      activityThrottle = null
-    }, 1000)
-
-    resetTimer()
+    // After a sleep the first thing seen is the user's return, before any tick.
+    if (signOutIfIdle()) return
+    lastActivity = now
+    if (now - lastShared > TICK_MS) {
+      lastShared = now
+      localStorage.setItem(ACTIVITY_KEY, String(now))
+    }
   }
 
-  // Start monitoring
   const startMonitoring = () => {
-    // Initial timer setup
-    resetTimer()
-
-    // Add event listeners
-    activityEvents.forEach(event => {
-      document.addEventListener(event, handleActivity, { passive: true })
-    })
+    if (interval) return
+    lastActivity = lastShared = Date.now()
+    warned = false
+    localStorage.setItem(ACTIVITY_KEY, String(lastActivity))
+    EVENTS.forEach(event => document.addEventListener(event, handleActivity, { passive: true, capture: true }))
+    interval = setInterval(tick, TICK_MS)
   }
 
-  // Stop monitoring
   const stopMonitoring = () => {
-    // Clear timers
-    if (inactivityTimer) {
-      clearTimeout(inactivityTimer)
-      inactivityTimer = null
-    }
-    if (warningTimer) {
-      clearTimeout(warningTimer)
-      warningTimer = null
-    }
-    if (activityThrottle) {
-      clearTimeout(activityThrottle)
-      activityThrottle = null
-    }
-
-    // Remove event listeners
-    activityEvents.forEach(event => {
-      document.removeEventListener(event, handleActivity)
-    })
+    clearInterval(interval)
+    interval = null
+    EVENTS.forEach(event => document.removeEventListener(event, handleActivity, { capture: true }))
   }
 
-  // Expose restart function globally for settings to trigger
-  window.restartInactivityTimer = resetTimer
-
-  // Lifecycle
-  onMounted(() => {
-    if (authStore.isAuthenticated) {
-      startMonitoring()
-    }
-  })
-
-  onUnmounted(() => {
-    stopMonitoring()
-    delete window.restartInactivityTimer
-  })
-
-  return {
-    resetTimer,
-    startMonitoring,
-    stopMonitoring
-  }
+  return { startMonitoring, stopMonitoring }
 }

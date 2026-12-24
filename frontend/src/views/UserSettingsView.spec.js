@@ -24,6 +24,7 @@ import { createPinia, setActivePinia } from 'pinia'
 const apiRequest = vi.fn()
 vi.mock('@/config/api', () => ({ apiRequest: (...a) => apiRequest(...a) }))
 
+import { useAuthStore } from '@/stores/auth'
 import UserSettingsView from './UserSettingsView.vue'
 
 const router = createRouter({
@@ -107,6 +108,33 @@ describe('UserSettingsView.vue', () => {
     wrapper.vm.settings.date_format = 'unknown-format'
     await flushPromises()
     expect(wrapper.vm.currentDateFormatLabel).toContain('YYYY-MM-DD')
+  })
+
+  it('never saves a session timeout without renewing the session', async () => {
+    const wrapper = await mountView()
+    const store = useAuthStore()
+    store.renewSession = vi.fn().mockResolvedValue(true)
+    wrapper.vm.sessionTimeout = 'never'
+    await flushPromises()
+    const [, options] = apiRequest.mock.calls.find(([, o]) => o?.method === 'PATCH')
+    expect(JSON.parse(options.body)).toEqual({ session_timeout: null, session_timeout_is_custom: true })
+    expect(wrapper.vm.sessionTimeout).toBe('never')
+    expect(store.renewSession).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers the default of the role even when it is not in the list', async () => {
+    const wrapper = await mountView()
+    wrapper.vm.settings.session_timeout = 45
+    await flushPromises()
+    expect(wrapper.vm.sessionTimeoutOptions.at(-1)).toEqual({ value: '45', label: '45 minutes' })
+  })
+
+  it('does not save Pushover settings that were not loaded', async () => {
+    const wrapper = await mountView()
+    wrapper.vm.pushoverLoadError = 'database down'
+    apiRequest.mockClear()
+    await wrapper.vm.savePushoverConfig()
+    expect(apiRequest).not.toHaveBeenCalled()
   })
 
   it('passwordsMatch is true only when both fields equal and non-empty', async () => {

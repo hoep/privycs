@@ -15,7 +15,6 @@ export const useAuthStore = defineStore('auth', () => {
   const isLoading = ref(false)
   const error = ref<string | null>(null)
   const isInitialized = ref(false)
-  const tokenExpirationTimer = ref<NodeJS.Timeout | null>(null)
 
   // Router instance
   const router = useRouter()
@@ -49,50 +48,48 @@ export const useAuthStore = defineStore('auth', () => {
   const availableMFAMethods = ref<string[]>([])
   const preferredMFAMethod = ref<string>('')
 
-  // Token expiration utilities
-  function decodeJWT(token: string): any {
-    try {
-      const parts = token.split('.')
-      if (parts.length !== 3) return null
+  // When the session ends (ms) and after how many minutes without activity the
+  // console signs out (0: never). null while unknown. useInactivityDetector
+  // renews the session while the user is active.
+  const sessionExpiresAt = ref<number | null>(null)
+  const sessionTimeoutMinutes = ref<number | null>(null)
 
-      const payload = parts[1]
-      const decoded = atob(payload.replace(/-/g, '+').replace(/_/g, '/'))
-      return JSON.parse(decoded)
-    } catch (error) {
-      console.error('Failed to decode JWT token:', error)
-      return null
-    }
+  function adoptSession(session: any) {
+    const expires = Date.parse(session?.expires_at)
+    if (!Number.isFinite(expires) || typeof session.timeout_minutes !== 'number') return
+    sessionExpiresAt.value = expires
+    sessionTimeoutMinutes.value = session.timeout_minutes
+    // The other tabs share the session.
+    localStorage.setItem('session-expires-at', String(expires))
+    localStorage.setItem('session-timeout-minutes', String(session.timeout_minutes))
   }
 
-  function setTokenExpirationTimer(token: string) {
-    // Clear existing timer
-    if (tokenExpirationTimer.value) {
-      clearTimeout(tokenExpirationTimer.value)
-      tokenExpirationTimer.value = null
-    }
+  async function fetchMe() {
+    const res = await fetch('/api/v1/auth/me', {
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+    })
+    if (!res.ok) return null
+    const data = await res.json()
+    adoptSession(data?.session)
+    return data
+  }
 
-    const payload = decodeJWT(token)
-    if (!payload || !payload.exp) {
-      console.warn('Token has no expiration time')
-      return
-    }
-
-    const expirationTime = payload.exp * 1000 // Convert to milliseconds
-    const currentTime = Date.now()
-    const timeUntilExpiration = expirationTime - currentTime
-
-    if (timeUntilExpiration <= 0) {
-      silentLogout()
-      return
-    }
-
-    // Log out 30 seconds before token expires to prevent race conditions
-    const logoutDelay = Math.max(timeUntilExpiration - 30000, 0)
-
-
-    tokenExpirationTimer.value = setTimeout(() => {
-      silentLogout()
-    }, logoutDelay)
+  // Exchanges the refresh-token cookie for a new session. Returns false when the
+  // server refuses, throws when it cannot be reached.
+  async function renewSession(): Promise<boolean> {
+    const res = await fetch('/api/v1/auth/refresh', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+    })
+    if (res.status >= 500 || res.status === 429) throw new Error(`HTTP ${res.status}`)
+    if (!res.ok) return false
+    const data = await res.json()
+    token.value = data.token
+    refreshToken.value = data.refresh_token
+    await fetchMe()
+    return true
   }
 
   // Actions
@@ -241,6 +238,7 @@ export const useAuthStore = defineStore('auth', () => {
       refreshToken.value = response.refresh_token
       user.value = response.user
       isInitialized.value = true
+      fetchMe().catch(() => {})
       router.push(redirect)
       return
     }
@@ -268,12 +266,7 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = response.user
     isInitialized.value = true
 
-    // In-session proactive-logout timer based on token expiration. After a reload
-    // there is no JS token to decode, so expiry is instead caught by the API 401
-    // handler (which redirects to /login).
-    if (response.token) {
-      setTokenExpirationTimer(response.token)
-    }
+    fetchMe().catch(() => {})
 
     // Load user avatar if not already included in response
     if (!response.user?.avatar) {
@@ -310,13 +303,8 @@ export const useAuthStore = defineStore('auth', () => {
     } catch (err) {
       console.error('Logout error:', err)
     } finally {
-      // Clear expiration timer
-      if (tokenExpirationTimer.value) {
-        clearTimeout(tokenExpirationTimer.value)
-        tokenExpirationTimer.value = null
-      }
-
       // Clear local state
+      localStorage.removeItem('session-timeout-minutes')
       user.value = null
       token.value = null
       refreshToken.value = null
@@ -329,12 +317,6 @@ export const useAuthStore = defineStore('auth', () => {
 
   // Silent logout for when tokens are already invalidated (e.g., after JWT rotation)
   function silentLogout() {
-    // Clear expiration timer
-    if (tokenExpirationTimer.value) {
-      clearTimeout(tokenExpirationTimer.value)
-      tokenExpirationTimer.value = null
-    }
-
     // Clear local state without API call
     user.value = null
     token.value = null
@@ -372,29 +354,11 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function refreshAccessToken() {
-    if (!refreshToken.value) {
-      throw new Error('No refresh token available')
-    }
-
-    try {
-      const response = await authService.refreshToken(refreshToken.value)
-
-      // In-memory only; the rotated auth-token + refresh-token cookies (set by the
-      // refresh response) are what actually carry auth.
-      token.value = response.token
-      refreshToken.value = response.refresh_token
-
-      // Set up new expiration timer for refreshed token
-      if (response.token) {
-        setTokenExpirationTimer(response.token)
-      }
-
-      return response
-    } catch (err) {
-      // Refresh failed, logout user
+    if (!await renewSession()) {
       await logout()
-      throw err
+      throw new Error('The session could not be renewed')
     }
+    return { token: token.value, refresh_token: refreshToken.value }
   }
 
   async function updateProfile(profileData: Partial<User>) {
@@ -457,15 +421,11 @@ export const useAuthStore = defineStore('auth', () => {
   // callback after the backend (oauth_api.go) has set the auth-token cookie -- no
   // JWT is read from JS storage. Throws when the cookie is missing/invalid.
   async function loadUserFromToken() {
-    const res = await fetch('/api/v1/auth/me', {
-      credentials: 'include',
-      headers: { Accept: 'application/json' },
-    })
-    if (!res.ok) {
+    const data = await fetchMe()
+    if (!data) {
       user.value = null
       throw new Error('Not authenticated (no valid auth-token cookie)')
     }
-    const data = await res.json()
     if (data?.user) {
       user.value = data.user
       isInitialized.value = true
@@ -486,17 +446,16 @@ export const useAuthStore = defineStore('auth', () => {
     // is used (not apiRequest) so a 401 for a logged-out visitor does not trigger
     // the global silent-logout redirect; the router guard handles redirection.
     try {
-      const res = await fetch('/api/v1/auth/me', {
-        credentials: 'include',
-        headers: { Accept: 'application/json' },
-      })
-      if (res.ok) {
-        const data = await res.json()
-        if (data?.user) {
-          user.value = data.user
-          // Refresh avatar in the background (non-blocking).
-          loadUserAvatar().catch(() => {})
-        }
+      let data = await fetchMe()
+      // Someone who chose never to be signed out for inactivity stays signed in
+      // when the browser was closed for longer than the access token lasts.
+      if (!data && localStorage.getItem('session-timeout-minutes') === '0' && await renewSession()) {
+        data = await fetchMe()
+      }
+      if (data?.user) {
+        user.value = data.user
+        // Refresh avatar in the background (non-blocking).
+        loadUserAvatar().catch(() => {})
       }
     } catch (err) {
       // Network error or not authenticated -> leave user null; the router guard
@@ -520,6 +479,8 @@ export const useAuthStore = defineStore('auth', () => {
     availableMFAMethods,
     preferredMFAMethod,
     isInitialized,
+    sessionExpiresAt,
+    sessionTimeoutMinutes,
 
     // Computed
     isAuthenticated,
@@ -535,6 +496,7 @@ export const useAuthStore = defineStore('auth', () => {
     silentLogout,
     register,
     refreshAccessToken,
+    renewSession,
     updateProfile,
     updateUser: updateProfile, // Alias for updateProfile
     changePassword,

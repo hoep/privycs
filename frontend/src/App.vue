@@ -50,6 +50,7 @@ if (typeof window !== 'undefined') {
 }
 const authStore = useAuthStore()
 const { connect, disconnect, on } = useWebSocket()
+const { startMonitoring, stopMonitoring } = useInactivityDetector()
 const { syncFromServer: syncChartThemeFromServer } = useChartTheme()
 const { syncFromServer: syncUIThemeFromServer, applyUIColors, updateDocumentClass } = useUITheme()
 
@@ -72,7 +73,7 @@ onMounted(() => {
 
   // Initialize inactivity detector if user is authenticated
   if (authStore.isAuthenticated) {
-    useInactivityDetector()
+    startMonitoring()
   }
 
   // Initialize persistent WebSocket connection for entire app
@@ -87,6 +88,7 @@ onMounted(() => {
 
 // Cleanup WebSocket on unmount
 onUnmounted(() => {
+  stopMonitoring()
   disconnect()
 })
 
@@ -96,7 +98,7 @@ watch(
   (isAuthenticated) => {
     if (isAuthenticated) {
       // User logged in, start monitoring and WebSocket
-      useInactivityDetector()
+      startMonitoring()
       connect()
       registerGlobalOpenVPNHandlers()
       // Sync themes from server
@@ -104,6 +106,7 @@ watch(
       syncUIThemeFromServer()
     } else {
       // User logged out, disconnect WebSocket
+      stopMonitoring()
       disconnect()
     }
   }

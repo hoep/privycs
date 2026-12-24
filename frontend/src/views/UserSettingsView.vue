@@ -1292,6 +1292,8 @@
               <div class="h-8 w-8 animate-spin rounded-full border-4 border-primary-500 border-r-transparent"></div>
             </div>
 
+            <div v-else-if="apiKeysError" class="scard-b txt" style="color:var(--danger-fg)">{{ apiKeysError }}</div>
+
             <div v-else-if="apiKeys.length === 0" class="scard-b text-center" style="padding-top:40px;padding-bottom:40px">
               <KeyIcon class="mx-auto h-12 w-12 text-text-tertiary" />
               <h3 class="ttl" style="margin-top:14px">No API keys</h3>
@@ -1304,10 +1306,11 @@
                 <div class="pm">
                   <div class="flex items-center gap-3">
                     <b>{{ key.name }}</b>
-                    <span class="mono">{{ key.prefix }}...</span>
+                    <span class="mono">{{ key.key_prefix }}...</span>
                     <span v-if="key.revoked_at" class="st warn">Revoked</span>
                   </div>
                   <div class="flex items-center gap-4 mt-1 txt-xs">
+                    <span v-if="key.user_email && key.user_email !== user?.email">Owner: {{ key.user_email }}</span>
                     <span>Scopes: {{ (key.scopes || []).join(', ') || 'none' }}</span>
                     <span>Requests: {{ key.request_count || 0 }}</span>
                     <span v-if="key.last_used_at">Last used: {{ formatRelativeTime(key.last_used_at) }}</span>
@@ -1893,6 +1896,7 @@ import { useAvatar } from '@/composables/useAvatar'
 import { useToast } from '@/composables/useToast'
 import { useDialog } from '@/composables/useDialog'
 import { apiRequest } from '@/config/api'
+import { apiErrorText } from '@/utils/apiErrorText'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import TimezoneModal from '@/components/ui/TimezoneModal.vue'
@@ -2133,7 +2137,7 @@ function handleResetFonts() {
 const user = authStore.user
 
 // Valid tab IDs for validation
-const validTabs = ['profile', 'security', 'preferences', 'notifications']
+const validTabs = ['profile', 'security', 'preferences', 'notifications', 'api-keys']
 
 // Initialize activeTab from route param
 const getInitialTab = () => {
@@ -2148,6 +2152,7 @@ const activeTab = ref(getInitialTab())
 // ===== API KEYS STATE =====
 const apiKeys = ref([])
 const apiKeysLoading = ref(false)
+const apiKeysError = ref('')
 const showCreateKeyModal = ref(false)
 const newlyCreatedKey = ref('')
 const newKeyName = ref('')
@@ -2159,7 +2164,8 @@ async function loadApiKeys() {
   try {
     const data = await apiRequest('/api/v1/auth/api-keys')
     apiKeys.value = data?.keys || []
-  } catch { apiKeys.value = [] }
+    apiKeysError.value = ''
+  } catch (e) { apiKeysError.value = apiErrorText(e) }
   finally { apiKeysLoading.value = false }
 }
 
@@ -2182,19 +2188,26 @@ async function createApiKey() {
       loadApiKeys()
     }
   } catch (e) {
-    addToast({ type: 'error', message: 'Failed to create API key' })
+    addToast({ type: 'error', title: 'API key not created', message: apiErrorText(e) })
   }
 }
 
 async function revokeApiKey(key) {
-  const ok = await showConfirm('Revoke API Key', `Revoke "${key.name}" (${key.prefix}...)? This cannot be undone. Any applications using this key will lose access.`)
+  const owner = key.user_email && key.user_email !== user?.email ? ` of ${key.user_email}` : ''
+  const ok = await showConfirm({
+    title: 'Revoke API Key',
+    message: `Revoke "${key.name}" (${key.key_prefix}...)${owner}? This cannot be undone. Any applications using this key will lose access.`,
+    confirmText: 'Revoke',
+    cancelText: 'Cancel',
+    danger: true
+  })
   if (!ok) return
   try {
     await apiRequest(`/api/v1/auth/api-keys/${key.id}`, { method: 'DELETE' })
     addToast({ type: 'success', message: 'API key revoked' })
     loadApiKeys()
-  } catch {
-    addToast({ type: 'error', message: 'Failed to revoke key' })
+  } catch (e) {
+    addToast({ type: 'error', title: 'API key not revoked', message: apiErrorText(e) })
   }
 }
 
@@ -2407,10 +2420,11 @@ const canChangePassword = computed(() => {
 
 // Session timeout setting (sync with settings)
 const sessionTimeout = computed({
-  get: () => settings.value.session_timeout?.toString() || '5',
+  get: () => settings.value.session_timeout?.toString() || 'never',
   set: (value) => {
     const numValue = value === 'never' ? null : parseInt(value)
     settings.value.session_timeout = numValue
+    settings.value.session_timeout_is_custom = true
     // Auto-save when changed and mark as custom (user manually changed it)
     saveSettings({
       session_timeout: numValue,
@@ -2420,13 +2434,19 @@ const sessionTimeout = computed({
 })
 
 // Session timeout options for AppListbox
-const sessionTimeoutOptions = [
+const sessionTimeoutOptions = computed(() => {
+  const current = sessionTimeout.value
+  if (SESSION_TIMEOUTS.some(o => o.value === current)) return SESSION_TIMEOUTS
+  return [...SESSION_TIMEOUTS, { value: current, label: `${current} minutes` }]
+})
+const SESSION_TIMEOUTS = [
   { value: '5', label: '5 minutes' },
   { value: '15', label: '15 minutes' },
   { value: '30', label: '30 minutes' },
   { value: '60', label: '1 hour' },
   { value: '240', label: '4 hours' },
   { value: '480', label: '8 hours' },
+  { value: '720', label: '12 hours' },
   { value: 'never', label: 'Never' }
 ]
 
@@ -2439,18 +2459,6 @@ const loadSettings = async () => {
     if (data.success && data.settings) {
       // Merge API settings with defaults
       Object.assign(settings.value, data.settings)
-
-      // Sync session timeout with localStorage for inactivity detector
-      if (settings.value.session_timeout !== null) {
-        localStorage.setItem('session-timeout', settings.value.session_timeout.toString())
-      } else {
-        localStorage.setItem('session-timeout', 'never')
-      }
-
-      // Restart inactivity timer with loaded timeout
-      if (window.restartInactivityTimer) {
-        window.restartInactivityTimer()
-      }
     }
   } catch (error) {
     console.error('Failed to load settings:', error)
@@ -2474,18 +2482,9 @@ const saveSettings = async (updates) => {
     })
 
     if (data.success) {
-      // Update localStorage for session timeout if changed
+      // The running session keeps its length until it is renewed.
       if (updates.session_timeout !== undefined) {
-        if (updates.session_timeout !== null) {
-          localStorage.setItem('session-timeout', updates.session_timeout.toString())
-        } else {
-          localStorage.setItem('session-timeout', 'never')
-        }
-
-        // Restart inactivity timer
-        if (window.restartInactivityTimer) {
-          window.restartInactivityTimer()
-        }
+        await authStore.renewSession().catch(() => {})
       }
 
       addToast({
@@ -2645,7 +2644,7 @@ const changePassword = async () => {
     addToast({
       type: 'error',
       title: 'Password Change Error',
-      message: 'Failed to change password. Please try again.',
+      message: apiErrorText(error) || 'Failed to change password. Please try again.',
       duration: 5000
     })
   } finally {
@@ -2654,14 +2653,19 @@ const changePassword = async () => {
 }
 
 // Pushover functions
+// What was not loaded must not be saved: the stored settings would be replaced
+// by the empty defaults.
+const pushoverLoadError = ref('')
 const loadPushoverConfig = async () => {
   try {
     const data = await apiRequest('/api/v1/user/notifications/pushover')
     if (data.success && data.config) {
       Object.assign(pushoverConfig.value, data.config)
     }
+    pushoverLoadError.value = ''
   } catch (error) {
     console.error('Failed to load Pushover config:', error)
+    pushoverLoadError.value = apiErrorText(error)
   }
 }
 
@@ -2702,6 +2706,15 @@ const togglePushoverApiTokenVisibility = async () => {
 }
 
 const savePushoverConfig = async () => {
+  if (pushoverLoadError.value) {
+    addToast({
+      type: 'error',
+      title: 'Not Saved',
+      message: `The stored Pushover settings could not be loaded: ${pushoverLoadError.value}. Reload the page before changing them.`,
+      duration: 8000
+    })
+    return
+  }
   pushoverSaving.value = true
   try {
     const data = await apiRequest('/api/v1/user/notifications/pushover', {
@@ -2724,7 +2737,7 @@ const savePushoverConfig = async () => {
     addToast({
       type: 'error',
       title: 'Save Failed',
-      message: error.message || 'Failed to save Pushover configuration.',
+      message: apiErrorText(error) || 'Failed to save Pushover configuration.',
       duration: 5000
     })
   } finally {
@@ -2754,7 +2767,7 @@ const sendAllChannelsTest = async () => {
     addToast({
       type: 'error',
       title: 'Test failed',
-      message: error.message || 'Failed to send test notification.',
+      message: apiErrorText(error) || 'Failed to send test notification.',
       duration: 5000
     })
   } finally {
@@ -2786,7 +2799,7 @@ const saveEmailSettings = async () => {
     addToast({
       type: 'error',
       title: 'Save Failed',
-      message: error.message || 'Failed to save email notification settings.',
+      message: apiErrorText(error) || 'Failed to save email notification settings.',
       duration: 5000
     })
   } finally {
@@ -2826,7 +2839,7 @@ const validatePushoverCredentials = async () => {
     addToast({
       type: 'error',
       title: 'Validation Error',
-      message: error.message || 'Failed to validate credentials.',
+      message: apiErrorText(error) || 'Failed to validate credentials.',
       duration: 5000
     })
   } finally {
@@ -2856,7 +2869,7 @@ const sendTestNotification = async () => {
     addToast({
       type: 'error',
       title: 'Test Failed',
-      message: error.message || 'Failed to send test notification.',
+      message: apiErrorText(error) || 'Failed to send test notification.',
       duration: 5000
     })
   } finally {
@@ -2944,7 +2957,7 @@ const generateTOTPSecret = async () => {
     addToast({
       type: 'error',
       title: 'TOTP Setup Error',
-      message: error.message || 'Failed to generate TOTP secret. Please try again.',
+      message: apiErrorText(error) || 'Failed to generate TOTP secret. Please try again.',
       duration: 5000
     })
   } finally {
@@ -2990,7 +3003,7 @@ const verifyTOTPSetup = async () => {
     addToast({
       type: 'error',
       title: 'Verification Failed',
-      message: error.message || 'Invalid TOTP code. Please try again.',
+      message: apiErrorText(error) || 'Invalid TOTP code. Please try again.',
       duration: 5000
     })
   } finally {
@@ -3042,7 +3055,7 @@ const disableTOTP = async () => {
     addToast({
       type: 'error',
       title: 'Disable TOTP Error',
-      message: error.message || 'Failed to disable TOTP. Please try again.',
+      message: apiErrorText(error) || 'Failed to disable TOTP. Please try again.',
       duration: 5000
     })
   }
@@ -3068,7 +3081,7 @@ const showBackupCodes = async () => {
     addToast({
       type: 'error',
       title: 'Backup Codes Error',
-      message: error.message || 'Failed to retrieve backup codes.',
+      message: apiErrorText(error) || 'Failed to retrieve backup codes.',
       duration: 5000
     })
   }
@@ -3171,7 +3184,7 @@ const saveProfile = async () => {
     addToast({
       type: 'error',
       title: 'Save Error',
-      message: 'Failed to save profile information. Please try again.',
+      message: apiErrorText(error) || 'Failed to save profile information. Please try again.',
       duration: 5000
     })
   } finally {
@@ -3179,12 +3192,6 @@ const saveProfile = async () => {
   }
 }
 
-// Load settings and profile on component mount
-import { onMounted } from 'vue'
-onMounted(() => {
-  loadSettings()
-  loadProfile()
-})
 
 const userInitials = computed(() => {
   if (!user) return 'U'
@@ -3244,7 +3251,8 @@ onMounted(async () => {
     loadSettings(),
     loadProfile(),
     loadTOTPStatus(),
-    loadPushoverConfig()
+    loadPushoverConfig(),
+    activeTab.value === 'api-keys' && loadApiKeys()
   ])
 })
 </script>

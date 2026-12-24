@@ -1,5 +1,11 @@
 <template>
   <div class="set-scope space-y-6">
+    <div v-if="loadError" class="scard">
+      <div class="scard-b flex items-center gap-3">
+        <span class="txt" style="color:var(--danger-fg)">The Telegram and webhook settings could not be loaded: {{ loadError }}</span>
+        <button class="btn btn-ghost btn-sm" @click="loadConfigs">Try again</button>
+      </div>
+    </div>
     <!-- Telegram Configuration -->
     <div class="scard">
       <div class="scard-h">
@@ -7,7 +13,7 @@
         <div><b>Telegram Notifications</b><div class="sub">Receive alerts via Telegram bot</div></div>
         <span class="st" :class="{ active: telegram.enabled }">{{ telegram.enabled ? 'ENABLED' : 'OFF' }}</span>
         <div style="margin-left:12px">
-          <AppSwitch v-model="telegram.enabled" size="md" @update:model-value="saveTelegram()" />
+          <AppSwitch v-model="telegram.enabled" :disabled="!loaded" size="md" @update:model-value="saveTelegram()" />
         </div>
       </div>
       <div v-if="telegram.enabled" class="scard-b">
@@ -65,7 +71,7 @@
         <div><b>Webhook Notifications</b><div class="sub">Send events to any HTTP endpoint (Slack, Discord, custom)</div></div>
         <span class="st" :class="{ active: webhook.enabled }">{{ webhook.enabled ? 'ENABLED' : 'OFF' }}</span>
         <div style="margin-left:12px">
-          <AppSwitch v-model="webhook.enabled" size="md" @update:model-value="saveWebhook()" />
+          <AppSwitch v-model="webhook.enabled" :disabled="!loaded" size="md" @update:model-value="saveWebhook()" />
         </div>
       </div>
       <div v-if="webhook.enabled" class="scard-b">
@@ -114,7 +120,12 @@ import { ref, reactive, onMounted } from 'vue'
 import { PaperAirplaneIcon, LinkIcon } from '@heroicons/vue/24/outline'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { apiRequest } from '@/config/api'
+import { apiErrorText } from '@/utils/apiErrorText'
 
+// Saving is possible only once the stored settings are here; the empty
+// defaults would replace them.
+const loaded = ref(false)
+const loadError = ref('')
 const saving = ref(false)
 const testing = ref(false)
 const validating = ref(false)
@@ -144,8 +155,8 @@ const webhook = reactive({
 async function loadConfigs() {
   try {
     const [tg, wh] = await Promise.all([
-      apiRequest('/api/v1/user/notifications/telegram').catch(() => ({ config: {} })),
-      apiRequest('/api/v1/user/notifications/webhook').catch(() => ({ config: {} }))
+      apiRequest('/api/v1/user/notifications/telegram'),
+      apiRequest('/api/v1/user/notifications/webhook')
     ])
     if (tg.config) {
       telegram.enabled = tg.config.enabled || false
@@ -158,7 +169,9 @@ async function loadConfigs() {
       webhook.has_secret = wh.config.has_secret || false
       if (wh.config.notifications) Object.assign(webhook.notifications, wh.config.notifications)
     }
-  } catch { /* ignore */ }
+    loaded.value = true
+    loadError.value = ''
+  } catch (e) { loadError.value = apiErrorText(e) }
 }
 
 async function validateBot() {
@@ -167,7 +180,7 @@ async function validateBot() {
     const d = await apiRequest('/api/v1/user/notifications/telegram/validate', { method: 'POST', data: { bot_token: telegram.bot_token } })
     if (d.success) botUsername.value = d.bot_username
     else telegramStatus.value = { ok: false, msg: d.error || 'Invalid token' }
-  } catch (e) { telegramStatus.value = { ok: false, msg: e.message } }
+  } catch (e) { telegramStatus.value = { ok: false, msg: apiErrorText(e) } }
   finally { validating.value = false }
 }
 
@@ -176,7 +189,7 @@ async function saveTelegram() {
   try {
     await apiRequest('/api/v1/user/notifications/telegram', { method: 'PUT', data: telegram })
     telegramStatus.value = { ok: true, msg: 'Saved' }
-  } catch (e) { telegramStatus.value = { ok: false, msg: e.message } }
+  } catch (e) { telegramStatus.value = { ok: false, msg: apiErrorText(e) } }
   finally { saving.value = false }
 }
 
@@ -185,7 +198,7 @@ async function testTelegram() {
   try {
     const d = await apiRequest('/api/v1/user/notifications/telegram/test', { method: 'POST' })
     telegramStatus.value = { ok: d.success, msg: d.success ? 'Test sent' : (d.error || 'Failed') }
-  } catch (e) { telegramStatus.value = { ok: false, msg: e.message } }
+  } catch (e) { telegramStatus.value = { ok: false, msg: apiErrorText(e) } }
   finally { testing.value = false }
 }
 
@@ -194,7 +207,7 @@ async function saveWebhook() {
   try {
     await apiRequest('/api/v1/user/notifications/webhook', { method: 'PUT', data: webhook })
     webhookStatus.value = { ok: true, msg: 'Saved' }
-  } catch (e) { webhookStatus.value = { ok: false, msg: e.message } }
+  } catch (e) { webhookStatus.value = { ok: false, msg: apiErrorText(e) } }
   finally { saving.value = false }
 }
 
@@ -203,7 +216,7 @@ async function testWebhook() {
   try {
     const d = await apiRequest('/api/v1/user/notifications/webhook/test', { method: 'POST' })
     webhookStatus.value = { ok: d.success, msg: d.success ? 'Test sent' : (d.error || 'Failed') }
-  } catch (e) { webhookStatus.value = { ok: false, msg: e.message } }
+  } catch (e) { webhookStatus.value = { ok: false, msg: apiErrorText(e) } }
   finally { testing.value = false }
 }
 

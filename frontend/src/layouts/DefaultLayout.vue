@@ -109,13 +109,9 @@ import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
 import UserMenu from '@/components/layout/UserMenu.vue'
 import UpdateBanner from '@/components/layout/UpdateBanner.vue'
 import { useTheme } from '@/composables/useTheme'
-import { useInactivityDetector } from '@/composables/useInactivityDetector'
 import { useAuthStore } from '@/stores/auth'
 import { apiRequest } from '@/config/api'
 import { useWebSocket } from '@/composables/useWebSocket'
-
-// Initialize inactivity detector
-useInactivityDetector()
 
 const route = useRoute()
 

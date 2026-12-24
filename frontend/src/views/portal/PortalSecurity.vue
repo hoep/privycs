@@ -94,14 +94,15 @@
         </div>
       </div>
       <div class="pcard-b" style="padding-top:8px">
-        <div v-if="sessions.length === 0" style="padding:18px 0;color:var(--fg-3);font-size:13px">No active sessions.</div>
+        <div v-if="sessionsError" class="pnote err" style="margin:12px 0">{{ sessionsError }}</div>
+        <div v-else-if="sessions.length === 0" style="padding:18px 0;color:var(--fg-3);font-size:13px">No active sessions.</div>
         <div v-for="session in sessions" :key="session.id" class="psess">
           <span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span>
           <div class="sm">
-            <b>{{ shortAgent(session.user_agent) }}</b>
+            <b>{{ shortAgent(session.user_agent) }} <span v-if="session.current" class="badge on">This device</span></b>
             <div class="meta">{{ session.ip_address }}</div>
           </div>
-          <button class="revoke" @click="revokeSession(session.id)">Revoke</button>
+          <button v-if="!session.current" class="revoke" @click="revokeSession(session.id)">Revoke</button>
         </div>
       </div>
     </div>
@@ -213,6 +214,7 @@ import { ref, computed, onMounted } from 'vue'
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import { ShieldCheckIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
+import { apiErrorText } from '@/utils/apiErrorText'
 import { useAuthStore } from '@/stores/auth'
 import PortalShell from '@/components/layout/PortalShell.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
@@ -242,7 +244,10 @@ async function loadProfile() {
     isOauth.value = !!p.oauth_linked
     totpEnabled.value = !!p.totp_enabled
     passkeyEnabled.value = !!p.passkey_enabled
-  } catch { /* keep defaults */ }
+  } catch (e) {
+    // Without the status the switches below would show "Not set up".
+    twoFAError.value = `Your security settings could not be loaded: ${apiErrorText(e)}`
+  }
 }
 
 /* ---- change password ---- */
@@ -269,23 +274,20 @@ async function changePassword() {
     passwordError.value = 'Passwords do not match'
     return
   }
-  if (passwordForm.value.newPassword.length < 8) {
-    passwordError.value = 'Password must be at least 8 characters'
-    return
-  }
   changingPassword.value = true
   try {
-    await apiRequest('/api/v1/self/password', {
+    const data = await apiRequest('/api/v1/self/password', {
       method: 'PUT',
       data: {
         current_password: passwordForm.value.current,
         new_password: passwordForm.value.newPassword,
       },
     })
-    passwordSuccess.value = 'Password changed successfully'
+    passwordSuccess.value = data?.message || 'Password changed successfully'
+    loadSessions()
     passwordForm.value = { current: '', newPassword: '', confirm: '' }
   } catch (e) {
-    passwordError.value = e.message || 'Failed to change password'
+    passwordError.value = apiErrorText(e)
   } finally { changingPassword.value = false }
 }
 
@@ -326,7 +328,8 @@ async function startTotpSetup() {
     totpStep.value = 'scan'
   } catch (e) {
     closeTotpModal()
-    twoFAError.value = e.message || 'Failed to start TOTP setup'
+    twoFAError.value = apiErrorText(e)
+    await loadProfile()
   }
 }
 
@@ -344,7 +347,7 @@ async function verifyTotp() {
     totpStep.value = 'done'
     twoFASuccess.value = 'Two-factor authentication enabled.'
   } catch (e) {
-    totpError.value = e.message || 'Invalid code, please try again'
+    totpError.value = apiErrorText(e)
   } finally { totpVerifying.value = false }
 }
 
@@ -356,7 +359,7 @@ async function disableTotp() {
     totpEnabled.value = false
     twoFASuccess.value = 'Two-factor authentication disabled.'
   } catch (e) {
-    twoFAError.value = e.message || 'Failed to disable TOTP'
+    twoFAError.value = apiErrorText(e)
     // re-sync real state on failure
     await loadProfile()
   } finally { totpBusy.value = false }
@@ -383,6 +386,7 @@ async function addPasskey() {
 
 /* ---- sessions ---- */
 const sessions = ref([])
+const sessionsError = ref('')
 
 function shortAgent(ua) {
   if (!ua) return 'Unknown device'
@@ -405,14 +409,15 @@ async function loadSessions() {
   try {
     const data = await apiRequest('/api/v1/self/sessions')
     sessions.value = data.sessions || []
-  } catch { sessions.value = [] }
+    sessionsError.value = ''
+  } catch (e) { sessionsError.value = apiErrorText(e) }
 }
 
 async function revokeSession(id) {
   try {
     await apiRequest(`/api/v1/self/sessions/${id}`, { method: 'DELETE' })
     sessions.value = sessions.value.filter(s => s.id !== id)
-  } catch (e) { console.error('Failed to revoke session:', e) }
+  } catch (e) { sessionsError.value = apiErrorText(e) }
 }
 
 onMounted(() => {

@@ -66,6 +66,15 @@ describe('TelegramWebhookSettings', () => {
     expect(pills[1].text()).toBe('OFF')
   })
 
+  it('cannot be switched while the stored settings are not loaded', async () => {
+    apiRequest.mockRejectedValue(new Error('HTTP 500: database down'))
+    const w = mountSettings()
+    await flush()
+    await flush()
+    expect(w.text()).toContain('could not be loaded: database down')
+    expect(w.vm.loaded).toBe(false)
+  })
+
   it('keeps the config bodies collapsed while disabled', async () => {
     const wrapper = mountSettings()
     await flush()

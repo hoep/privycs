@@ -128,14 +128,31 @@ describe('PortalSecurity.vue', () => {
     expect(apiRequest).not.toHaveBeenCalled()
   })
 
-  it('changePassword rejects a too-short password', async () => {
+  it('shows the reason of the server when the password is refused', async () => {
     const wrapper = await mountView()
-    apiRequest.mockClear()
+    apiRequest.mockRejectedValueOnce(new Error('HTTP 400: Password must contain a number'))
     wrapper.vm.passwordForm.newPassword = 'short'
     wrapper.vm.passwordForm.confirm = 'short'
     await wrapper.vm.changePassword()
-    expect(wrapper.vm.passwordError).toContain('at least 8')
-    expect(apiRequest).not.toHaveBeenCalled()
+    expect(wrapper.vm.passwordError).toBe('Password must contain a number')
+  })
+
+  it('marks the session in use, which cannot be revoked here', async () => {
+    const wrapper = await mountView()
+    apiRequest.mockResolvedValueOnce({ sessions: [
+      { id: 'a', user_agent: 'Firefox', current: true }, { id: 'b', user_agent: 'Chrome', current: false }
+    ] })
+    await wrapper.vm.loadSessions()
+    expect(wrapper.text()).toContain('This device')
+    expect(wrapper.findAll('.revoke')).toHaveLength(1)
+  })
+
+  it('does not take sessions that cannot be loaded for none', async () => {
+    const wrapper = await mountView()
+    apiRequest.mockRejectedValueOnce(new Error('HTTP 500: Failed to load sessions'))
+    await wrapper.vm.loadSessions()
+    expect(wrapper.text()).toContain('Failed to load sessions')
+    expect(wrapper.text()).not.toContain('No active sessions')
   })
 
   it('changePassword PUTs and resets the form on success', async () => {
