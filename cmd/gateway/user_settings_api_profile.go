@@ -85,16 +85,20 @@ func (api *UserSettingsAPI) UpdateUserProfile(w http.ResponseWriter, r *http.Req
 	}
 
 	// Update user profile in database (only fields that exist)
-	err := repository.NewUserSQL(api.getDB()).UpdateUserProfile(r.Context(),
-		profile.FirstName,
-		profile.LastName,
-		profile.Email,
-		userID,
-	)
-
+	email, err := checkOwnEmail(r.Context(), api.getDB(), userID, profile.Email)
+	if err == nil && email == "" {
+		err = &profileInputError{"The email address must not be empty"}
+	}
+	if err == nil {
+		err = repository.NewUserSQL(api.getDB()).UpdateUserProfile(r.Context(),
+			profile.FirstName,
+			profile.LastName,
+			email,
+			userID,
+		)
+	}
 	if err != nil {
-		logger.Error("Failed to update user profile: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to update profile", nil)
+		respondProfileError(w, userID, err)
 		return
 	}
 

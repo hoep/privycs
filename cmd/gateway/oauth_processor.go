@@ -213,6 +213,19 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 		}
 	}
 
+	// A session like after any other sign-in: listed, revocable and renewable.
+	if g.authManager != nil && g.authManager.GetAuthService() != nil {
+		token, refresh, sessionID, err := g.authManager.GetAuthService().GenerateTokens(context.Background(),
+			&user, ipAddress, userAgent, false, nil, false)
+		if err != nil {
+			return "", nil, fmt.Errorf("failed to create a session: %w", err)
+		}
+		user.sessionRefreshToken = refresh
+		g.LogUserLogin(user.ID, user.Email, services.ParseIPAddress(ipAddress), sessionID, true)
+		logger.Info("OAuth authentication successful for user %s via provider %s", user.Email, provider.Name)
+		return token, &user, nil
+	}
+
 	// Get user's session timeout preference from user_settings (no hardcoded defaults)
 	var sessionTimeout sql.NullInt32
 	err = o.GetUserSessionTimeoutRow(context.Background(), userID).Scan(&sessionTimeout)

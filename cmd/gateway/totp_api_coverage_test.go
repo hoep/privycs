@@ -77,8 +77,19 @@ func TestTaCovSetupTOTP_BadBody(t *testing.T) {
 	}
 }
 
+func TestTaCovSetupTOTP_AlreadyEnabled(t *testing.T) {
+	api, mock := taCovAPI(t)
+	mock.ExpectQuery(`totp_enabled`).WillReturnRows(sqlmock.NewRows([]string{"totp_enabled", "verified"}).AddRow(true, true))
+	rec := httptest.NewRecorder()
+	api.SetupTOTP(rec, taCovReq(t, http.MethodPost, `{"email":"x@example.com"}`, taCovClaims()))
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("the secret in use must not be replaced: want 409, got %d", rec.Code)
+	}
+}
+
 func TestTaCovSetupTOTP_Success(t *testing.T) {
 	api, mock := taCovAPI(t)
+	mock.ExpectQuery(`totp_enabled`).WillReturnRows(sqlmock.NewRows([]string{"totp_enabled", "verified"}).AddRow(false, false))
 	// GenerateTOTPSecret ends in StoreTOTPSecret -> INSERT ... user_totp_secrets.
 	mock.ExpectExec(`INSERT INTO user_totp_secrets`).
 		WillReturnResult(sqlmock.NewResult(1, 1))

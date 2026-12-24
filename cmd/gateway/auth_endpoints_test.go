@@ -265,7 +265,7 @@ func TestAE_Login_InactiveAccount_401(t *testing.T) {
 //
 //	GetUserByEmail -> ResetFailedAttempts -> GenerateTokens{
 //	    GetSessionTimeoutWithCustomRow -> CreateSession{
-//	        GetSessionTimeoutRow -> INSERT user_sessions } -> UpdateLastLogin }
+//	        INSERT user_sessions } -> UpdateLastLogin }
 //	-> UpdateLastLogin -> LogAuthEvent(login)
 //
 // Asserts 200, both cookies present with HttpOnly + correct SameSite, the token
@@ -293,10 +293,6 @@ func TestAE_Login_Success_SetsSecureCookies_ResetsCounter(t *testing.T) {
 	mock.ExpectQuery(`session_timeout`).
 		WithArgs("u-alice").
 		WillReturnRows(sqlmock.NewRows([]string{"session_timeout", "is_custom"}).AddRow(int32(720), true))
-	// CreateSession: plain session-timeout lookup -> 720.
-	mock.ExpectQuery(`SELECT us\.session_timeout\s+FROM user_settings us\s+WHERE us\.user_id = \$1`).
-		WithArgs("u-alice").
-		WillReturnRows(sqlmock.NewRows([]string{"session_timeout"}).AddRow(int32(720)))
 	// INSERT user_sessions (7 binds, token/refresh generated -> AnyArg).
 	mock.ExpectExec(`INSERT INTO user_sessions`).
 		WillReturnResult(sqlmock.NewResult(1, 1))
@@ -386,9 +382,6 @@ func TestAE_Login_Success_ForwardedHTTPS_SetsSecureCookie(t *testing.T) {
 	mock.ExpectQuery(`session_timeout`).
 		WithArgs("u-tls").
 		WillReturnRows(sqlmock.NewRows([]string{"session_timeout", "is_custom"}).AddRow(int32(480), true))
-	mock.ExpectQuery(`SELECT us\.session_timeout\s+FROM user_settings us`).
-		WithArgs("u-tls").
-		WillReturnRows(sqlmock.NewRows([]string{"session_timeout"}).AddRow(int32(480)))
 	mock.ExpectExec(`INSERT INTO user_sessions`).WillReturnResult(sqlmock.NewResult(1, 1))
 	mock.ExpectExec(`UPDATE users\s+SET last_login_at`).WithArgs("u-tls").WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(`UPDATE users\s+SET last_login_at`).WithArgs("u-tls").WillReturnResult(sqlmock.NewResult(0, 1))

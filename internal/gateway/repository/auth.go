@@ -39,21 +39,12 @@ type AuthRepository interface {
 	ResetFailedAttempts(ctx context.Context, userID string) error
 	// UpdateLastLogin bumps last_login_at + login_count.
 	UpdateLastLogin(ctx context.Context, userID string) error
-	// GetSessionTimeoutRow returns user_settings.session_timeout (Pattern-D).
-	GetSessionTimeoutRow(ctx context.Context, userID string) *sql.Row
-	// EnsureUserSettingsTimeout creates the default session timeout if
-	// absent (ON CONFLICT fills only NULL).
-	EnsureUserSettingsTimeout(ctx context.Context, userID string, timeout int) error
-
 	// GetSessionTimeoutWithCustomRow returns (session_timeout, COALESCE(
 	// session_timeout_is_custom, false)) for a user -- the AuthService
-	// effective-timeout resolution. Pattern-D row-handoff. Distinct from
-	// GetSessionTimeoutRow (adds the is_custom flag).
+	// effective-timeout resolution. Pattern-D row-handoff.
 	GetSessionTimeoutWithCustomRow(ctx context.Context, userID string) *sql.Row
 	// SetUserSettingsTimeoutCustom upserts session_timeout +
-	// session_timeout_is_custom=false (the AuthService apply path). Distinct from
-	// EnsureUserSettingsTimeout, which only fills a NULL timeout and omits the
-	// is_custom column.
+	// session_timeout_is_custom=false (the AuthService apply path).
 	SetUserSettingsTimeoutCustom(ctx context.Context, userID string, timeout int) error
 	// CreateSession inserts a user_sessions row (7 values variadic).
 	CreateSession(ctx context.Context, args ...interface{}) error

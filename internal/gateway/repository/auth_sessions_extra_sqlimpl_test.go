@@ -60,7 +60,7 @@ func TestAuthSQL_TouchSessionActivity(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectExec(`(?s)UPDATE user_sessions\s+SET last_activity = CURRENT_TIMESTAMP\s+WHERE \(id::text = \$1 OR session_token = \$1\)`).
+	mock.ExpectExec(`(?s)UPDATE user_sessions\s+SET last_activity = CURRENT_TIMESTAMP\s+WHERE session_token = \$1`).
 		WithArgs("sess-1").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
@@ -73,5 +73,27 @@ func TestAuthSQL_TouchSessionActivity(t *testing.T) {
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("expectations: %v", err)
+	}
+}
+
+func TestAuthSQL_RetireAndRevokeOtherSessions(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+	mock.ExpectExec(`(?s)UPDATE user_sessions.*LEAST\(expires_at.*LEAST\(refresh_expires_at.*WHERE session_token = \$1`).
+		WithArgs("old").WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`(?s)UPDATE user_sessions.*WHERE user_id = \$1 AND revoked = false AND session_token <> \$2`).
+		WithArgs("u1", "keep").WillReturnResult(sqlmock.NewResult(0, 2))
+	r := NewAuthSQL(db)
+	if err := r.RetireSession(context.Background(), "old"); err != nil {
+		t.Errorf("RetireSession: %v", err)
+	}
+	if err := r.RevokeOtherUserSessions(context.Background(), "u1", "keep"); err != nil {
+		t.Errorf("RevokeOtherUserSessions: %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Error(err)
 	}
 }

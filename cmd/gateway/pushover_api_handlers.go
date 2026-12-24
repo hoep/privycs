@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"time"
 
@@ -97,7 +96,7 @@ func (api *PushoverAPI) RegisterPushoverRoutes(router *mux.Router) {
 func (api *PushoverAPI) GetPushoverConfig(w http.ResponseWriter, r *http.Request) {
 	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims == nil {
-		respondWithError(w, http.StatusUnauthorized, `{"success":false,"error":"Unauthorized"}`, nil)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 	userID := claims.UserID
@@ -108,7 +107,7 @@ func (api *PushoverAPI) GetPushoverConfig(w http.ResponseWriter, r *http.Request
 	config, err := api.pushoverService.GetPushoverConfig(ctx, userID)
 	if err != nil {
 		logger.Error("Failed to get pushover config for user %s: %v", userID, err)
-		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"Failed to retrieve configuration"}`, nil)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve configuration", nil)
 		return
 	}
 
@@ -123,14 +122,14 @@ func (api *PushoverAPI) GetPushoverConfig(w http.ResponseWriter, r *http.Request
 func (api *PushoverAPI) SavePushoverConfig(w http.ResponseWriter, r *http.Request) {
 	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims == nil {
-		respondWithError(w, http.StatusUnauthorized, `{"success":false,"error":"Unauthorized"}`, nil)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 	userID := claims.UserID
 
 	var config PushoverConfig
 	if err := json.NewDecoder(r.Body).Decode(&config); err != nil {
-		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"Invalid request body"}`, nil)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -139,7 +138,7 @@ func (api *PushoverAPI) SavePushoverConfig(w http.ResponseWriter, r *http.Reques
 
 	if err := api.pushoverService.SavePushoverConfig(ctx, userID, &config); err != nil {
 		logger.Error("Failed to save pushover config for user %s: %v", userID, err)
-		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"Failed to save configuration"}`, nil)
+		respondWithError(w, http.StatusInternalServerError, "Failed to save configuration", nil)
 		return
 	}
 
@@ -154,7 +153,7 @@ func (api *PushoverAPI) SavePushoverConfig(w http.ResponseWriter, r *http.Reques
 func (api *PushoverAPI) ValidatePushoverCredentials(w http.ResponseWriter, r *http.Request) {
 	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims == nil {
-		respondWithError(w, http.StatusUnauthorized, `{"success":false,"error":"Unauthorized"}`, nil)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 	userID := claims.UserID
@@ -164,7 +163,7 @@ func (api *PushoverAPI) ValidatePushoverCredentials(w http.ResponseWriter, r *ht
 		APIToken string `json:"api_token"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"Invalid request body"}`, nil)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -174,7 +173,7 @@ func (api *PushoverAPI) ValidatePushoverCredentials(w http.ResponseWriter, r *ht
 	resp, err := api.pushoverService.ValidateCredentials(ctx, userID, req.UserKey, req.APIToken)
 	if err != nil {
 		logger.Error("Failed to validate pushover credentials for user %s: %v", userID, err)
-		respondWithError(w, http.StatusBadRequest, fmt.Sprintf(`{"success":false,"error":"%s"}`, err.Error()), nil)
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
 		return
 	}
 
@@ -193,7 +192,7 @@ func (api *PushoverAPI) ValidatePushoverCredentials(w http.ResponseWriter, r *ht
 func (api *PushoverAPI) SendTestNotification(w http.ResponseWriter, r *http.Request) {
 	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims == nil {
-		respondWithError(w, http.StatusUnauthorized, `{"success":false,"error":"Unauthorized"}`, nil)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 	userID := claims.UserID
@@ -210,7 +209,7 @@ func (api *PushoverAPI) SendTestNotification(w http.ResponseWriter, r *http.Requ
 	err := api.pushoverService.SendNotification(ctx, userID, msg)
 	if err != nil {
 		logger.Error("Failed to send test notification for user %s: %v", userID, err)
-		respondWithError(w, http.StatusBadRequest, fmt.Sprintf(`{"success":false,"error":"%s"}`, err.Error()), nil)
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
 		return
 	}
 
@@ -225,7 +224,7 @@ func (api *PushoverAPI) SendTestNotification(w http.ResponseWriter, r *http.Requ
 func (api *PushoverAPI) GetDecryptedKeys(w http.ResponseWriter, r *http.Request) {
 	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims == nil {
-		respondWithError(w, http.StatusUnauthorized, `{"success":false,"error":"Unauthorized"}`, nil)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 	userID := claims.UserID
@@ -236,7 +235,7 @@ func (api *PushoverAPI) GetDecryptedKeys(w http.ResponseWriter, r *http.Request)
 	userKey, apiToken, err := api.pushoverService.GetDecryptedKeys(ctx, userID)
 	if err != nil {
 		logger.Error("Failed to get decrypted keys for user %s: %v", userID, err)
-		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"Failed to retrieve keys"}`, nil)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve keys", nil)
 		return
 	}
 
@@ -287,7 +286,7 @@ func (api *PushoverAPI) GetPushoverSounds(w http.ResponseWriter, r *http.Request
 func (api *PushoverAPI) GetNotificationHistory(w http.ResponseWriter, r *http.Request) {
 	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims == nil {
-		respondWithError(w, http.StatusUnauthorized, `{"success":false,"error":"Unauthorized"}`, nil)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 	userID := claims.UserID
@@ -300,7 +299,7 @@ func (api *PushoverAPI) GetNotificationHistory(w http.ResponseWriter, r *http.Re
 
 	if err != nil {
 		logger.Error("Failed to get notification history for user %s: %v", userID, err)
-		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"Failed to retrieve history"}`, nil)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve history", nil)
 		return
 	}
 	defer rows.Close()
@@ -350,7 +349,7 @@ func (api *PushoverAPI) GetNotificationHistory(w http.ResponseWriter, r *http.Re
 func (api *PushoverAPI) SaveEmailNotificationSettings(w http.ResponseWriter, r *http.Request) {
 	claims, ok := r.Context().Value(ctxKeyUserClaims).(*JWTClaims)
 	if !ok || claims == nil {
-		respondWithError(w, http.StatusUnauthorized, `{"success":false,"error":"Unauthorized"}`, nil)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 	userID := claims.UserID
@@ -359,7 +358,7 @@ func (api *PushoverAPI) SaveEmailNotificationSettings(w http.ResponseWriter, r *
 	var emailSettings map[string]interface{}
 	if err := json.NewDecoder(r.Body).Decode(&emailSettings); err != nil {
 		logger.Error("Failed to parse email settings: %v", err)
-		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"Invalid request format"}`, nil)
+		respondWithError(w, http.StatusBadRequest, "Invalid request format", nil)
 		return
 	}
 
@@ -367,7 +366,7 @@ func (api *PushoverAPI) SaveEmailNotificationSettings(w http.ResponseWriter, r *
 	emailSettingsJSON, err := json.Marshal(emailSettings)
 	if err != nil {
 		logger.Error("Failed to marshal email settings: %v", err)
-		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"Invalid settings format"}`, nil)
+		respondWithError(w, http.StatusBadRequest, "Invalid settings format", nil)
 		return
 	}
 
@@ -381,7 +380,7 @@ func (api *PushoverAPI) SaveEmailNotificationSettings(w http.ResponseWriter, r *
 	err = pushoverRepo.EnsureUserSettings(ctx, userID)
 	if err != nil {
 		logger.Error("Failed to ensure user settings exist: %v", err)
-		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"Database error"}`, nil)
+		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
 
@@ -390,7 +389,7 @@ func (api *PushoverAPI) SaveEmailNotificationSettings(w http.ResponseWriter, r *
 
 	if err != nil {
 		logger.Error("Failed to save email settings for user %s: %v", userID, err)
-		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"Failed to save settings"}`, nil)
+		respondWithError(w, http.StatusInternalServerError, "Failed to save settings", nil)
 		return
 	}
 

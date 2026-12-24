@@ -95,7 +95,7 @@ func (api *TOTPApi) TOTPChallenge(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Generate full MFA-verified tokens
-	ipAddress := r.RemoteAddr
+	ipAddress := getClientIP(r)
 	userAgent := r.Header.Get("User-Agent")
 	accessToken, refreshToken, _, err := gateway.authManager.GetAuthService().GenerateTokens(ctx,
 		user, ipAddress, userAgent, true, []string{"totp"}, false)
@@ -212,7 +212,7 @@ func (api *TOTPApi) BackupCodeChallenge(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Generate full MFA-verified tokens
-	ipAddress := r.RemoteAddr
+	ipAddress := getClientIP(r)
 	userAgent := r.Header.Get("User-Agent")
 	accessToken, refreshToken, _, err := gateway.authManager.GetAuthService().GenerateTokens(ctx,
 		user, ipAddress, userAgent, true, []string{"backup-code"}, false)

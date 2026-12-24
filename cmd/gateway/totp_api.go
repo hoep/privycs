@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
@@ -147,6 +148,19 @@ func (api *TOTPApi) SetupTOTP(w http.ResponseWriter, r *http.Request) {
 	// Use email from claims if not provided
 	if req.Email == "" {
 		req.Email = claims.Email
+	}
+
+	// A new secret replaces the one in use before it is confirmed: a setup
+	// that was started again and cancelled locked the user out.
+	enabled, _, err := repository.NewUserSQL(api.totpService.getDB()).GetTOTPStatus(r.Context(), userID)
+	if err != nil {
+		logger.Error("Failed to read TOTP status of user %s: %v", userID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to read the two-factor status", nil)
+		return
+	}
+	if enabled {
+		respondWithError(w, http.StatusConflict, "An authenticator app is already set up. Disable it first to set up a new one.", nil)
+		return
 	}
 
 	// Generate TOTP secret

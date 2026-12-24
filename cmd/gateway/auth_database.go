@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/golang-jwt/jwt/v4"
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -174,30 +175,9 @@ func (as *AuthService) UpdateLastLogin(ctx context.Context, userID string) error
 }
 
 // CreateSession creates a new user session in the database
-func (as *AuthService) CreateSession(ctx context.Context, userID, sessionID, sessionToken, refreshToken, ipAddress, userAgent string) error {
+func (as *AuthService) CreateSession(ctx context.Context, userID, sessionToken, refreshToken, ipAddress, userAgent string, lifetime time.Duration) error {
 	authRepo := repository.NewAuthSQL(as.getDB())
-
-	// Get user's session timeout preference from user_settings (no hardcoded defaults)
-	var sessionTimeout sql.NullInt32
-	timeoutErr := authRepo.GetSessionTimeoutRow(ctx, userID).Scan(&sessionTimeout)
-
-	// If no settings exist, create them
-	if timeoutErr == sql.ErrNoRows || !sessionTimeout.Valid {
-		// Create default settings for user if they don't exist
-		if err := authRepo.EnsureUserSettingsTimeout(ctx, userID, 30); err != nil {
-			logger.Warning("Failed to create default settings for user %s: %v", userID, err)
-		}
-		sessionTimeout = sql.NullInt32{Int32: 30, Valid: true}
-	} else if timeoutErr != nil {
-		logger.Info("Error: Failed to get session timeout for user %s: %v", userID, timeoutErr)
-		// Use a minimal timeout for safety if database error
-		sessionTimeout = sql.NullInt32{Int32: 5, Valid: true}
-	}
-
-	// Extract the actual timeout value
-	sessionTimeoutMinutes := int(sessionTimeout.Int32)
-
-	expiresAt := time.Now().Add(time.Duration(sessionTimeoutMinutes) * time.Minute)
+	expiresAt := time.Now().Add(lifetime)
 	refreshExpiresAt := time.Now().Add(as.config.RefreshTokenExpiry)
 
 	// Store IP address as string to avoid PostgreSQL encoding issues
@@ -295,18 +275,23 @@ func (as *AuthService) RefreshSession(ctx context.Context, refreshToken, ipAddre
 		PasskeyEnabled: passkeyEnabled,
 	}
 
-	// Revoke old session
-	if err := as.RevokeSession(ctx, sessionToken); err != nil {
-		logger.Warning("Failed to revoke old session: %v", err)
+	// The new session is as strongly signed in as the one it continues.
+	old := &JWTClaims{}
+	if _, _, err := jwt.NewParser().ParseUnverified(sessionToken, old); err != nil {
+		return nil, fmt.Errorf("failed to read the session to continue: %w", err)
 	}
 
 	// Generate new tokens
-	newToken, newRefreshToken, _, err := as.GenerateTokens(ctx, user, ipAddress, userAgent, mfaEnabled, []string{}, false)
+	newToken, newRefreshToken, _, err := as.GenerateTokens(ctx, user, ipAddress, userAgent, old.MFAVerified, old.MFAMethods, old.PasskeyUsed)
 	if err != nil {
 		return &LoginResponse{
 			Success: false,
 			Message: "Failed to generate new tokens",
 		}, nil
+	}
+
+	if err := repository.NewAuthSQL(as.getDB()).RetireSession(ctx, sessionToken); err != nil {
+		logger.Warning("Failed to retire the replaced session: %v", err)
 	}
 
 	// Log refresh event

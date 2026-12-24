@@ -476,6 +476,18 @@ func (g *Gateway) OAuthCallbackHandler(w http.ResponseWriter, r *http.Request) {
 		MaxAge:   int(24 * time.Hour / time.Second), // 24 hours
 	}
 	http.SetCookie(w, cookie)
+	if user.sessionRefreshToken != "" {
+		http.SetCookie(w, &http.Cookie{
+			Name:     "refresh-token",
+			Value:    user.sessionRefreshToken,
+			Path:     "/api/v1/auth/refresh",
+			Domain:   cookieDomain,
+			HttpOnly: true,
+			Secure:   true,
+			SameSite: http.SameSiteStrictMode,
+			MaxAge:   604800,
+		})
+	}
 
 	// Log successful OAuth login
 	logger.Info("Successful OAuth login for user %s via provider %s", user.Email, provider.Name)

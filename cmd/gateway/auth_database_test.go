@@ -383,29 +383,13 @@ func TestAuthDB_UpdateLastLogin(t *testing.T) {
 
 // ===== CreateSession =====
 
-func TestAuthDB_CreateSession_ExistingTimeout(t *testing.T) {
+func TestAuthDB_CreateSession_NormalizesIP(t *testing.T) {
 	t.Parallel()
 	as, mock := newAuthServiceForDBTest(t)
-	// 1) read user_settings.session_timeout (exists -> 60)
-	mock.ExpectQuery(`SELECT us\.session_timeout\s+FROM user_settings us\s+WHERE us\.user_id = \$1`).
-		WithArgs("u-s").
-		WillReturnRows(sqlmock.NewRows([]string{"session_timeout"}).AddRow(int32(60)))
-	// 2) INSERT INTO user_sessions (7 binds). IP is normalized via net.ParseIP.
 	mock.ExpectExec(`INSERT INTO user_sessions`).
-		WithArgs(
-			"u-s",           // user_id
-			"sess-tok",      // session_token
-			"refresh-tok",   // refresh_token
-			"203.0.113.7",   // ip_address (parsed+stringified)
-			"Go-Test-Agent", // user_agent
-			sqlmock.AnyArg(),
-			sqlmock.AnyArg(),
-		).
+		WithArgs("u-s", "sess-tok", "refresh-tok", "203.0.113.7", "Go-Test-Agent", sqlmock.AnyArg(), sqlmock.AnyArg()).
 		WillReturnResult(sqlmock.NewResult(1, 1))
-
-	err := as.CreateSession(context.Background(), "u-s", "sess-id", "sess-tok",
-		"refresh-tok", "203.0.113.7", "Go-Test-Agent")
-	if err != nil {
+	if err := as.CreateSession(context.Background(), "u-s", "sess-tok", "refresh-tok", "203.0.113.7", "Go-Test-Agent", time.Hour); err != nil {
 		t.Fatalf("unexpected err: %v", err)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
@@ -413,28 +397,29 @@ func TestAuthDB_CreateSession_ExistingTimeout(t *testing.T) {
 	}
 }
 
-func TestAuthDB_CreateSession_NoSettings_CreatesDefault(t *testing.T) {
+func TestAuthDB_SessionTimeoutMinutes(t *testing.T) {
 	t.Parallel()
-	as, mock := newAuthServiceForDBTest(t)
-	// 1) timeout lookup -> ErrNoRows triggers the default-settings creation.
-	mock.ExpectQuery(`SELECT us\.session_timeout\s+FROM user_settings us\s+WHERE us\.user_id = \$1`).
-		WithArgs("u-new").
-		WillReturnError(sql.ErrNoRows)
-	// 2) EnsureUserSettingsTimeout INSERT ... ON CONFLICT (default 30).
-	mock.ExpectExec(`INSERT INTO user_settings`).
-		WithArgs("u-new", 30).
-		WillReturnResult(sqlmock.NewResult(1, 1))
-	// 3) session insert. Bad IP string passes through unparsed.
-	mock.ExpectExec(`INSERT INTO user_sessions`).
-		WithArgs("u-new", "tok", "rtok", "not-an-ip", "UA", sqlmock.AnyArg(), sqlmock.AnyArg()).
-		WillReturnResult(sqlmock.NewResult(1, 1))
-
-	err := as.CreateSession(context.Background(), "u-new", "sid", "tok", "rtok", "not-an-ip", "UA")
-	if err != nil {
-		t.Fatalf("unexpected err: %v", err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Error(err)
+	cols := []string{"session_timeout", "session_timeout_is_custom"}
+	for name, tc := range map[string]struct {
+		row  *sqlmock.Rows
+		want int
+	}{
+		"chosen":           {sqlmock.NewRows(cols).AddRow(int32(60), true), 60},
+		"never":            {sqlmock.NewRows(cols).AddRow(int32(0), true), sessionTimeoutNever},
+		"old default":      {sqlmock.NewRows(cols).AddRow(int32(5), false), int(getSessionTimeoutForRole("user"))},
+		"no row, defaults": {sqlmock.NewRows(cols), int(getSessionTimeoutForRole("user"))},
+	} {
+		as, mock := newAuthServiceForDBTest(t)
+		mock.ExpectQuery(`FROM user_settings`).WithArgs("u1").WillReturnRows(tc.row)
+		if name == "no row, defaults" {
+			mock.ExpectExec(`INSERT INTO user_settings`).WillReturnResult(sqlmock.NewResult(1, 1))
+		}
+		if got := as.sessionTimeoutMinutes(context.Background(), "u1", "user"); got != tc.want {
+			t.Errorf("%s: got %d, want %d", name, got, tc.want)
+		}
+		if err := mock.ExpectationsWereMet(); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }
 
@@ -675,7 +660,7 @@ func TestAuthDB_UpdateSessionActivity_Touched(t *testing.T) {
 	t.Parallel()
 	as, mock := newAuthServiceForDBTest(t)
 	// Guards: only touch non-expired sessions (expires_at > CURRENT_TIMESTAMP).
-	mock.ExpectExec(`UPDATE user_sessions\s+SET last_activity = CURRENT_TIMESTAMP\s+WHERE \(id::text = \$1 OR session_token = \$1\) AND expires_at > CURRENT_TIMESTAMP`).
+	mock.ExpectExec(`UPDATE user_sessions\s+SET last_activity = CURRENT_TIMESTAMP\s+WHERE session_token = \$1 AND expires_at > CURRENT_TIMESTAMP`).
 		WithArgs("s-touch").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 

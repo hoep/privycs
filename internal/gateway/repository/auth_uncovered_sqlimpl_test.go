@@ -127,62 +127,6 @@ func TestAuthSQL_UpdateLastLogin(t *testing.T) {
 	})
 }
 
-// TestAuthSQL_GetSessionTimeoutRow verifies the user_settings timeout read.
-func TestAuthSQL_GetSessionTimeoutRow(t *testing.T) {
-	db, mock := newAuthMock(t)
-	defer func() { _ = db.Close() }()
-
-	mock.ExpectQuery(`FROM user_settings us\s+WHERE us.user_id = \$1`).
-		WithArgs("user-1").
-		WillReturnRows(sqlmock.NewRows([]string{"session_timeout"}).AddRow(3600))
-
-	var timeout int
-	if err := NewAuthSQL(db).GetSessionTimeoutRow(context.Background(), "user-1").Scan(&timeout); err != nil {
-		t.Fatalf("scan: %v", err)
-	}
-	if timeout != 3600 {
-		t.Errorf("timeout = %d, want 3600", timeout)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
-	}
-}
-
-// TestAuthSQL_EnsureUserSettingsTimeout covers happy path and exec error.
-func TestAuthSQL_EnsureUserSettingsTimeout(t *testing.T) {
-	t.Run("happy", func(t *testing.T) {
-		db, mock := newAuthMock(t)
-		defer func() { _ = db.Close() }()
-
-		mock.ExpectExec(`INSERT INTO user_settings`).
-			WithArgs("user-1", 3600).
-			WillReturnResult(sqlmock.NewResult(0, 1))
-
-		if err := NewAuthSQL(db).EnsureUserSettingsTimeout(context.Background(), "user-1", 3600); err != nil {
-			t.Fatalf("EnsureUserSettingsTimeout: %v", err)
-		}
-		if err := mock.ExpectationsWereMet(); err != nil {
-			t.Errorf("expectations: %v", err)
-		}
-	})
-
-	t.Run("error", func(t *testing.T) {
-		db, mock := newAuthMock(t)
-		defer func() { _ = db.Close() }()
-
-		mock.ExpectExec(`INSERT INTO user_settings`).
-			WithArgs("user-1", 3600).
-			WillReturnError(errors.New("boom"))
-
-		if err := NewAuthSQL(db).EnsureUserSettingsTimeout(context.Background(), "user-1", 3600); err == nil {
-			t.Fatal("expected error, got nil")
-		}
-		if err := mock.ExpectationsWereMet(); err != nil {
-			t.Errorf("expectations: %v", err)
-		}
-	})
-}
-
 // TestAuthSQL_CreateSession covers happy path and exec error.
 func TestAuthSQL_CreateSession(t *testing.T) {
 	args := []interface{}{"user-1", "stok", "rtok", "1.2.3.4", "ua", "exp", "rexp"}

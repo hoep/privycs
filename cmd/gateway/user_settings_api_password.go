@@ -66,6 +66,15 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	if api.gateway != nil && api.gateway.connectionPool != nil && api.gateway.userHasLinkedOAuth(r.Context(), userID) {
+		w.Header().Set("Content-Type", "application/json")
+		api.respondJSON(w, map[string]interface{}{
+			"success": false,
+			"message": "You sign in with single sign-on. Your password is managed there.",
+		})
+		return
+	}
+
 	// Get current password hash from database
 	currentHashedPassword, err := repository.NewUserSQL(api.getDB()).GetPasswordHash(r.Context(), userID)
 	if err != nil {
@@ -101,6 +110,10 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	if api.gateway != nil {
+		api.gateway.afterPasswordChange(r, claims)
+	}
+
 	// Log successful password change (without logging the actual passwords)
 	logger.Info("Password successfully changed for user %s", userID)
 
@@ -108,6 +121,6 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 	w.Header().Set("Content-Type", "application/json")
 	api.respondJSON(w, map[string]interface{}{
 		"success": true,
-		"message": "Password changed successfully",
+		"message": "Password changed. All other sessions have been signed out.",
 	})
 }

@@ -99,8 +99,6 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 		settings.TimeFormat = "24h"
 		settings.Timezone = "UTC"
 		settings.WeekStart = "monday"
-		timeout := 5
-		settings.SessionTimeout = &timeout
 		settings.EmailNotifications = map[string]interface{}{
 			"security_alerts": true,
 			"server_status":   false,
@@ -162,19 +160,21 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 			}
 		}
 
-		// Handle nullable session_timeout
-		if sessionTimeout.Valid {
-			timeout := int(sessionTimeout.Int32)
-			settings.SessionTimeout = &timeout
-		} else {
-			settings.SessionTimeout = nil // never timeout
-		}
-
 		// Handle session_timeout_is_custom flag
 		if sessionTimeoutIsCustom.Valid {
 			isCustom := sessionTimeoutIsCustom.Bool
 			settings.SessionTimeoutIsCustom = &isCustom
 		}
+	}
+
+	// The timeout that applies: the user's choice (nil: never) or the default
+	// of the role.
+	timeout := int(getSessionTimeoutForRole(claims.Role))
+	if sessionTimeout.Valid && sessionTimeoutIsCustom.Bool {
+		timeout = int(sessionTimeout.Int32)
+	}
+	if timeout != sessionTimeoutNever {
+		settings.SessionTimeout = &timeout
 	}
 
 	// Log successful retrieval
@@ -239,7 +239,7 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 		}
 		sessionTimeout = sql.NullInt32{Int32: timeoutInt32, Valid: true}
 	} else {
-		sessionTimeout = sql.NullInt32{Valid: false}
+		sessionTimeout = sql.NullInt32{Int32: sessionTimeoutNever, Valid: true}
 	}
 
 	err = repository.NewUserSettingsSQL(api.getDB()).UpdateUserSettings(r.Context(),
@@ -316,6 +316,21 @@ func (api *UserSettingsAPI) PatchUserSettings(w http.ResponseWriter, r *http.Req
 		logger.Error("Failed to parse request: %v", err)
 		respondWithError(w, http.StatusBadRequest, "Invalid request format", nil)
 		return
+	}
+
+	// null means never. The database function reads null as "not given" and
+	// kept the old value, so never is stored as 0.
+	if v, given := updates["session_timeout"]; given {
+		minutes, ok := v.(float64)
+		if v != nil && (!ok || minutes != math.Trunc(minutes) || minutes < 5 || minutes > 43200) {
+			respondWithError(w, http.StatusBadRequest, "The session timeout must be at least 5 minutes", nil)
+			return
+		}
+		updates["session_timeout"] = int(minutes)
+		// Saving all settings sends the default of the role back unchanged.
+		if _, given := updates["session_timeout_is_custom"]; !given {
+			updates["session_timeout_is_custom"] = true
+		}
 	}
 
 	// Ensure settings exist for user

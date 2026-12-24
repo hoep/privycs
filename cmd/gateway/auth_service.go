@@ -88,6 +88,9 @@ type User struct {
 	UpdatedAt         time.Time  `json:"updated_at"`
 	LDAPSource        bool       `json:"ldap_source"`
 	LDAPDN            string     `json:"ldap_dn,omitempty"`
+
+	// sessionRefreshToken renews the session an SSO sign-in has just created.
+	sessionRefreshToken string
 }
 
 // LoginRequest represents a login request
@@ -341,35 +344,13 @@ func (as *AuthService) GenerateTokens(ctx context.Context, user *User, ipAddress
 		}
 	}
 
-	// Get user's session timeout preference from user_settings
-	var sessionTimeout sql.NullInt32
-	var isCustom sql.NullBool
-	timeoutErr := repository.NewAuthSQL(as.getDB()).GetSessionTimeoutWithCustomRow(ctx, user.ID).Scan(&sessionTimeout, &isCustom)
-
-	// If no settings exist, create them with role-based default
-	if timeoutErr == sql.ErrNoRows || !sessionTimeout.Valid {
-		// Get role-based default timeout
-		defaultTimeout := getSessionTimeoutForRole(user.Role)
-
-		// Create default settings for user
-		err := repository.NewAuthSQL(as.getDB()).SetUserSettingsTimeoutCustom(ctx, user.ID, int(defaultTimeout))
-		if err != nil {
-			logger.Warning("Failed to create default settings for user %s: %v", user.ID, err)
-		}
-		sessionTimeout = sql.NullInt32{Int32: defaultTimeout, Valid: true}
-		isCustom = sql.NullBool{Bool: false, Valid: true}
-	} else if timeoutErr != nil {
-		logger.Info("Error: Failed to get session timeout for user %s: %v", user.ID, timeoutErr)
-		// Use role-based default for safety if database error
-		defaultTimeout := getSessionTimeoutForRole(user.Role)
-		sessionTimeout = sql.NullInt32{Int32: defaultTimeout, Valid: true}
-	}
-
-	// Extract the actual timeout value
-	sessionTimeoutMinutes := int(sessionTimeout.Int32)
+	sessionTimeoutMinutes := as.sessionTimeoutMinutes(ctx, user.ID, user.Role)
 
 	// Use user's session timeout for token expiry
 	tokenExpiry := time.Duration(sessionTimeoutMinutes) * time.Minute
+	if sessionTimeoutMinutes == sessionTimeoutNever {
+		tokenExpiry = as.config.TokenExpiry // the open console renews it
+	}
 
 	// Create JWT claims
 	claims := &JWTClaims{
@@ -408,7 +389,7 @@ func (as *AuthService) GenerateTokens(ctx context.Context, user *User, ipAddress
 	}
 
 	// Store session in database
-	err = as.CreateSession(ctx, user.ID, sessionID, tokenString, refreshToken, ipAddress, userAgent)
+	err = as.CreateSession(ctx, user.ID, tokenString, refreshToken, ipAddress, userAgent, tokenExpiry)
 	if err != nil {
 		logger.Error("Failed to create session in database: %v", err)
 		return "", "", "", err
@@ -529,6 +510,32 @@ func (as *AuthService) Logout(ctx context.Context, sessionID, userID, email, ipA
 
 	as.LogAuthEvent(ctx, userID, email, "logout", ipAddress, userAgent, true, "User logged out")
 	return nil
+}
+
+// sessionTimeoutNever is the stored session timeout of a user who chose never
+// to be signed out for inactivity.
+const sessionTimeoutNever = 0
+
+// sessionTimeoutMinutes returns after how many minutes without activity the user
+// is signed out: what they chose (0: never), else the default of their role.
+func (as *AuthService) sessionTimeoutMinutes(ctx context.Context, userID, role string) int {
+	var chosen sql.NullInt32
+	var isCustom sql.NullBool
+	fallback := int(getSessionTimeoutForRole(role))
+	repo := repository.NewAuthSQL(as.getDB())
+	err := repo.GetSessionTimeoutWithCustomRow(ctx, userID).Scan(&chosen, &isCustom)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		if err := repo.SetUserSettingsTimeoutCustom(ctx, userID, fallback); err != nil {
+			logger.Warning("Failed to create default settings for user %s: %v", userID, err)
+		}
+	case err != nil:
+		logger.Error("Failed to get session timeout for user %s: %v", userID, err)
+	case chosen.Valid && isCustom.Bool:
+		return int(chosen.Int32)
+	}
+	// Not chosen: whatever an earlier default left in the row does not count.
+	return fallback
 }
 
 // getSessionTimeoutForRole returns the default session timeout in minutes for a given role

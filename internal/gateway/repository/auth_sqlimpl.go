@@ -87,28 +87,6 @@ func (r *AuthSQL) UpdateLastLogin(ctx context.Context, userID string) error {
 	return err
 }
 
-// GetSessionTimeoutRow -- CreateSession timeout read. SQL preserved
-// verbatim (duplicates OAuthSQL.GetUserSessionTimeoutRow).
-func (r *AuthSQL) GetSessionTimeoutRow(ctx context.Context, userID string) *sql.Row {
-	return r.db.QueryRowContext(ctx, `
-		SELECT us.session_timeout
-		FROM user_settings us
-		WHERE us.user_id = $1
-	`, userID)
-}
-
-// EnsureUserSettingsTimeout -- CreateSession default-settings insert. SQL
-// preserved verbatim (duplicates OAuthSQL.UpsertUserSessionTimeout).
-func (r *AuthSQL) EnsureUserSettingsTimeout(ctx context.Context, userID string, timeout int) error {
-	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO user_settings (user_id, session_timeout)
-		VALUES ($1, $2)
-		ON CONFLICT (user_id) DO UPDATE SET session_timeout = EXCLUDED.session_timeout
-		WHERE user_settings.session_timeout IS NULL
-	`, userID, timeout)
-	return err
-}
-
 // CreateSession -- CreateSession insert. SQL preserved verbatim (7 values
 // variadic).
 func (r *AuthSQL) CreateSession(ctx context.Context, args ...interface{}) error {
@@ -145,6 +123,29 @@ func (r *AuthSQL) RevokeSession(ctx context.Context, sessionID string) error {
 		SET revoked = true, revoked_at = CURRENT_TIMESTAMP
 		WHERE id::text = $1 OR session_token = $1
 	`, sessionID)
+	return err
+}
+
+// RetireSession lets a session that was replaced by a refresh run out within a
+// minute. Requests under way, and another tab refreshing at the same moment,
+// still carry its tokens; revoking it at once signed the user out.
+func (r *AuthSQL) RetireSession(ctx context.Context, sessionToken string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE user_sessions
+		SET expires_at = LEAST(expires_at, CURRENT_TIMESTAMP + INTERVAL '1 minute'),
+		    refresh_expires_at = LEAST(refresh_expires_at, CURRENT_TIMESTAMP + INTERVAL '1 minute')
+		WHERE session_token = $1
+	`, sessionToken)
+	return err
+}
+
+// RevokeOtherUserSessions ends every session of the user except keepToken.
+func (r *AuthSQL) RevokeOtherUserSessions(ctx context.Context, userID, keepToken string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE user_sessions
+		SET revoked = true, revoked_at = CURRENT_TIMESTAMP
+		WHERE user_id = $1 AND revoked = false AND session_token <> $2
+	`, userID, keepToken)
 	return err
 }
 
@@ -216,12 +217,13 @@ func (r *AuthSQL) ListUserSessionsRows(ctx context.Context, userID string) (*sql
 	`, userID)
 }
 
-// TouchSessionActivity -- UpdateSessionActivity. SQL preserved verbatim.
+// TouchSessionActivity notes that a session is in use, at most once a minute.
 func (r *AuthSQL) TouchSessionActivity(ctx context.Context, sessionID string) (sql.Result, error) {
 	return r.db.ExecContext(ctx, `
 		UPDATE user_sessions
 		SET last_activity = CURRENT_TIMESTAMP
-		WHERE (id::text = $1 OR session_token = $1) AND expires_at > CURRENT_TIMESTAMP
+		WHERE session_token = $1 AND expires_at > CURRENT_TIMESTAMP
+		  AND last_activity < CURRENT_TIMESTAMP - INTERVAL '1 minute'
 	`, sessionID)
 }
 

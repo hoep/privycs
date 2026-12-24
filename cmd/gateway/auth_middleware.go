@@ -129,12 +129,13 @@ func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.Hand
 			return
 		}
 
-		// Update session activity to reset timeout on user interaction
+		// Note that the session is in use. It is found by its token; the
+		// session id in the claims names no row.
 		if claims.SessionID != "" && am.gateway.authManager != nil {
 			go func() {
 				authService := am.gateway.authManager.GetAuthService()
 				if authService != nil {
-					if err := authService.UpdateSessionActivity(context.Background(), claims.SessionID); err != nil {
+					if err := authService.UpdateSessionActivity(context.Background(), token); err != nil {
 						// Log error but don't fail the request
 						logger.Info("Failed to update session activity: %v", err)
 					}

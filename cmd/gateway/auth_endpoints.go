@@ -424,9 +424,20 @@ func (ae *AuthEndpoints) HandleMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// How long this session lasts and after how much inactivity the console
+	// signs out (0: never).
+	session := map[string]interface{}{}
+	if claims.ExpiresAt != nil {
+		session["expires_at"] = claims.ExpiresAt.Time
+	}
+	if claims.SessionID != "" {
+		session["timeout_minutes"] = authService.sessionTimeoutMinutes(r.Context(), user.ID, user.Role)
+	}
+
 	// Return user information
 	response := map[string]interface{}{
 		"success": true,
+		"session": session,
 		"user": map[string]interface{}{
 			"id":              user.ID,
 			"email":           user.Email,
@@ -437,6 +448,7 @@ func (ae *AuthEndpoints) HandleMe(w http.ResponseWriter, r *http.Request) {
 			"mfa_enabled":     user.MFAEnabled,
 			"totp_enabled":    user.TOTPEnabled,
 			"passkey_enabled": user.PasskeyEnabled,
+			"oauth_enabled":   ae.gateway.connectionPool != nil && ae.gateway.userHasLinkedOAuth(r.Context(), user.ID),
 			"created_at":      user.CreatedAt,
 			"updated_at":      user.UpdatedAt,
 		},

@@ -30,7 +30,7 @@ import (
 //     IsSessionValidRow matches on `session_token = $1`. So the DB-backed session
 //     check is exercised by handing it the JWT. See the comment at step 3b.
 //  4. REFRESH    -- AuthService.RefreshSession exchanges the refresh token for a
-//     fresh access token, revoking the old session and creating a new one; the
+//     fresh access token in a new session, the old one runs out within a minute; the
 //     new access token must itself validate.
 //  5. NEGATIVE   -- a wrong password is rejected (Success=false), the failed
 //     attempt is recorded in auth_audit_log, and no extra session is written.
@@ -199,23 +199,34 @@ func TestFlowAuth(t *testing.T) {
 	if !as.IsSessionValid(ctx, refreshResp.Token) {
 		t.Fatal("IsSessionValid rejected the refreshed access token against its new session row")
 	}
-	// The old access token's session was revoked by the refresh, so the live
-	// session check must now reject it.
-	if as.IsSessionValid(ctx, loginResp.Token) {
-		t.Fatal("old access-token session should be revoked after refresh, but IsSessionValid still accepts it")
+	// The replaced session runs out within a minute: requests under way and a
+	// second tab renewing at the same moment still carry its tokens.
+	var left float64
+	if err := db.QueryRowContext(ctx, `SELECT EXTRACT(EPOCH FROM GREATEST(expires_at, refresh_expires_at) - CURRENT_TIMESTAMP)
+		FROM user_sessions WHERE session_token = $1 AND NOT revoked`, loginResp.Token).Scan(&left); err != nil {
+		t.Fatalf("replaced session: %v", err)
 	}
-
-	// The old refresh token was consumed: re-using it must now fail.
-	reuseResp, err := as.RefreshSession(ctx, loginResp.RefreshToken, ipAddress, userAgent)
-	if err != nil {
-		t.Fatalf("RefreshSession (reuse) returned a hard error: %v", err)
+	if left <= 0 || left > 61 {
+		t.Fatalf("replaced session must end within a minute, has %.0f s left", left)
 	}
-	if reuseResp.Success {
-		t.Fatal("re-using a rotated refresh token should fail, but it succeeded")
-	}
-	// A token_refresh success audit row was written by the (one) good refresh.
 	if got := countAuditRows(t, db, seeded.ID, "token_refresh", true); got != 1 {
 		t.Fatalf("expected 1 successful 'token_refresh' audit row, got %d", got)
+	}
+
+	// Never signed out for inactivity: stored as 0, the token lasts a day.
+	if _, err := db.ExecContext(ctx, `UPDATE user_settings SET session_timeout = 0, session_timeout_is_custom = true WHERE user_id = $1`, seeded.ID); err != nil {
+		t.Fatalf("set never: %v", err)
+	}
+	never, err := as.RefreshSession(ctx, refreshResp.RefreshToken, ipAddress, userAgent)
+	if err != nil || !never.Success {
+		t.Fatalf("refresh with timeout never: %v %+v", err, never)
+	}
+	neverClaims, err := parseLoginJWT(t, as, never.Token)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if d := time.Until(neverClaims.ExpiresAt.Time); d < 23*time.Hour {
+		t.Fatalf("token of a user who is never signed out lasts only %v", d)
 	}
 
 	// ---- Step 5: negative -- wrong password is rejected ---------------------
