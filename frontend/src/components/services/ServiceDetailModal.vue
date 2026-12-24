@@ -214,12 +214,13 @@
 
                 <!-- Health History -->
                 <div v-if="healthHistory.length > 0" class="dlg-sec" style="margin-top:26px;padding-top:26px;border-top:1px solid var(--line)">
-                  <div class="sec-t">Health Check History (last 24h)</div>
+                  <div class="sec-t">Latest Health Checks</div>
                   <div class="overflow-x-auto">
                     <table class="tbl" style="font-size:13px">
                       <thead>
                         <tr>
                           <th>Time</th>
+                          <th>Site</th>
                           <th>Status</th>
                           <th>Response</th>
                           <th>Error</th>
@@ -228,6 +229,7 @@
                       <tbody>
                         <tr v-for="entry in healthHistory" :key="entry.id">
                           <td class="mono-cell">{{ formatTime(entry.checked_at) }}</td>
+                          <td class="mono-cell">{{ entry.agent_id }}</td>
                           <td>
                             <span class="font-medium capitalize" :style="{ color: entry.status === 'healthy' ? 'var(--ok-fg)' : 'var(--danger-fg)' }">
                               {{ entry.status }}
@@ -293,6 +295,7 @@ import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, List
 import { ServerStackIcon, XMarkIcon, ChevronDownIcon, CheckIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api.js'
 import { useToast } from '@/composables/useToast'
+import { apiErrorText } from '@/utils/apiErrorText'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 
@@ -379,11 +382,17 @@ const populateForm = () => {
   form.internal_ip = s.internal_ip || ''
   form.port = s.port || 443
   form.health_check_type = s.health_check_type || 'none'
-  form.health_check_path = s.health_check_path || '/healthz'
+  form.health_check_path = s.health_check_path || ''
   form.health_check_skip_tls = s.health_check_skip_tls || false
   form.health_check_interval_seconds = s.health_check_interval_seconds || 30
   form.health_check_timeout_seconds = s.health_check_timeout_seconds || 5
   form.tagsInput = (s.tags || []).join(', ')
+}
+
+// The service can be saved while the reverse proxy refuses the new configuration.
+const reportSaved = (response, message) => {
+  if (response?.warning) addToast(response.warning, 'warning')
+  else addToast(message, 'success')
 }
 
 const saveService = async () => {
@@ -395,7 +404,7 @@ const saveService = async () => {
       ? form.tagsInput.split(',').map(t => t.trim()).filter(Boolean)
       : []
 
-    await apiRequest(`/api/v1/services/${props.service.id}`, {
+    const response = await apiRequest(`/api/v1/services/${props.service.id}`, {
       method: 'PUT',
       data: {
         service_name: form.service_name,
@@ -413,11 +422,11 @@ const saveService = async () => {
       }
     })
 
-    addToast('Service updated successfully', 'success')
+    reportSaved(response, 'Service updated successfully')
     emit('updated')
     emit('close')
   } catch (err) {
-    addToast(`Failed to update service: ${err.message}`, 'error')
+    addToast(`Failed to update service: ${apiErrorText(err)}`, 'error')
   } finally {
     saving.value = false
   }
@@ -441,7 +450,7 @@ const triggerHealthCheck = async () => {
     addToast('Health check triggered', 'success')
     setTimeout(loadHealthHistory, 3000)
   } catch (err) {
-    addToast(`Failed to trigger health check: ${err.message}`, 'error')
+    addToast(`Failed to trigger health check: ${apiErrorText(err)}`, 'error')
   } finally {
     checking.value = false
   }
@@ -460,12 +469,12 @@ const executeDelete = async () => {
   deleteConfirmOpen.value = false
   if (!props.service?.id) return
   try {
-    await apiRequest(`/api/v1/services/${props.service.id}`, { method: 'DELETE' })
-    addToast('Service deleted successfully', 'success')
+    const response = await apiRequest(`/api/v1/services/${props.service.id}`, { method: 'DELETE' })
+    reportSaved(response, 'Service deleted successfully')
     emit('deleted')
     emit('close')
   } catch (err) {
-    addToast(`Failed to delete service: ${err.message}`, 'error')
+    addToast(`Failed to delete service: ${apiErrorText(err)}`, 'error')
   }
 }
 

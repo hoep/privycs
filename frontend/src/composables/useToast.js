@@ -5,6 +5,7 @@ import { ref, computed, readonly } from 'vue'
  * Simple toast composable for system notifications
  */
 
+const TOAST_TYPES = ['success', 'error', 'warning', 'info']
 const toasts = ref([])
 let toastId = 0
 
@@ -18,6 +19,10 @@ export function useToast() {
     // addToast(options) - full object
     if (args.length === 1 && typeof args[0] === 'object') {
       options = args[0]
+    } else if (TOAST_TYPES.includes(args[1]) && !TOAST_TYPES.includes(args[2])) {
+      // addToast(message, type, duration): read as title and message, every
+      // such toast came out as an info that just said "success" or "error".
+      options = { message: args[0], type: args[1], duration: args[2] }
     } else if (args.length >= 2) {
       options = {
         title: args[0],
@@ -65,7 +70,6 @@ export function useToast() {
   // duration). Many callers use the addToast shorthand showToast(title,
   // message, type) instead; read that form when the third argument is a toast
   // type and the second is not, so the message and the type are not lost.
-  const TOAST_TYPES = ['success', 'error', 'warning', 'info']
   const showToast = (message, type = 'info', duration = 5000) => {
     if (TOAST_TYPES.includes(duration) && !TOAST_TYPES.includes(type)) {
       return addToast({ title: message, message: type ?? '', type: duration })

@@ -338,6 +338,7 @@ import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, List
 import { ServerStackIcon, XMarkIcon, ChevronDownIcon, ChevronUpIcon, CheckIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api.js'
 import { useToast } from '@/composables/useToast'
+import { apiErrorText } from '@/utils/apiErrorText'
 
 const props = defineProps({
   open: { type: Boolean, default: false }
@@ -466,7 +467,7 @@ const handleSubmit = async () => {
       ? form.tagsInput.split(',').map(t => t.trim()).filter(Boolean)
       : []
 
-    await apiRequest('/api/v1/services', {
+    const response = await apiRequest('/api/v1/services', {
       method: 'POST',
       data: {
         network_id: form.network_id,
@@ -485,7 +486,8 @@ const handleSubmit = async () => {
       }
     })
 
-    addToast('Service created successfully', 'success')
+    if (response?.warning) addToast(response.warning, 'warning')
+    else addToast('Service created successfully', 'success')
     emit('created')
     emit('close')
 
@@ -499,7 +501,7 @@ const handleSubmit = async () => {
     form.health_check_type = 'none'
     form.health_check_skip_tls = false
   } catch (err) {
-    addToast(`Failed to create service: ${err.message}`, 'error')
+    addToast(`Failed to create service: ${apiErrorText(err)}`, 'error')
   } finally {
     submitting.value = false
   }

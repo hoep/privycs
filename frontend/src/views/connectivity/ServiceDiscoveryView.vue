@@ -263,7 +263,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import {
   ChevronUpIcon,
@@ -369,8 +369,10 @@ const sortedServices = computed(() => {
 
 // Pagination
 const currentPage = ref(1)
+watch([filterNetwork, filterStatus, searchQuery], () => { currentPage.value = 1 })
 const pageSize = 20
 const totalPages = computed(() => Math.ceil(sortedServices.value.length / pageSize))
+watch(totalPages, (pages) => { currentPage.value = Math.min(currentPage.value, Math.max(pages, 1)) })
 const paginatedServices = computed(() => {
   const start = (currentPage.value - 1) * pageSize
   return sortedServices.value.slice(start, start + pageSize)
@@ -458,15 +460,9 @@ const handleHealthUpdate = (data) => {
     const svc = services.value.find(s => s.id === result.service_id)
     if (svc) {
       const oldStatus = svc.health_status
-      // Determine effective status (matches backend logic)
-      if (result.status === 'healthy') {
-        svc.health_status = 'healthy'
-        svc.health_consecutive_failures = 0
-      } else {
-        const failures = (svc.health_consecutive_failures || 0) + 1
-        svc.health_consecutive_failures = failures
-        svc.health_status = failures >= 3 ? 'unhealthy' : 'degraded'
-      }
+      // The gateway has put the results of all sites together already.
+      svc.health_status = result.status
+      svc.health_consecutive_failures = result.consecutive_failures || 0
       svc.health_last_checked_at = result.checked_at
       svc.health_last_error = result.error || ''
 

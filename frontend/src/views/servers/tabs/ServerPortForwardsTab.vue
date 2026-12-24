@@ -9,7 +9,7 @@
         </div>
         <div class="ph-act">
           <button
-            @click="loadForwards"
+            @click="loadForwards()"
             :disabled="loading"
             class="btn btn-ghost btn-sm"
           >
@@ -62,6 +62,7 @@
               <th>Interface</th>
               <th>Preserve Source</th>
               <th>Enabled</th>
+              <th>State</th>
               <th></th>
             </tr>
           </thead>
@@ -89,6 +90,15 @@
                   :disabled="togglingId === fwd.id"
                   @update:model-value="(val) => toggleEnabled(fwd, val)"
                 />
+              </td>
+              <td>
+                <span :class="['pill', forwardState(fwd).kind]">
+                  <span class="pdot"></span>
+                  {{ forwardState(fwd).label }}
+                </span>
+                <div v-if="forwardState(fwd).reason" style="margin-top:4px;font-size:12px;color:var(--fg-3);max-width:320px;white-space:normal">
+                  {{ forwardState(fwd).reason }}
+                </div>
               </td>
               <td>
                 <div class="rowact">
@@ -238,10 +248,10 @@
                         <input
                           v-model="form.source_cidr"
                           type="text"
-                          placeholder="Optional, e.g., 203.0.113.0/24"
+                          placeholder="Optional, e.g., 203.0.113.0/24, 2001:db8::/32"
                           class="inp mono"
                         />
-                        <div class="fhint">Leave empty to allow any source.</div>
+                        <div class="fhint">Leave empty to allow any source. Separate several entries with commas.</div>
                       </div>
 
                       <!-- Description -->
@@ -265,7 +275,7 @@
                       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px">
                         <div>
                           <label class="flabel" style="margin-bottom:2px">Preserve Source IP</label>
-                          <div class="fhint" style="margin-top:0">Keep the client's original IP (connmark return path) instead of masquerading.</div>
+                          <div class="fhint" style="margin-top:0">Keep the client's original IP. Works only if the target sends its replies back through this site.</div>
                         </div>
                         <AppSwitch v-model="form.preserve_source" size="md" />
                       </div>
@@ -308,7 +318,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import {
   Dialog,
   DialogPanel,
@@ -339,6 +349,7 @@ import AppListbox from '@/components/ui/AppListbox.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
+import { apiErrorText } from '@/utils/apiErrorText'
 
 const { showConfirm } = useDialog()
 const { showToast } = useToast()
@@ -362,6 +373,7 @@ interface PortForward {
   preserve_source: boolean
   enabled: boolean
   description?: string
+  apply_state?: { success: boolean; error?: string; note?: string } | null
 }
 
 const forwards = ref<PortForward[]>([])
@@ -397,8 +409,33 @@ const isFormValid = computed(() =>
   !!form.value.wg_interface
 )
 
-async function loadForwards() {
-  loading.value = true
+// What the site made of a service: enabled only says what was asked for.
+function forwardState(fwd: PortForward) {
+  if (!fwd.enabled) return { kind: 'off', label: 'Off', reason: '' }
+  const state = fwd.apply_state
+  if (!state) return { kind: 'off', label: 'Waiting for the site', reason: '' }
+  if (!state.success) return { kind: 'err', label: 'Not published', reason: state.error || '' }
+  if (state.note) return { kind: 'warn', label: 'Check', reason: state.note }
+  return { kind: 'on', label: 'Published', reason: '' }
+}
+
+let recheckTimer: ReturnType<typeof setTimeout> | undefined
+onUnmounted(() => clearTimeout(recheckTimer))
+
+// Tells what a change means and looks at the answer of the site shortly after.
+async function changed(resp: { site_offline?: boolean } | undefined, message: string) {
+  if (resp?.site_offline) {
+    showToast(`${message}. The site is offline, it takes effect when it reconnects.`, 'warning')
+  } else {
+    showToast(message, 'success')
+    clearTimeout(recheckTimer)
+    recheckTimer = setTimeout(() => loadForwards(true), 3000)
+  }
+  await loadForwards(true)
+}
+
+async function loadForwards(quiet = false) {
+  if (!quiet) loading.value = true
   try {
     const resp = await listPortForwards(props.serverId)
     // The gateway answers { success, data: [...], count }; a raw array is
@@ -406,8 +443,9 @@ async function loadForwards() {
     forwards.value = Array.isArray(resp) ? resp : (Array.isArray(resp?.data) ? resp.data : [])
   } catch (error) {
     console.error('Failed to load port-forwards:', error)
+    if (quiet) return
     forwards.value = []
-    showToast('Failed to load published services', 'error')
+    showToast(`Failed to load published services: ${apiErrorText(error)}`, 'error')
   } finally {
     loading.value = false
   }
@@ -466,17 +504,17 @@ async function handleSave() {
   isSaving.value = true
   try {
     if (isEditing.value && editingId.value !== null) {
-      await updatePortForward(props.serverId, editingId.value, buildPayload())
-      showToast('Published service updated', 'success')
+      const resp = await updatePortForward(props.serverId, editingId.value, buildPayload())
+      closeModal()
+      await changed(resp, 'Published service updated')
     } else {
-      await createPortForward(props.serverId, buildPayload())
-      showToast('Service published', 'success')
+      const resp = await createPortForward(props.serverId, buildPayload())
+      closeModal()
+      await changed(resp, 'Service saved')
     }
-    closeModal()
-    await loadForwards()
   } catch (error: any) {
     console.error('Failed to save port-forward:', error)
-    showToast(`Failed to save published service: ${error?.message || error}`, 'error')
+    showToast(`Failed to save published service: ${apiErrorText(error)}`, 'error')
   } finally {
     isSaving.value = false
   }
@@ -485,12 +523,11 @@ async function handleSave() {
 async function toggleEnabled(fwd: PortForward, val: boolean) {
   togglingId.value = fwd.id
   try {
-    await setPortForwardEnabled(props.serverId, fwd.id, val)
-    fwd.enabled = val
-    showToast(val ? 'Service enabled' : 'Service disabled', 'success')
+    const resp = await setPortForwardEnabled(props.serverId, fwd.id, val)
+    await changed(resp, val ? 'Service enabled' : 'Service disabled')
   } catch (error: any) {
     console.error('Failed to toggle port-forward:', error)
-    showToast(`Failed to update service: ${error?.message || error}`, 'error')
+    showToast(`Failed to update service: ${apiErrorText(error)}`, 'error')
     // Reload to resync the toggle with the true server state.
     await loadForwards()
   } finally {
@@ -509,12 +546,11 @@ async function removeForward(fwd: PortForward) {
   if (!confirmed) return
 
   try {
-    await deletePortForward(props.serverId, fwd.id)
-    showToast('Published service removed', 'success')
-    await loadForwards()
+    const resp = await deletePortForward(props.serverId, fwd.id)
+    await changed(resp, 'Published service removed')
   } catch (error: any) {
     console.error('Failed to delete port-forward:', error)
-    showToast(`Failed to remove service: ${error?.message || error}`, 'error')
+    showToast(`Failed to remove service: ${apiErrorText(error)}`, 'error')
   }
 }
 

@@ -113,4 +113,14 @@ describe('useToast', () => {
       expect(toasts.value).toHaveLength(1)
     })
   })
+
+  it('addToast reads (message, type) as such', () => {
+    const { addToast, toasts, clearAllToasts } = useToast()
+    clearAllToasts()
+    addToast('Service created', 'success')
+    addToast('Error', 'It failed', 'error')
+    expect(toasts.value[0]).toMatchObject({ message: 'Service created', type: 'success', title: undefined })
+    expect(toasts.value[1]).toMatchObject({ title: 'Error', message: 'It failed', type: 'error' })
+    clearAllToasts()
+  })
 })
