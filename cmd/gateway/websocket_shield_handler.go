@@ -71,7 +71,7 @@ func (g *Gateway) upsertShieldConnection(conn map[string]interface{}, agentID st
 	// only truthful source for wireguard_peers.allowed_ips (NOT NULL) when this
 	// handler has to auto-create a peer the gateway has never seen.
 	peerAllowedIPs := getStringField(conn, "allowed_ips")
-	peerID, interfaceID, err := g.getOrCreateShieldPeer(peerName, peerPublicKey, agentID, peerAllowedIPs)
+	peerID, interfaceID, err := g.getOrCreateShieldPeer(peerName, peerPublicKey, agentID, getStringField(conn, "interface_name"), peerAllowedIPs)
 	if err != nil {
 		return fmt.Errorf("failed to get/create peer: %w", err)
 	}
@@ -149,7 +149,7 @@ func (g *Gateway) upsertShieldConnection(conn map[string]interface{}, agentID st
 			// connection is recorded without an exit binding -- which is exactly what
 			// happens today. Known exit peers (the normal case: every real exit has a
 			// DB row) are found by public key above and never reach this branch.
-			exitPID, exitIID, err := g.getOrCreateShieldPeer(exitPeerName, exitPeerPublicKey, exitAgentID, "")
+			exitPID, exitIID, err := g.getOrCreateShieldPeer(exitPeerName, exitPeerPublicKey, exitAgentID, "", "")
 			if err != nil {
 				logger.Warning("Failed to get/create exit peer %s: %v", exitPeerName, err)
 			} else {
@@ -319,10 +319,10 @@ func (g *Gateway) getRoutingPolicyForPeer(peerID int) string {
 // on the create branch, where wireguard_peers.allowed_ips (NOT NULL) has no
 // other source of truth; an empty value fails the insert loudly instead of
 // persisting an address-less peer.
-func (g *Gateway) getOrCreateShieldPeer(peerName, publicKey, agentID, allowedIPs string) (int, int, error) {
+func (g *Gateway) getOrCreateShieldPeer(peerName, publicKey, agentID, interfaceName, allowedIPs string) (int, int, error) {
 	// First, try to find existing peer by public_key
 	var peerID, interfaceID int
-	err := repository.NewShieldConnectionSQL(g.dbManager.GetDB()).GetPeerIDByPublicKeyRow(context.Background(), publicKey).Scan(&peerID, &interfaceID)
+	err := repository.NewShieldConnectionSQL(g.dbManager.GetDB()).GetPeerIDByPublicKeyRow(context.Background(), publicKey, agentID, interfaceName).Scan(&peerID, &interfaceID)
 	if err == nil {
 		// Peer found
 		return peerID, interfaceID, nil

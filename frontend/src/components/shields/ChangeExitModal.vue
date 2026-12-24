@@ -372,7 +372,7 @@ async function handleConfirm() {
 
   try {
     // Call API to change exit point
-    await changeExitPoint(props.connection.peer_id, selectedExitPoint.value.id)
+    await changeExitPoint(props.connection.peer_id, selectedExitPoint.value.id, props.connection.client_protocol)
 
     addToast('Exit point changed successfully', 'success')
 

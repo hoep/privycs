@@ -1931,6 +1931,9 @@ const connectClientPeers = computed(() => {
     .filter(c => c.peer_type === 'connect_client')
     .map(c => ({
       id: c.id,
+      protocol: 'wireguard',
+      connection_name: c.connection_name,
+      overlay_provider_interface_id: c.overlay_provider_interface_id,
       peer_name: c.connection_name,
       peer_type: c.peer_type,
       public_key: c.identifier || '',

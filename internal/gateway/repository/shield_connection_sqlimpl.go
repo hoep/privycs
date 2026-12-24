@@ -35,14 +35,28 @@ func (r *ShieldConnectionSQL) GetPeerIDByNameRow(ctx context.Context, peerName s
 }
 
 // GetPeerIDByPublicKeyRow -- getOrCreateShieldPeer existing-peer lookup.
-// SQL preserved verbatim.
-func (r *ShieldConnectionSQL) GetPeerIDByPublicKeyRow(ctx context.Context, publicKey string) *sql.Row {
+// The same key can exist on several sites and interfaces; the reporting site
+// and interface decide which peer is meant.
+func (r *ShieldConnectionSQL) GetPeerIDByPublicKeyRow(ctx context.Context, publicKey, agentID, interfaceName string) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		SELECT p.id, p.interface_id
 		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON i.id = p.interface_id
 		WHERE p.public_key = $1
+		ORDER BY (i.agent_id = $2 AND i.interface_name = $3) DESC, (i.agent_id = $2) DESC, p.id
 		LIMIT 1
-	`, publicKey)
+	`, publicKey, agentID, interfaceName)
+}
+
+// GetShieldClientSiteRow returns (interface_id, agent_id) of a WireGuard
+// client on a shield interface.
+func (r *ShieldConnectionSQL) GetShieldClientSiteRow(ctx context.Context, peerID int) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT i.id, i.agent_id
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON i.id = p.interface_id
+		WHERE p.id = $1 AND i.interface_role = 'overlay_clients'
+	`, peerID)
 }
 
 // InsertShieldPeerRow -- getOrCreateShieldPeer create branch (peer_type

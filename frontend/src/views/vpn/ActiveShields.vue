@@ -332,7 +332,7 @@
                             <GlobeAltIcon class="h-4 w-4" />
                           </button>
                           </AppTooltip>
-                          <AppTooltip text="Change Exit Point">
+                          <AppTooltip v-if="canChangeExit(conn)" text="Change Exit Point">
                           <button
                             @click="handleChangeExit(conn)"
                             class="p-1.5 text-primary-600 dark:text-primary-400 hover:text-info-900 dark:hover:text-info-300 hover:bg-info-50 dark:hover:bg-info-900/20 rounded"
@@ -503,7 +503,7 @@
                           <GlobeAltIcon class="h-4 w-4" />
                         </button>
                         </AppTooltip>
-                        <AppTooltip text="Change Exit Point">
+                        <AppTooltip v-if="canChangeExit(conn)" text="Change Exit Point">
                         <button
                           @click="handleChangeExit(conn)"
                           class="p-1.5 text-primary-600 dark:text-primary-400 hover:text-info-900 dark:hover:text-info-300 hover:bg-info-50 dark:hover:bg-info-900/20 rounded"
@@ -706,28 +706,43 @@ async function loadShields() {
 function handleShieldUpdate(data) {
 
   if (data.type === 'overlay_shield_update' && data.data) {
-    const { connections: newConnections } = data.data
+    const { connections: reported, agent_id: agentId } = data.data
 
-    if (Array.isArray(newConnections)) {
-      // Update existing connections or add new ones
-      newConnections.forEach(newConn => {
-        const existingIndex = connections.value.findIndex(
-          conn => conn.peer_public_key === newConn.peer_public_key
-        )
-
-        if (existingIndex >= 0) {
-          // Update existing
-          connections.value[existingIndex] = {
-            ...connections.value[existingIndex],
-            ...newConn
-          }
-        } else {
-          // Add new
-          connections.value.push(newConn)
+    if (Array.isArray(reported)) {
+      // The same key can be used on several sites and interfaces.
+      const rowOf = new Map(connections.value.map((conn, index) =>
+        [`${conn.agent_id}|${conn.interface_name}|${conn.peer_public_key}`, index]))
+      let unknown = false
+      reported.forEach(report => {
+        const index = rowOf.get(`${agentId}|${report.interface_name}|${report.peer_public_key}`)
+        if (index === undefined) {
+          unknown = true
+          return
         }
+        connections.value[index] = { ...connections.value[index], ...report }
       })
+      // A site's report lacks the client's id, protocol and policy, so a new
+      // shield comes from the server.
+      if (unknown) reloadForNewShield()
     }
   }
+}
+
+let lastReload = 0
+async function reloadForNewShield() {
+  if (Date.now() - lastReload < 30000) return
+  lastReload = Date.now()
+  try {
+    const response = await getActiveShields()
+    connections.value = response.shields || []
+  } catch (err) {
+    console.error('Failed to reload shields:', err)
+  }
+}
+
+// Only WireGuard clients can have a fixed exit.
+function canChangeExit(connection) {
+  return connection.client_protocol === 'wireguard'
 }
 
 // Connection interaction handlers
@@ -742,9 +757,9 @@ function handleChangeExit(connection) {
 
 function handleManageRouting(connection) {
   selectedConnectionForModal.value = connection
-  // Find the overlay_providers interface ID
-  const providerInterface = interfaces.value.find(i => i.interface_role === 'overlay_providers')
-  overlayProviderInterfaceId.value = providerInterface?.id || null
+  // The exits the client's interface is linked to, else those of its site
+  overlayProviderInterfaceId.value = connection.overlay_provider_interface_id ||
+    interfaces.value.find(i => i.interface_role === 'overlay_providers' && i.agent_id === connection.agent_id)?.id || null
   showRoutingModal.value = true
 }
 

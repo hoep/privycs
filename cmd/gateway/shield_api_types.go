@@ -13,6 +13,8 @@ type ShieldConnection struct {
 	PeerPublicKey         string    `json:"peer_public_key"`
 	PeerType              string    `json:"peer_type"`
 	ClientProtocol        string    `json:"client_protocol"` // "wireguard" or "openvpn"
+	InterfaceID           int       `json:"interface_id"`
+	AgentID               string    `json:"agent_id"`
 	InterfaceName         string    `json:"interface_name"`
 	InterfaceRole         string    `json:"interface_role"`
 	ClientIP              string    `json:"client_ip"`
@@ -40,6 +42,8 @@ type ShieldConnection struct {
 	UpdatedAt             time.Time `json:"updated_at"`
 	LatencyQuality        string    `json:"latency_quality"`
 	SecondsSinceHandshake int       `json:"seconds_since_handshake"`
+	// ProviderInterfaceID is the interface whose exits the client can use.
+	ProviderInterfaceID int `json:"overlay_provider_interface_id"`
 	// ObfuscationEnabled mirrors the parent WireGuard interface's
 	// obfuscation_enabled flag. True means the shielded client connects
 	// via an awg-quick interface — UI swaps the WireGuard logo for the
@@ -83,6 +87,9 @@ type shieldConnectionDB struct {
 	SecondsSinceHandshake int
 	PeerType              string
 	ObfuscationEnabled    bool
+	InterfaceID           int
+	AgentID               string
+	ProviderInterfaceID   int
 }
 
 // toShieldConnection converts DB struct with NullFloat64 to API struct
@@ -94,6 +101,9 @@ func (db *shieldConnectionDB) toShieldConnection() ShieldConnection {
 		PeerPublicKey:         db.PeerPublicKey,
 		PeerType:              db.PeerType,
 		ClientProtocol:        db.ClientProtocol,
+		InterfaceID:           db.InterfaceID,
+		AgentID:               db.AgentID,
+		ProviderInterfaceID:   db.ProviderInterfaceID,
 		InterfaceName:         db.InterfaceName,
 		InterfaceRole:         db.InterfaceRole,
 		ClientIP:              db.ClientIP,

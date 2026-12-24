@@ -108,10 +108,10 @@ describe('shieldApi', () => {
     it('should POST the new exit peer id with reason "manual" and encoded peerId', async () => {
       apiRequest.mockResolvedValue({ updated: true })
 
-      await changeExitPoint('peer/1', 'exit-2')
+      await changeExitPoint('peer/1', 'exit-2', 'openvpn')
 
       expect(apiRequest).toHaveBeenCalledWith(
-        `/api/v1/vpn/overlay/shields/${encodeURIComponent('peer/1')}/change-exit`,
+        `/api/v1/vpn/overlay/shields/${encodeURIComponent('peer/1')}/change-exit?client_protocol=openvpn`,
         {
           method: 'POST',
           body: JSON.stringify({ new_exit_peer_id: 'exit-2', reason: 'manual' })

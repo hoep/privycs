@@ -3,11 +3,14 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -57,7 +60,9 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 				END as latency_quality,
 				EXTRACT(EPOCH FROM (NOW() - osc.last_handshake))::INTEGER as seconds_since_handshake,
 				COALESCE(wp.peer_type, 'other') as peer_type,
-				COALESCE(wi.obfuscation_enabled, false) as obfuscation_enabled
+				COALESCE(wi.obfuscation_enabled, false) as obfuscation_enabled,
+				wi.id as interface_id, wi.agent_id::text as agent_id,
+				COALESCE(wi.overlay_provider_interface_id, 0) as provider_interface_id
 			FROM overlay_shield_connections osc
 			JOIN wireguard_interfaces wi ON osc.interface_id = wi.id
 			LEFT JOIN wireguard_peers wp ON osc.peer_id = wp.id
@@ -113,7 +118,9 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 				END as latency_quality,
 				EXTRACT(EPOCH FROM (NOW() - COALESCE(c.last_active, c.last_connection, NOW())))::INTEGER as seconds_since_handshake,
 				'openvpn_client'::text as peer_type,
-				false as obfuscation_enabled
+				false as obfuscation_enabled,
+				i.id as interface_id, i.agent_id::text as agent_id,
+				COALESCE(i.overlay_provider_interface_id, 0) as provider_interface_id
 			FROM openvpn_clients c
 			JOIN openvpn_interfaces i ON c.interface_id = i.id
 			LEFT JOIN peer_routing_rules prr ON prr.openvpn_client_id = c.id AND prr.enabled = true
@@ -167,7 +174,9 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 				END as latency_quality,
 				EXTRACT(EPOCH FROM (NOW() - COALESCE(ic.updated_at, NOW())))::INTEGER as seconds_since_handshake,
 				'ipsec_client'::text as peer_type,
-				false as obfuscation_enabled
+				false as obfuscation_enabled,
+				ii.id as interface_id, ii.agent_id::text as agent_id,
+				COALESCE(ii.overlay_provider_interface_id, 0) as provider_interface_id
 			FROM ipsec_connections ic
 			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
 			LEFT JOIN peer_routing_rules prr ON prr.ipsec_connection_id = ic.id AND prr.enabled = true
@@ -251,6 +260,9 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 			&dbShield.SecondsSinceHandshake,
 			&dbShield.PeerType,
 			&dbShield.ObfuscationEnabled,
+			&dbShield.InterfaceID,
+			&dbShield.AgentID,
+			&dbShield.ProviderInterfaceID,
 		)
 		if err != nil {
 			logger.Error("CRITICAL: Failed to scan shield row %d: %v", rowCount, err)
@@ -385,84 +397,94 @@ func (g *Gateway) HandleGetShieldDetails(w http.ResponseWriter, r *http.Request)
 	_ = json.NewEncoder(w).Encode(response)
 }
 
-// HandleChangeShieldExit changes the exit point for a specific overlay client
-// POST /api/v1/vpn/overlay/shields/{peer_id}/change-exit
+// HandleChangeShieldExit gives a WireGuard client on a shield interface a fixed
+// exit of its own site.
+// POST /api/v1/vpn/overlay/shields/{peer_id}/change-exit?client_protocol=wireguard
 // Requires: JWT Authentication
 func (g *Gateway) HandleChangeShieldExit(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	peerID, err := strconv.Atoi(mux.Vars(r)["peer_id"])
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid peer ID", nil)
+		return
+	}
 
-	// Extract peer_id from URL
-	vars := mux.Vars(r)
-	peerID := vars["peer_id"]
-
-	logger.Debug("POST /api/v1/vpn/overlay/shields/%s/change-exit", peerID)
-
-	// Parse request body
 	var req struct {
 		NewExitPeerID int    `json:"new_exit_peer_id"`
 		Reason        string `json:"reason"` // manual, latency_optimization, geo_optimization
 	}
-
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		logger.Error("Invalid request body: %v", err)
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
-
-	// Input validation
 	if req.NewExitPeerID <= 0 {
 		respondWithError(w, http.StatusBadRequest, "Invalid exit peer ID", nil)
 		return
 	}
 
-	// Validate new exit peer exists and is an exit point
-	var exitPeerName string
-	var exitAgentID string
-	var interfaceID int
-	err := g.dbManager.GetDB().QueryRowContext(ctx, `
+	// The clients of the three protocols number themselves independently: an
+	// OpenVPN or IPSec id would move the WireGuard client of the same number.
+	routingManager := NewOverlayClientRoutingManager(g)
+	clientType, err := routingManager.requestClientType(r, peerID)
+	if err != nil {
+		respondClientTypeError(w, peerID, err)
+		return
+	}
+	if clientType != ClientTypeWireGuard {
+		respondWithError(w, http.StatusBadRequest, "A fixed exit is available for WireGuard clients only", nil)
+		return
+	}
+
+	var clientInterfaceID int
+	var clientAgentID string
+	err = repository.NewShieldConnectionSQL(g.dbManager.GetDB()).GetShieldClientSiteRow(ctx, peerID).Scan(&clientInterfaceID, &clientAgentID)
+	if errors.Is(err, sql.ErrNoRows) {
+		respondWithError(w, http.StatusNotFound, "Client not found", nil)
+		return
+	}
+	if err != nil {
+		logger.Error("Shield client %d: %v", peerID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to look up the client", nil)
+		return
+	}
+
+	// The exit must exist at the client's own site: the tunnel ends there.
+	var exitPeerName, exitAgentID string
+	var exitInterfaceID int
+	err = g.dbManager.GetDB().QueryRowContext(ctx, `
 		SELECT p.peer_name, i.agent_id, i.id
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON p.interface_id = i.id
 		WHERE p.id = $1 AND i.interface_role = 'overlay_providers'
-	`, req.NewExitPeerID).Scan(&exitPeerName, &exitAgentID, &interfaceID)
-
+	`, req.NewExitPeerID).Scan(&exitPeerName, &exitAgentID, &exitInterfaceID)
 	if err != nil {
 		logger.Error("Invalid exit peer ID %d: %v", req.NewExitPeerID, err)
 		respondWithError(w, http.StatusBadRequest, "Invalid exit peer", nil)
 		return
 	}
+	if exitAgentID != clientAgentID {
+		respondWithError(w, http.StatusBadRequest, "The exit belongs to another site than the client", nil)
+		return
+	}
 
-	// Update routing rule in database (keep existing routing_policy)
-	_, err = g.dbManager.GetDB().ExecContext(ctx, `
-		UPDATE peer_routing_rules
-		SET routing_provider_peer_id = $1,
-			updated_at = NOW()
-		WHERE peer_id = $2
-	`, req.NewExitPeerID, peerID)
-
-	if err != nil {
+	if err := routingManager.SetManualExit(ctx, peerID, req.NewExitPeerID, clientInterfaceID); err != nil {
 		logger.Error("Failed to update routing rule: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Database update failed", nil)
 		return
 	}
+	g.triggerRoutingUpdate(ctx, peerID, req.NewExitPeerID, clientInterfaceID)
 
-	// Trigger routing update on agent
-	peerIDInt := 0
-	_, _ = fmt.Sscanf(peerID, "%d", &peerIDInt)
-	g.triggerRoutingUpdate(ctx, peerIDInt, req.NewExitPeerID, interfaceID)
-
-	logger.Info("Shield exit changed: peer=%s, new_exit=%s (ID=%d), reason=%s",
+	logger.Info("Shield exit changed: peer=%d, new_exit=%s (ID=%d), reason=%s",
 		peerID, exitPeerName, req.NewExitPeerID, req.Reason)
 
-	response := map[string]interface{}{
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"status":        "success",
 		"message":       "Exit point changed successfully",
 		"new_exit_name": exitPeerName,
 		"peer_id":       peerID,
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(response)
+	})
 }
 
 // HandleGetExitPoints returns available VPN exit points
@@ -475,14 +497,27 @@ func (g *Gateway) HandleGetExitPoints(w http.ResponseWriter, r *http.Request) {
 	var routingPolicy string
 	var clientCountryCode string
 	var clientLatency float64
+	siteAgentID := "" // exits of the client's own site only, all without a client
 
 	if peerIDStr != "" {
 		var peerID int
 		if _, err := fmt.Sscanf(peerIDStr, "%d", &peerID); err == nil {
+			var clientInterfaceID int
+			err := repository.NewShieldConnectionSQL(g.dbManager.GetDB()).GetShieldClientSiteRow(ctx, peerID).Scan(&clientInterfaceID, &siteAgentID)
+			if errors.Is(err, sql.ErrNoRows) {
+				respondWithError(w, http.StatusNotFound, "Client not found", nil)
+				return
+			}
+			if err != nil {
+				logger.Error("Shield client %d: %v", peerID, err)
+				respondWithError(w, http.StatusInternalServerError, "Failed to look up the client", nil)
+				return
+			}
+
 			// Get routing policy, client country, and client latency for this peer
 			// IMPORTANT: Use ORDER BY updated_at DESC to get the LATEST location
 			// Fixes bug where old US location was used instead of current AT location
-			err := g.dbManager.GetDB().QueryRowContext(ctx, `
+			err = g.dbManager.GetDB().QueryRowContext(ctx, `
 				SELECT COALESCE(routing_policy, 'geo_nearest'),
 				       COALESCE(client_country_code, ''),
 				       COALESCE(latency_ms, 0)
@@ -531,6 +566,7 @@ func (g *Gateway) HandleGetExitPoints(w http.ResponseWriter, r *http.Request) {
 				  AND p.is_connected = true
 				  AND p.health_status = 'healthy'
 				  AND COALESCE(p.provider_country_code, p.country_code) = $1
+				  AND ($3 = '' OR i.agent_id = $3)
 				GROUP BY p.id, p.peer_name, i.agent_id, p.provider_country_code,
 						 p.country_code, p.provider_city, p.latency_ms
 				ORDER BY total_latency ASC
@@ -556,6 +592,7 @@ func (g *Gateway) HandleGetExitPoints(w http.ResponseWriter, r *http.Request) {
 				  AND p.is_connected = true
 				  AND p.health_status = 'healthy'
 				  AND COALESCE(p.provider_country_code, p.country_code) != $1
+				  AND ($3 = '' OR i.agent_id = $3)
 				GROUP BY p.id, p.peer_name, i.agent_id, p.provider_country_code,
 						 p.country_code, p.provider_city, p.latency_ms
 				ORDER BY total_latency ASC
@@ -569,7 +606,7 @@ func (g *Gateway) HandleGetExitPoints(w http.ResponseWriter, r *http.Request) {
 			) combined
 			ORDER BY priority, total_latency ASC
 		`
-		args = []interface{}{clientCountryCode, clientLatency}
+		args = []interface{}{clientCountryCode, clientLatency, siteAgentID}
 	} else {
 		// MANUAL routing or no country: return all healthy exit points
 		query = `
@@ -591,19 +628,15 @@ func (g *Gateway) HandleGetExitPoints(w http.ResponseWriter, r *http.Request) {
 			WHERE i.interface_role = 'overlay_providers'
 			  AND p.is_connected = true
 			  AND p.health_status = 'healthy'
+			  AND ($1 = '' OR i.agent_id = $1)
 			GROUP BY p.id, p.peer_name, i.agent_id, p.provider_country_code,
 					 p.country_code, p.provider_city, p.latency_ms
 			ORDER BY active_clients DESC, avg_latency_ms ASC
 		`
+		args = []interface{}{siteAgentID}
 	}
 
-	var rows *sql.Rows
-	var err error
-	if len(args) > 0 {
-		rows, err = g.dbManager.GetDB().QueryContext(ctx, query, args...)
-	} else {
-		rows, err = g.dbManager.GetDB().QueryContext(ctx, query)
-	}
+	rows, err := g.dbManager.GetDB().QueryContext(ctx, query, args...)
 	if err != nil {
 		logger.Error("Failed to query exit points: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Database query failed", nil)

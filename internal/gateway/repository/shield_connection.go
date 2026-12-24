@@ -22,8 +22,11 @@ type ShieldConnectionRepository interface {
 	// peer_name (Pattern-D).
 	GetPeerIDByNameRow(ctx context.Context, peerName string) *sql.Row
 	// GetPeerIDByPublicKeyRow returns (id, interface_id) for a peer by
-	// public_key (Pattern-D).
-	GetPeerIDByPublicKeyRow(ctx context.Context, publicKey string) *sql.Row
+	// public_key, preferring the reporting site and interface (Pattern-D).
+	GetPeerIDByPublicKeyRow(ctx context.Context, publicKey, agentID, interfaceName string) *sql.Row
+	// GetShieldClientSiteRow returns (interface_id, agent_id) of a WireGuard
+	// client on a shield interface (Pattern-D).
+	GetShieldClientSiteRow(ctx context.Context, peerID int) *sql.Row
 	// InsertShieldPeerRow creates an overlay_client peer and returns its
 	// id (Pattern-D RETURNING row). allowedIPs is the peer's server-side
 	// AllowedIPs as the agent reported it from `wg show` -- its tunnel host

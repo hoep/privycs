@@ -140,20 +140,27 @@ describe('ActiveShields', () => {
     expect([wrapper.vm.sortColumn, wrapper.vm.sortOrder]).toEqual([null, null])
   })
 
-  it('handleShieldUpdate merges existing and appends new connections', async () => {
-    const wrapper = await mountView([makeConn({ peer_public_key: 'a', latency_ms: 10 })])
-    wrapper.vm.handleShieldUpdate({
+  it('handleShieldUpdate updates the row of that site and interface, and reloads for an unknown one', async () => {
+    const wrapper = await mountView([
+      makeConn({ peer_public_key: 'a', agent_id: 'site1', interface_name: 'wg0', latency_ms: 10 }),
+      makeConn({ peer_public_key: 'a', agent_id: 'site2', interface_name: 'wg0', latency_ms: 20 }),
+    ])
+    const report = (peer_public_key) => wrapper.vm.handleShieldUpdate({
       type: 'overlay_shield_update',
-      data: {
-        connections: [
-          { peer_public_key: 'a', latency_ms: 99 },
-          { peer_public_key: 'new', latency_ms: 5 },
-        ],
-      },
+      data: { agent_id: 'site2', connections: [{ peer_public_key, interface_name: 'wg0', latency_ms: 99 }] },
     })
+    report('a')
+    expect(wrapper.vm.connections.map(c => c.latency_ms)).toEqual([10, 99])
+    expect(getActiveShields).toHaveBeenCalledTimes(1)
+    report('new')
     await flushPromises()
-    expect(wrapper.vm.connections).toHaveLength(2)
-    expect(wrapper.vm.connections.find((c) => c.peer_public_key === 'a').latency_ms).toBe(99)
+    expect(getActiveShields).toHaveBeenCalledTimes(2)
+    expect(wrapper.vm.connections.some(c => c.peer_public_key === 'new')).toBe(false)
+  })
+
+  it('offers a fixed exit for WireGuard clients only', async () => {
+    const wrapper = await mountView([])
+    expect(['wireguard', 'openvpn', 'ipsec'].map(p => wrapper.vm.canChangeExit({ client_protocol: p }))).toEqual([true, false, false])
   })
 
   it('formatProtocol / formatRoutingPolicy map known and unknown keys', async () => {
@@ -182,11 +189,14 @@ describe('ActiveShields', () => {
   it('handleManageRouting resolves the overlay_providers interface id', async () => {
     const wrapper = await mountView([makeConn()])
     wrapper.vm.interfaces = [
-      { id: 7, interface_role: 'overlay_providers' },
+      { id: 6, interface_role: 'overlay_providers', agent_id: 'other' },
+      { id: 7, interface_role: 'overlay_providers', agent_id: 'site1' },
       { id: 8, interface_role: 'server' },
     ]
-    wrapper.vm.handleManageRouting(makeConn())
+    wrapper.vm.handleManageRouting(makeConn({ agent_id: 'site1' }))
     expect(wrapper.vm.overlayProviderInterfaceId).toBe(7)
+    wrapper.vm.handleManageRouting(makeConn({ agent_id: 'site1', overlay_provider_interface_id: 9 }))
+    expect(wrapper.vm.overlayProviderInterfaceId).toBe(9)
     expect(wrapper.vm.showRoutingModal).toBe(true)
   })
 })

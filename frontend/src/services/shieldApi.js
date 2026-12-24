@@ -57,12 +57,13 @@ export async function getShieldDetail(peerId) {
 
 /**
  * Change exit point for a shield connection
- * @param {string} peerId - Peer ID (public key)
- * @param {string} exitPeerId - New exit peer ID
+ * @param {number} peerId - Client ID, unique only within its protocol
+ * @param {number} exitPeerId - New exit peer ID
+ * @param {string} clientProtocol - wireguard, openvpn or ipsec
  * @returns {Promise<Object>} Updated shield connection
  */
-export async function changeExitPoint(peerId, exitPeerId) {
-  return apiRequest(`/api/v1/vpn/overlay/shields/${encodeURIComponent(peerId)}/change-exit`, {
+export async function changeExitPoint(peerId, exitPeerId, clientProtocol) {
+  return apiRequest(`/api/v1/vpn/overlay/shields/${encodeURIComponent(peerId)}/change-exit?client_protocol=${encodeURIComponent(clientProtocol)}`, {
     method: 'POST',
     body: JSON.stringify({
       new_exit_peer_id: exitPeerId,
