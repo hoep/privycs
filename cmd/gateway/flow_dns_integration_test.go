@@ -239,3 +239,25 @@ func TestFlowDNS(t *testing.T) {
 		t.Fatalf("singleton bind_mode changed by a rejected update: expected %q, got %q", dnsFlowBindMode, afterBadBind)
 	}
 }
+
+// The DNS settings of a fresh installation can be saved as they are read.
+func TestFreshGlobalDNSSettingsCanBeSaved(t *testing.T) {
+	_, db := newIntegrationGateway(t)
+	ctx := context.Background()
+	settings, err := GetGlobalDNSSettings(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := UpdateGlobalDNSSettings(ctx, db, settings); err != nil {
+		t.Errorf("fresh settings are refused: %v", err)
+	}
+	if _, err := db.Exec(`UPDATE global_dns_settings SET coredns_port = DEFAULT`); err != nil {
+		t.Fatal(err)
+	}
+	if settings, err = GetGlobalDNSSettings(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	if err := UpdateGlobalDNSSettings(ctx, db, settings); err != nil {
+		t.Errorf("the column default is refused: %v", err)
+	}
+}

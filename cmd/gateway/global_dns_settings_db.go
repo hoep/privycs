@@ -48,6 +48,8 @@ type InternalDNSRecord struct {
 	Domain   string `json:"domain"` // target domain suffix (e.g., "privycs.internal")
 }
 
+const defaultGlobalCoreDNSPort = 5353
+
 // GetGlobalDNSSettings retrieves the global DNS settings (singleton row)
 func GetGlobalDNSSettings(ctx context.Context, db *sql.DB) (*GlobalDNSSettings, error) {
 	var settings GlobalDNSSettings
@@ -74,7 +76,7 @@ func GetGlobalDNSSettings(ctx context.Context, db *sql.DB) (*GlobalDNSSettings, 
 			DomainSuffix:           "privycs.internal",
 			DomainSuffixes:         []string{"privycs.internal"},
 			InternalDNSRecords:     []InternalDNSRecord{},
-			CoreDNSPort:            5353,
+			CoreDNSPort:            defaultGlobalCoreDNSPort,
 			BindMode:               "internal",
 			UpstreamForwardEnabled: true,
 			UpstreamForwardServers: []string{},
@@ -82,6 +84,11 @@ func GetGlobalDNSSettings(ctx context.Context, db *sql.DB) (*GlobalDNSSettings, 
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to get global DNS settings: %w", err)
+	}
+	// 53 is the column default of a fresh installation. dnsmasq has that port on
+	// every site, and saving the settings would be refused because of it.
+	if settings.CoreDNSPort == dnsmasqListenPort {
+		settings.CoreDNSPort = defaultGlobalCoreDNSPort
 	}
 
 	// Parse JSONB records
