@@ -176,6 +176,8 @@
                           </span>
                         </div>
                         <p v-if="selectedTemplate.description" class="text-xs mt-1" style="color:var(--teal)">{{ selectedTemplate.description }}</p>
+                        <p v-if="formData.server_networks.length" class="fhint mono">Networks behind the server: {{ formData.server_networks.join(', ') }}</p>
+                        <p v-if="formData.peer_networks.length" class="fhint mono">Networks behind the client: {{ formData.peer_networks.join(', ') }}</p>
                       </div>
                       <button type="button" @click="clearTemplate" style="color:var(--teal)">
                         <XMarkIcon class="h-4 w-4" />
@@ -286,7 +288,7 @@
                                 :class="['selopt', active ? 'selopt-active' : '']"
                                 style="font-style:italic"
                               >
-                                Auto-detect (use interface CA)
+                                Issue a new certificate
                               </button>
                             </MenuItem>
                             <MenuItem v-for="cert in sortedAvailableCertificates" :key="cert.id" v-slot="{ active }">
@@ -297,7 +299,7 @@
                               >
                                 <span class="truncate">
                                   <span style="display:block">{{ cert.common_name || cert.subject }}</span>
-                                  <span style="display:block;font-size:11px;color:var(--fg-3)">CA: {{ cert.ca_name || 'Unknown' }} | Expires: {{ formatDate(cert.not_after) }}</span>
+                                  <span style="display:block;font-size:11px;color:var(--fg-3)">CA: {{ cert.ca_name || 'Unknown' }} | Expires: {{ formatDate(cert.expires_at) }}</span>
                                 </span>
                               </button>
                             </MenuItem>
@@ -445,7 +447,7 @@ import { XMarkIcon, ChevronDownIcon, ArrowPathIcon, ExclamationCircleIcon, LockC
 import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
 import { listIPSecTemplates, TEMPLATE_TYPES, AUTH_METHODS } from '@/services/ipsecTemplatesApi'
-import { getIPSecCAs, getIPSecCertificates, addIPSecBypassNetwork } from '@/services/ipsecApi'
+import { getIPSecCAs, getIPSecCertificates, addIPSecNetworks } from '@/services/ipsecApi'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
@@ -513,6 +515,8 @@ const formData = ref({
   certificate_id: '',
   bypass_networks: '',
   excluded_networks: '',
+  server_networks: [],
+  peer_networks: [],
   expires_in_hours: 0,
 })
 
@@ -546,13 +550,17 @@ const showCertificateSelector = computed(() => {
 })
 
 const selectedCertificateLabel = computed(() => {
-  if (!formData.value.certificate_id) return 'Auto-detect (use interface CA)'
+  if (!formData.value.certificate_id) return 'Issue a new certificate'
   const cert = availableCertificates.value.find(c => c.id === formData.value.certificate_id)
-  return cert ? (cert.common_name || cert.subject) : 'Auto-detect (use interface CA)'
+  return cert ? (cert.common_name || cert.subject) : 'Issue a new certificate'
 })
 
 const availableCertificates = computed(() => {
-  return certificates.value.filter(c => c.type === 'client' && c.status !== 'revoked')
+  const caId = selectedInterface.value?.ca_id
+  return certificates.value.filter(c =>
+    c.certificate_type === 'client' && !c.revoked_at &&
+    (!c.expires_at || new Date(c.expires_at) > new Date()) &&
+    (!caId || c.ca_id === caId))
 })
 
 // Alphabetically-sorted copies of the entity dropdown collections (A->Z,
@@ -627,7 +635,7 @@ const loadCertificates = async () => {
     const allCerts = []
     for (const ca of cas.value) {
       try {
-        const certData = await getIPSecCertificates(ca.id)
+        const certData = await getIPSecCertificates(ca.id, { limit: 1000 })
         const certs = certData?.certificates || certData || []
         certs.forEach(c => { c.ca_name = ca.name || ca.common_name })
         allCerts.push(...certs)
@@ -647,6 +655,8 @@ const applyTemplateAndExitFirstMode = (template) => {
   applyTemplate(template)
   isTemplateFirstMode.value = false
 }
+
+const toList = (v) => (Array.isArray(v) ? v : String(v || '').split(',')).map(n => n.trim()).filter(n => n)
 
 const applyTemplate = (template) => {
   selectedTemplate.value = template
@@ -684,6 +694,10 @@ const applyTemplate = (template) => {
       : template.bypass_networks
   }
 
+  // Networks behind the server and behind the client go straight to the client
+  formData.value.server_networks = toList(template.push_routes)
+  formData.value.peer_networks = toList(template.peer_networks)
+
   // Lazy-load certificates if auth method requires them
   if (template.auth_method === 'pubkey' || template.auth_method === 'eap-tls') {
     loadCertificates()
@@ -693,6 +707,8 @@ const applyTemplate = (template) => {
 const clearTemplate = () => {
   selectedTemplate.value = null
   formData.value.certificate_id = ''
+  formData.value.server_networks = []
+  formData.value.peer_networks = []
 }
 
 const resetForm = () => {
@@ -706,6 +722,8 @@ const resetForm = () => {
     certificate_id: '',
     bypass_networks: '',
     excluded_networks: '',
+    server_networks: [],
+    peer_networks: [],
     expires_in_hours: 0,
   }
   selectedInterface.value = null
@@ -741,6 +759,8 @@ const saveConnection = async () => {
       remote_address: formData.value.remote_address.trim() || null,
       local_ts: localTs.length > 0 ? localTs : null,
       remote_ts: remoteTs.length > 0 ? remoteTs : null,
+      ...(formData.value.server_networks.length > 0 && { server_networks: formData.value.server_networks }),
+      ...(formData.value.peer_networks.length > 0 && { peer_networks: formData.value.peer_networks }),
       user_id: formData.value.user_id || null,
       expires_at: formData.value.expires_in_hours > 0
         ? new Date(Date.now() + formData.value.expires_in_hours * 3600000).toISOString()
@@ -756,45 +776,23 @@ const saveConnection = async () => {
       }
     )
 
+    // Bypass (server-side, via the LAN interface) and excluded networks
+    // (client-side, past the VPN) are stored one by one after the client.
     const connectionId = response?.id || response?.connection_id
-
-    // Add bypass networks (server-side: route via LAN interface) after connection creation
-    if (isOverlayClientInterface.value && formData.value.bypass_networks) {
-      const bypassNetworks = formData.value.bypass_networks
-        .split(',')
-        .map(n => n.trim())
-        .filter(n => n)
-
-      if (connectionId && bypassNetworks.length > 0) {
-        for (const network of bypassNetworks) {
-          try {
-            await addIPSecBypassNetwork(connectionId, { network }, 'bypass')
-          } catch (error) {
-            console.error('Failed to add bypass network:', network, error)
-          }
-        }
-      }
+    const failedNetworks = []
+    if (isOverlayClientInterface.value && connectionId) {
+      const split = (list) => (list || '').split(',').map(n => n.trim()).filter(n => n)
+      failedNetworks.push(
+        ...await addIPSecNetworks(connectionId, split(formData.value.bypass_networks), 'bypass'),
+        ...await addIPSecNetworks(connectionId, split(formData.value.excluded_networks), 'excluded')
+      )
     }
 
-    // Add excluded networks (client-side: bypass VPN entirely) after connection creation
-    if (isOverlayClientInterface.value && formData.value.excluded_networks) {
-      const excludedNetworks = formData.value.excluded_networks
-        .split(',')
-        .map(n => n.trim())
-        .filter(n => n)
-
-      if (connectionId && excludedNetworks.length > 0) {
-        for (const network of excludedNetworks) {
-          try {
-            await addIPSecBypassNetwork(connectionId, { network }, 'excluded')
-          } catch (error) {
-            console.error('Failed to add excluded network:', network, error)
-          }
-        }
-      }
+    if (failedNetworks.length > 0) {
+      showToast(`IPSec connection "${formData.value.connection_name}" was created without these networks: ${failedNetworks.join(', ')}`, 'warning', 10000)
+    } else {
+      showToast(`IPSec connection "${formData.value.connection_name}" created successfully`, 'success')
     }
-
-    showToast(`IPSec connection "${formData.value.connection_name}" created successfully`, 'success')
     emit('created')
     handleClose()
   } catch (err) {

@@ -25,6 +25,9 @@ import {
 
   listIPSecBypassNetworks,
   addIPSecBypassNetwork,
+  addIPSecNetworks,
+  getIPSecConnection,
+  downloadIPSecPKCS12WithPassword,
   downloadIPSecIOSProfile,
   validateIPSecConfig,
   generateIPSecProposals,
@@ -392,5 +395,27 @@ describe('ipsecApi', () => {
       await rotateIPSecConnectionPPK(42)
       expect(apiRequest).toHaveBeenCalledWith(`${API_BASE}/connections/42/ppk/rotate`, { method: 'POST' })
     })
+  })
+})
+
+describe('client downloads and networks', () => {
+  it('returns the PKCS#12 bundle with the password from the header', async () => {
+    const blob = new Blob(['x'])
+    apiRequest.mockResolvedValue({ blob, headers: new Headers({ 'X-PKCS12-Password': 'example-value' }) })
+    expect(await downloadIPSecPKCS12WithPassword(4)).toEqual({ blob, password: 'example-value' })
+    expect(apiRequest).toHaveBeenLastCalledWith('/api/v1/ipsec/connections/4/profile/pkcs12',
+      { method: 'GET', responseType: 'blob', withHeaders: true })
+  })
+
+  it('reads one connection', async () => {
+    apiRequest.mockResolvedValue({ id: 4 })
+    expect(await getIPSecConnection(4)).toEqual({ id: 4 })
+    await expect(getIPSecConnection()).rejects.toThrow('Connection ID is required')
+  })
+
+  it('adds all networks and returns those that failed', async () => {
+    apiRequest.mockImplementation((url, { data }) =>
+      data.network === 'bad' ? Promise.reject(new Error('HTTP 400: invalid')) : Promise.resolve({}))
+    expect(await addIPSecNetworks(4, ['10.0.0.0/24', 'bad', '10.1.0.0/24'], 'excluded')).toEqual(['bad (invalid)'])
   })
 })

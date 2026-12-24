@@ -98,7 +98,7 @@
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div class="field">
           <label>Parent Interface</label>
-          <Listbox v-model="selectedParentId">
+          <Listbox v-model="selectedParentKey">
             <div class="relative">
               <ListboxButton class="relative w-full cursor-pointer rounded-[10px] bg-[var(--surface-2)] border border-[var(--line-2)] py-2.5 pl-3 pr-10 text-left text-sm text-text transition-colors hover:border-[var(--line-teal)] focus:outline-none focus:border-[var(--teal)] focus:shadow-[0_0_0_3px_rgba(0,205,171,0.16)]">
                 <span class="block truncate">{{ parentLabel || 'Select parent interface…' }}</span>
@@ -108,7 +108,7 @@
               </ListboxButton>
               <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
                 <ListboxOptions class="absolute z-50 mt-1 max-h-72 w-full overflow-auto rounded-md bg-surface border border-border py-1 shadow-lg focus:outline-none">
-                  <ListboxOption v-for="iface in interfaceOptions" :key="iface.id" :value="iface.id" v-slot="{ active, selected }">
+                  <ListboxOption v-for="iface in interfaceOptions" :key="iface.key" :value="iface.key" v-slot="{ active, selected }">
                     <li :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4 text-sm']">
                       <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">{{ iface.label }}</span>
                       <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-[var(--teal)]">
@@ -125,7 +125,7 @@
 
         <div class="field">
           <label>Clone / Comparison Interface</label>
-          <Listbox v-model="selectedCloneId">
+          <Listbox v-model="selectedCloneKey">
             <div class="relative">
               <ListboxButton class="relative w-full cursor-pointer rounded-[10px] bg-[var(--surface-2)] border border-[var(--line-2)] py-2.5 pl-3 pr-10 text-left text-sm text-text transition-colors hover:border-[var(--line-teal)] focus:outline-none focus:border-[var(--teal)] focus:shadow-[0_0_0_3px_rgba(0,205,171,0.16)]">
                 <span class="block truncate">{{ cloneLabel || 'Select clone interface…' }}</span>
@@ -135,7 +135,7 @@
               </ListboxButton>
               <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
                 <ListboxOptions class="absolute z-50 mt-1 max-h-72 w-full overflow-auto rounded-md bg-surface border border-border py-1 shadow-lg focus:outline-none">
-                  <ListboxOption v-for="iface in cloneInterfaceOptions" :key="iface.id" :value="iface.id" v-slot="{ active, selected }">
+                  <ListboxOption v-for="iface in cloneInterfaceOptions" :key="iface.key" :value="iface.key" v-slot="{ active, selected }">
                     <li :class="[active ? 'bg-[rgba(0,205,171,0.1)] text-[var(--teal)]' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4 text-sm']">
                       <span :class="['block truncate', selected ? 'font-semibold' : 'font-normal']">{{ iface.label }}</span>
                       <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-[var(--teal)]">
@@ -444,8 +444,13 @@ import {
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const allInterfaces = ref([])
-const selectedParentId = ref(null)
-const selectedCloneId = ref(null)
+// "protocol:id" -- each protocol counts its interfaces on its own, so the id
+// alone names up to three of them.
+const selectedParentKey = ref(null)
+const selectedCloneKey = ref(null)
+const idOfKey = (key) => (key ? Number(key.split(':')[1]) : null)
+const selectedParentId = computed(() => idOfKey(selectedParentKey.value))
+const selectedCloneId = computed(() => idOfKey(selectedCloneKey.value))
 const route = useRoute()
 const marryAutosync = ref(false)
 const marryBusy = ref(false)
@@ -583,21 +588,23 @@ const sortBy = (col) => {
   }
 }
 
+const interfaceKey = (protocol, id) => `${normalizeProtocol(protocol)}:${id}`
 const interfaceOptions = computed(() => allInterfaces.value.map(i => ({
   id: i.id,
+  key: interfaceKey(i.protocol, i.id),
   protocol: normalizeProtocol(i.protocol),
   label: `${i.interface_name || i.name} — ${i.agent_id || i.agent_hostname || 'agent ?'} ${i.obfuscation_enabled ? '(AWG)' : i.protocol ? '(' + i.protocol + ')' : ''}`,
 })).sort((a, b) => a.label.localeCompare(b.label)))
 // A twin pair is always same-protocol: once a parent is chosen, only
 // same-protocol interfaces are offered as the clone.
 const cloneInterfaceOptions = computed(() => {
-  const parentProto = interfaceOptions.value.find(i => i.id === selectedParentId.value)?.protocol
+  const parentProto = selectedParentKey.value?.split(':')[0]
   return interfaceOptions.value.filter(i =>
-    i.id !== selectedParentId.value && (!parentProto || i.protocol === parentProto))
+    i.key !== selectedParentKey.value && (!parentProto || i.protocol === parentProto))
 })
-const parentLabel = computed(() => interfaceOptions.value.find(i => i.id === selectedParentId.value)?.label || '')
-const cloneLabel = computed(() => interfaceOptions.value.find(i => i.id === selectedCloneId.value)?.label || '')
-const canCompare = computed(() => !!selectedParentId.value && !!selectedCloneId.value && selectedParentId.value !== selectedCloneId.value)
+const parentLabel = computed(() => interfaceOptions.value.find(i => i.key === selectedParentKey.value)?.label || '')
+const cloneLabel = computed(() => interfaceOptions.value.find(i => i.key === selectedCloneKey.value)?.label || '')
+const canCompare = computed(() => !!selectedParentKey.value && !!selectedCloneKey.value && selectedParentKey.value !== selectedCloneKey.value)
 
 const verdict = computed(() => ({
   gaps: allRows.value.filter(r => r.gap).length,
@@ -630,11 +637,11 @@ onMounted(async () => {
   } catch (err) {
     errorMessage.value = `Failed to load interfaces: ${err.message || err}`
   }
-  // Deep-link from the overview twin chips: ?parent=<id>&clone=<id>
+  // Deep-link from the overview twin chips: ?protocol=<p>&parent=<id>&clone=<id>
   const p = Number(route.query.parent), c = Number(route.query.clone)
   if (p && c && p !== c) {
-    selectedParentId.value = p
-    selectedCloneId.value = c
+    selectedParentKey.value = interfaceKey(route.query.protocol, p)
+    selectedCloneKey.value = interfaceKey(route.query.protocol, c)
     runCompare()
   }
 })
@@ -653,7 +660,7 @@ const itemClass = (row, item, otherItems) => {
 // list). Drives endpoint dispatch and which sync controls are shown.
 // AmneziaWG normalises to 'wireguard'.
 const selectedProtocol = computed(() =>
-  normalizeProtocol(allInterfaces.value.find(i => i.id === selectedParentId.value)?.protocol)
+  normalizeProtocol(selectedParentKey.value?.split(':')[0])
 )
 
 // The three protocols the backend's manual-sync dispatcher accepts —
@@ -944,7 +951,8 @@ const fetchEntitiesOpenVPN = async () => {
 // prefix from the first entity's VIP so a missing network_address still
 // yields a sensible subnet-shift verdict.
 const ifaceAddrFromUnified = (ifaceId, ents, vipField) => {
-  const iface = allInterfaces.value.find(i => i.id === ifaceId)
+  const iface = allInterfaces.value.find(i =>
+    i.id === ifaceId && normalizeProtocol(i.protocol) === selectedProtocol.value)
   const addr = iface?.network_address || iface?.server_network || iface?.address
   if (addr) return Array.isArray(addr) ? addr : [addr]
   const sample = ents.find(e => e?.[vipField])
@@ -1079,8 +1087,7 @@ const runCompare = async () => {
 // managed read-only mirror. Records the link retroactively (no clone).
 const linkAsTwin = async () => {
   if (!canCompare.value) return
-  const src = allInterfaces.value.find(i => i.id === selectedParentId.value)
-  const protocol = normalizeProtocol(src && src.protocol)
+  const protocol = selectedProtocol.value
   marryBusy.value = true
   errorMessage.value = ''
   try {
@@ -1112,10 +1119,7 @@ const existingTwin = ref(null) // { linked, autosync, source_interface_id, twin_
 const twinBusy = ref(false)
 
 const pairProtocol = () =>
-  normalizeProtocol(
-    allInterfaces.value.find(i => i.id === selectedCloneId.value)?.protocol ||
-    allInterfaces.value.find(i => i.id === selectedParentId.value)?.protocol
-  )
+  normalizeProtocol((selectedCloneKey.value || selectedParentKey.value)?.split(':')[0])
 
 const isLinkedPair = computed(() =>
   !!existingTwin.value &&
@@ -1179,12 +1183,12 @@ const executeUnlinkExisting = async () => {
 
 // When the parent changes, drop a clone selection whose protocol no longer
 // matches (a twin pair must be same-protocol).
-watch(selectedParentId, () => {
-  if (!selectedCloneId.value) return
-  const stillValid = cloneInterfaceOptions.value.some(i => i.id === selectedCloneId.value)
-  if (!stillValid) selectedCloneId.value = null
+watch(selectedParentKey, () => {
+  if (!selectedCloneKey.value) return
+  const stillValid = cloneInterfaceOptions.value.some(i => i.key === selectedCloneKey.value)
+  if (!stillValid) selectedCloneKey.value = null
 })
 
-watch([selectedCloneId, selectedParentId], refreshTwinStatus)
+watch([selectedCloneKey, selectedParentKey], refreshTwinStatus)
 onMounted(refreshTwinStatus)
 </script>

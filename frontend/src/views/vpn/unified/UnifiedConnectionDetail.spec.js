@@ -4,7 +4,7 @@
  *
  * Logic under test (script-side, read from source):
  *   - onMounted calls getConnection(protocol, id) and clears `loading`
- *   - excluded networks load for openvpn / wireguard, not for other protocols
+ *   - excluded networks load from the API of the client's protocol
  *   - protocolIcon / canDisconnect / statusBadgeClass computeds
  *   - handleDisconnect only fires when canDisconnect is true
  *   - formatDate returns 'Never' for empty, a string otherwise
@@ -30,6 +30,17 @@ vi.mock('@/services/overlayClientRoutingApi', () => ({
   listPeerExcludedNetworks: vi.fn(),
 }))
 
+vi.mock('@/services/ipsecApi', () => ({
+  getIPSecConnection: vi.fn(),
+  listIPSecBypassNetworks: vi.fn(),
+}))
+const { showToast } = vi.hoisted(() => ({ showToast: vi.fn() }))
+vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
+vi.mock('@/components/ipsec/IPSecProfileDownloadModal.vue', () => ({
+  default: { props: ['open', 'connection'], template: '<div v-if="open" class="profile-dialog" />' },
+}))
+
+import { getIPSecConnection, listIPSecBypassNetworks } from '@/services/ipsecApi'
 import {
   getConnection,
   disconnectConnection,
@@ -106,9 +117,38 @@ describe('UnifiedConnectionDetail', () => {
     expect(wrapper.vm.excludedNetworks).toHaveLength(1)
   })
 
-  it('does not load excluded networks for non-wg/ovpn protocols', async () => {
-    await mountView(makeConnection({ protocol: 'ipsec' }))
+  it('shows an IPSec client with its own data and offers the profile dialog', async () => {
+    getIPSecConnection.mockResolvedValue({ id: 42, expires_at: null, server_networks: ['10.8.0.0/16'] })
+    listIPSecBypassNetworks.mockResolvedValue({ networks: [{ network: '192.168.7.0/24' }] })
+    const { wrapper } = await mountView(makeConnection({
+      protocol: 'ipsec', identifier: 'phone@vpn', tunnel_address: '10.5.0.2,fd00::2', assigned_networks: '0.0.0.0/0',
+    }))
     expect(listPeerExcludedNetworks).not.toHaveBeenCalled()
+    for (const text of ['phone@vpn', '10.5.0.2, fd00::2', 'No expiry', '10.8.0.0/16', '192.168.7.0/24']) {
+      expect(wrapper.text()).toContain(text)
+    }
+    await wrapper.vm.handleDownloadConfig()
+    await flushPromises()
+    expect(downloadConnectionConfig).not.toHaveBeenCalled()
+    expect(wrapper.find('.profile-dialog').exists()).toBe(true)
+  })
+
+  it('names the file by protocol and shows the reason of a refused download', async () => {
+    window.URL.createObjectURL = vi.fn(() => 'blob:x')
+    window.URL.revokeObjectURL = vi.fn()
+    const names = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () { names.push(this.download) })
+    downloadConnectionConfig.mockResolvedValue(new Blob(['x']))
+    for (const protocol of ['openvpn', 'wireguard']) {
+      const { wrapper } = await mountView(makeConnection({ protocol }))
+      await wrapper.vm.handleDownloadConfig()
+    }
+    expect(names).toEqual(['client-a.ovpn', 'client-a.conf'])
+
+    downloadConnectionConfig.mockRejectedValue(new Error('HTTP 409: no private key stored'))
+    const { wrapper } = await mountView()
+    await wrapper.vm.handleDownloadConfig()
+    expect(showToast).toHaveBeenCalledWith('no private key stored', 'error')
   })
 
   it('canDisconnect is true only for a connected openvpn client', async () => {
@@ -141,7 +181,7 @@ describe('UnifiedConnectionDetail', () => {
   })
 
   it('sets error and clears loading when getConnection rejects', async () => {
-    getConnection.mockRejectedValue({ response: { data: { error: 'boom' } } })
+    getConnection.mockRejectedValue(new Error('HTTP 500: boom'))
     const router = createRouter({ history: createMemoryHistory(), routes })
     router.push({ name: 'detail', params: { protocol: 'openvpn', id: '9' } })
     await router.isReady()

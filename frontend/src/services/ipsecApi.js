@@ -322,6 +322,19 @@ export async function getIPSecConnections(params = {}) {
 }
 
 /**
+ * Get one connection with all of its fields
+ * @param {number|string} connectionId - Connection ID
+ * @returns {Promise<Object>} The connection
+ */
+export async function getIPSecConnection(connectionId) {
+  if (!connectionId) throw new Error('Connection ID is required')
+  return await apiRequest(`${API_BASE}/connections/${connectionId}`, { method: 'GET' })
+}
+
+// The most connections the server returns at once; without a limit it is 100.
+export const IPSEC_CONNECTIONS_MAX = 1000
+
+/**
  * Get all connections for a specific interface
  * @param {string} interfaceId - Interface ID
  * @returns {Promise<Object>} List of child SA connections for that interface
@@ -890,6 +903,23 @@ export async function addIPSecBypassNetwork(connectionId, data, networkType = 'b
   })
 }
 
+/**
+ * Add several bypass or excluded networks to a client.
+ * @returns {Promise<string[]>} the networks that could not be added, with the reason
+ */
+export async function addIPSecNetworks(connectionId, networks, networkType) {
+  const failed = []
+  for (const network of networks) {
+    try {
+      await addIPSecBypassNetwork(connectionId, { network }, networkType)
+    } catch (error) {
+      console.error(`Failed to add ${networkType} network:`, network, error)
+      failed.push(`${network} (${(error.message || 'failed').replace(/^HTTP \d+: /, '')})`)
+    }
+  }
+  return failed
+}
+
 export async function deleteIPSecBypassNetwork(connectionId, networkId) {
   if (!connectionId) throw new Error('Connection ID is required')
   if (!networkId) throw new Error('Network ID is required')
@@ -940,6 +970,21 @@ export async function downloadIPSecPKCS12(connectionId) {
     method: 'GET',
     responseType: 'blob'
   })
+}
+
+/**
+ * PKCS#12 bundle together with the password it is encrypted with. The server
+ * sends the password only in the header of the download.
+ * @returns {Promise<{blob: Blob, password: string}>}
+ */
+export async function downloadIPSecPKCS12WithPassword(connectionId) {
+  if (!connectionId) throw new Error('Connection ID is required')
+  const { blob, headers } = await apiRequest(`${API_BASE}/connections/${connectionId}/profile/pkcs12`, {
+    method: 'GET',
+    responseType: 'blob',
+    withHeaders: true
+  })
+  return { blob, password: headers.get('X-PKCS12-Password') || '' }
 }
 
 // ============================================================================

@@ -114,7 +114,7 @@ describe('TwinChipMenu', () => {
     const wrapper = mountChip(sourceLink())
     const openBtn = wrapper.findAll('button').find((b) => b.text().includes('Open Gap Analyzer'))
     await openBtn.trigger('click')
-    expect(wrapper.emitted('open')[0][0]).toEqual({ parentId: 10, cloneId: 20 })
+    expect(wrapper.emitted('open')[0][0]).toEqual({ protocol: 'wireguard', parentId: 10, cloneId: 20 })
   })
 
   it('emits toggle-autosync with the negated next flag', async () => {

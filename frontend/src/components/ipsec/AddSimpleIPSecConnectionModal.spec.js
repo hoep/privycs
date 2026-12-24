@@ -22,12 +22,12 @@ import { flushPromises, mount } from '@vue/test-utils'
 
 const apiRequest = vi.fn()
 const showToast = vi.fn()
-const addIPSecBypassNetwork = vi.fn()
+const addIPSecNetworks = vi.fn()
 
 vi.mock('@/config/api', () => ({ apiRequest: (...a) => apiRequest(...a) }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
 vi.mock('@/services/ipsecApi', () => ({
-  addIPSecBypassNetwork: (...a) => addIPSecBypassNetwork(...a),
+  addIPSecNetworks: (...a) => addIPSecNetworks(...a),
 }))
 
 import AddSimpleIPSecConnectionModal from './AddSimpleIPSecConnectionModal.vue'

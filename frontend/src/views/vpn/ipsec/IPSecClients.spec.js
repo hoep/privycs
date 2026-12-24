@@ -27,11 +27,7 @@ vi.mock('@/services/ipsecApi', () => ({
   getIPSecConnections: vi.fn(),
   getIPSecInterfaces: vi.fn(),
   terminateIPSecConnection: vi.fn(),
-  downloadIPSecIOSProfile: vi.fn(),
-  downloadIPSecAndroidProfile: vi.fn(),
-  downloadIPSecWindowsProfile: vi.fn(),
-  downloadIPSecLinuxProfile: vi.fn(),
-  downloadIPSecPKCS12: vi.fn(),
+  IPSEC_CONNECTIONS_MAX: 1000,
 }))
 vi.mock('@/services/unifiedVpnApi', () => ({ default: {} }))
 const toast = { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn(), showToast: vi.fn() }
@@ -39,6 +35,10 @@ vi.mock('@/composables/useToast', () => ({ useToast: () => toast }))
 vi.mock('@/composables/useGeolocation', () => ({
   useGeolocation: () => ({ batchLookupIPs: vi.fn().mockResolvedValue(new Map()), geolocationAvailable: ref(false) }),
 }))
+
+const { apiRequest } = vi.hoisted(() => ({ apiRequest: vi.fn() }))
+vi.mock('@/config/api', async (original) => ({ ...(await original()), apiRequest }))
+vi.mock('@/components/ipsec/IPSecProfileDownloadModal.vue', () => ({ default: { template: '<div />' } }))
 
 import { getIPSecConnections, getIPSecInterfaces } from '@/services/ipsecApi'
 import IPSecClients from './IPSecClients.vue'
@@ -236,6 +236,18 @@ describe('IPSecClients', () => {
     expect(wrapper.vm.formatBytes(1024)).toBe('1.0 KB')
     expect(wrapper.vm.formatDate('')).toBe('-')
     expect(wrapper.vm.formatDate(new Date().toISOString())).toBe('Just now')
+  })
+
+  it('names the clients a bulk delete left over and keeps them selected', async () => {
+    const wrapper = await mountView([makeConn({ id: 1 }), makeConn({ id: 2, connection_name: 'stuck' })])
+    apiRequest.mockResolvedValue({ results: [{ id: 1, success: true }, { id: 2, success: false, error: 'site offline' }] })
+    getIPSecConnections.mockClear()
+    wrapper.vm.toggleSelectAllClients()
+    await wrapper.vm.confirmBulkDelete()
+    await flushPromises()
+    expect(toast.error).toHaveBeenCalledWith('1 client(s) not deleted: stuck (site offline)')
+    expect(wrapper.vm.selectedClients).toEqual([2])
+    expect(getIPSecConnections).toHaveBeenCalledWith({ limit: 1000 })
   })
 
   it('bulk selection toggles a row and select-all', async () => {

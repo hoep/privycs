@@ -96,6 +96,31 @@
                         class="inp mono"
                       />
                       <div class="fhint">The identity the client uses to authenticate (often the certificate CN).</div>
+                      <div v-if="identityChanged" class="fhint" style="color:var(--warn-fg)" data-testid="identity-hint">
+                        {{ originalData.remote_cert_id ? 'A new identity gets a new certificate. ' : '' }}The client needs a fresh profile; the old one stops working.
+                      </div>
+                    </div>
+
+                    <!-- Access expiry -->
+                    <div>
+                      <label class="flabel" for="ipsec-access-until">Access until</label>
+                      <div class="flex items-center" style="gap:8px">
+                        <input
+                          id="ipsec-access-until"
+                          v-model="formData.expires_local"
+                          type="datetime-local"
+                          class="inp mono"
+                        />
+                        <button
+                          v-if="formData.expires_local"
+                          type="button"
+                          class="btn btn-ghost"
+                          @click="formData.expires_local = ''"
+                        >
+                          No expiry
+                        </button>
+                      </div>
+                      <div class="fhint">{{ accessExpired ? 'The access has expired. Set a later time to let the client in again.' : 'Leave empty for permanent access.' }}</div>
                     </div>
                   </div>
 
@@ -106,13 +131,10 @@
                       <label class="flabel">Client Certificate</label>
                       <AppListbox
                         v-model="formData.remote_cert_id"
-                        :options="[
-                          { value: null, label: 'Auto-detect (latest client cert)' },
-                          ...availableCerts.map(c => ({ value: c.id, label: `${c.common_name} (${c.certificate_type})` })),
-                        ]"
-                        placeholder="Auto-detect"
+                        :options="availableCerts.map(c => ({ value: c.id, label: certificateLabel(c) }))"
+                        placeholder="No certificate assigned"
                       />
-                      <div class="fhint">Assign a specific client certificate for mobile profile generation.</div>
+                      <div class="fhint">The certificate this client signs in with. With another one the client needs a fresh profile.</div>
                     </div>
 
                     <!-- Post-quantum PPK (only when the interface has PPKs on) -->
@@ -197,8 +219,8 @@
                       v-else
                       type="submit"
                       class="btn btn-primary"
-                      :disabled="saving"
-                      :class="saving ? 'btn-disabled' : ''"
+                      :disabled="saving || !originalData"
+                      :class="saving || !originalData ? 'btn-disabled' : ''"
                     >
                       <ArrowPathIcon v-if="saving" class="h-4 w-4 animate-spin" />
                       {{ saving ? 'Saving...' : 'Save Changes' }}
@@ -228,9 +250,10 @@ import {
   updateIPSecConnection,
   getIPSecCAs,
   getIPSecCertificates,
-  getIPSecConnections,
+  getIPSecConnection,
+  getIPSecInterface,
+  addIPSecNetworks,
   listIPSecBypassNetworks,
-  addIPSecBypassNetwork,
   deleteIPSecBypassNetwork,
   getIPSecInterfacePPK,
   rotateIPSecConnectionPPK,
@@ -303,33 +326,42 @@ const formData = ref({
   remote_address: '',
   remote_id: '',
   remote_cert_id: null,
+  expires_local: '',
   peer_networks_string: '',
   server_networks_string: '',
   bypass_networks_string: '',
   excluded_networks_string: '',
 })
 
+const identityChanged = computed(() =>
+  !!originalData.value?.remote_id && formData.value.remote_id.trim() !== originalData.value.remote_id)
+const accessExpired = computed(() =>
+  !!formData.value.expires_local && new Date(formData.value.expires_local) <= new Date())
+
+// The value a datetime-local input takes: local time without a zone.
+function toLocalInput(iso) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+}
+
+function certificateLabel(cert) {
+  return `${cert.common_name} (valid until ${new Date(cert.expires_at).toLocaleDateString()})`
+}
+
 watch(() => props.open, async (isOpen) => {
   if (isOpen && props.client) {
     page.value = 0
     loading.value = true
     formError.value = ''
+    originalData.value = null
     try {
       // The client object may come from the unified API (missing IPSec-specific fields
       // like remote_id, remote_address, remote_cert_id, device_type).
       // Hydrate by fetching the full connection from the IPSec-specific API.
       let fullClient = props.client
-      if (!props.client.remote_id && props.client.id) {
-        try {
-          const response = await getIPSecConnections()
-          const connections = response.connections || response || []
-          const match = connections.find(c => c.id === props.client.id)
-          if (match) {
-            fullClient = match
-          }
-        } catch (e) {
-          console.warn('Could not hydrate IPSec connection from API, using passed data:', e)
-        }
+      if (!('expires_at' in props.client) && props.client.id) {
+        fullClient = await getIPSecConnection(props.client.id)
       }
 
       ppkConnectionId.value = fullClient.id || null
@@ -341,59 +373,50 @@ watch(() => props.open, async (isOpen) => {
         remote_address: fullClient.remote_address || '%any',
         remote_id: fullClient.remote_id || '',
         remote_cert_id: fullClient.remote_cert_id || null,
+        expires_local: toLocalInput(fullClient.expires_at),
         peer_networks_string: Array.isArray(fullClient.peer_networks) ? fullClient.peer_networks.join(',') : '',
         server_networks_string: Array.isArray(fullClient.server_networks) ? fullClient.server_networks.join(',') : '',
         bypass_networks_string: '',
         excluded_networks_string: '',
       }
 
-      // Load existing bypass + excluded networks (overlay_clients only — backend
-      // returns empty for non-overlay roles, so this is a safe always-call).
-      try {
-        const [bypassResp, excludedResp] = await Promise.all([
-          listIPSecBypassNetworks(fullClient.id, 'bypass'),
-          listIPSecBypassNetworks(fullClient.id, 'excluded'),
-        ])
-        formData.value.bypass_networks_string = (bypassResp?.networks || [])
-          .map(n => n.network).join(', ')
-        formData.value.excluded_networks_string = (excludedResp?.networks || [])
-          .map(n => n.network).join(', ')
-      } catch (e) {
-        console.warn('Failed to load bypass/excluded networks:', e)
-      }
+      // Bypass and excluded networks. If they cannot be read, the dialog must
+      // not show an empty list: saving it would remove what is stored.
+      const [bypassResp, excludedResp] = await Promise.all([
+        listIPSecBypassNetworks(fullClient.id, 'bypass'),
+        listIPSecBypassNetworks(fullClient.id, 'excluded'),
+      ])
+      formData.value.bypass_networks_string = (bypassResp?.networks || [])
+        .map(n => n.network).join(', ')
+      formData.value.excluded_networks_string = (excludedResp?.networks || [])
+        .map(n => n.network).join(', ')
 
       originalData.value = { ...formData.value }
 
       // Load available certificates
-      await fetchAvailableCerts()
+      await fetchAvailableCerts(fullClient)
     } catch (err) {
       console.error('Failed to load client data:', err)
-      formError.value = 'Failed to load client data'
+      originalData.value = null
+      formError.value = `Failed to load client data: ${err.message || err}`
     } finally {
       loading.value = false
     }
   }
 }, { immediate: true })
 
-async function fetchAvailableCerts() {
+// The certificates this client can sign in with: valid client certificates of
+// the interface's CA.
+async function fetchAvailableCerts(client) {
+  availableCerts.value = []
+  if (!client.interface_id) return
   try {
-    const casResponse = await getIPSecCAs()
-    const cas = casResponse.cas || casResponse.certificate_authorities || []
-    const allCerts = []
-    for (const ca of cas) {
-      try {
-        const certsResponse = await getIPSecCertificates(ca.id)
-        const certs = certsResponse.certificates || certsResponse || []
-        for (const cert of certs) {
-          if (cert.certificate_type === 'client' && !cert.revoked) {
-            allCerts.push(cert)
-          }
-        }
-      } catch (e) {
-        // Skip CA if certs can't be loaded
-      }
-    }
-    availableCerts.value = allCerts
+    const iface = await getIPSecInterface(client.interface_id)
+    if (!iface?.ca_id) return
+    const response = await getIPSecCertificates(iface.ca_id, { limit: 1000 })
+    availableCerts.value = (response?.certificates || []).filter(cert =>
+      cert.certificate_type === 'client' && !cert.revoked_at &&
+      (new Date(cert.expires_at) > new Date() || cert.id === client.remote_cert_id))
   } catch (error) {
     console.warn('Failed to fetch certificates:', error)
   }
@@ -404,59 +427,34 @@ function handleClose() {
   emit('close')
 }
 
-// Diff-and-apply for bypass/excluded networks. Lists current entries server-side,
-// computes which strings to delete and which to add, executes the diff. We
-// don't update entries in place — the table model has no stable client-side
-// key for that, and a delete/add round-trip is idempotent enough for UI scale
-// (typically <30 entries per connection).
+// Bring the stored bypass or excluded networks in line with the wanted list.
+// Entries have no key the client knows, so changes are deletes and adds.
+// Returns what could not be saved.
 async function syncIPSecNetworkType(connectionId, networkType, desiredString) {
-  const desired = (desiredString || '')
-    .split(',')
-    .map(s => s.trim())
-    .filter(Boolean)
-
-  let currentEntries = []
-  try {
-    const resp = await listIPSecBypassNetworks(connectionId, networkType)
-    currentEntries = resp?.networks || []
-  } catch (e) {
-    console.warn(`Failed to list current ${networkType} networks:`, e)
-    return
-  }
-
-  const currentByCidr = new Map(currentEntries.map(e => [e.network, e.id]))
-  const desiredSet = new Set(desired)
-
-  // Delete entries that are no longer in the desired list
-  for (const [cidr, id] of currentByCidr.entries()) {
-    if (!desiredSet.has(cidr)) {
-      try {
-        await deleteIPSecBypassNetwork(connectionId, id)
-      } catch (e) {
-        console.error(`Failed to delete ${networkType} network ${cidr}:`, e)
-      }
+  const desired = new Set((desiredString || '').split(',').map(s => s.trim()).filter(Boolean))
+  const current = (await listIPSecBypassNetworks(connectionId, networkType))?.networks || []
+  const failed = []
+  for (const entry of current) {
+    if (desired.has(entry.network)) continue
+    try {
+      await deleteIPSecBypassNetwork(connectionId, entry.id)
+    } catch (e) {
+      console.error(`Failed to delete ${networkType} network ${entry.network}:`, e)
+      failed.push(`${entry.network} (${e.message || 'not removed'})`)
     }
   }
-
-  // Add entries that are new
-  for (const cidr of desired) {
-    if (!currentByCidr.has(cidr)) {
-      try {
-        await addIPSecBypassNetwork(connectionId, { network: cidr }, networkType)
-      } catch (e) {
-        console.error(`Failed to add ${networkType} network ${cidr}:`, e)
-      }
-    }
-  }
+  const stored = new Set(current.map(e => e.network))
+  return failed.concat(await addIPSecNetworks(connectionId, [...desired].filter(n => !stored.has(n)), networkType))
 }
 
 async function handleSubmit() {
-  if (!props.client) return
+  // Without the stored values nothing says what the user changed.
+  if (!props.client || !originalData.value) return
   saving.value = true
   formError.value = ''
   try {
     const payload = {}
-    const orig = originalData.value || {}
+    const orig = originalData.value
     if (formData.value.connection_name !== orig.connection_name) {
       payload.connection_name = formData.value.connection_name
     }
@@ -472,6 +470,13 @@ async function handleSubmit() {
     if (formData.value.remote_cert_id !== orig.remote_cert_id) {
       payload.remote_cert_id = formData.value.remote_cert_id
     }
+    if (formData.value.expires_local !== orig.expires_local) {
+      if (formData.value.expires_local) {
+        payload.expires_at = new Date(formData.value.expires_local).toISOString()
+      } else {
+        payload.clear_expiry = true
+      }
+    }
     if (formData.value.peer_networks_string !== orig.peer_networks_string) {
       const networks = formData.value.peer_networks_string
         ? formData.value.peer_networks_string.split(',').map(s => s.trim()).filter(Boolean)
@@ -486,18 +491,28 @@ async function handleSubmit() {
     }
 
     if (Object.keys(payload).length > 0) {
-      await updateIPSecConnection(props.client.id, payload)
-      showToast(`Client "${formData.value.connection_name}" updated`, 'success')
+      const result = await updateIPSecConnection(props.client.id, payload)
+      if (result?.warning) {
+        showToast(`Client "${formData.value.connection_name}" updated, but: ${result.warning}`, 'warning', 10000)
+      } else if (payload.remote_id !== undefined || payload.remote_cert_id !== undefined) {
+        showToast(`Client "${formData.value.connection_name}" updated. It needs a fresh profile.`, 'success')
+      } else {
+        showToast(`Client "${formData.value.connection_name}" updated`, 'success')
+      }
     }
 
     // Sync bypass + excluded networks if changed.
-    // We always reload current state and compute a delete/add diff per type.
-    // This avoids accumulating stale entries when the user edits the comma-list.
+    const failed = []
     if (formData.value.bypass_networks_string !== orig.bypass_networks_string) {
-      await syncIPSecNetworkType(props.client.id, 'bypass', formData.value.bypass_networks_string)
+      failed.push(...await syncIPSecNetworkType(props.client.id, 'bypass', formData.value.bypass_networks_string))
     }
     if (formData.value.excluded_networks_string !== orig.excluded_networks_string) {
-      await syncIPSecNetworkType(props.client.id, 'excluded', formData.value.excluded_networks_string)
+      failed.push(...await syncIPSecNetworkType(props.client.id, 'excluded', formData.value.excluded_networks_string))
+    }
+    if (failed.length > 0) {
+      // Keep the dialog open; what was saved is the new starting point.
+      originalData.value = { ...formData.value, bypass_networks_string: null, excluded_networks_string: null }
+      throw new Error(`Not all networks were saved: ${failed.join(', ')}`)
     }
 
     emit('updated')

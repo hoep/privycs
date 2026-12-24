@@ -24,7 +24,7 @@ const apiRequest = vi.fn()
 const listIPSecTemplates = vi.fn()
 const getIPSecCAs = vi.fn()
 const getIPSecCertificates = vi.fn()
-const addIPSecBypassNetwork = vi.fn()
+const addIPSecNetworks = vi.fn()
 const showToast = vi.fn()
 
 vi.mock('@/config/api', () => ({ apiRequest: (...a) => apiRequest(...a) }))
@@ -35,7 +35,7 @@ vi.mock('@/services/ipsecTemplatesApi', async (orig) => {
 vi.mock('@/services/ipsecApi', () => ({
   getIPSecCAs: (...a) => getIPSecCAs(...a),
   getIPSecCertificates: (...a) => getIPSecCertificates(...a),
-  addIPSecBypassNetwork: (...a) => addIPSecBypassNetwork(...a),
+  addIPSecNetworks: (...a) => addIPSecNetworks(...a),
 }))
 vi.mock('@/composables/useToast', () => ({
   useToast: () => ({ showToast: (...a) => showToast(...a) }),
@@ -71,7 +71,7 @@ beforeEach(() => {
   listIPSecTemplates.mockReset().mockResolvedValue({ templates: [] })
   getIPSecCAs.mockReset().mockResolvedValue({ cas: [] })
   getIPSecCertificates.mockReset().mockResolvedValue({ certificates: [] })
-  addIPSecBypassNetwork.mockReset().mockResolvedValue({})
+  addIPSecNetworks.mockReset().mockResolvedValue([])
   showToast.mockReset()
 })
 
@@ -128,10 +128,13 @@ describe('AddExtendedIPSecConnectionModal', () => {
     const wrapper = mountCmp()
     await flushPromises()
     wrapper.vm.certificates = [
-      { id: 1, type: 'client', status: 'valid' },
-      { id: 2, type: 'client', status: 'revoked' },
-      { id: 3, type: 'ca', status: 'valid' },
+      { id: 1, ca_id: 7, certificate_type: 'client', expires_at: '2099-01-01T00:00:00Z' },
+      { id: 2, ca_id: 7, certificate_type: 'client', expires_at: '2099-01-01T00:00:00Z', revoked_at: '2026-01-01T00:00:00Z' },
+      { id: 3, ca_id: 7, certificate_type: 'server', expires_at: '2099-01-01T00:00:00Z' },
+      { id: 4, ca_id: 7, certificate_type: 'client', expires_at: '2020-01-01T00:00:00Z' },
+      { id: 5, ca_id: 8, certificate_type: 'client', expires_at: '2099-01-01T00:00:00Z' },
     ]
+    wrapper.vm.selectedInterface = { id: 5, interface_name: 'ips0', ca_id: 7 }
     await flushPromises()
     expect(wrapper.vm.availableCertificates.map((c) => c.id)).toEqual([1])
     wrapper.vm.selectedTemplate = { auth_method: 'pubkey' }
@@ -181,5 +184,22 @@ describe('AddExtendedIPSecConnectionModal', () => {
     expect(showToast).toHaveBeenCalledWith('IPSec connection "MyConn" created successfully', 'success')
     expect(wrapper.emitted('created')).toBeTruthy()
     expect(wrapper.emitted('close')).toBeTruthy()
+  })
+
+  it('sends the template\'s networks and names those that could not be stored', async () => {
+    const wrapper = mountCmp()
+    await flushPromises()
+    apiRequest.mockResolvedValue({ id: 77 })
+    addIPSecNetworks.mockImplementation((id, networks, type) =>
+      Promise.resolve(type === 'excluded' ? ['10.9.0.0/24 (overlaps)'] : []))
+    wrapper.vm.selectedInterface = { id: 5, interface_name: 'ips0', interface_role: 'overlay_clients' }
+    wrapper.vm.applyTemplate({ template_name: 'T', push_routes: ['10.1.0.0/16'], peer_networks: ['10.2.0.0/24'], bypass_networks: ['10.3.0.0/24'] })
+    wrapper.vm.formData.connection_name = 'conn'
+    wrapper.vm.formData.excluded_networks = '10.9.0.0/24'
+    await wrapper.vm.saveConnection()
+    const body = JSON.parse(apiRequest.mock.calls.at(-1)[1].body)
+    expect(body).toMatchObject({ server_networks: ['10.1.0.0/16'], peer_networks: ['10.2.0.0/24'] })
+    expect(addIPSecNetworks).toHaveBeenCalledWith(77, ['10.3.0.0/24'], 'bypass')
+    expect(showToast).toHaveBeenCalledWith(expect.stringContaining('10.9.0.0/24 (overlaps)'), 'warning', 10000)
   })
 })

@@ -20,11 +20,11 @@ import { mount, flushPromises } from '@vue/test-utils'
 const { api, showToast } = vi.hoisted(() => ({
   api: {
     updateIPSecConnection: vi.fn(() => Promise.resolve({})),
-    getIPSecCAs: vi.fn(() => Promise.resolve({ cas: [] })),
+    getIPSecInterface: vi.fn(() => Promise.resolve({})),
     getIPSecCertificates: vi.fn(() => Promise.resolve({ certificates: [] })),
-    getIPSecConnections: vi.fn(() => Promise.resolve({ connections: [] })),
+    getIPSecConnection: vi.fn(() => Promise.resolve({})),
     listIPSecBypassNetworks: vi.fn(() => Promise.resolve({ networks: [] })),
-    addIPSecBypassNetwork: vi.fn(() => Promise.resolve({})),
+    addIPSecNetworks: vi.fn(() => Promise.resolve([])),
     deleteIPSecBypassNetwork: vi.fn(() => Promise.resolve({})),
     getIPSecInterfacePPK: vi.fn(() => Promise.resolve({ mode: 'off' })),
     rotateIPSecConnectionPPK: vi.fn(() => Promise.resolve({})),
@@ -67,6 +67,7 @@ function fullClient(over = {}) {
     remote_cert_id: null,
     server_networks: [],
     peer_networks: [],
+    expires_at: null,
     ...over,
   }
 }
@@ -81,9 +82,8 @@ function mountModal(props = {}) {
 describe('IPSecClientEditModal', () => {
   beforeEach(() => {
     Object.values(api).forEach(fn => { fn.mockReset(); fn.mockResolvedValue({}) })
-    api.getIPSecCAs.mockResolvedValue({ cas: [] })
+    api.addIPSecNetworks.mockResolvedValue([])
     api.listIPSecBypassNetworks.mockResolvedValue({ networks: [] })
-    api.getIPSecConnections.mockResolvedValue({ connections: [] })
     showToast.mockReset()
   })
   afterEach(() => {
@@ -120,16 +120,15 @@ describe('IPSecClientEditModal', () => {
     expect(wrapper.find('.stub-bypass').exists()).toBe(true)
   })
 
-  it('hydrates the full connection from the API when the client lacks remote_id', async () => {
-    api.getIPSecConnections.mockResolvedValue({
-      connections: [{ id: 7, connection_name: 'hydrated', remote_id: 'r@x', remote_address: '1.2.3.4' }],
-    })
+  it('hydrates the full connection from the API when the client comes from the unified list', async () => {
+    api.getIPSecConnection.mockResolvedValue(
+      { id: 7, connection_name: 'hydrated', remote_id: 'r@x', remote_address: '1.2.3.4', expires_at: null })
     const wrapper = mountModal({ client: { id: 7, connection_name: 'thin' } })
     await flushPromises()
     // Connection name input reflects the hydrated value.
     const nameInput = wrapper.findAll('input[type="text"]')[0]
     expect(nameInput.element.value).toBe('hydrated')
-    expect(api.getIPSecConnections).toHaveBeenCalled()
+    expect(api.getIPSecConnection).toHaveBeenCalledWith(7)
   })
 
   it('sends an empty/no PUT when nothing changed (pure diff payload)', async () => {
@@ -201,5 +200,71 @@ describe('IPSecClientEditModal', () => {
     await wrapper.find('[data-testid="ppk-rotate"]').trigger('click')
     await flushPromises()
     expect(showToast).toHaveBeenCalledWith(expect.stringContaining('agent offline'), 'warning')
+  })
+
+  it('refuses to save when the stored data could not be loaded', async () => {
+    api.listIPSecBypassNetworks.mockRejectedValue(new Error('down'))
+    const wrapper = mountModal({ interfaceRole: 'overlay_clients' })
+    await flushPromises()
+    expect(wrapper.text()).toContain('Failed to load client data: down')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(api.updateIPSecConnection).not.toHaveBeenCalled()
+    expect(wrapper.emitted('updated')).toBeFalsy()
+  })
+
+  it('sets and removes the end of the access', async () => {
+    const wrapper = mountModal({ client: fullClient({ expires_at: '2020-01-01T10:00:00Z' }) })
+    await flushPromises()
+    expect(wrapper.text()).toContain('The access has expired')
+    await wrapper.find('#ipsec-access-until').setValue('2099-05-01T12:30')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(api.updateIPSecConnection.mock.calls[0][1]).toEqual({ expires_at: new Date('2099-05-01T12:30').toISOString() })
+
+    api.updateIPSecConnection.mockClear()
+    await wrapper.find('#ipsec-access-until').setValue('')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(api.updateIPSecConnection.mock.calls[0][1]).toEqual({ clear_expiry: true })
+  })
+
+  it('announces a new identity and passes on the warning of the server', async () => {
+    api.updateIPSecConnection.mockResolvedValue({ warning: 'the site is offline' })
+    const wrapper = mountModal({ client: fullClient({ remote_cert_id: 9 }) })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="identity-hint"]').exists()).toBe(false)
+    await wrapper.findAll('input[type="text"]')[2].setValue('other@vpn')
+    expect(wrapper.find('[data-testid="identity-hint"]').text()).toContain('fresh profile')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(showToast).toHaveBeenCalledWith(expect.stringContaining('the site is offline'), 'warning', 10000)
+  })
+
+  it('offers only valid client certificates of the interface\'s CA', async () => {
+    api.getIPSecInterface.mockResolvedValue({ id: 7, ca_id: 3 })
+    api.getIPSecCertificates.mockResolvedValue({ certificates: [
+      { id: 1, common_name: 'a', certificate_type: 'client', expires_at: '2099-01-01T00:00:00Z' },
+      { id: 2, common_name: 'b', certificate_type: 'client', expires_at: '2099-01-01T00:00:00Z', revoked_at: '2026-01-01T00:00:00Z' },
+      { id: 3, common_name: 'c', certificate_type: 'server', expires_at: '2099-01-01T00:00:00Z' },
+      { id: 4, common_name: 'd', certificate_type: 'client', expires_at: '2020-01-01T00:00:00Z' },
+    ] })
+    const wrapper = mountModal({ client: fullClient({ interface_id: 7 }) })
+    await flushPromises()
+    expect(api.getIPSecCertificates).toHaveBeenCalledWith(3, { limit: 1000 })
+    expect(wrapper.vm.availableCerts.map(c => c.id)).toEqual([1])
+  })
+
+  it('stays open and names the networks that were not saved', async () => {
+    api.listIPSecBypassNetworks.mockResolvedValue({ networks: [{ id: 5, network: '10.1.0.0/24' }] })
+    api.addIPSecNetworks.mockResolvedValue(['bad (invalid)'])
+    const wrapper = mountModal({ interfaceRole: 'overlay_clients' })
+    await flushPromises()
+    wrapper.vm.formData.bypass_networks_string = 'bad'
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(api.deleteIPSecBypassNetwork).toHaveBeenCalledWith(42, 5)
+    expect(wrapper.text()).toContain('bad (invalid)')
+    expect(wrapper.emitted('updated')).toBeFalsy()
   })
 })

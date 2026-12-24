@@ -120,7 +120,7 @@ describe('GapAnalyzer', () => {
       { id: 2, interface_name: 'wg1', agent_id: 'b', protocol: 'wireguard' },
       { id: 3, interface_name: 'ov0', agent_id: 'c', protocol: 'openvpn' },
     ])
-    wrapper.vm.selectedParentId = 1
+    wrapper.vm.selectedParentKey = 'wireguard:1'
     await flushPromises()
     const ids = wrapper.vm.cloneInterfaceOptions.map(o => o.id)
     expect(ids).toEqual([2]) // self (1) excluded, openvpn (3) excluded
@@ -129,11 +129,11 @@ describe('GapAnalyzer', () => {
   it('parentLabel / cloneLabel resolve and canCompare requires two distinct ids', async () => {
     const wrapper = await mountAnalyzer(WG)
     expect(wrapper.vm.canCompare).toBe(false)
-    wrapper.vm.selectedParentId = 1
-    wrapper.vm.selectedCloneId = 1
+    wrapper.vm.selectedParentKey = 'wireguard:1'
+    wrapper.vm.selectedCloneKey = 'wireguard:1'
     await flushPromises()
     expect(wrapper.vm.canCompare).toBe(false) // same id
-    wrapper.vm.selectedCloneId = 2
+    wrapper.vm.selectedCloneKey = 'wireguard:2'
     await flushPromises()
     expect(wrapper.vm.canCompare).toBe(true)
     expect(wrapper.vm.parentLabel).toContain('wg0')
@@ -341,8 +341,8 @@ describe('GapAnalyzer gap detection (per protocol)', () => {
 
   it('names the synced columns the read API cannot expose instead of hiding them', async () => {
     const wrapper = await mountAnalyzer(IPSEC)
-    wrapper.vm.selectedParentId = 5
-    wrapper.vm.selectedCloneId = 6
+    wrapper.vm.selectedParentKey = 'ipsec:5'
+    wrapper.vm.selectedCloneKey = 'ipsec:6'
     wrapper.vm.comparedOnce = true
     wrapper.vm.allRows = [{ peer: 'p', field: 'device_type', gap: true }]
     await flushPromises()

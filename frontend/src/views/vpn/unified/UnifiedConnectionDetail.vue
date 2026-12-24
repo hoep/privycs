@@ -7,6 +7,9 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getConnection, disconnectConnection, downloadConnectionConfig, getProtocolDisplayName, formatTransferBytes } from '@/services/unifiedVpnApi'
 import { listPeerExcludedNetworks } from '@/services/overlayClientRoutingApi'
+import { getIPSecConnection, listIPSecBypassNetworks } from '@/services/ipsecApi'
+import IPSecProfileDownloadModal from '@/components/ipsec/IPSecProfileDownloadModal.vue'
+import { useToast } from '@/composables/useToast'
 import {
   ArrowLeftIcon,
   ArrowDownTrayIcon,
@@ -27,6 +30,7 @@ import {
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 const route = useRoute()
 const router = useRouter()
+const { showToast } = useToast()
 
 // State
 const loading = ref(true)
@@ -34,9 +38,13 @@ const error = ref(null)
 const connection = ref(null)
 const actionLoading = ref(false)
 const excludedNetworks = ref([])
+// IPSec only: the client's own record (certificate, expiry, networks).
+const ipsecClient = ref(null)
+const showProfileModal = ref(false)
 
 // Route params
-const protocol = computed(() => route.params.protocol)
+// /vpn/ipsec/clients/:id carries no protocol
+const protocol = computed(() => route.params.protocol || 'ipsec')
 const connectionId = computed(() => route.params.id)
 
 // Computed
@@ -56,32 +64,58 @@ const protocolIcon = computed(() => {
   }
 })
 
+// OpenVPN and IPSec store the start of the session; WireGuard has no sessions,
+// its value is the last handshake.
+const sessionStart = computed(() => {
+  const conn = connection.value
+  return conn?.is_connected && conn.protocol !== 'wireguard' ? conn.last_handshake : null
+})
+
+const splitNetworks = (v) => (Array.isArray(v) ? v : String(v || '').split(',')).map(n => n.trim()).filter(Boolean)
+const serverNetworks = computed(() => splitNetworks(ipsecClient.value?.server_networks ?? connection.value?.server_networks))
+const peerNetworks = computed(() => splitNetworks(ipsecClient.value?.peer_networks ?? connection.value?.peer_networks))
+
 const canDisconnect = computed(() => {
   return connection.value?.protocol === 'openvpn' && connection.value?.is_connected
 })
 
 // Methods
+const reasonOf = (err, fallback) => (err?.message || fallback).replace(/^HTTP \d+: /, '')
+
+// What the unified record does not carry: excluded networks (kept per
+// protocol) and, for IPSec, the certificate and the end of the access.
+const loadDetails = async (conn) => {
+  excludedNetworks.value = []
+  ipsecClient.value = null
+  if (!conn?.id) return
+  try {
+    if (conn.protocol === 'ipsec') {
+      const [client, excluded] = await Promise.all([
+        getIPSecConnection(conn.id),
+        listIPSecBypassNetworks(conn.id, 'excluded'),
+      ])
+      ipsecClient.value = client
+      excludedNetworks.value = excluded?.networks || []
+    } else {
+      const excluded = await listPeerExcludedNetworks(conn.id, conn.protocol)
+      excludedNetworks.value = excluded?.networks || []
+    }
+  } catch (err) {
+    console.error('Failed to load connection details:', err)
+    showToast(`Not all details could be loaded: ${reasonOf(err, 'unknown reason')}`, 'warning')
+  }
+}
+
 const fetchConnection = async () => {
   loading.value = true
   error.value = null
   try {
     const response = await getConnection(protocol.value, connectionId.value)
     connection.value = response.data || response
-    // Load excluded networks for both OpenVPN and WireGuard peers.
-    // peer_bypass_networks with network_type='excluded' is shared across
-    // protocols; the previous OpenVPN-only gate meant WireGuard peers
-    // with excluded networks rendered as if they had none.
-    if (connection.value?.id && (connection.value?.protocol === 'openvpn' || connection.value?.protocol === 'wireguard')) {
-      try {
-        const exclData = await listPeerExcludedNetworks(connection.value.id, connection.value.protocol)
-        excludedNetworks.value = exclData?.networks || []
-      } catch (e) {
-        excludedNetworks.value = []
-      }
-    }
+    await loadDetails(connection.value)
   } catch (err) {
     console.error('Failed to fetch connection:', err)
-    error.value = err.response?.data?.error || 'Failed to load connection details'
+    error.value = reasonOf(err, 'Failed to load connection details')
   } finally {
     loading.value = false
   }
@@ -95,27 +129,32 @@ const handleDisconnect = async () => {
     await fetchConnection()
   } catch (err) {
     console.error('Failed to disconnect:', err)
-    error.value = err.response?.data?.error || 'Failed to disconnect client'
+    showToast(reasonOf(err, 'Failed to disconnect client'), 'error')
   } finally {
     actionLoading.value = false
   }
 }
 
 const handleDownloadConfig = async () => {
+  // An IPSec client gets a profile per platform instead of one file.
+  if (connection.value.protocol === 'ipsec') {
+    showProfileModal.value = true
+    return
+  }
   actionLoading.value = true
   try {
     const blob = await downloadConnectionConfig(protocol.value, connectionId.value)
     const url = window.URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `${connection.value.connection_name}.conf`
+    a.download = `${connection.value.connection_name}.${connection.value.protocol === 'openvpn' ? 'ovpn' : 'conf'}`
     document.body.appendChild(a)
     a.click()
     window.URL.revokeObjectURL(url)
     document.body.removeChild(a)
   } catch (err) {
     console.error('Failed to download config:', err)
-    error.value = err.response?.data?.error || 'Failed to download configuration'
+    showToast(reasonOf(err, 'Failed to download configuration'), 'error')
   } finally {
     actionLoading.value = false
   }
@@ -195,7 +234,7 @@ watch([protocol, connectionId], () => {
               <component :is="protocolIcon" class="h-7 w-7 text-white" />
             </div>
             <div>
-              <span class="ekg">// CONNECTIONCONNECTIONNAME</span>
+              <span class="ekg">// CONNECTION</span>
               <h1 class="text-2xl font-semibold text-text">
                 {{ connection.connection_name }}
               </h1>
@@ -233,7 +272,7 @@ watch([protocol, connectionId], () => {
               class="inline-flex items-center px-4 py-2 rounded-md border border-border text-sm font-medium text-text bg-surface hover:bg-surface-tertiary disabled:opacity-50"
             >
               <DocumentArrowDownIcon class="h-4 w-4 mr-2" />
-              Download Config
+              {{ connection.protocol === 'ipsec' ? 'Download Profile' : 'Download Config' }}
             </button>
           </div>
         </div>
@@ -314,7 +353,7 @@ watch([protocol, connectionId], () => {
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Session</p>
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
-                  {{ connection.is_connected ? formatDuration(connection.connected_since) : 'N/A' }}
+                  {{ sessionStart ? formatDuration(sessionStart) : 'N/A' }}
                 </p>
               </div>
               <div class="flex-shrink-0 ml-4">
@@ -323,7 +362,7 @@ watch([protocol, connectionId], () => {
                 </div>
               </div>
             </div>
-            <p class="text-xs text-text-secondary truncate">Active duration</p>
+            <p class="text-xs text-text-secondary truncate">{{ connection.protocol === 'wireguard' ? 'WireGuard has no sessions' : 'Active duration' }}</p>
           </div>
           <div class="h-1 bg-primary-500"></div>
         </div>
@@ -369,7 +408,7 @@ watch([protocol, connectionId], () => {
               <template v-if="connection.protocol === 'wireguard'">
                 <div>
                   <dt class="text-sm font-medium text-text-secondary">Public Key</dt>
-                  <dd class="text-sm text-text font-mono break-all">{{ connection.public_key || 'N/A' }}</dd>
+                  <dd class="text-sm text-text font-mono break-all">{{ connection.identifier || 'N/A' }}</dd>
                 </div>
                 <div>
                   <AppTooltip text="The [Peer] AllowedIPs string the client's downloaded .conf file actually contains. Defines which traffic the client routes through the tunnel. Excluded networks are not subtracted here — download the .conf for the precise final value.">
@@ -378,7 +417,7 @@ watch([protocol, connectionId], () => {
                    
                   >Allowed IPs (.conf)</dt>
                   </AppTooltip>
-                  <dd class="text-sm text-text font-mono">{{ connection.client_allowed_ips || connection.allowed_ips || 'N/A' }}</dd>
+                  <dd class="text-sm text-text font-mono">{{ connection.client_allowed_ips || connection.assigned_networks || 'N/A' }}</dd>
                 </div>
                 <div v-if="connection.endpoint">
                   <dt class="text-sm font-medium text-text-secondary">Endpoint</dt>
@@ -396,21 +435,45 @@ watch([protocol, connectionId], () => {
 
               <!-- OpenVPN-specific fields -->
               <template v-if="connection.protocol === 'openvpn'">
-                <div v-if="connection.virtual_address">
+                <div v-if="connection.assigned_networks">
                   <dt class="text-sm font-medium text-text-secondary">Virtual Address</dt>
-                  <dd class="text-sm text-text font-mono">{{ connection.virtual_address }}</dd>
+                  <dd class="text-sm text-text font-mono break-all">{{ connection.assigned_networks }}</dd>
                 </div>
-                <div v-if="connection.real_address">
+                <div v-if="connection.endpoint">
                   <dt class="text-sm font-medium text-text-secondary">Real Address</dt>
-                  <dd class="text-sm text-text font-mono">{{ connection.real_address }}</dd>
+                  <dd class="text-sm text-text font-mono break-all">{{ connection.endpoint }}</dd>
                 </div>
-                <div v-if="connection.connected_since">
+                <div v-if="sessionStart">
                   <dt class="text-sm font-medium text-text-secondary">Connected Since</dt>
-                  <dd class="text-sm text-text">{{ formatDate(connection.connected_since) }}</dd>
+                  <dd class="text-sm text-text">{{ formatDate(sessionStart) }}</dd>
                 </div>
                 <div v-if="connection.certificate_cn">
                   <dt class="text-sm font-medium text-text-secondary">Certificate CN</dt>
                   <dd class="text-sm text-text">{{ connection.certificate_cn }}</dd>
+                </div>
+              </template>
+
+              <!-- IPSec-specific fields -->
+              <template v-if="connection.protocol === 'ipsec'">
+                <div v-if="connection.identifier">
+                  <dt class="text-sm font-medium text-text-secondary">Client Identity</dt>
+                  <dd class="text-sm text-text font-mono break-all">{{ connection.identifier }}</dd>
+                </div>
+                <div v-if="connection.tunnel_address">
+                  <dt class="text-sm font-medium text-text-secondary">Virtual Address</dt>
+                  <dd class="text-sm text-text font-mono break-all">{{ connection.tunnel_address.split(',').join(', ') }}</dd>
+                </div>
+                <div v-if="connection.endpoint">
+                  <dt class="text-sm font-medium text-text-secondary">Remote Address</dt>
+                  <dd class="text-sm text-text font-mono break-all">{{ connection.endpoint }}</dd>
+                </div>
+                <div v-if="sessionStart">
+                  <dt class="text-sm font-medium text-text-secondary">Connected Since</dt>
+                  <dd class="text-sm text-text">{{ formatDate(sessionStart) }}</dd>
+                </div>
+                <div v-if="ipsecClient">
+                  <dt class="text-sm font-medium text-text-secondary">Access Until</dt>
+                  <dd class="text-sm text-text">{{ ipsecClient.expires_at ? formatDate(ipsecClient.expires_at) : 'No expiry' }}</dd>
                 </div>
               </template>
             </dl>
@@ -418,26 +481,22 @@ watch([protocol, connectionId], () => {
         </div>
 
         <!-- Routing (if applicable) -->
-        <div v-if="connection.push_routes || connection.iroutes || excludedNetworks.length" class="bg-surface rounded-xl shadow-sm border border-border lg:col-span-2">
+        <div v-if="serverNetworks.length || peerNetworks.length || excludedNetworks.length" class="bg-surface rounded-xl shadow-sm border border-border lg:col-span-2">
           <div class="px-6 py-4 border-b border-border">
             <h2 class="text-lg font-semibold text-text">Routing</h2>
           </div>
           <div class="px-6 py-4">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div v-if="connection.push_routes">
-                <AppTooltip text="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask')."><h3 class="text-sm font-medium text-text-secondary mb-2">Push Routes</h3></AppTooltip>
+              <div v-if="serverNetworks.length">
+                <AppTooltip text="Networks this client reaches through the VPN tunnel."><h3 class="text-sm font-medium text-text-secondary mb-2">Networks Behind Server</h3></AppTooltip>
                 <ul class="space-y-1">
-                  <li v-for="route in connection.push_routes.split(',')" :key="route" class="text-sm text-text font-mono">
-                    {{ route.trim() }}
-                  </li>
+                  <li v-for="net in serverNetworks" :key="net" class="text-sm text-text font-mono">{{ net }}</li>
                 </ul>
               </div>
-              <div v-if="connection.iroutes">
-                <h3 class="text-sm font-medium text-text-secondary mb-2">Internal Routes</h3>
+              <div v-if="peerNetworks.length">
+                <AppTooltip text="Networks that are reachable through this client."><h3 class="text-sm font-medium text-text-secondary mb-2">Networks Behind Client</h3></AppTooltip>
                 <ul class="space-y-1">
-                  <li v-for="route in connection.iroutes.split(',')" :key="route" class="text-sm text-text font-mono">
-                    {{ route.trim() }}
-                  </li>
+                  <li v-for="net in peerNetworks" :key="net" class="text-sm text-text font-mono">{{ net }}</li>
                 </ul>
               </div>
               <div v-if="excludedNetworks.length">
@@ -455,5 +514,11 @@ watch([protocol, connectionId], () => {
         </div>
       </div>
     </div>
+
+    <IPSecProfileDownloadModal
+      :open="showProfileModal"
+      :connection="connection"
+      @close="showProfileModal = false"
+    />
   </div>
 </template>

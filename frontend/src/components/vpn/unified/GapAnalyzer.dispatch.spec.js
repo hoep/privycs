@@ -41,7 +41,8 @@ vi.mock('@/composables/useToast', () => ({
 }))
 
 // useRoute → no deep-link query so onMounted does not auto-compare.
-vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }) }))
+const route = { query: {} }
+vi.mock('vue-router', () => ({ useRoute: () => route }))
 
 import GapAnalyzer from './GapAnalyzer.vue'
 
@@ -70,8 +71,9 @@ async function mountAndCompare(parentId, cloneId) {
   // twin/status calls happen on mount; clear them so the assertions only see
   // the compare traffic.
   apiRequest.mockClear()
-  wrapper.vm.selectedParentId = parentId
-  wrapper.vm.selectedCloneId = cloneId
+  const keyOf = (id) => wrapper.vm.interfaceOptions.find((o) => o.id === id).key
+  wrapper.vm.selectedParentKey = keyOf(parentId)
+  wrapper.vm.selectedCloneKey = keyOf(cloneId)
   await wrapper.vm.$nextTick()
   await wrapper.vm.runCompare()
   await flushPromises()
@@ -409,5 +411,26 @@ describe('GapAnalyzer manual sync — all protocols', () => {
 
     expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('already a digital twin'))
     expect(toastSuccess).not.toHaveBeenCalled()
+  })
+})
+
+describe('GapAnalyzer with the same ids in several protocols', () => {
+  it('a twin link opens the pair of its own protocol', async () => {
+    listInterfaces.mockResolvedValue({ interfaces: [
+      { id: 5, interface_name: 'wg5', protocol: 'wireguard' },
+      { id: 6, interface_name: 'wg6', protocol: 'wireguard' },
+      { id: 5, interface_name: 'ipsec5', protocol: 'ipsec' },
+      { id: 6, interface_name: 'ipsec6', protocol: 'ipsec' },
+    ] })
+    apiRequest.mockReset().mockResolvedValue({ connections: [] })
+    route.query = { protocol: 'ipsec', parent: '5', clone: '6' }
+    const wrapper = mount(GapAnalyzer, { global: { stubs: globalStubs } })
+    await flushPromises()
+    route.query = {}
+
+    expect(wrapper.vm.parentLabel).toContain('ipsec5')
+    expect(wrapper.vm.cloneLabel).toContain('ipsec6')
+    expect(urls()).toContain('/api/v1/ipsec/connections')
+    expect(urls()).not.toContain('/api/v1/peers')
   })
 })

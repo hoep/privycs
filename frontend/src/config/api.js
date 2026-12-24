@@ -227,7 +227,7 @@ export const apiRequest = async (url, options = {}) => {
 
     // Merge options but ensure headers are not overwritten
     // Convert 'data' to 'body' if present (axios-style API)
-    const { headers: optionsHeaders, data: requestData, params, responseType, ...restOptions } = options
+    const { headers: optionsHeaders, data: requestData, params, responseType, withHeaders, ...restOptions } = options
     const fetchOptions = {
       ...restOptions,
       headers,
@@ -340,7 +340,9 @@ export const apiRequest = async (url, options = {}) => {
 
     // Handle blob response type
     if (responseType === 'blob') {
-      return await response.blob()
+      const blob = await response.blob()
+      // withHeaders: for downloads that carry information in a header.
+      return withHeaders ? { blob, headers: response.headers } : blob
     }
 
     // Handle 204 No Content (e.g. DELETE responses)

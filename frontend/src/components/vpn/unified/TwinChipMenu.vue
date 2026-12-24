@@ -138,7 +138,7 @@ function pairFor(cp) {
     : { parentId: props.link.selfId, cloneId: cp.interfaceId }
 }
 function emitOpen(cp) {
-  emit('open', pairFor(cp))
+  emit('open', { protocol: props.link.protocol, ...pairFor(cp) })
 }
 function emitToggle(cp) {
   emit('toggle-autosync', { protocol: props.link.protocol, cloneId: pairFor(cp).cloneId, next: !cp.autosync })

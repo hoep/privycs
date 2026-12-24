@@ -432,7 +432,7 @@ const loadStats = async () => {
 
   try {
     const ipsecConnectionsResponse = await getIPSecConnections()
-    ipsecStats.value.connections = ipsecConnectionsResponse?.connections?.length || 0
+    ipsecStats.value.connections = ipsecConnectionsResponse?.total ?? ipsecConnectionsResponse?.connections?.length ?? 0
   } catch (error) {
     console.warn('Failed to load IPSec connections:', error)
   }

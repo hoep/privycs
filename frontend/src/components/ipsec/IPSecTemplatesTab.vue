@@ -260,7 +260,7 @@
     <!-- Full Template Modal -->
     <IPSecTemplateModal
       v-if="showModal"
-      :show="showModal"
+      :open="showModal"
       :template="selectedTemplate"
       :interfaces="interfaces"
       @close="closeModal"
@@ -270,7 +270,7 @@
     <!-- Simple Template Modal -->
     <AddSimpleIPSecTemplateModal
       v-if="showSimpleModal"
-      :show="showSimpleModal"
+      :open="showSimpleModal"
       :interfaces="interfaces"
       @close="showSimpleModal = false"
       @saved="onTemplateSaved"

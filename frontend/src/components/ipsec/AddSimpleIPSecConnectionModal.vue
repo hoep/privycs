@@ -221,7 +221,7 @@ import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } fro
 import { XMarkIcon, ArrowPathIcon, ExclamationCircleIcon, ArrowsRightLeftIcon } from '@heroicons/vue/24/outline'
 import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
-import { addIPSecBypassNetwork } from '@/services/ipsecApi'
+import { addIPSecNetworks } from '@/services/ipsecApi'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
@@ -347,45 +347,23 @@ const submitCreate = async () => {
       }
     )
 
-    // Add bypass networks (server-side: route via LAN interface) after connection creation
-    if (isOverlayClientInterface.value && bypassNetworks.value) {
-      const networks = bypassNetworks.value
-        .split(',')
-        .map(n => n.trim())
-        .filter(n => n)
-
-      const connectionId = response?.id || response?.connection_id
-      if (connectionId && networks.length > 0) {
-        for (const network of networks) {
-          try {
-            await addIPSecBypassNetwork(connectionId, { network }, 'bypass')
-          } catch (error) {
-            console.error('Failed to add bypass network:', network, error)
-          }
-        }
-      }
+    // Bypass (server-side, via the LAN interface) and excluded networks
+    // (client-side, past the VPN) are stored one by one after the client.
+    const connectionId = response?.id || response?.connection_id
+    const failedNetworks = []
+    if (isOverlayClientInterface.value && connectionId) {
+      const split = (list) => (list || '').split(',').map(n => n.trim()).filter(n => n)
+      failedNetworks.push(
+        ...await addIPSecNetworks(connectionId, split(bypassNetworks.value), 'bypass'),
+        ...await addIPSecNetworks(connectionId, split(excludedNetworks.value), 'excluded')
+      )
     }
 
-    // Add excluded networks (client-side: traffic bypasses VPN entirely) after connection creation
-    if (isOverlayClientInterface.value && excludedNetworks.value) {
-      const networks = excludedNetworks.value
-        .split(',')
-        .map(n => n.trim())
-        .filter(n => n)
-
-      const connectionId = response?.id || response?.connection_id
-      if (connectionId && networks.length > 0) {
-        for (const network of networks) {
-          try {
-            await addIPSecBypassNetwork(connectionId, { network }, 'excluded')
-          } catch (error) {
-            console.error('Failed to add excluded network:', network, error)
-          }
-        }
-      }
+    if (failedNetworks.length > 0) {
+      showToast(`IPSec connection "${formData.connection_name}" was created without these networks: ${failedNetworks.join(', ')}`, 'warning', 10000)
+    } else {
+      showToast(`IPSec connection "${formData.connection_name}" created successfully`, 'success')
     }
-
-    showToast(`IPSec connection "${formData.connection_name}" created successfully`, 'success')
     emit('created', response)
     handleClose()
   } catch (err) {

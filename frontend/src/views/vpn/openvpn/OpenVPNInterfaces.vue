@@ -1208,8 +1208,9 @@ const router = useRouter()
 // so these handlers just issue the API call — keyed by the clone id.
 const { refresh: refreshTwinLinks, twinFor } = useTwinLinks()
 
-const openTwinGap = ({ parentId, cloneId }) => {
+const openTwinGap = ({ protocol, parentId, cloneId }) => {
   const query = {}
+  if (protocol) query.protocol = protocol
   if (parentId) query.parent = parentId
   if (cloneId) query.clone = cloneId
   router.push({ path: '/vpn/unified/connections/gap-analyzer', query })

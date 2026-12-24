@@ -1150,8 +1150,9 @@ const executeUnlinkTwin = async () => {
 }
 
 // Open the Gap Analyzer pre-selected on this twin pair.
-const openTwinGap = ({ parentId, cloneId }) => {
+const openTwinGap = ({ protocol, parentId, cloneId }) => {
   const query = {}
+  if (protocol) query.protocol = protocol
   if (parentId) query.parent = parentId
   if (cloneId) query.clone = cloneId
   router.push({ path: '/vpn/unified/connections/gap-analyzer', query })
