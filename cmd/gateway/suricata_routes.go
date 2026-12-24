@@ -130,6 +130,13 @@ func (g *Gateway) registerSuricataRoutes(router *mux.Router, authMiddleware *Aut
 					authMiddleware.LoggingMiddleware(
 						authMiddleware.RequireAdmin(g.HandleGetAlerts)))))).Methods("GET", "OPTIONS")
 
+	// One page of alerts of all sites with the counts per severity.
+	router.HandleFunc("/api/v1/admin/suricata/alerts/page",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleListAlertPage))))).Methods("GET", "OPTIONS")
+
 	// ========================================================================
 	// STATISTICS ENDPOINT
 	// ========================================================================

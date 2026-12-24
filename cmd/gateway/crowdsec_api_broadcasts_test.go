@@ -289,57 +289,17 @@ func TestBroadcastSecurityBanExpired(t *testing.T) {
 // TEST: broadcastSecurityAlertCount
 // ============================================================================
 
+// The count comes from the database; a failed count sends nothing instead of 0.
 func TestBroadcastSecurityAlertCount(t *testing.T) {
-	if testing.Short() {
-		t.Skip("repair backlog -- see docs/test_coverage_plan.md phase A (needs DB / system mock; Phase F rewrites with sqlmock)")
-	}
-	// Test the alert counting logic without trying to capture broadcast messages
-	// (Go embedded structs don't have virtual method dispatch)
-	tests := []struct {
-		name        string
-		setupMock   func(mock sqlmock.Sqlmock)
-		expectError bool
-	}{
-		{
-			name: "Query agents for alert count",
-			setupMock: func(mock sqlmock.Sqlmock) {
-				// Mock agent query - empty results for simplicity
-				emptyRows := sqlmock.NewRows([]string{"agent_id"})
-				mock.ExpectQuery("SELECT agent_id FROM agent_configurations WHERE status = 'active'").
-					WillReturnRows(emptyRows)
-			},
-			expectError: false,
-		},
-		{
-			name: "Handle agent query error gracefully",
-			setupMock: func(mock sqlmock.Sqlmock) {
-				mock.ExpectQuery("SELECT agent_id FROM agent_configurations WHERE status = 'active'").
-					WillReturnError(sql.ErrConnDone)
-			},
-			expectError: true,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			gw, mock, cleanup := setupBroadcastTestGateway(t)
-			defer cleanup()
-
-			tt.setupMock(mock)
-
-			// Call the worker's actual-work method. broadcastSecurityAlertCount()
-			// now only flips a dirty flag (drained at 1 Hz by the broadcast
-			// worker); broadcastSecurityAlertCountNow() does the DB query.
-			gw.Gateway.broadcastSecurityAlertCountNow()
-
-			// Verify all mock expectations were met (validates DB interactions)
-			// Note: In error case, expectations may not be fully met which is expected
-			if !tt.expectError {
-				if err := mock.ExpectationsWereMet(); err != nil {
-					t.Errorf("Unfulfilled expectations: %v", err)
-				}
-			}
-		})
+	gw, mock, cleanup := setupBroadcastTestGateway(t)
+	defer cleanup()
+	count := "SELECT COUNT.*suricata_alerts.*crowdsec_alerts"
+	mock.ExpectQuery(count).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(7))
+	mock.ExpectQuery(count).WillReturnError(sql.ErrConnDone)
+	gw.Gateway.broadcastSecurityAlertCountNow()
+	gw.Gateway.broadcastSecurityAlertCountNow()
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Error(err)
 	}
 }
 

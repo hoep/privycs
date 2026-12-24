@@ -13,8 +13,6 @@ import (
 
 	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
-
-	"github.com/hoep/privycs/pkg/security"
 )
 
 // ============================================================================
@@ -99,16 +97,6 @@ func sendCrowdSecCommandAndWait(g *Gateway, agentID string, command map[string]i
 	}
 
 	return nil
-}
-
-// validateIPOrCIDRInput validates IP or CIDR input
-func validateIPOrCIDRInput(input string) (isIP bool, isCIDR bool, err error) {
-	// Import security package functions
-	isIP, isCIDR, err = security.ValidateIPOrCIDR(input)
-	if err != nil {
-		logger.Error("Invalid IP/CIDR input: %s - %v", input, err)
-	}
-	return
 }
 
 // parseIPForStorage / normalizeDecisionType moved to

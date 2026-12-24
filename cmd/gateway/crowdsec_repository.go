@@ -139,43 +139,14 @@ func (r *CrowdSecRepository) GetActiveDecisions(ctx context.Context, agentID str
 		ORDER BY created_at DESC`
 
 	rows, err := r.getDB().QueryContext(ctx, query, agentID)
+	var decisions []CrowdSecDecision
+	err = readRows(rows, err, func() error {
+		d, err := scanCrowdSecDecision(rows.Scan)
+		decisions = append(decisions, d)
+		return err
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to query active decisions: %w", err)
-	}
-	defer func() {
-		_ = rows.Close()
-	}()
-
-	var decisions []CrowdSecDecision
-	for rows.Next() {
-		var d CrowdSecDecision
-		var ipStr string
-		var durationStr *string
-		var metadataBytes []byte
-
-		err := rows.Scan(
-			&d.ID, &d.AgentID, &d.DecisionID, &ipStr, &d.CIDRRange, &d.DecisionType, &d.Origin,
-			&d.Scenario, &d.Scope, &d.Value, &durationStr, &d.CreatedAt, &d.ExpiresAt,
-			&d.DeletedAt, &d.IsActive, &d.Reason, &metadataBytes, &d.CreatedBy, &d.UpdatedAt,
-			&d.ThreatDomain, &d.ThreatCategoryID, &d.ThreatCategoryName, &d.ThreatSeverity,
-			&d.ThreatPriority, &d.MitreTacticID, &d.ClassificationConfidence, &d.ClassifiedAt,
-		)
-		if err != nil {
-			return nil, fmt.Errorf("failed to scan decision: %w", err)
-		}
-
-		d.IPAddress = net.ParseIP(ipStr)
-		if durationStr != nil {
-			duration, _ := time.ParseDuration(*durationStr)
-			d.Duration = &duration
-		}
-
-		// Convert NULL-safe byte slice to json.RawMessage
-		if len(metadataBytes) > 0 {
-			d.Metadata = json.RawMessage(metadataBytes)
-		}
-
-		decisions = append(decisions, d)
 	}
 
 	return decisions, nil
@@ -222,43 +193,14 @@ func (r *CrowdSecRepository) GetActiveDecisionsPaginated(ctx context.Context, ag
 	args = append(args, limit, offset)
 
 	rows, err := r.getDB().QueryContext(ctx, query, args...)
+	var decisions []CrowdSecDecision
+	err = readRows(rows, err, func() error {
+		d, err := scanCrowdSecDecision(rows.Scan)
+		decisions = append(decisions, d)
+		return err
+	})
 	if err != nil {
 		return nil, 0, fmt.Errorf("failed to query active decisions: %w", err)
-	}
-	defer func() {
-		_ = rows.Close()
-	}()
-
-	var decisions []CrowdSecDecision
-	for rows.Next() {
-		var d CrowdSecDecision
-		var ipStr string
-		var durationStr *string
-		var metadataBytes []byte
-
-		err := rows.Scan(
-			&d.ID, &d.AgentID, &d.DecisionID, &ipStr, &d.CIDRRange, &d.DecisionType, &d.Origin,
-			&d.Scenario, &d.Scope, &d.Value, &durationStr, &d.CreatedAt, &d.ExpiresAt,
-			&d.DeletedAt, &d.IsActive, &d.Reason, &metadataBytes, &d.CreatedBy, &d.UpdatedAt,
-			&d.ThreatDomain, &d.ThreatCategoryID, &d.ThreatCategoryName, &d.ThreatSeverity,
-			&d.ThreatPriority, &d.MitreTacticID, &d.ClassificationConfidence, &d.ClassifiedAt,
-		)
-		if err != nil {
-			return nil, 0, fmt.Errorf("failed to scan decision: %w", err)
-		}
-
-		d.IPAddress = net.ParseIP(ipStr)
-		if durationStr != nil {
-			duration, _ := time.ParseDuration(*durationStr)
-			d.Duration = &duration
-		}
-
-		// Convert NULL-safe byte slice to json.RawMessage
-		if len(metadataBytes) > 0 {
-			d.Metadata = json.RawMessage(metadataBytes)
-		}
-
-		decisions = append(decisions, d)
 	}
 
 	return decisions, totalCount, nil

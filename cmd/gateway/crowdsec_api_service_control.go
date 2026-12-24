@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -17,90 +18,56 @@ import (
 // This file contains HTTP handlers for CrowdSec service control operations
 // Admins can start, stop, restart, enable, disable, and deploy CrowdSec
 
+// serviceCommandTimeout covers a slow stop: systemd kills a service that does
+// not end by itself after 90 seconds.
+const serviceCommandTimeout = 100 * time.Second
+
 // handleCrowdSecServiceStart starts the CrowdSec service
-
 func (g *Gateway) handleCrowdSecServiceStart(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	agentID := vars["agent_id"]
-
-	logger.Info("Received request to start CrowdSec service for agent %s", agentID)
-
-	// Send command to agent via WebSocket
-	success, message := g.sendCrowdSecServiceCommand(agentID, "start")
-
-	w.Header().Set("Content-Type", "application/json")
-	g.respondJSON(w, map[string]interface{}{
-		"success": success,
-		"message": message,
-	})
+	g.crowdSecServiceAction(w, r, "start", "CrowdSec is running")
 }
 
 // handleCrowdSecServiceStop stops the CrowdSec service
 func (g *Gateway) handleCrowdSecServiceStop(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	agentID := vars["agent_id"]
-
-	logger.Info("Received request to stop CrowdSec service for agent %s", agentID)
-
-	// Send command to agent via WebSocket
-	success, message := g.sendCrowdSecServiceCommand(agentID, "stop")
-
-	w.Header().Set("Content-Type", "application/json")
-	g.respondJSON(w, map[string]interface{}{
-		"success": success,
-		"message": message,
-	})
+	g.crowdSecServiceAction(w, r, "stop", "CrowdSec is stopped")
 }
 
 // handleCrowdSecServiceRestart restarts the CrowdSec service
 func (g *Gateway) handleCrowdSecServiceRestart(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	agentID := vars["agent_id"]
-
-	logger.Info("Received request to restart CrowdSec service for agent %s", agentID)
-
-	// Send command to agent via WebSocket
-	success, message := g.sendCrowdSecServiceCommand(agentID, "restart")
-
-	w.Header().Set("Content-Type", "application/json")
-	g.respondJSON(w, map[string]interface{}{
-		"success": success,
-		"message": message,
-	})
+	g.crowdSecServiceAction(w, r, "restart", "CrowdSec was restarted")
 }
 
 // handleCrowdSecServiceEnable enables the CrowdSec service (start on boot)
 func (g *Gateway) handleCrowdSecServiceEnable(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	agentID := vars["agent_id"]
-
-	logger.Info("Received request to enable CrowdSec service for agent %s", agentID)
-
-	// Send command to agent via WebSocket
-	success, message := g.sendCrowdSecServiceCommand(agentID, "enable")
-
-	w.Header().Set("Content-Type", "application/json")
-	g.respondJSON(w, map[string]interface{}{
-		"success": success,
-		"message": message,
-	})
+	g.crowdSecServiceAction(w, r, "enable", "CrowdSec starts with the site")
 }
 
 // handleCrowdSecServiceDisable disables the CrowdSec service (do not start on boot)
 func (g *Gateway) handleCrowdSecServiceDisable(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	agentID := vars["agent_id"]
+	g.crowdSecServiceAction(w, r, "disable", "CrowdSec no longer starts with the site")
+}
 
-	logger.Info("Received request to disable CrowdSec service for agent %s", agentID)
+// crowdSecServiceAction has the site run the action and answers with the
+// outcome. It used to report success as soon as the message was sent.
+func (g *Gateway) crowdSecServiceAction(w http.ResponseWriter, r *http.Request, action, done string) {
+	agentID := mux.Vars(r)["agent_id"]
+	_, err := g.SendCommandAndWait(agentID, "crowdsec_service", map[string]interface{}{"action": action}, serviceCommandTimeout)
+	if isAgentOffline(err) {
+		respondSiteOffline(w)
+		return
+	}
+	if err != nil {
+		logger.Error("CrowdSec service %s failed on agent %s: %v", action, agentID, err)
+		respondWithError(w, http.StatusBadGateway, "The site could not "+action+" CrowdSec: "+commandFailure(err), err)
+		return
+	}
+	logger.Info("CrowdSec service %s confirmed by agent %s", action, agentID)
+	respondWithJSON(w, http.StatusOK, map[string]interface{}{"success": true, "message": done})
+}
 
-	// Send command to agent via WebSocket
-	success, message := g.sendCrowdSecServiceCommand(agentID, "disable")
-
-	w.Header().Set("Content-Type", "application/json")
-	g.respondJSON(w, map[string]interface{}{
-		"success": success,
-		"message": message,
-	})
+// commandFailure is the reason the site gave, without our own prefix.
+func commandFailure(err error) string {
+	return strings.TrimPrefix(err.Error(), "agent command failed: ")
 }
 
 // CrowdSecDeployRequest represents the deployment configuration request
@@ -197,34 +164,4 @@ func (g *Gateway) sendCrowdSecDeployCommand(agent *AgentConnection, agentID stri
 	}
 
 	return nil
-}
-
-// sendCrowdSecServiceCommand sends a service management command to the agent via WebSocket
-func (g *Gateway) sendCrowdSecServiceCommand(agentID string, action string) (bool, string) {
-	// Find agent connection
-	g.agentsMutex.RLock()
-	agent, exists := g.agents[agentID]
-	g.agentsMutex.RUnlock()
-
-	if !exists {
-		logger.Error("Agent %s not connected", agentID)
-		return false, "Agent not connected"
-	}
-
-	// Send WebSocket command to agent
-	message := GatewayMessage{
-		Type: "crowdsec_service_control",
-		Data: map[string]interface{}{
-			"action":  action,
-			"sent_at": time.Now().Format(time.RFC3339),
-		},
-	}
-
-	if err := agent.SendMessage(message); err != nil {
-		logger.Error("Failed to send CrowdSec service command to agent %s: %v", agentID, err)
-		return false, fmt.Sprintf("Failed to send command: %v", err)
-	}
-
-	logger.Info("Sent CrowdSec service %s command to agent %s", action, agentID)
-	return true, fmt.Sprintf("CrowdSec service %s command sent successfully", action)
 }

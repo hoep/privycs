@@ -593,41 +593,30 @@ func (w *WebSocketAgent) crowdsecServiceDisable() *CommandResult {
 	}
 }
 
-// handleCrowdSecServiceControl handles CrowdSec service control WebSocket messages
-func (w *WebSocketAgent) handleCrowdSecServiceControl(msg GatewayMessage) {
-	action, ok := msg.Data["action"].(string)
-	if !ok {
-		logger.Error("CrowdSec service control: missing or invalid 'action' field")
-		return
-	}
-
-	logger.Info("CrowdSec service control: received %s command", action)
-
-	var result *CommandResult
-
+// crowdsecService runs the service action the gateway asks for and waits for
+// it, so the console can say whether it worked.
+func (w *WebSocketAgent) crowdsecService(args map[string]interface{}) *CommandResult {
+	action, _ := args["action"].(string)
 	switch action {
 	case "start":
-		result = w.crowdsecServiceStart()
+		return w.crowdsecServiceStart()
 	case "stop":
-		result = w.crowdsecServiceStop()
+		return w.crowdsecServiceStop()
 	case "restart":
-		result = w.crowdsecServiceRestart()
+		return w.crowdsecServiceRestart()
 	case "enable":
-		result = w.crowdsecServiceEnable()
+		return w.crowdsecServiceEnable()
 	case "disable":
-		result = w.crowdsecServiceDisable()
-	default:
-		logger.Error("CrowdSec service control: unknown action '%s'", action)
-		result = &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("Unknown action: %s", action),
-		}
+		return w.crowdsecServiceDisable()
 	}
+	return &CommandResult{Success: false, Error: fmt.Sprintf("Unknown action: %q", action)}
+}
 
-	// Send response back to gateway (optional - gateway doesn't wait for response)
-	logger.Info("CrowdSec service control %s: success=%v", action, result.Success)
-	if !result.Success {
-		logger.Error("CrowdSec service control %s failed: %s", action, result.Error)
+// handleCrowdSecServiceControl handles the service message of gateways before
+// 0.9.6.87, which do not wait for an answer.
+func (w *WebSocketAgent) handleCrowdSecServiceControl(msg GatewayMessage) {
+	if result := w.crowdsecService(msg.Data); !result.Success {
+		logger.Error("CrowdSec service control failed: %s", result.Error)
 	}
 }
 

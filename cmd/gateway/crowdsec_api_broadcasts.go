@@ -202,59 +202,16 @@ func (g *Gateway) StartAlertCountBroadcastWorker() {
 	}
 }
 
-// broadcastSecurityAlertCountNow does the actual work: queries alert counts
-// across all active agents (CrowdSec + Suricata, last hour) and pushes
+// broadcastSecurityAlertCountNow does the actual work: counts the alerts
+// of all agents (CrowdSec + Suricata, last hour) and pushes
 // a security_alert_count_update message to all frontend WebSocket clients.
 // Only invoked from StartAlertCountBroadcastWorker (rate-limited to 1 Hz).
 func (g *Gateway) broadcastSecurityAlertCountNow() {
-	// Query alerts from last hour across all agents (CrowdSec + Suricata)
-	crowdsecRepo := NewCrowdSecRepository(g.dbManager.GetDB)
-	suricataRepo := NewSuricataRepository(g.dbManager.GetDB)
-
-	// Get all agents
-	rows, err := repository.NewCrowdSecBroadcastSQL(g.dbManager.GetDB()).ListActiveAgentIDsRows(context.Background())
+	totalAlerts, err := NewCrowdSecRepository(g.dbManager.GetDB).CountRecentAlerts(context.Background())
 	if err != nil {
-		logger.Error("Failed to query agents for alert count: %v", err)
+		// No count is better than a wrong zero.
+		logger.Error("Failed to count the alerts of the last hour: %v", err)
 		return
-	}
-	defer func() {
-		_ = rows.Close()
-	}()
-
-	totalAlerts := 0
-	oneHourAgo := time.Now().Add(-1 * time.Hour)
-
-	for rows.Next() {
-		var agentID string
-		if err := rows.Scan(&agentID); err != nil {
-			continue
-		}
-
-		// Count CrowdSec alerts from last hour
-		crowdsecAlerts, err := crowdsecRepo.GetAlerts(context.Background(), agentID, 0)
-		if err != nil {
-			logger.Debug("Failed to load CrowdSec alerts for %s: %v", agentID, err)
-		} else {
-			for _, alert := range crowdsecAlerts {
-				if alert.CreatedAt.After(oneHourAgo) {
-					totalAlerts++
-				}
-			}
-		}
-
-		// Count Suricata alerts from last hour
-		filters := &AlertFilters{
-			AgentID:   agentID,
-			TimeRange: "1h",
-			Limit:     0, // No limit - get all alerts from last hour
-			Offset:    0,
-		}
-		suricataAlerts, err := suricataRepo.GetAlerts(context.Background(), agentID, filters)
-		if err != nil {
-			logger.Debug("Failed to load Suricata alerts for %s: %v", agentID, err)
-		} else {
-			totalAlerts += len(suricataAlerts)
-		}
 	}
 
 	// Broadcast alert count update

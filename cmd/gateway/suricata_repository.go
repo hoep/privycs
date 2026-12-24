@@ -238,15 +238,7 @@ func (r *SuricataRepository) GetAlerts(ctx context.Context, agentID string, filt
 	// Build dynamic query with filters
 	queryBuilder := strings.Builder{}
 	queryBuilder.WriteString(`
-		SELECT
-			id, alert_id, agent_id, timestamp, flow_id, in_iface, event_type,
-			src_ip, src_port, dest_ip, dest_port, proto,
-			signature, signature_id, gid, rev, category, severity, action,
-			http_hostname, http_url, http_method, http_user_agent, http_status,
-			payload_printable, auto_ban_triggered, crowdsec_decision_id,
-			COALESCE(metadata::text, '{}') as metadata, created_at,
-			threat_domain, threat_category_id, threat_category_name, threat_subcategory_id, threat_subcategory_name,
-			threat_severity, threat_priority, mitre_tactic_id, classification_confidence, classified_at
+		SELECT ` + suricataAlertColumns + `
 		FROM suricata_alerts
 		WHERE agent_id = $1
 	`)
@@ -290,33 +282,14 @@ func (r *SuricataRepository) GetAlerts(ctx context.Context, agentID string, filt
 	}
 
 	rows, err := r.getDB().QueryContext(ctx, queryBuilder.String(), params...)
+	alerts := []SuricataAlert{}
+	err = readRows(rows, err, func() error {
+		alert, err := scanSuricataAlert(rows.Scan)
+		alerts = append(alerts, alert)
+		return err
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to query alerts for agent %s: %w", agentID, err)
-	}
-	defer func() {
-		_ = rows.Close()
-	}()
-
-	alerts := []SuricataAlert{}
-	for rows.Next() {
-		alert := SuricataAlert{}
-		err := rows.Scan(
-			&alert.ID, &alert.AlertID, &alert.AgentID, &alert.Timestamp, &alert.FlowID, &alert.InIface, &alert.EventType,
-			&alert.SrcIP, &alert.SrcPort, &alert.DestIP, &alert.DestPort, &alert.Proto,
-			&alert.Signature, &alert.SignatureID, &alert.Gid, &alert.Rev, &alert.Category, &alert.Severity, &alert.Action,
-			&alert.HTTPHostname, &alert.HTTPURL, &alert.HTTPMethod, &alert.HTTPUserAgent, &alert.HTTPStatus,
-			&alert.PayloadPrintable, &alert.AutoBanTriggered, &alert.CrowdSecDecisionID, &alert.Metadata, &alert.CreatedAt,
-			&alert.ThreatDomain, &alert.ThreatCategoryID, &alert.ThreatCategoryName, &alert.ThreatSubcategoryID, &alert.ThreatSubcategoryName,
-			&alert.ThreatSeverity, &alert.ThreatPriority, &alert.MitreTacticID, &alert.ClassificationConfidence, &alert.ClassifiedAt,
-		)
-		if err != nil {
-			return nil, fmt.Errorf("failed to scan alert row for agent %s: %w", agentID, err)
-		}
-		alerts = append(alerts, alert)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("error iterating alert rows for agent %s: %w", agentID, err)
 	}
 
 	logger.Trace("GetAlerts returning %d alerts for agent %s", len(alerts), agentID)

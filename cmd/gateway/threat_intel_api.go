@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -23,7 +24,7 @@ func (g *Gateway) handleThreatIntelLookup(w http.ResponseWriter, r *http.Request
 	result, err := g.threatIntelService.Lookup(r.Context(), ip)
 	if err != nil {
 		// Check if it's a configuration error vs lookup error
-		if strings.Contains(err.Error(), "not configured") {
+		if errors.Is(err, errThreatIntelNotConfigured) {
 			w.Header().Set("Content-Type", "application/json")
 			g.respondJSON(w, map[string]interface{}{
 				"success":       false,
@@ -36,7 +37,7 @@ func (g *Gateway) handleThreatIntelLookup(w http.ResponseWriter, r *http.Request
 			respondWithError(w, http.StatusBadRequest, err.Error(), err)
 			return
 		}
-		respondWithError(w, http.StatusInternalServerError, "Lookup failed", err)
+		respondWithError(w, http.StatusBadGateway, "Lookup failed: "+err.Error(), err)
 		return
 	}
 
@@ -168,7 +169,7 @@ func (g *Gateway) handleTestThreatIntelConnection(w http.ResponseWriter, r *http
 	// Use a known test IP (Google DNS)
 	testIP := "8.8.8.8"
 
-	result, err := g.threatIntelService.Lookup(r.Context(), testIP)
+	result, err := g.threatIntelService.TestServices(r.Context(), testIP)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, map[string]interface{}{
@@ -185,34 +186,32 @@ func (g *Gateway) handleTestThreatIntelConnection(w http.ResponseWriter, r *http
 	// Build service results with frontend-compatible data
 	serviceResults := map[string]interface{}{}
 
-	if result.AbuseIPDBQueried {
-		serviceResults["abuseipdb"] = map[string]interface{}{
-			"success": result.AbuseIPDB != nil,
-			"data":    frontendResult.AbuseIPDB,
+	for service, answer := range map[string]struct {
+		queried bool
+		data    interface{}
+	}{
+		"abuseipdb": {result.AbuseIPDBQueried, frontendResult.AbuseIPDB},
+		"greynoise": {result.GreyNoiseQueried, frontendResult.GreyNoise},
+		"otx":       {result.OTXQueried, frontendResult.OTX},
+	} {
+		if answer.queried {
+			serviceResults[service] = map[string]interface{}{"success": true, "data": answer.data}
+		} else if reason := result.ServiceErrors[service]; reason != "" {
+			serviceResults[service] = map[string]interface{}{"success": false, "error": reason}
 		}
 	}
 
-	if result.GreyNoiseQueried {
-		serviceResults["greynoise"] = map[string]interface{}{
-			"success": result.GreyNoise != nil,
-			"data":    frontendResult.GreyNoise,
-		}
-	}
-
-	if result.OTXQueried {
-		serviceResults["otx"] = map[string]interface{}{
-			"success": result.OTX != nil,
-			"data":    frontendResult.OTX,
-		}
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	g.respondJSON(w, map[string]interface{}{
-		"success":         true,
+	response := map[string]interface{}{
+		"success":         len(result.ServiceErrors) == 0,
 		"test_ip":         testIP,
 		"risk_score":      frontendResult.RiskScore,
 		"risk_level":      frontendResult.RiskLevel,
 		"threat_summary":  frontendResult.ThreatSummary,
 		"service_results": serviceResults,
-	})
+	}
+	if len(result.ServiceErrors) > 0 {
+		response["error"] = serviceErrorText(result.ServiceErrors)
+	}
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, response)
 }

@@ -87,6 +87,8 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.crowdsecBlockIP(args)
 	case "crowdsec_unblock_ip":
 		return w.crowdsecUnblockIP(args)
+	case "crowdsec_service":
+		return w.crowdsecService(args)
 	case "crowdsec_deploy":
 		return w.crowdsecDeploy(args)
 	case "crowdsec_check_update":

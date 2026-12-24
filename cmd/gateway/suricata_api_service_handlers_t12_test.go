@@ -108,7 +108,7 @@ func TestT12SVCServiceControl_NoClaims_401(t *testing.T) {
 	}
 }
 
-func TestT12SVCServiceControl_AgentOffline_404(t *testing.T) {
+func TestT12SVCServiceControl_AgentOffline_409(t *testing.T) {
 	t.Parallel()
 	g, _ := t12SvcNewGateway(t)
 
@@ -118,51 +118,35 @@ func TestT12SVCServiceControl_AgentOffline_404(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleServiceControl(w, req)
 
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("want 404, got %d (%s)", w.Code, w.Body.String())
+	if w.Code != http.StatusConflict {
+		t.Fatalf("want 409, got %d (%s)", w.Code, w.Body.String())
 	}
 	if !strings.Contains(w.Body.String(), "AGENT_OFFLINE") {
 		t.Errorf("expected AGENT_OFFLINE, got %s", w.Body.String())
 	}
 }
 
-func TestT12SVCServiceControl_WebSocketError_500(t *testing.T) {
+// The answer is what the site reports, not that a message was sent.
+func TestT12SVCServiceControl_AnswerOfTheSite(t *testing.T) {
 	t.Parallel()
 	g, _ := t12SvcNewGateway(t)
-	// Agent present but with a nil Conn -> SendMessage returns ErrAgentNotFound.
-	g.agents["agent-1"] = &AgentConnection{ID: "agent-1"}
+	answerServiceCommands(t, g, "good", map[string]interface{}{"success": true, "error": "Suricata service started successfully"})
+	answerServiceCommands(t, g, "bad", map[string]interface{}{"success": false, "error": "failed to start Suricata: exit status 1"})
 
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/suricata/restart",
-		bytes.NewBufferString(`{"agent_id":"agent-1"}`))
-	req = t12SvcWithClaims(req)
-	w := httptest.NewRecorder()
-	g.HandleServiceControl(w, req)
-
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("want 500, got %d (%s)", w.Code, w.Body.String())
-	}
-	if !strings.Contains(w.Body.String(), "WEBSOCKET_ERROR") {
-		t.Errorf("expected WEBSOCKET_ERROR, got %s", w.Body.String())
-	}
-}
-
-func TestT12SVCServiceControl_Success_200(t *testing.T) {
-	t.Parallel()
-	g, _ := t12SvcNewGateway(t)
-	agent, _ := gw3AgentWSPair(t)
-	g.agents["agent-1"] = agent
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/suricata/start",
-		bytes.NewBufferString(`{"agent_id":"agent-1"}`))
-	req = t12SvcWithClaims(req)
-	w := httptest.NewRecorder()
-	g.HandleServiceControl(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("want 200, got %d (%s)", w.Code, w.Body.String())
-	}
-	if !strings.Contains(w.Body.String(), `"status":"success"`) {
-		t.Errorf("expected success status, got %s", w.Body.String())
+	for agentID, want := range map[string]struct {
+		code int
+		text string
+	}{
+		"good": {http.StatusOK, `"status":"success"`},
+		"bad":  {http.StatusBadGateway, "The site could not start Suricata: failed to start Suricata: exit status 1"},
+	} {
+		req := t12SvcWithClaims(httptest.NewRequest(http.MethodPost, "/api/v1/admin/suricata/start",
+			bytes.NewBufferString(`{"agent_id":"`+agentID+`"}`)))
+		w := httptest.NewRecorder()
+		g.HandleServiceControl(w, req)
+		if w.Code != want.code || !strings.Contains(w.Body.String(), want.text) {
+			t.Errorf("%s: %d %s", agentID, w.Code, w.Body.String())
+		}
 	}
 }
 

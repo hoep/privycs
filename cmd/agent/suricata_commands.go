@@ -66,7 +66,7 @@ func (w *WebSocketAgent) suricataStart(args map[string]interface{}) *CommandResu
 		logger.Error("Failed to start Suricata: %v, output: %s", err, string(output))
 		return &CommandResult{
 			Success: false,
-			Error:   fmt.Sprintf("failed to start Suricata: %v", err),
+			Error:   fmt.Sprintf("failed to start Suricata: %v - %s", err, strings.TrimSpace(string(output))),
 			Result:  string(output),
 		}
 	}
@@ -107,7 +107,7 @@ func (w *WebSocketAgent) suricataStop(args map[string]interface{}) *CommandResul
 		logger.Error("Failed to stop Suricata: %v, output: %s", err, string(output))
 		return &CommandResult{
 			Success: false,
-			Error:   fmt.Sprintf("failed to stop Suricata: %v", err),
+			Error:   fmt.Sprintf("failed to stop Suricata: %v - %s", err, strings.TrimSpace(string(output))),
 			Result:  string(output),
 		}
 	}
@@ -148,7 +148,7 @@ func (w *WebSocketAgent) suricataRestart(args map[string]interface{}) *CommandRe
 		logger.Error("Failed to restart Suricata: %v, output: %s", err, string(output))
 		return &CommandResult{
 			Success: false,
-			Error:   fmt.Sprintf("failed to restart Suricata: %v", err),
+			Error:   fmt.Sprintf("failed to restart Suricata: %v - %s", err, strings.TrimSpace(string(output))),
 			Result:  string(output),
 		}
 	}

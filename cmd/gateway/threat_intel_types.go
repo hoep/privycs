@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"strconv"
 	"time"
 )
 
@@ -252,6 +253,9 @@ type ThreatIntelResult struct {
 	AbuseIPDBQueried bool `json:"abuseipdb_queried"`
 	GreyNoiseQueried bool `json:"greynoise_queried"`
 	OTXQueried       bool `json:"otx_queried"`
+
+	// ServiceErrors names the enabled services that did not answer and why.
+	ServiceErrors map[string]string `json:"-"`
 }
 
 // FrontendThreatIntelResult is the API response format for the frontend
@@ -270,6 +274,7 @@ type FrontendThreatIntelResult struct {
 	GreyNoise        *FrontendGreyNoiseData `json:"greynoise,omitempty"`
 	OTXQueried       bool                   `json:"otx_queried"`
 	OTX              *FrontendOTXData       `json:"otx,omitempty"`
+	ServiceErrors    map[string]string      `json:"service_errors,omitempty"`
 }
 
 // ToFrontend converts ThreatIntelResult to frontend-compatible format
@@ -288,6 +293,7 @@ func (t *ThreatIntelResult) ToFrontend() *FrontendThreatIntelResult {
 		AbuseIPDBQueried: t.AbuseIPDBQueried,
 		GreyNoiseQueried: t.GreyNoiseQueried,
 		OTXQueried:       t.OTXQueried,
+		ServiceErrors:    t.ServiceErrors,
 	}
 
 	if !t.ExpiresAt.IsZero() {
@@ -336,6 +342,15 @@ type ThreatIntelSettings struct {
 	CacheTTLHours    int       `json:"cache_ttl_hours"`
 	CreatedAt        time.Time `json:"created_at"`
 	UpdatedAt        time.Time `json:"updated_at"`
+}
+
+// services returns which services are asked with which keys.
+func (t *ThreatIntelSettings) services() [6]string {
+	return [6]string{
+		strconv.FormatBool(t.AbuseIPDBEnabled), t.AbuseIPDBApiKey,
+		strconv.FormatBool(t.GreyNoiseEnabled), t.GreyNoiseApiKey,
+		strconv.FormatBool(t.OTXEnabled), t.OTXApiKey,
+	}
 }
 
 // ThreatIntelStatus represents the current status of threat intel services

@@ -4,10 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -171,24 +173,72 @@ func (s *ThreatIntelService) Lookup(ctx context.Context, ipStr string) (*ThreatI
 	s.settingsMu.RUnlock()
 
 	if settings == nil || (!settings.AbuseIPDBEnabled && !settings.GreyNoiseEnabled && !settings.OTXEnabled) {
-		return nil, fmt.Errorf("no threat intelligence services configured")
+		return nil, errThreatIntelNotConfigured
 	}
 
-	// Perform lookups in parallel
-	result := s.lookupFromServices(ctx, ipStr)
+	return s.lookupAndCache(ctx, ipStr)
+}
 
-	// Calculate risk score
+// errThreatIntelNotConfigured is returned by Lookup while no service is enabled.
+var errThreatIntelNotConfigured = errors.New("threat intelligence is not configured")
+
+// incompleteThreatIntelTTL is how long an answer is kept for which one of the
+// services failed. Keeping it for the full time showed a malicious address as
+// harmless for a day after a short outage of a service.
+const incompleteThreatIntelTTL = 10 * time.Minute
+
+// lookupAndCache asks the services, rates the answer and caches it. It fails
+// when none of the services answered: that says nothing about the address.
+func (s *ThreatIntelService) lookupAndCache(ctx context.Context, ip string) (*ThreatIntelResult, error) {
+	result := s.lookupFromServices(ctx, ip)
+	if !result.AbuseIPDBQueried && !result.GreyNoiseQueried && !result.OTXQueried {
+		return nil, fmt.Errorf("no service answered: %s", serviceErrorText(result.ServiceErrors))
+	}
 	result.RiskScore, result.RiskLevel = s.calculateRiskScore(result)
 	result.ThreatSummary = s.generateThreatSummary(result)
 
-	// Cache result
+	complete := len(result.ServiceErrors) == 0
+	if !complete {
+		if until := time.Now().Add(incompleteThreatIntelTTL); until.Before(result.ExpiresAt) {
+			result.ExpiresAt = until
+		}
+	}
 	s.cacheMutex.Lock()
-	s.cache[ipStr] = result
+	s.cache[ip] = result
 	s.cacheMutex.Unlock()
+	if complete {
+		// Persist to database for restart resilience
+		go s.persistCacheEntry(result)
+	}
+	return result, nil
+}
 
-	// Persist to database for restart resilience
-	go s.persistCacheEntry(result)
+// serviceErrorText lists the failures of the services in a fixed order.
+func serviceErrorText(failures map[string]string) string {
+	if len(failures) == 0 {
+		return "none is enabled"
+	}
+	names := make([]string, 0, len(failures))
+	for name := range failures {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	parts := make([]string, 0, len(names))
+	for _, name := range names {
+		parts = append(parts, failures[name])
+	}
+	return strings.Join(parts, "; ")
+}
 
+// TestServices asks every enabled service now, past the cache.
+func (s *ThreatIntelService) TestServices(ctx context.Context, ip string) (*ThreatIntelResult, error) {
+	settings := s.GetSettings()
+	if !settings.AbuseIPDBEnabled && !settings.GreyNoiseEnabled && !settings.OTXEnabled {
+		return nil, errThreatIntelNotConfigured
+	}
+	result := s.lookupFromServices(ctx, ip)
+	result.RiskScore, result.RiskLevel = s.calculateRiskScore(result)
+	result.ThreatSummary = s.generateThreatSummary(result)
 	return result, nil
 }
 
@@ -207,59 +257,96 @@ func (s *ThreatIntelService) lookupFromServices(ctx context.Context, ip string) 
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 
-	// AbuseIPDB lookup
-	if settings.AbuseIPDBEnabled && settings.AbuseIPDBApiKey != "" && s.canQuery("abuseipdb") {
+	// ask queries one enabled service; whatever keeps it from answering is
+	// recorded, so nobody mistakes the missing answer for a clean address.
+	ask := func(service, name, apiKey string, enabled bool, query func() error) {
+		if !enabled {
+			return
+		}
+		fail := func(reason string) {
+			mu.Lock()
+			defer mu.Unlock()
+			if result.ServiceErrors == nil {
+				result.ServiceErrors = make(map[string]string)
+			}
+			result.ServiceErrors[service] = name + ": " + reason
+		}
+		if apiKey == "" {
+			fail("no API key is stored")
+			return
+		}
+		if !s.canQuery(service) {
+			fail("the daily request limit is reached")
+			return
+		}
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if data, err := s.queryAbuseIPDB(ctx, ip, settings.AbuseIPDBApiKey); err == nil {
-				mu.Lock()
-				result.AbuseIPDB = data
-				result.AbuseIPDBQueried = true
-				mu.Unlock()
-				s.incrementRequestCount("abuseipdb")
-			} else {
-				logger.Debug("[ThreatIntel] AbuseIPDB lookup failed for %s: %v", ip, err)
+			if err := query(); err != nil {
+				logger.Warning("[ThreatIntel] %s lookup failed for %s: %v", name, ip, err)
+				fail(threatIntelFailure(err))
+				return
 			}
+			s.incrementRequestCount(service)
 		}()
 	}
 
-	// GreyNoise lookup
-	if settings.GreyNoiseEnabled && settings.GreyNoiseApiKey != "" && s.canQuery("greynoise") {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			if data, err := s.queryGreyNoise(ctx, ip, settings.GreyNoiseApiKey); err == nil {
-				mu.Lock()
-				result.GreyNoise = data
-				result.GreyNoiseQueried = true
-				mu.Unlock()
-				s.incrementRequestCount("greynoise")
-			} else {
-				logger.Debug("[ThreatIntel] GreyNoise lookup failed for %s: %v", ip, err)
-			}
-		}()
-	}
-
-	// OTX lookup
-	if settings.OTXEnabled && settings.OTXApiKey != "" && s.canQuery("otx") {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			if data, err := s.queryOTX(ctx, ip, settings.OTXApiKey); err == nil {
-				mu.Lock()
-				result.OTX = data
-				result.OTXQueried = true
-				mu.Unlock()
-				s.incrementRequestCount("otx")
-			} else {
-				logger.Debug("[ThreatIntel] OTX lookup failed for %s: %v", ip, err)
-			}
-		}()
-	}
+	ask("abuseipdb", "AbuseIPDB", settings.AbuseIPDBApiKey, settings.AbuseIPDBEnabled, func() error {
+		data, err := s.queryAbuseIPDB(ctx, ip, settings.AbuseIPDBApiKey)
+		if err == nil {
+			mu.Lock()
+			defer mu.Unlock()
+			result.AbuseIPDB, result.AbuseIPDBQueried = data, true
+		}
+		return err
+	})
+	ask("greynoise", "GreyNoise", settings.GreyNoiseApiKey, settings.GreyNoiseEnabled, func() error {
+		data, err := s.queryGreyNoise(ctx, ip, settings.GreyNoiseApiKey)
+		if err == nil {
+			mu.Lock()
+			defer mu.Unlock()
+			result.GreyNoise, result.GreyNoiseQueried = data, true
+		}
+		return err
+	})
+	ask("otx", "OTX", settings.OTXApiKey, settings.OTXEnabled, func() error {
+		data, err := s.queryOTX(ctx, ip, settings.OTXApiKey)
+		if err == nil {
+			mu.Lock()
+			defer mu.Unlock()
+			result.OTX, result.OTXQueried = data, true
+		}
+		return err
+	})
 
 	wg.Wait()
 	return result
+}
+
+// threatIntelStatusError is an answer of a service other than 200.
+type threatIntelStatusError struct {
+	service string
+	status  int
+}
+
+func (e *threatIntelStatusError) Error() string {
+	return fmt.Sprintf("%s returned status %d", e.service, e.status)
+}
+
+// threatIntelFailure says what a failed request means for the administrator.
+func threatIntelFailure(err error) string {
+	var status *threatIntelStatusError
+	if !errors.As(err, &status) {
+		return "not reachable"
+	}
+	switch status.status {
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return "the API key was refused"
+	case http.StatusTooManyRequests:
+		return "too many requests, the limit of the key is reached"
+	default:
+		return fmt.Sprintf("answered with status %d", status.status)
+	}
 }
 
 // queryAbuseIPDB queries the AbuseIPDB API
@@ -281,7 +368,7 @@ func (s *ThreatIntelService) queryAbuseIPDB(ctx context.Context, ip, apiKey stri
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("AbuseIPDB returned status %d", resp.StatusCode)
+		return nil, &threatIntelStatusError{service: "AbuseIPDB", status: resp.StatusCode}
 	}
 
 	body, err := io.ReadAll(resp.Body)
@@ -315,8 +402,12 @@ func (s *ThreatIntelService) queryGreyNoise(ctx context.Context, ip, apiKey stri
 	}
 	defer resp.Body.Close()
 
+	// 404 is an answer: GreyNoise has not seen the address.
+	if resp.StatusCode == http.StatusNotFound {
+		return &GreyNoiseResponse{IP: ip}, nil
+	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("GreyNoise returned status %d", resp.StatusCode)
+		return nil, &threatIntelStatusError{service: "GreyNoise", status: resp.StatusCode}
 	}
 
 	body, err := io.ReadAll(resp.Body)
@@ -334,7 +425,11 @@ func (s *ThreatIntelService) queryGreyNoise(ctx context.Context, ip, apiKey stri
 
 // queryOTX queries the OTX AlienVault API
 func (s *ThreatIntelService) queryOTX(ctx context.Context, ip, apiKey string) (*OTXResponse, error) {
-	url := fmt.Sprintf("https://otx.alienvault.com/api/v1/indicators/IPv4/%s/general", ip)
+	section := "IPv4"
+	if strings.Contains(ip, ":") {
+		section = "IPv6"
+	}
+	url := fmt.Sprintf("https://otx.alienvault.com/api/v1/indicators/%s/%s/general", section, ip)
 
 	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {
@@ -351,7 +446,7 @@ func (s *ThreatIntelService) queryOTX(ctx context.Context, ip, apiKey string) (*
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("OTX returned status %d", resp.StatusCode)
+		return nil, &threatIntelStatusError{service: "OTX", status: resp.StatusCode}
 	}
 
 	body, err := io.ReadAll(resp.Body)
@@ -665,9 +760,14 @@ func (s *ThreatIntelService) UpdateSettings(ctx context.Context, req *ThreatInte
 		return err
 	}
 
-	// Reload settings
+	// Cached answers come from the services and keys used so far.
+	before := s.GetSettings().services()
 	s.loadSettings()
-
+	if s.GetSettings().services() != before {
+		if err := s.ClearCache(ctx); err != nil {
+			logger.Error("[ThreatIntel] Failed to clear the cache after a settings change: %v", err)
+		}
+	}
 	return nil
 }
 
@@ -875,17 +975,14 @@ func (s *ThreatIntelService) BulkLookup(ctx context.Context, ips []string) *Bulk
 			go func(ipStr string) {
 				defer wg.Done()
 
-				lookupResult := s.lookupFromServices(ctx, ipStr)
-				lookupResult.RiskScore, lookupResult.RiskLevel = s.calculateRiskScore(lookupResult)
-				lookupResult.ThreatSummary = s.generateThreatSummary(lookupResult)
-
-				// Cache result
-				s.cacheMutex.Lock()
-				s.cache[ipStr] = lookupResult
-				s.cacheMutex.Unlock()
-
-				// Persist to database
-				go s.persistCacheEntry(lookupResult)
+				lookupResult, err := s.lookupAndCache(ctx, ipStr)
+				if err != nil {
+					mu.Lock()
+					result.Skipped++
+					result.SkippedIPs = append(result.SkippedIPs, ipStr)
+					mu.Unlock()
+					return
+				}
 
 				mu.Lock()
 				result.Results[ipStr] = lookupResult

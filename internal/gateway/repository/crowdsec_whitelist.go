@@ -219,23 +219,21 @@ func (r *WhitelistRepository) UpdateEntry(ctx context.Context, entry *WhitelistE
 	return nil
 }
 
-// UpdateEntrySource updates the source field for an entry (for bidirectional sync)
+// UpdateEntrySource updates the source field for an entry (for bidirectional sync).
+//
+// updated_at stays as it is: the site reports the file it was just sent, and an
+// entry changed after the dispatch would never be confirmed (MarkEntriesSynced).
 func (r *WhitelistRepository) UpdateEntrySource(ctx context.Context, id int64, source string) error {
-	query := `
-		UPDATE crowdsec_whitelist
-		SET source = $1,
-		    updated_at = NOW()
-		WHERE id = $2
-		RETURNING updated_at`
-
-	var updatedAt *time.Time
-	err := r.getDB().QueryRowContext(ctx, query, source, id).Scan(&updatedAt)
-
-	if err == sql.ErrNoRows {
-		return fmt.Errorf("entry %d not found", id)
-	}
+	result, err := r.getDB().ExecContext(ctx, `UPDATE crowdsec_whitelist SET source = $1 WHERE id = $2`, source, id)
 	if err != nil {
 		return fmt.Errorf("failed to update entry source: %w", err)
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to get affected rows: %w", err)
+	}
+	if affected == 0 {
+		return fmt.Errorf("entry %d not found", id)
 	}
 
 	logger.Info("[WHITELIST] Updated entry %d source to '%s'", id, source)

@@ -124,51 +124,30 @@ func (g *Gateway) HandleServiceControl(w http.ResponseWriter, r *http.Request) {
 	logger.Info("AUDIT: [Suricata API] Service control initiated - User: %s, AgentID: %s, Action: %s",
 		claims.Email, req.AgentID, req.Action)
 
-	// Check if agent is connected
-	g.agentsMutex.RLock()
-	agent, exists := g.agents[req.AgentID]
-	g.agentsMutex.RUnlock()
-
-	if !exists {
-		logger.Error("[Suricata API] Agent not connected - AgentID: %s", req.AgentID)
-		g.sendErrorResponse(w, requestID, http.StatusNotFound,
-			"AGENT_OFFLINE", "Target agent is not connected", req.AgentID)
+	// The site answers when systemctl is through.
+	_, err := g.SendCommandAndWait(req.AgentID, "suricata_"+req.Action, map[string]interface{}{}, serviceCommandTimeout)
+	if isAgentOffline(err) {
+		g.sendErrorResponse(w, requestID, http.StatusConflict,
+			"AGENT_OFFLINE", "The site is offline", req.AgentID)
+		return
+	}
+	if err != nil {
+		g.sendErrorResponse(w, requestID, http.StatusBadGateway,
+			"COMMAND_FAILED", "The site could not "+req.Action+" Suricata: "+commandFailure(err), req.AgentID)
 		return
 	}
 
-	// Send service control command to agent via WebSocket
-	// Map action to agent command: start -> suricata_start, stop -> suricata_stop, restart -> suricata_restart
-	command := "suricata_" + req.Action
-	wsMessage := GatewayMessage{
-		Type: "command",
-		Data: map[string]interface{}{
-			"command":      command,
-			"initiated_by": claims.Email,
-			"sent_at":      time.Now().Format(time.RFC3339),
-		},
-	}
-
-	if err := agent.SendMessage(wsMessage); err != nil {
-		logger.Error("[Suricata API] Failed to send service control command - AgentID: %s, Error: %v",
-			req.AgentID, err)
-		g.sendErrorResponse(w, requestID, http.StatusInternalServerError,
-			"WEBSOCKET_ERROR", "Failed to send service control command to agent", err.Error())
-		return
-	}
-
-	// Determine expected running state after action
 	expectedRunning := (req.Action == "start" || req.Action == "restart")
 
 	// Log performance metric
-	elapsed := time.Since(startTime)
-	logger.Info("[Suricata API] Service control command sent - AgentID: %s, Action: %s, Duration: %dms",
-		req.AgentID, req.Action, elapsed.Milliseconds())
+	logger.Info("[Suricata API] Service control confirmed - AgentID: %s, Action: %s, Duration: %dms",
+		req.AgentID, req.Action, time.Since(startTime).Milliseconds())
 
 	// Send success response (wrapped for consistency)
 	wrappedResponse := map[string]interface{}{
 		"status": "success",
 		"data": map[string]interface{}{
-			"message": fmt.Sprintf("Suricata service %s command sent successfully", req.Action),
+			"message": fmt.Sprintf("Suricata: %s done", req.Action),
 			"running": expectedRunning,
 		},
 	}

@@ -91,22 +91,22 @@ func TestTiaCovLookup_PrivateIP_400(t *testing.T) {
 	}
 }
 
-func TestTiaCovLookup_NoServicesConfigured_500(t *testing.T) {
+func TestTiaCovLookup_NoServicesConfigured(t *testing.T) {
 	t.Parallel()
 	g := tiaCovGateway(nil)
 	rec := httptest.NewRecorder()
-	// Public IP, but no providers enabled. The service returns
-	// "no threat intelligence services configured", which does NOT contain the
-	// substring "not configured" that the handler special-cases, so the handler
-	// falls through to its generic 500 "Lookup failed" branch. No network call
-	// happens because Lookup short-circuits before contacting any provider.
+	// Public IP, but no providers enabled: an answer, not a failure, so that
+	// the page can offer the settings.
 	g.handleThreatIntelLookup(rec, httptest.NewRequest(http.MethodGet, "/lookup?ip=8.8.8.8", nil))
-	if rec.Code != http.StatusInternalServerError {
-		t.Fatalf("no services configured: want 500, got %d (%s)", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusOK {
+		t.Fatalf("no services configured: want 200, got %d (%s)", rec.Code, rec.Body.String())
 	}
 	m := tiaCovDecode(t, rec.Body.Bytes())
 	if m["success"] != false {
 		t.Fatalf("expected success=false, got %v", m["success"])
+	}
+	if m["is_configured"] != false {
+		t.Fatalf("expected is_configured=false, got %v", m["is_configured"])
 	}
 }
 

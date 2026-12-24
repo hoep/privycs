@@ -193,10 +193,10 @@ func TestWhitelistRepo_Update_DBError(t *testing.T) {
 func TestWhitelistRepo_UpdateSource_Happy(t *testing.T) {
 	t.Parallel()
 	r, mock := newWhitelistRepoForTest(t)
-	now := time.Now().Truncate(time.Second)
-	mock.ExpectQuery(`UPDATE crowdsec_whitelist\s+SET source`).
+	// updated_at must stay: it decides whether a sync confirms the entry.
+	mock.ExpectExec(`^UPDATE crowdsec_whitelist SET source = \$1 WHERE id = \$2$`).
 		WithArgs("agent", int64(5)).
-		WillReturnRows(sqlmock.NewRows([]string{"updated_at"}).AddRow(now))
+		WillReturnResult(sqlmock.NewResult(0, 1))
 	if err := r.UpdateEntrySource(context.Background(), 5, "agent"); err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +205,7 @@ func TestWhitelistRepo_UpdateSource_Happy(t *testing.T) {
 func TestWhitelistRepo_UpdateSource_NotFound(t *testing.T) {
 	t.Parallel()
 	r, mock := newWhitelistRepoForTest(t)
-	mock.ExpectQuery(`UPDATE crowdsec_whitelist`).WillReturnError(sql.ErrNoRows)
+	mock.ExpectExec(`UPDATE crowdsec_whitelist`).WillReturnResult(sqlmock.NewResult(0, 0))
 	if err := r.UpdateEntrySource(context.Background(), 5, "x"); err == nil {
 		t.Fatal("expected error")
 	}
@@ -214,7 +214,7 @@ func TestWhitelistRepo_UpdateSource_NotFound(t *testing.T) {
 func TestWhitelistRepo_UpdateSource_DBError(t *testing.T) {
 	t.Parallel()
 	r, mock := newWhitelistRepoForTest(t)
-	mock.ExpectQuery(`UPDATE crowdsec_whitelist`).WillReturnError(errors.New("boom"))
+	mock.ExpectExec(`UPDATE crowdsec_whitelist`).WillReturnError(errors.New("boom"))
 	if err := r.UpdateEntrySource(context.Background(), 5, "x"); err == nil {
 		t.Fatal("expected error")
 	}

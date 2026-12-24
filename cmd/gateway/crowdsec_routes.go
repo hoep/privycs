@@ -1,6 +1,8 @@
 package main
 
 import (
+	"net/http"
+
 	"github.com/gorilla/mux"
 )
 
@@ -71,6 +73,22 @@ func (g *Gateway) registerCrowdSecRoutes(router *mux.Router, authMiddleware *Aut
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleGetDecisionsHistory))))).Methods("GET", "OPTIONS")
+
+	// Bans in force of all sites: one page, the counts, how many of the
+	// attackers seen by Suricata were banned, and where they come from.
+	for path, handler := range map[string]http.HandlerFunc{
+		"/api/v1/admin/crowdsec/bans":          g.handleListBans,
+		"/api/v1/admin/crowdsec/bans/summary":  g.handleBanSummary,
+		"/api/v1/admin/crowdsec/bans/coverage": g.handleAttackerCoverage,
+		"/api/v1/admin/security/recent-alerts": g.handleRecentAlertCount,
+		"/api/v1/admin/security/attack-map":    g.handleAttackMap,
+	} {
+		router.HandleFunc(path,
+			authMiddleware.CORSMiddleware(
+				authMiddleware.SecurityHeadersMiddleware(
+					authMiddleware.LoggingMiddleware(
+						authMiddleware.RequireAdmin(handler))))).Methods("GET", "OPTIONS")
+	}
 
 	// Unified persistent security events (ALL agents, ALL sources: Suricata +
 	// CrowdSec alerts/decisions + system security audit events) for the
