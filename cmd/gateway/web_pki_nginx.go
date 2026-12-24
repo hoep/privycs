@@ -4,10 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/hoep/privycs/pkg/logger"
 	"github.com/hoep/privycs/pkg/security"
@@ -31,10 +33,16 @@ const (
 	nginxConfigName = "privycs-internal-domains"
 )
 
+var webPKINginxLock sync.Mutex
+
 // DeployWebPKINginx generates wildcard certs for all domain suffixes and configures
 // Nginx with per-service reverse proxy blocks based on registered services.
 // Called after service create/update/delete and after DNS settings save.
 func DeployWebPKINginx(ctx context.Context, db *sql.DB) error {
+	// Two rebuilds at a time would test and restore each other's file.
+	webPKINginxLock.Lock()
+	defer webPKINginxLock.Unlock()
+
 	// 1. Get or create Web CA
 	ca, err := GetOrCreateWebCA(ctx, db)
 	if err != nil {
@@ -99,15 +107,15 @@ func DeployWebPKINginx(ctx context.Context, db *sql.DB) error {
 	repo := NewServiceDiscoveryRepository(db)
 	services, err := repo.GetAllActiveServicesForNginx(ctx)
 	if err != nil {
-		logger.Error("Web PKI: failed to get services for Nginx: %v", err)
-		services = nil
+		return fmt.Errorf("failed to get services for Nginx: %w", err)
 	}
 
 	// 5. Resolve access control IPs for all services
 	accessMap, err := ResolveAllServiceAccessIPs(ctx, db)
 	if err != nil {
-		logger.Error("Web PKI: failed to resolve access control IPs: %v", err)
-		accessMap = make(map[int]*ServiceAccessIPs)
+		// The configuration in place keeps its rules; one without them would open
+		// every restricted service.
+		return fmt.Errorf("failed to resolve access control IPs: %w", err)
 	}
 
 	// 6. Generate Nginx server blocks
@@ -116,7 +124,7 @@ func DeployWebPKINginx(ctx context.Context, db *sql.DB) error {
 	// 6a. Per-service server blocks: match service dns_name to suffix, proxy to internal_ip:port
 	usedSuffixes := make(map[string]bool)
 	for _, svc := range services {
-		if svc.DNSName == "" || svc.InternalIP == "" || svc.Port == 0 {
+		if svc.DNSName == "" || svc.InternalIP == "" || svc.Port == 0 || !svc.behindProxy() {
 			continue
 		}
 
@@ -135,12 +143,13 @@ func DeployWebPKINginx(ctx context.Context, db *sql.DB) error {
 		}
 
 		// Generate access control block for this service
-		accessBlock := ""
-		if access, ok := accessMap[svc.ID]; ok {
-			accessBlock = GenerateNginxAccessBlock(access)
-			if access.HasRules {
-				logger.Info("Web PKI: NGINX ACL for %s: %d allowed IPs", svc.DNSName, len(access.AllowedIPs))
-			}
+		access, ok := accessMap[svc.ID]
+		if !ok { // added in between; the rebuild it triggers knows its rules
+			access = &ServiceAccessIPs{ServiceID: svc.ID, HasRules: true}
+		}
+		accessBlock := GenerateNginxAccessBlock(access)
+		if access.HasRules {
+			logger.Info("Web PKI: NGINX ACL for %s: %d allowed IPs", svc.DNSName, len(access.AllowedIPs))
 		}
 
 		certs := suffixCerts[matchedSuffix]
@@ -164,35 +173,49 @@ func DeployWebPKINginx(ctx context.Context, db *sql.DB) error {
 	nginxConfig := fmt.Sprintf("# Privycs Internal Domain TLS - Auto-generated\n# Do not edit manually - regenerated on service, DNS settings, or access control changes\n# Services: %d, Suffixes: %d\n\n%s",
 		len(services), len(suffixCerts), strings.Join(serverBlocks, "\n\n"))
 
-	configPath := filepath.Join(nginxSitesAvail, nginxConfigName)
-	if err := writeFileWithSudo(configPath, nginxConfig, 0644); err != nil {
-		return fmt.Errorf("failed to write nginx config: %w", err)
-	}
-
-	// 8. Enable site (symlink)
-	enabledPath := filepath.Join(nginxSitesEnabl, nginxConfigName)
-	lnArgs := []string{"ln", "-sf", configPath, enabledPath}
-	if err := security.ValidateArguments(lnArgs); err != nil {
-		return fmt.Errorf("argument validation failed: %w", err)
-	}
-	cmd := execCommand("sudo", lnArgs...) // #nosec G204 -- validated above
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("failed to enable nginx site: %w", err)
-	}
-
-	// 9. Test and reload Nginx
-	testCmd := execCommand("sudo", "nginx", "-t")
-	if output, err := testCmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("nginx config test failed: %w — %s", err, string(output))
-	}
-
-	reloadCmd := execCommand("sudo", "systemctl", "reload", "nginx")
-	if err := reloadCmd.Run(); err != nil {
-		return fmt.Errorf("failed to reload nginx: %w", err)
+	if err := installNginxSite(nginxConfigName, nginxConfig); err != nil {
+		return err
 	}
 
 	logger.Info("Web PKI: Nginx configured and reloaded with %d service(s) across %d domain(s)",
 		len(services), len(suffixCerts))
+	return nil
+}
+
+// installNginxSite writes and enables a site and reloads nginx. If nginx refuses
+// it, the version before is put back: a broken file in sites-enabled would make
+// every later reload fail and keep nginx, and with it the console, from starting.
+func installNginxSite(name, content string) error {
+	configPath := filepath.Join(nginxSitesAvail, name)
+	enabledPath := filepath.Join(nginxSitesEnabl, name)
+	// #nosec G204 -- fixed directory and an internal file name
+	previous, readErr := execCommand("sudo", "cat", configPath).Output()
+
+	if err := writeFileWithSudo(configPath, content, 0644); err != nil {
+		return fmt.Errorf("failed to write nginx config: %w", err)
+	}
+	lnArgs := []string{"ln", "-sf", configPath, enabledPath}
+	if err := security.ValidateArguments(lnArgs); err != nil {
+		return fmt.Errorf("argument validation failed: %w", err)
+	}
+	if err := execCommand("sudo", lnArgs...).Run(); err != nil { // #nosec G204 -- validated above
+		return fmt.Errorf("failed to enable nginx site: %w", err)
+	}
+
+	if output, err := execCommand("sudo", "nginx", "-t").CombinedOutput(); err != nil {
+		if readErr == nil && len(previous) > 0 {
+			if restoreErr := writeFileWithSudo(configPath, string(previous), 0644); restoreErr != nil {
+				logger.Error("Web PKI: failed to restore %s: %v", configPath, restoreErr)
+			}
+		} else {
+			_ = execCommand("sudo", "rm", "-f", enabledPath).Run() // #nosec G204 -- fixed directory and an internal file name
+		}
+		return fmt.Errorf("nginx config test failed: %w -- %s", err, string(output))
+	}
+
+	if err := execCommand("sudo", "systemctl", "reload", "nginx").Run(); err != nil {
+		return fmt.Errorf("failed to reload nginx: %w", err)
+	}
 	return nil
 }
 
@@ -202,7 +225,7 @@ func DeployWebPKINginx(ctx context.Context, db *sql.DB) error {
 func generateServiceServerBlock(svc Service, certPath, keyPath, accessBlock string) string {
 	// Determine the upstream scheme based on protocol
 	upstreamScheme := "http"
-	if svc.Protocol == "https" || svc.Protocol == "grpc" {
+	if svc.Protocol == "https" {
 		upstreamScheme = "https"
 	}
 
@@ -210,6 +233,29 @@ func generateServiceServerBlock(svc Service, certPath, keyPath, accessBlock stri
 	accessSection := ""
 	if accessBlock != "" {
 		accessSection = "\n" + accessBlock + "\n"
+	}
+
+	upstream := net.JoinHostPort(svc.InternalIP, strconv.Itoa(svc.Port))
+	location := fmt.Sprintf(`        proxy_pass %s://%s;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_cache_bypass $http_upgrade;
+        proxy_buffering off;
+        proxy_read_timeout 86400;
+        proxy_send_timeout 86400;`, upstreamScheme, upstream)
+	if svc.Protocol == "grpc" {
+		location = fmt.Sprintf(`        grpc_pass grpcs://%s;
+        grpc_set_header Host $host;
+        grpc_set_header X-Real-IP $remote_addr;
+        grpc_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        grpc_set_header X-Forwarded-Proto $scheme;
+        grpc_read_timeout 86400;
+        grpc_send_timeout 86400;`, upstream)
 	}
 
 	return fmt.Sprintf(`# Service: %s (%s)
@@ -232,24 +278,13 @@ server {
     add_header X-Content-Type-Options nosniff always;
 %s
     location / {
-        proxy_pass %s://%s:%d;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_cache_bypass $http_upgrade;
-        proxy_buffering off;
-        proxy_read_timeout 86400;
-        proxy_send_timeout 86400;
+%s
     }
 }`, svc.ServiceName, svc.DNSName,
 		svc.DNSName,
 		certPath, keyPath,
 		accessSection,
-		upstreamScheme, svc.InternalIP, svc.Port)
+		location)
 }
 
 // generateDefaultServerBlock creates a default catch-all Nginx server block for a domain suffix.

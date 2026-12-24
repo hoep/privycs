@@ -214,6 +214,9 @@ func TestServiceDiscovery_RecordHealth_Healthy(t *testing.T) {
 	r, mock := newServiceDiscoveryRepoForTest(t)
 	resp := 50
 	mock.ExpectBegin()
+	mock.ExpectQuery(`SELECT health_status.*FOR UPDATE`).
+		WithArgs(1).
+		WillReturnRows(sqlmock.NewRows([]string{"s", "e", "f", "i", "same"}).AddRow("degraded", "", 2, 30, false))
 	mock.ExpectExec(`INSERT INTO service_health_history`).
 		WithArgs(1, "agent-1", "healthy", &resp, "").
 		WillReturnResult(sqlmock.NewResult(1, 1))
@@ -221,7 +224,7 @@ func TestServiceDiscovery_RecordHealth_Healthy(t *testing.T) {
 		WithArgs(1, "healthy", sqlmock.AnyArg(), 0).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectCommit()
-	if err := r.RecordHealthResult(context.Background(), 1, "agent-1", "healthy", &resp, ""); err != nil {
+	if _, err := r.RecordHealthResult(context.Background(), 1, "agent-1", "healthy", &resp, ""); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -230,17 +233,20 @@ func TestServiceDiscovery_RecordHealth_Unhealthy_Increments(t *testing.T) {
 	t.Parallel()
 	r, mock := newServiceDiscoveryRepoForTest(t)
 	mock.ExpectBegin()
+	mock.ExpectQuery(`SELECT health_status.*FOR UPDATE`).
+		WithArgs(1).
+		WillReturnRows(sqlmock.NewRows([]string{"s", "e", "f", "i", "same"}).AddRow("degraded", "", 2, 30, false))
 	mock.ExpectExec(`INSERT INTO service_health_history`).
 		WillReturnResult(sqlmock.NewResult(1, 1))
-	mock.ExpectQuery(`SELECT health_consecutive_failures`).
-		WithArgs(1).
-		WillReturnRows(sqlmock.NewRows([]string{"failures"}).AddRow(2))
+	mock.ExpectQuery(`agent_id <> \$2 AND status = 'healthy'`).
+		WithArgs(1, "agent-1", 30).
+		WillReturnRows(sqlmock.NewRows([]string{"elsewhere"}).AddRow(false))
 	// 2 + 1 = 3, status stays "unhealthy" (no degrade)
 	mock.ExpectExec(`UPDATE services SET\s+health_status = \$2`).
 		WithArgs(1, "unhealthy", sqlmock.AnyArg(), 3).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectCommit()
-	if err := r.RecordHealthResult(context.Background(), 1, "agent-1", "unhealthy", nil, "timeout"); err != nil {
+	if _, err := r.RecordHealthResult(context.Background(), 1, "agent-1", "unhealthy", nil, "timeout"); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -249,17 +255,20 @@ func TestServiceDiscovery_RecordHealth_Degraded(t *testing.T) {
 	t.Parallel()
 	r, mock := newServiceDiscoveryRepoForTest(t)
 	mock.ExpectBegin()
+	mock.ExpectQuery(`SELECT health_status.*FOR UPDATE`).
+		WithArgs(1).
+		WillReturnRows(sqlmock.NewRows([]string{"s", "e", "f", "i", "same"}).AddRow("degraded", "", 0, 30, false))
 	mock.ExpectExec(`INSERT INTO service_health_history`).
 		WillReturnResult(sqlmock.NewResult(1, 1))
-	mock.ExpectQuery(`SELECT health_consecutive_failures`).
-		WithArgs(1).
-		WillReturnRows(sqlmock.NewRows([]string{"failures"}).AddRow(0))
+	mock.ExpectQuery(`agent_id <> \$2 AND status = 'healthy'`).
+		WithArgs(1, "agent-1", 30).
+		WillReturnRows(sqlmock.NewRows([]string{"elsewhere"}).AddRow(false))
 	// 0 + 1 = 1, status becomes "degraded" (< 3 failures)
 	mock.ExpectExec(`UPDATE services SET\s+health_status = \$2`).
 		WithArgs(1, "degraded", sqlmock.AnyArg(), 1).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectCommit()
-	if err := r.RecordHealthResult(context.Background(), 1, "agent-1", "unhealthy", nil, "timeout"); err != nil {
+	if _, err := r.RecordHealthResult(context.Background(), 1, "agent-1", "unhealthy", nil, "timeout"); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -268,7 +277,7 @@ func TestServiceDiscovery_RecordHealth_BeginError(t *testing.T) {
 	t.Parallel()
 	r, mock := newServiceDiscoveryRepoForTest(t)
 	mock.ExpectBegin().WillReturnError(errors.New("tx failed"))
-	if err := r.RecordHealthResult(context.Background(), 1, "a", "healthy", nil, ""); err == nil {
+	if _, err := r.RecordHealthResult(context.Background(), 1, "a", "healthy", nil, ""); err == nil {
 		t.Fatal("expected error")
 	}
 }
@@ -277,10 +286,13 @@ func TestServiceDiscovery_RecordHealth_InsertError(t *testing.T) {
 	t.Parallel()
 	r, mock := newServiceDiscoveryRepoForTest(t)
 	mock.ExpectBegin()
+	mock.ExpectQuery(`SELECT health_status.*FOR UPDATE`).
+		WithArgs(1).
+		WillReturnRows(sqlmock.NewRows([]string{"s", "e", "f", "i", "same"}).AddRow("degraded", "", 0, 30, false))
 	mock.ExpectExec(`INSERT INTO service_health_history`).
 		WillReturnError(errors.New("boom"))
 	mock.ExpectRollback()
-	if err := r.RecordHealthResult(context.Background(), 1, "a", "healthy", nil, ""); err == nil {
+	if _, err := r.RecordHealthResult(context.Background(), 1, "a", "healthy", nil, ""); err == nil {
 		t.Fatal("expected error")
 	}
 }
@@ -344,9 +356,9 @@ func TestServiceDiscovery_GetHealthHistory_QueryError(t *testing.T) {
 func TestServiceDiscovery_GetAllActiveServicesForDNS_Happy(t *testing.T) {
 	t.Parallel()
 	r, mock := newServiceDiscoveryRepoForTest(t)
-	rows := sqlmock.NewRows([]string{"id", "dns_name", "internal_ip", "health_status"}).
-		AddRow(1, "ssh.example.com", "10.0.0.1", "healthy").
-		AddRow(2, "web.example.com", "10.0.0.2", "degraded")
+	rows := sqlmock.NewRows([]string{"id", "dns_name", "internal_ip", "health_status", "protocol"}).
+		AddRow(1, "ssh.example.com", "10.0.0.1", "healthy", "tcp").
+		AddRow(2, "web.example.com", "10.0.0.2", "degraded", "https")
 	mock.ExpectQuery(`FROM services s\s+WHERE s\.is_active = true AND s\.dns_name IS NOT NULL`).
 		WillReturnRows(rows)
 	got, err := r.GetAllActiveServicesForDNS(context.Background())

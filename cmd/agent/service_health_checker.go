@@ -7,6 +7,8 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strconv"
+	"sync"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -55,11 +57,21 @@ func (w *WebSocketAgent) handleServiceHealthCheck(msg GatewayMessage) {
 	logger.Info("Performing %d health checks", len(checks))
 
 	// Run health checks (could be parallelized for large numbers)
-	results := make([]HealthCheckResult, 0, len(checks))
-	for _, check := range checks {
-		result := performHealthCheck(check)
-		results = append(results, result)
+	// Side by side: one after the other, a few services that do not answer took
+	// longer than the interval between two rounds.
+	results := make([]HealthCheckResult, len(checks))
+	slots := make(chan struct{}, 10)
+	var wg sync.WaitGroup
+	for i, check := range checks {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			slots <- struct{}{}
+			results[i] = performHealthCheck(check)
+			<-slots
+		}()
 	}
+	wg.Wait()
 
 	// Send results back to gateway
 	response := GatewayMessage{
@@ -147,7 +159,7 @@ func checkHTTP(method, ip string, port int, path, protocol string, timeout time.
 		path = "/"
 	}
 
-	url := fmt.Sprintf("%s://%s:%d%s", scheme, ip, port, path)
+	url := fmt.Sprintf("%s://%s%s", scheme, net.JoinHostPort(ip, strconv.Itoa(port)), path)
 
 	// TLS verification: skip per-service when the service opts in, or globally via env.
 	// Per-service toggle (skipTLSPerService) covers internal hosts with self-signed certs

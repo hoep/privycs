@@ -227,7 +227,7 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	gateway.systemAgentManager = NewSystemAgentManager(gateway)
 
 	// Initialize service discovery health check scheduler (30s interval)
-	gateway.serviceHealthScheduler = NewServiceHealthScheduler(gateway, 30*time.Second)
+	gateway.serviceHealthScheduler = NewServiceHealthScheduler(gateway, 5*time.Second)
 
 	// Initialize Enterprise Command & Control tracker (Task 6.1)
 	gateway.commandTracker = NewCommandTracker(db)

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -75,14 +76,8 @@ func NewServiceDiscoveryRepository(db *sql.DB) *ServiceDiscoveryRepository {
 
 // CreateService inserts a new service and auto-generates its DNS name
 func (r *ServiceDiscoveryRepository) CreateService(ctx context.Context, svc *Service) (int, error) {
-	// Auto-generate DNS name using the primary domain suffix
 	if svc.DNSName == "" {
-		networkName := r.getNetworkName(ctx, svc.NetworkID)
-		suffix := "privycs.internal"
-		if settings, err := GetGlobalDNSSettings(ctx, r.db); err == nil && len(settings.DomainSuffixes) > 0 {
-			suffix = settings.DomainSuffixes[0]
-		}
-		svc.DNSName = generateDNSNameWithSuffix(svc.ServiceName, networkName, suffix)
+		svc.DNSName = r.defaultDNSName(ctx, svc)
 	}
 
 	if svc.Tags == nil {
@@ -103,11 +98,22 @@ func (r *ServiceDiscoveryRepository) CreateService(ctx context.Context, svc *Ser
 		svc.DNSName, svc.IsActive, pq.Array(svc.Tags), svc.CreatedBy,
 	).Scan(&id)
 	if err != nil {
-		return 0, fmt.Errorf("failed to create service: %w", err)
+		return 0, serviceWriteError("create", err)
 	}
 
 	logger.Info("Service created: id=%d name=%q dns=%s network=%s", id, svc.ServiceName, svc.DNSName, svc.NetworkID)
 	return id, nil
+}
+
+// defaultDNSName builds the DNS name of a service from its name, its network and
+// the primary domain suffix.
+func (r *ServiceDiscoveryRepository) defaultDNSName(ctx context.Context, svc *Service) string {
+	networkName := r.getNetworkName(ctx, svc.NetworkID)
+	suffix := "privycs.internal"
+	if settings, err := GetGlobalDNSSettings(ctx, r.db); err == nil && len(settings.DomainSuffixes) > 0 {
+		suffix = settings.DomainSuffixes[0]
+	}
+	return generateDNSNameWithSuffix(svc.ServiceName, networkName, suffix)
 }
 
 // GetService returns a single service by ID with network info
@@ -142,7 +148,7 @@ func (r *ServiceDiscoveryRepository) GetService(ctx context.Context, id int) (*S
 	)
 	if err != nil {
 		if err == sql.ErrNoRows {
-			return nil, fmt.Errorf("service not found")
+			return nil, errServiceNotFound
 		}
 		return nil, fmt.Errorf("failed to get service: %w", err)
 	}
@@ -232,8 +238,7 @@ func (r *ServiceDiscoveryRepository) ListServices(ctx context.Context, networkID
 			&networkName, &networkCIDR,
 		)
 		if err != nil {
-			logger.Error("Failed to scan service row: %v", err)
-			continue
+			return nil, fmt.Errorf("failed to read a service: %w", err)
 		}
 
 		if healthLastCheckedAt.Valid {
@@ -260,6 +265,9 @@ func (r *ServiceDiscoveryRepository) ListServices(ctx context.Context, networkID
 
 		services = append(services, svc)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to list services: %w", err)
+	}
 
 	if services == nil {
 		services = []Service{}
@@ -267,7 +275,8 @@ func (r *ServiceDiscoveryRepository) ListServices(ctx context.Context, networkID
 	return services, nil
 }
 
-// UpdateService updates a service record
+// UpdateService updates a service record. What is known about its health is
+// forgotten when something else is checked from now on.
 func (r *ServiceDiscoveryRepository) UpdateService(ctx context.Context, id int, svc *Service) error {
 	if svc.Tags == nil {
 		svc.Tags = []string{}
@@ -278,20 +287,29 @@ func (r *ServiceDiscoveryRepository) UpdateService(ctx context.Context, id int, 
 			service_name = $2, description = $3, protocol = $4, port = $5,
 			internal_ip = $6::inet, health_check_type = $7, health_check_path = $8,
 			health_check_interval_seconds = $9, health_check_timeout_seconds = $10,
-			tags = $11, dns_name = $12, health_check_skip_tls = $13, updated_at = NOW()
-		WHERE id = $1
+			tags = $11, dns_name = $12, health_check_skip_tls = $13, updated_at = NOW(),
+			health_status = CASE WHEN c.changed THEN 'unknown' ELSE health_status END,
+			health_last_error = CASE WHEN c.changed THEN NULL ELSE health_last_error END,
+			health_consecutive_failures = CASE WHEN c.changed THEN 0 ELSE health_consecutive_failures END
+		FROM (
+			SELECT id AS changed_id, $7 = 'none' OR (protocol, port, internal_ip, health_check_type,
+				COALESCE(health_check_path, ''), COALESCE(health_check_skip_tls, false))
+				IS DISTINCT FROM ($4, $5, $6::inet, $7, $8, $13) AS changed
+			FROM services WHERE id = $1
+		) c
+		WHERE id = $1 AND id = c.changed_id AND is_active
 	`, id, svc.ServiceName, svc.Description, svc.Protocol, svc.Port,
 		svc.InternalIP, svc.HealthCheckType, svc.HealthCheckPath,
 		svc.HealthCheckIntervalSecs, svc.HealthCheckTimeoutSecs,
 		pq.Array(svc.Tags), svc.DNSName, svc.HealthCheckSkipTLS,
 	)
 	if err != nil {
-		return fmt.Errorf("failed to update service: %w", err)
+		return serviceWriteError("update", err)
 	}
 
 	rows, _ := result.RowsAffected()
 	if rows == 0 {
-		return fmt.Errorf("service not found")
+		return errServiceNotFound
 	}
 	return nil
 }
@@ -307,7 +325,7 @@ func (r *ServiceDiscoveryRepository) DeleteService(ctx context.Context, id int) 
 
 	rows, _ := result.RowsAffected()
 	if rows == 0 {
-		return fmt.Errorf("service not found or already deleted")
+		return errServiceNotFound
 	}
 	return nil
 }
@@ -338,59 +356,88 @@ func (r *ServiceDiscoveryRepository) GetDashboardStats(ctx context.Context) (*Se
 	return stats, nil
 }
 
-// RecordHealthResult records a health check result and updates the service status
-func (r *ServiceDiscoveryRepository) RecordHealthResult(ctx context.Context, serviceID int, agentID, status string, responseMs *int, errMsg string) error {
+// ServiceHealth is what the results of all sites amount to.
+type ServiceHealth struct {
+	Status              string
+	Error               string
+	ConsecutiveFailures int
+}
+
+// RecordHealthResult records the result of one site and updates the status of
+// the service. Not every site can reach every service, so a service is healthy
+// as long as one of them reaches it: a failure counts only if no other site had
+// a success in the same round, and one round counts as one failure however many
+// sites report it. Returns nil if the service is no longer checked.
+func (r *ServiceDiscoveryRepository) RecordHealthResult(ctx context.Context, serviceID int, agentID, status string, responseMs *int, errMsg string) (*ServiceHealth, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("failed to start transaction: %w", err)
+		return nil, fmt.Errorf("failed to start transaction: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
-	// Insert health history entry
-	_, err = tx.ExecContext(ctx, `
+	// The row lock puts the sites' answers in order.
+	health := &ServiceHealth{}
+	var interval int
+	var sameRound bool
+	err = tx.QueryRowContext(ctx, `
+		SELECT health_status, COALESCE(health_last_error, ''), health_consecutive_failures, health_check_interval_seconds,
+		       COALESCE(health_last_checked_at > NOW() - make_interval(secs => health_check_interval_seconds / 2.0), false)
+		FROM services
+		WHERE id = $1 AND is_active AND health_check_type <> 'none'
+		FOR UPDATE
+	`, serviceID).Scan(&health.Status, &health.Error, &health.ConsecutiveFailures, &interval, &sameRound)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to read service health: %w", err)
+	}
+
+	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO service_health_history (service_id, agent_id, status, response_time_ms, error_message)
 		VALUES ($1, $2, $3, $4, $5)
-	`, serviceID, agentID, status, responseMs, errMsg)
-	if err != nil {
-		return fmt.Errorf("failed to record health result: %w", err)
+	`, serviceID, agentID, status, responseMs, errMsg); err != nil {
+		return nil, fmt.Errorf("failed to record health result: %w", err)
 	}
 
-	// Update service health status
-	var consecutiveFailures int
 	if status == "healthy" {
-		consecutiveFailures = 0
+		*health = ServiceHealth{Status: "healthy"}
 	} else {
-		// Increment consecutive failures
-		var current int
-		_ = tx.QueryRowContext(ctx, `SELECT health_consecutive_failures FROM services WHERE id = $1`, serviceID).Scan(&current)
-		consecutiveFailures = current + 1
+		var reachedElsewhere bool
+		if err := tx.QueryRowContext(ctx, `
+			SELECT EXISTS (
+				SELECT 1 FROM service_health_history
+				WHERE service_id = $1 AND agent_id <> $2 AND status = 'healthy'
+				  AND checked_at > NOW() - make_interval(secs => $3 * 1.5)
+			)
+		`, serviceID, agentID, interval).Scan(&reachedElsewhere); err != nil {
+			return nil, fmt.Errorf("failed to compare the sites: %w", err)
+		}
+		if !reachedElsewhere {
+			if !sameRound || health.ConsecutiveFailures == 0 {
+				health.ConsecutiveFailures++
+			}
+			health.Error = errMsg
+			health.Status = "degraded" // 1-2 failures; from the third on it is down
+			if health.ConsecutiveFailures >= 3 {
+				health.Status = "unhealthy"
+			}
+		}
 	}
 
-	// Determine effective status (degraded = 1-2 failures, unhealthy = 3+)
-	effectiveStatus := status
-	if status != "healthy" && consecutiveFailures < 3 {
-		effectiveStatus = "degraded"
-	}
-
-	var healthError sql.NullString
-	if errMsg != "" {
-		healthError = sql.NullString{String: errMsg, Valid: true}
-	}
-
-	_, err = tx.ExecContext(ctx, `
+	if _, err := tx.ExecContext(ctx, `
 		UPDATE services SET
 			health_status = $2,
 			health_last_checked_at = NOW(),
-			health_last_error = $3,
+			health_last_error = NULLIF($3, ''),
 			health_consecutive_failures = $4,
 			updated_at = NOW()
 		WHERE id = $1
-	`, serviceID, effectiveStatus, healthError, consecutiveFailures)
-	if err != nil {
-		return fmt.Errorf("failed to update service health status: %w", err)
+	`, serviceID, health.Status, health.Error, health.ConsecutiveFailures); err != nil {
+		return nil, fmt.Errorf("failed to update service health status: %w", err)
 	}
 
-	return tx.Commit()
+	return health, tx.Commit()
 }
 
 // GetHealthHistory returns recent health check history for a service
@@ -419,8 +466,7 @@ func (r *ServiceDiscoveryRepository) GetHealthHistory(ctx context.Context, servi
 
 		err := rows.Scan(&e.ID, &e.ServiceID, &e.AgentID, &e.Status, &responseMs, &errMsg, &e.CheckedAt)
 		if err != nil {
-			logger.Error("Failed to scan health history row: %v", err)
-			continue
+			return nil, fmt.Errorf("failed to read a health history row: %w", err)
 		}
 
 		if responseMs.Valid {
@@ -433,6 +479,9 @@ func (r *ServiceDiscoveryRepository) GetHealthHistory(ctx context.Context, servi
 
 		entries = append(entries, e)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to read the health history: %w", err)
+	}
 
 	if entries == nil {
 		entries = []ServiceHealthEntry{}
@@ -443,7 +492,7 @@ func (r *ServiceDiscoveryRepository) GetHealthHistory(ctx context.Context, servi
 // GetAllActiveServicesForDNS returns all active services with DNS names for syncing
 func (r *ServiceDiscoveryRepository) GetAllActiveServicesForDNS(ctx context.Context) ([]Service, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT s.id, s.dns_name, host(s.internal_ip), s.health_status
+		SELECT s.id, s.dns_name, host(s.internal_ip), s.health_status, s.protocol
 		FROM services s
 		WHERE s.is_active = true AND s.dns_name IS NOT NULL AND s.dns_name != ''
 		ORDER BY s.dns_name
@@ -456,11 +505,14 @@ func (r *ServiceDiscoveryRepository) GetAllActiveServicesForDNS(ctx context.Cont
 	var services []Service
 	for rows.Next() {
 		var svc Service
-		err := rows.Scan(&svc.ID, &svc.DNSName, &svc.InternalIP, &svc.HealthStatus)
+		err := rows.Scan(&svc.ID, &svc.DNSName, &svc.InternalIP, &svc.HealthStatus, &svc.Protocol)
 		if err != nil {
-			continue
+			return nil, fmt.Errorf("failed to read a service: %w", err)
 		}
 		services = append(services, svc)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to read the services: %w", err)
 	}
 
 	if services == nil {
@@ -487,9 +539,12 @@ func (r *ServiceDiscoveryRepository) GetAllActiveServicesForNginx(ctx context.Co
 		var svc Service
 		err := rows.Scan(&svc.ID, &svc.DNSName, &svc.InternalIP, &svc.Port, &svc.Protocol, &svc.ServiceName, &svc.NetworkID)
 		if err != nil {
-			continue
+			return nil, fmt.Errorf("failed to read a service: %w", err)
 		}
 		services = append(services, svc)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to read the services: %w", err)
 	}
 
 	if services == nil {
@@ -503,7 +558,7 @@ func (r *ServiceDiscoveryRepository) GetServicesForHealthCheck(ctx context.Conte
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT s.id, host(s.internal_ip), s.port, s.health_check_type,
 		       COALESCE(s.health_check_path, ''), s.health_check_timeout_seconds, s.protocol,
-		       COALESCE(s.health_check_skip_tls, false)
+		       COALESCE(s.health_check_skip_tls, false), s.health_check_interval_seconds
 		FROM services s
 		WHERE s.is_active = true AND s.health_check_type != 'none'
 		ORDER BY s.id
@@ -518,11 +573,14 @@ func (r *ServiceDiscoveryRepository) GetServicesForHealthCheck(ctx context.Conte
 		var svc Service
 		err := rows.Scan(&svc.ID, &svc.InternalIP, &svc.Port, &svc.HealthCheckType,
 			&svc.HealthCheckPath, &svc.HealthCheckTimeoutSecs, &svc.Protocol,
-			&svc.HealthCheckSkipTLS)
+			&svc.HealthCheckSkipTLS, &svc.HealthCheckIntervalSecs)
 		if err != nil {
-			continue
+			return nil, fmt.Errorf("failed to read a service: %w", err)
 		}
 		services = append(services, svc)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to read the services: %w", err)
 	}
 
 	if services == nil {

@@ -22,6 +22,16 @@ type ServiceDNSEntry struct {
 	ServiceID  int    `json:"service_id"`
 	DNSName    string `json:"dns_name"`
 	InternalIP string `json:"internal_ip"`
+	Direct     bool   `json:"direct"` // not behind the reverse proxy
+}
+
+// address returns what the name of the service resolves to: the reverse proxy on
+// the gateway, or the service itself if the proxy does not serve it.
+func (e ServiceDNSEntry) address(nginxIP string) string {
+	if e.Direct || nginxIP == "" {
+		return e.InternalIP
+	}
+	return nginxIP
 }
 
 // handleServiceDNSSync processes service_dns_sync messages from the gateway's
@@ -126,15 +136,9 @@ func (w *WebSocketAgent) serviceDNSSyncCommand(args map[string]interface{}) *Com
 					continue
 				}
 				hostname := strings.TrimSuffix(entry.DNSName, sfx)
-				// Use the Nginx/gateway IP for DNS resolution so clients
-				// connect to the reverse proxy, not directly to the service
-				resolveIP := nginxIP
-				if resolveIP == "" {
-					resolveIP = entry.InternalIP
-				}
 				serviceZoneEntries = append(serviceZoneEntries, ServiceDNSZoneEntry{
 					Hostname: hostname,
-					IP:       resolveIP,
+					IP:       entry.address(nginxIP),
 				})
 			}
 
@@ -260,13 +264,8 @@ func writeServiceDNSConfigDnsmasq(entries []ServiceDNSEntry, domainSuffix, nginx
 		if entry.DNSName == "" {
 			continue
 		}
-		// Use nginx/gateway IP so clients connect to the reverse proxy
-		resolveIP := nginxIP
-		if resolveIP == "" {
-			resolveIP = entry.InternalIP
-		}
 		// dnsmasq address= directive: returns the IP for any query matching the domain
-		lines = append(lines, fmt.Sprintf("address=/%s/%s", entry.DNSName, resolveIP))
+		lines = append(lines, fmt.Sprintf("address=/%s/%s", entry.DNSName, entry.address(nginxIP)))
 	}
 
 	lines = append(lines, dnsmasqGlobalRecordLines(globalRecords, domainSuffix, domainSuffixes)...)

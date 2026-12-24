@@ -125,7 +125,7 @@ func TestP1ServDiscHandHandleGetServiceInvalidID(t *testing.T) {
 }
 
 // TestP1ServDiscHandHandleGetServiceDBError verifies a valid ID with a DB
-// error yields 404 (per the handler's documented not-found response).
+// error yields 500: the service may well exist.
 func TestP1ServDiscHandHandleGetServiceDBError(t *testing.T) {
 	g := p1servdischandGateway(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/services/1", nil)
@@ -134,8 +134,8 @@ func TestP1ServDiscHandHandleGetServiceDBError(t *testing.T) {
 
 	g.handleGetService(rec, req)
 
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("expected 404, got %d", rec.Code)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d", rec.Code)
 	}
 }
 
@@ -154,7 +154,7 @@ func TestP1ServDiscHandHandleDeleteServiceInvalidID(t *testing.T) {
 }
 
 // TestP1ServDiscHandHandleDeleteServiceDBError verifies a valid ID with a DB
-// error yields 404 (no background goroutines run on this failure path).
+// error yields 500 (no background goroutines run on this failure path).
 func TestP1ServDiscHandHandleDeleteServiceDBError(t *testing.T) {
 	g := p1servdischandGateway(t)
 	req := httptest.NewRequest(http.MethodDelete, "/api/v1/services/1", nil)
@@ -163,8 +163,8 @@ func TestP1ServDiscHandHandleDeleteServiceDBError(t *testing.T) {
 
 	g.handleDeleteService(rec, req)
 
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("expected 404, got %d", rec.Code)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d", rec.Code)
 	}
 }
 
@@ -184,7 +184,7 @@ func TestP1ServDiscHandHandleTriggerHealthCheckInvalidID(t *testing.T) {
 }
 
 // TestP1ServDiscHandHandleTriggerHealthCheckDBError verifies a valid ID with a
-// DB error yields 404 before any agent WebSocket call is made.
+// DB error yields 500 before any agent WebSocket call is made.
 func TestP1ServDiscHandHandleTriggerHealthCheckDBError(t *testing.T) {
 	g := p1servdischandGateway(t)
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/services/1/health-check", nil)
@@ -193,8 +193,8 @@ func TestP1ServDiscHandHandleTriggerHealthCheckDBError(t *testing.T) {
 
 	g.handleTriggerHealthCheck(rec, req)
 
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("expected 404, got %d", rec.Code)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d", rec.Code)
 	}
 }
 

@@ -629,8 +629,12 @@ func (m *CoreDNSManager) WriteServiceDiscoveryZoneFile(domainSuffix string, glob
 	if len(serviceEntries) > 0 {
 		sb.WriteString("; Service discovery records\n")
 		for _, entry := range serviceEntries {
-			if entry.Hostname != "" && entry.IP != "" && zoneRecordSafe(entry.Hostname, "A", entry.IP) {
-				sb.WriteString(fmt.Sprintf("%-20s IN A    %s\n", entry.Hostname, entry.IP))
+			recordType := "A"
+			if isIPv6(entry.IP) {
+				recordType = "AAAA"
+			}
+			if entry.Hostname != "" && entry.IP != "" && zoneRecordSafe(entry.Hostname, recordType, entry.IP) {
+				sb.WriteString(fmt.Sprintf("%-20s IN %-4s %s\n", entry.Hostname, recordType, entry.IP))
 			}
 		}
 		sb.WriteString("\n")

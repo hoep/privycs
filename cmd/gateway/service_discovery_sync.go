@@ -15,6 +15,7 @@ type ServiceDNSEntry struct {
 	ServiceID  int    `json:"service_id"`
 	DNSName    string `json:"dns_name"`
 	InternalIP string `json:"internal_ip"`
+	Direct     bool   `json:"direct"` // reached itself, not through the reverse proxy
 }
 
 // ServiceHealthCheckEntry represents a single health check request sent to agents
@@ -87,6 +88,7 @@ func (g *Gateway) syncServiceDNSToAgent(agentID string) {
 			ServiceID:  svc.ID,
 			DNSName:    svc.DNSName,
 			InternalIP: svc.InternalIP,
+			Direct:     !svc.behindProxy(),
 		})
 	}
 
@@ -153,76 +155,18 @@ func (g *Gateway) syncServiceDNSToAgent(agentID string) {
 
 // rebuildWebPKINginx triggers Nginx reverse proxy rebuild with current services and certs.
 // Called after service create/update/delete to keep Nginx config in sync.
-func (g *Gateway) rebuildWebPKINginx() {
+func (g *Gateway) rebuildWebPKINginx() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err := DeployWebPKINginx(ctx, g.dbManager.GetDB()); err != nil {
 		logger.Error("Failed to rebuild Web PKI Nginx config: %v", err)
+		return err
 	}
+	return nil
 }
 
-// triggerHealthChecksForAgent sends health check requests to a specific agent
-func (g *Gateway) triggerHealthChecksForAgent(agentID string) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
-	services, err := repo.GetServicesForHealthCheck(ctx)
-	if err != nil {
-		logger.Error("Failed to get services for health check: %v", err)
-		return
-	}
-
-	if len(services) == 0 {
-		return
-	}
-
-	checks := make([]ServiceHealthCheckEntry, 0, len(services))
-	for _, svc := range services {
-		checks = append(checks, ServiceHealthCheckEntry{
-			ServiceID:      svc.ID,
-			InternalIP:     svc.InternalIP,
-			Port:           svc.Port,
-			CheckType:      svc.HealthCheckType,
-			CheckPath:      svc.HealthCheckPath,
-			TimeoutSeconds: svc.HealthCheckTimeoutSecs,
-			Protocol:       svc.Protocol,
-			SkipTLS:        svc.HealthCheckSkipTLS,
-		})
-	}
-
-	g.agentsMutex.RLock()
-	agent, connected := g.agents[agentID]
-	g.agentsMutex.RUnlock()
-
-	if !connected {
-		return
-	}
-
-	msg := GatewayMessage{
-		Type:      "service_health_check",
-		AgentID:   agentID,
-		Timestamp: time.Now(),
-		Data: map[string]interface{}{
-			"checks": checks,
-		},
-	}
-
-	if err := agent.SendMessage(msg); err != nil {
-		if isClosedConnErr(err) {
-			logger.Debug("Skipped health check request to reconnecting agent %s: %v", agentID, err)
-		} else {
-			logger.Error("Failed to send health check request to agent %s: %v", agentID, err)
-		}
-		return
-	}
-
-	logger.Debug("Sent health check request to agent %s: %d checks", agentID, len(checks))
-}
-
-// triggerHealthCheckForService triggers a health check for a specific service across all agents
-func (g *Gateway) triggerHealthCheckForService(svc *Service) {
-	check := ServiceHealthCheckEntry{
+func serviceHealthCheckEntry(svc *Service) ServiceHealthCheckEntry {
+	return ServiceHealthCheckEntry{
 		ServiceID:      svc.ID,
 		InternalIP:     svc.InternalIP,
 		Port:           svc.Port,
@@ -232,7 +176,16 @@ func (g *Gateway) triggerHealthCheckForService(svc *Service) {
 		Protocol:       svc.Protocol,
 		SkipTLS:        svc.HealthCheckSkipTLS,
 	}
+}
 
+// triggerHealthCheckForService has every connected site check one service.
+func (g *Gateway) triggerHealthCheckForService(svc *Service) {
+	g.sendHealthChecks([]ServiceHealthCheckEntry{serviceHealthCheckEntry(svc)})
+}
+
+// sendHealthChecks sends checks to every connected site and returns how many got
+// them.
+func (g *Gateway) sendHealthChecks(checks []ServiceHealthCheckEntry) int {
 	g.agentsMutex.RLock()
 	agents := make([]*AgentConnection, 0, len(g.agents))
 	for _, agent := range g.agents {
@@ -240,13 +193,14 @@ func (g *Gateway) triggerHealthCheckForService(svc *Service) {
 	}
 	g.agentsMutex.RUnlock()
 
+	sent := 0
 	for _, agent := range agents {
 		msg := GatewayMessage{
 			Type:      "service_health_check",
 			AgentID:   agent.ID,
 			Timestamp: time.Now(),
 			Data: map[string]interface{}{
-				"checks": []ServiceHealthCheckEntry{check},
+				"checks": checks,
 			},
 		}
 
@@ -256,8 +210,11 @@ func (g *Gateway) triggerHealthCheckForService(svc *Service) {
 			} else {
 				logger.Error("Failed to send health check to agent %s: %v", agent.ID, err)
 			}
+			continue
 		}
+		sent++
 	}
+	return sent
 }
 
 // handleServiceHealthResult processes health check results from an agent
@@ -292,15 +249,21 @@ func (g *Gateway) handleServiceHealthResult(agent *AgentConnection, msg GatewayM
 	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
 	broadcastResults := make([]map[string]interface{}, 0, len(results))
 	for _, result := range results {
-		if err := repo.RecordHealthResult(ctx, result.ServiceID, agent.ID, result.Status, result.ResponseTimeMs, result.Error); err != nil {
+		health, err := repo.RecordHealthResult(ctx, result.ServiceID, agent.ID, result.Status, result.ResponseTimeMs, result.Error)
+		if err != nil {
 			logger.Error("Failed to record health result for service %d: %v", result.ServiceID, err)
 			continue
 		}
+		if health == nil {
+			continue
+		}
+		// The status of the service, not the result of this one site.
 		entry := map[string]interface{}{
-			"service_id": result.ServiceID,
-			"status":     result.Status,
-			"error":      result.Error,
-			"checked_at": time.Now().UTC().Format(time.RFC3339),
+			"service_id":           result.ServiceID,
+			"status":               health.Status,
+			"error":                health.Error,
+			"consecutive_failures": health.ConsecutiveFailures,
+			"checked_at":           time.Now().UTC().Format(time.RFC3339),
 		}
 		if result.ResponseTimeMs != nil {
 			entry["response_time_ms"] = *result.ResponseTimeMs

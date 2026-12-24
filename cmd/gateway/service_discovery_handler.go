@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
+	"testing"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -82,32 +84,6 @@ func (g *Gateway) handleCreateService(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Validate protocol
-	validProtocols := map[string]bool{"tcp": true, "udp": true, "http": true, "https": true, "grpc": true}
-	if !validProtocols[req.Protocol] {
-		respondWithError(w, http.StatusBadRequest, "Invalid protocol. Must be one of: tcp, udp, http, https, grpc", nil)
-		return
-	}
-
-	if req.Port < 1 || req.Port > 65535 {
-		respondWithError(w, http.StatusBadRequest, "Port must be between 1 and 65535", nil)
-		return
-	}
-
-	if req.HealthCheckIntervalSecs <= 0 {
-		req.HealthCheckIntervalSecs = 30
-	}
-	if req.HealthCheckTimeoutSecs <= 0 {
-		req.HealthCheckTimeoutSecs = 5
-	}
-	if req.HealthCheckType == "" {
-		req.HealthCheckType = "none"
-	}
-
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-	defer cancel()
-
-	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
 	svc := &Service{
 		NetworkID:               req.NetworkID,
 		ServiceName:             req.ServiceName,
@@ -125,18 +101,28 @@ func (g *Gateway) handleCreateService(w http.ResponseWriter, r *http.Request) {
 		Tags:                    req.Tags,
 	}
 
-	id, err := repo.CreateService(ctx, svc)
-	if err != nil {
-		logger.Error("Failed to create service: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to create service", err)
+	if err := normalizeService(svc); err != nil {
+		respondServiceError(w, "create", err)
 		return
 	}
 
-	// Trigger DNS sync to all connected agents
-	go g.syncServiceDNSToAllAgents()
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
 
-	// Rebuild Nginx reverse proxy config for internal domain TLS
-	go g.rebuildWebPKINginx()
+	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
+	if svc.DNSName == "" {
+		svc.DNSName = repo.defaultDNSName(ctx, svc)
+	}
+	if err := repo.checkServiceDNSName(ctx, 0, svc.DNSName); err != nil {
+		respondServiceError(w, "create", err)
+		return
+	}
+	id, err := repo.CreateService(ctx, svc)
+	if err != nil {
+		respondServiceError(w, "create", err)
+		return
+	}
+	warning := g.publishServices()
 
 	// Trigger immediate health check for the new service
 	if svc.HealthCheckType != "none" {
@@ -149,7 +135,33 @@ func (g *Gateway) handleCreateService(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"id":      id,
 		"message": "Service created successfully",
+		"warning": warning,
 	})
+}
+
+// publishServices brings the DNS names to the sites and the services into the
+// reverse proxy. Returns what the admin should know if the proxy did not take
+// them; the service itself is saved.
+func (g *Gateway) publishServices() string {
+	go g.syncServiceDNSToAllAgents()
+	if testing.Testing() { // writes to /etc/nginx and reloads it
+		return ""
+	}
+	if err := g.rebuildWebPKINginx(); err != nil {
+		return "Saved, but the reverse proxy keeps its previous configuration: " + err.Error()
+	}
+	return ""
+}
+
+// respondServiceError answers with the reason if the admin can act on it.
+func respondServiceError(w http.ResponseWriter, action string, err error) {
+	var refused *serviceInputError
+	if errors.As(err, &refused) {
+		respondWithError(w, refused.status, refused.message, nil)
+		return
+	}
+	logger.Error("Failed to %s service: %v", action, err)
+	respondWithError(w, http.StatusInternalServerError, "Failed to "+action+" service", err)
 }
 
 // handleGetService returns a single service with details
@@ -167,7 +179,7 @@ func (g *Gateway) handleGetService(w http.ResponseWriter, r *http.Request) {
 	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
 	svc, err := repo.GetService(ctx, id)
 	if err != nil {
-		respondWithError(w, http.StatusNotFound, "Service not found", err)
+		respondServiceError(w, "load", err)
 		return
 	}
 
@@ -190,10 +202,6 @@ func (g *Gateway) handleUpdateService(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-	defer cancel()
-
-	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
 	svc := &Service{
 		ServiceName:             req.ServiceName,
 		DNSName:                 req.DNSName,
@@ -209,21 +217,45 @@ func (g *Gateway) handleUpdateService(w http.ResponseWriter, r *http.Request) {
 		Tags:                    req.Tags,
 	}
 
-	if err := repo.UpdateService(ctx, id, svc); err != nil {
-		logger.Error("Failed to update service %d: %v", id, err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to update service", err)
+	if err := normalizeService(svc); err != nil {
+		respondServiceError(w, "update", err)
 		return
 	}
 
-	// Trigger DNS sync to reflect any IP changes
-	go g.syncServiceDNSToAllAgents()
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
 
-	// Rebuild Nginx reverse proxy config for internal domain TLS
-	go g.rebuildWebPKINginx()
+	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
+	current, err := repo.GetService(ctx, id)
+	if err != nil {
+		respondServiceError(w, "update", err)
+		return
+	}
+	svc.NetworkID = current.NetworkID
+	if svc.DNSName == "" {
+		svc.DNSName = repo.defaultDNSName(ctx, svc)
+	}
+	// A name that is already in use stays allowed, even if its domain is gone.
+	if svc.DNSName != current.DNSName {
+		if err := repo.checkServiceDNSName(ctx, id, svc.DNSName); err != nil {
+			respondServiceError(w, "update", err)
+			return
+		}
+	}
+	if err := repo.UpdateService(ctx, id, svc); err != nil {
+		respondServiceError(w, "update", err)
+		return
+	}
+	warning := g.publishServices()
+	if svc.HealthCheckType != "none" {
+		svc.ID = id
+		go g.triggerHealthCheckForService(svc)
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"message": "Service updated successfully",
+		"warning": warning,
 	})
 }
 
@@ -241,19 +273,15 @@ func (g *Gateway) handleDeleteService(w http.ResponseWriter, r *http.Request) {
 
 	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
 	if err := repo.DeleteService(ctx, id); err != nil {
-		respondWithError(w, http.StatusNotFound, "Failed to delete service", err)
+		respondServiceError(w, "delete", err)
 		return
 	}
-
-	// Trigger DNS sync to remove deleted service
-	go g.syncServiceDNSToAllAgents()
-
-	// Rebuild Nginx reverse proxy config for internal domain TLS
-	go g.rebuildWebPKINginx()
+	warning := g.publishServices()
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"message": "Service deleted successfully",
+		"warning": warning,
 	})
 }
 
@@ -289,7 +317,7 @@ func (g *Gateway) handleTriggerHealthCheck(w http.ResponseWriter, r *http.Reques
 	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
 	svc, err := repo.GetService(ctx, id)
 	if err != nil {
-		respondWithError(w, http.StatusNotFound, "Service not found", nil)
+		respondServiceError(w, "load", err)
 		return
 	}
 

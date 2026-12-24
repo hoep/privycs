@@ -64,11 +64,11 @@ func TestWpknxGenerateServiceServerBlock_HTTPSScheme(t *testing.T) {
 		t.Errorf("https protocol should yield https upstream scheme, got:\n%s", block)
 	}
 
-	// grpc also maps to https upstream.
+	// gRPC needs its own directive, also with TLS.
 	svc.Protocol = "grpc"
 	block = generateServiceServerBlock(svc, "c", "k", "")
-	if !strings.Contains(block, "proxy_pass https://10.20.30.40:3000;") {
-		t.Errorf("grpc protocol should yield https upstream scheme")
+	if !strings.Contains(block, "grpc_pass grpcs://10.20.30.40:3000;") {
+		t.Errorf("grpc protocol should yield a TLS gRPC upstream")
 	}
 }
 

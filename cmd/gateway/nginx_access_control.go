@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
-	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -73,7 +72,7 @@ func ResolveServiceAccessIPs(ctx context.Context, db *sql.DB, networkID string) 
 	for rows.Next() {
 		var ip string
 		if err := rows.Scan(&ip); err != nil {
-			continue
+			return nil, fmt.Errorf("failed to read a VPN IP for network %s: %w", networkID, err)
 		}
 		ip = strings.TrimSpace(ip)
 		if ip != "" {
@@ -134,7 +133,7 @@ func ResolveAllServiceAccessIPs(ctx context.Context, db *sql.DB) (map[int]*Servi
 	for rows.Next() {
 		var s svcNet
 		if err := rows.Scan(&s.id, &s.networkID); err != nil {
-			continue
+			return nil, fmt.Errorf("failed to read a service for access resolution: %w", err)
 		}
 		services = append(services, s)
 	}
@@ -152,9 +151,8 @@ func ResolveAllServiceAccessIPs(ctx context.Context, db *sql.DB) (map[int]*Servi
 			var err error
 			access, err = ResolveServiceAccessIPs(ctx, db, svc.networkID)
 			if err != nil {
-				logger.Error("NGINX ACL: failed to resolve access for service %d (network %s): %v",
-					svc.id, svc.networkID, err)
-				continue
+				// Without its rules the service would be open to everybody.
+				return nil, fmt.Errorf("service %d: %w", svc.id, err)
 			}
 			networkCache[svc.networkID] = access
 		}

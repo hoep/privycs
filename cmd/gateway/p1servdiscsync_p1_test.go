@@ -45,19 +45,9 @@ func TestP1ServDiscSyncRebuildWebPKINginx_DBError(t *testing.T) {
 	g := p1ServDiscSyncNewGateway(t)
 	// DeployWebPKINginx fails at the very first DB read (GetWebCA), before
 	// any filesystem/sudo operations occur, so this is safe to call.
-	g.rebuildWebPKINginx()
-}
-
-// --- triggerHealthChecksForAgent ---
-
-func TestP1ServDiscSyncTriggerHealthChecksForAgent_DBError(t *testing.T) {
-	g := p1ServDiscSyncNewGateway(t)
-	g.triggerHealthChecksForAgent("agent-1")
-}
-
-func TestP1ServDiscSyncTriggerHealthChecksForAgent_NotConnected(t *testing.T) {
-	g := p1ServDiscSyncNewGateway(t)
-	g.triggerHealthChecksForAgent("agent-not-connected")
+	if err := g.rebuildWebPKINginx(); err == nil {
+		t.Error("a failed rebuild was reported as done")
+	}
 }
 
 // --- triggerHealthCheckForService ---

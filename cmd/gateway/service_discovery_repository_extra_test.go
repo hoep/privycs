@@ -188,8 +188,8 @@ func TestServiceDiscovery_GetServicesForHealthCheck_Happy(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 	r := NewServiceDiscoveryRepository(db)
 	mock.ExpectQuery(`health_check_type != 'none'`).
-		WillReturnRows(sqlmock.NewRows([]string{"id", "internal_ip", "port", "health_check_type", "health_check_path", "health_check_timeout_seconds", "protocol", "health_check_skip_tls"}).
-			AddRow(1, "10.0.0.1", 80, "http", "/health", 5, "http", false))
+		WillReturnRows(sqlmock.NewRows([]string{"id", "internal_ip", "port", "health_check_type", "health_check_path", "health_check_timeout_seconds", "protocol", "health_check_skip_tls", "interval"}).
+			AddRow(1, "10.0.0.1", 80, "http", "/health", 5, "http", false, 30))
 	got, err := r.GetServicesForHealthCheck(context.Background())
 	if err != nil {
 		t.Fatal(err)
