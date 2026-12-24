@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -121,7 +122,7 @@ func DeployWebPKINginx(ctx context.Context, db *sql.DB) error {
 	// 6. Generate Nginx server blocks
 	var serverBlocks []string
 
-	// 6a. Per-service server blocks: match service dns_name to suffix, proxy to internal_ip:port
+	// Per-service server blocks: match service dns_name to suffix, proxy to internal_ip:port
 	usedSuffixes := make(map[string]bool)
 	for _, svc := range services {
 		if svc.DNSName == "" || svc.InternalIP == "" || svc.Port == 0 || !svc.behindProxy() {
@@ -159,19 +160,8 @@ func DeployWebPKINginx(ctx context.Context, db *sql.DB) error {
 		logger.Info("Web PKI: Nginx proxy for %s -> %s:%d", svc.DNSName, svc.InternalIP, svc.Port)
 	}
 
-	// 6b. Default catch-all server blocks for each suffix (serves the Privycs frontend)
-	for suffix, certs := range suffixCerts {
-		serverBlocks = append(serverBlocks, generateDefaultServerBlock(suffix, certs[0], certs[1]))
-	}
-
-	if len(serverBlocks) == 0 {
-		logger.Info("Web PKI: no server blocks to generate")
-		return nil
-	}
-
 	// 7. Write Nginx config
-	nginxConfig := fmt.Sprintf("# Privycs Internal Domain TLS - Auto-generated\n# Do not edit manually - regenerated on service, DNS settings, or access control changes\n# Services: %d, Suffixes: %d\n\n%s",
-		len(services), len(suffixCerts), strings.Join(serverBlocks, "\n\n"))
+	nginxConfig := internalDomainsConfig(suffixCerts, serverBlocks)
 
 	if err := installNginxSite(nginxConfigName, nginxConfig); err != nil {
 		return err
@@ -180,6 +170,25 @@ func DeployWebPKINginx(ctx context.Context, db *sql.DB) error {
 	logger.Info("Web PKI: Nginx configured and reloaded with %d service(s) across %d domain(s)",
 		len(services), len(suffixCerts))
 	return nil
+}
+
+// internalDomainsConfig puts the blocks together. The console comes first: nginx
+// answers a request for a name it does not know, such as the bare address of the
+// gateway, with the first block it reads. That used to be the first service, so
+// an internal service was open to everyone who reached the gateway.
+func internalDomainsConfig(suffixCerts map[string][2]string, serviceBlocks []string) string {
+	suffixes := make([]string, 0, len(suffixCerts))
+	for suffix := range suffixCerts {
+		suffixes = append(suffixes, suffix)
+	}
+	sort.Strings(suffixes)
+	blocks := make([]string, 0, len(suffixes)+len(serviceBlocks))
+	for _, suffix := range suffixes {
+		blocks = append(blocks, generateDefaultServerBlock(suffix, suffixCerts[suffix][0], suffixCerts[suffix][1]))
+	}
+	blocks = append(blocks, serviceBlocks...)
+	return fmt.Sprintf("# Privycs Internal Domain TLS - Auto-generated\n# Do not edit manually - regenerated on service, DNS settings, or access control changes\n# Services: %d, Suffixes: %d\n\n%s",
+		len(serviceBlocks), len(suffixes), strings.Join(blocks, "\n\n"))
 }
 
 // installNginxSite writes and enables a site and reloads nginx. If nginx refuses

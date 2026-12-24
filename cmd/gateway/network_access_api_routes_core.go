@@ -39,7 +39,7 @@ func (h *NetworkAccessAPIHandler) SetGateway(g *Gateway) {
 func (h *NetworkAccessAPIHandler) triggerAccessSync() {
 	if h.gateway != nil {
 		go h.gateway.syncNetworkAccessToAllAgents()
-		go h.gateway.rebuildWebPKINginx()
+		go h.gateway.refreshWebPKINginx()
 	}
 }
 

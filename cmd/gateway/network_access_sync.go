@@ -169,7 +169,7 @@ func (g *Gateway) cacheAccessRulesForAgent(agentID string, rules []NetworkAccess
 // web-access rules both follow users.is_active.
 func (g *Gateway) resyncUserAccess() {
 	go g.syncNetworkAccessToAllAgents()
-	go g.rebuildWebPKINginx()
+	go g.refreshWebPKINginx()
 }
 
 func (g *Gateway) syncNetworkAccessToAllAgents() {

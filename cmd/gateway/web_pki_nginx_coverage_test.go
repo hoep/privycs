@@ -134,3 +134,11 @@ func TestWpknxMkdirWithSudo_AlreadyExists(t *testing.T) {
 		t.Fatalf("mkdirWithSudo on existing dir should succeed, got: %v", err)
 	}
 }
+
+func TestInternalDomainsConfig_ConsoleAnswersUnknownNames(t *testing.T) {
+	cfg := internalDomainsConfig(map[string][2]string{"corp.internal": {"/c", "/k"}},
+		[]string{"server {\n    server_name wiki.corp.internal;\n}"})
+	if first := strings.Index(cfg, "server_name "); !strings.HasPrefix(cfg[first:], "server_name *.corp.internal") {
+		t.Errorf("an internal service would answer requests for unknown names:\n%s", cfg)
+	}
+}

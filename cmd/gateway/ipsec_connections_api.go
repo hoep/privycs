@@ -253,7 +253,7 @@ func (g *Gateway) HandleCreateIPSecConnection(w http.ResponseWriter, r *http.Req
 	g.afterIPSecClientChange(r.Context(), interfaceID)
 
 	// Rebuild NGINX access control (new IPSec connection may affect allowed IPs)
-	go g.rebuildWebPKINginx()
+	go g.refreshWebPKINginx()
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
@@ -279,7 +279,7 @@ func (g *Gateway) HandleDeleteIPSecConnection(w http.ResponseWriter, r *http.Req
 	}
 
 	// Rebuild NGINX access control (deleted IPSec connection may affect allowed IPs)
-	go g.rebuildWebPKINginx()
+	go g.refreshWebPKINginx()
 
 	w.WriteHeader(http.StatusNoContent)
 }

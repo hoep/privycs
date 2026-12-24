@@ -165,6 +165,10 @@ func (g *Gateway) rebuildWebPKINginx() error {
 	return nil
 }
 
+// refreshWebPKINginx is rebuildWebPKINginx for callers that do not wait for the
+// result; a failure is in the log.
+func (g *Gateway) refreshWebPKINginx() { _ = g.rebuildWebPKINginx() }
+
 func serviceHealthCheckEntry(svc *Service) ServiceHealthCheckEntry {
 	return ServiceHealthCheckEntry{
 		ServiceID:      svc.ID,

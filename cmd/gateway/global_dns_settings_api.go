@@ -164,7 +164,7 @@ func (h *GlobalDNSSettingsAPIHandler) HandleUpdateGlobalDNSSettings(w http.Respo
 	go h.gateway.syncServiceDNSToAllAgents()
 
 	// Rebuild Web PKI Nginx config (generates certs for new suffixes + updates Nginx)
-	go h.gateway.rebuildWebPKINginx()
+	go h.gateway.refreshWebPKINginx()
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{

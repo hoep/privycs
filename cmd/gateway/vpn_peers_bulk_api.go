@@ -135,7 +135,7 @@ func (g *Gateway) HandleBulkPeerOperation(w http.ResponseWriter, r *http.Request
 		logger.Info("Bulk peer deletion completed (total=%d, success=%d, failed=%d)",
 			result.TotalCount, result.SuccessCount, result.FailureCount)
 		if result.SuccessCount > 0 {
-			go g.rebuildWebPKINginx()
+			go g.refreshWebPKINginx()
 		}
 	case request.Type == usecases.BulkPeerOperationUpdate && onlyKeepalive:
 		result = runBulkPeers(request.Peers, func(i, peerID int) (string, error) {

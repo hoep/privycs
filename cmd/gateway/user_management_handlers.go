@@ -280,7 +280,7 @@ func (h *UserManagementHandlers) CreateUser(w http.ResponseWriter, r *http.Reque
 
 	// Rebuild NGINX access control (new user may be granted access via applies_to_all_users rules)
 	if h.gateway != nil {
-		go h.gateway.rebuildWebPKINginx()
+		go h.gateway.refreshWebPKINginx()
 	}
 
 	// Return success response with user data

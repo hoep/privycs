@@ -469,7 +469,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		go g.syncNetworkAccessToAllAgents()
 	}
 	if addressesChanged {
-		go g.rebuildWebPKINginx()
+		go g.refreshWebPKINginx()
 	}
 
 	// Update dns_only flag if provided (separate query to avoid breaking existing update logic)
@@ -628,7 +628,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		logger.Info("Force-deleted peer %d that was stuck in pending_deletion (operator retry)", peerID)
-		go g.rebuildWebPKINginx()
+		go g.refreshWebPKINginx()
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, map[string]interface{}{
 			"success":  true,
@@ -815,7 +815,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Rebuild NGINX access control (deleted peer may affect allowed IPs)
-	go g.rebuildWebPKINginx()
+	go g.refreshWebPKINginx()
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{

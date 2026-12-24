@@ -275,7 +275,7 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 	logger.Info("Created peer %d on interface %s (agent: %s) by user %s", peerID, interfaceName, agentID, claims.UserID)
 
 	// Rebuild NGINX access control (new peer may affect allowed IPs)
-	go g.rebuildWebPKINginx()
+	go g.refreshWebPKINginx()
 
 	resp := map[string]interface{}{
 		"success":     true,

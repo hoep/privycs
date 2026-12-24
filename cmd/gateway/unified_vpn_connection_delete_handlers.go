@@ -112,7 +112,7 @@ func (g *Gateway) HandleDeleteUnifiedConnection(w http.ResponseWriter, r *http.R
 			respondIPSecClientNotRemoved(w, id, err)
 			return
 		}
-		go g.rebuildWebPKINginx()
+		go g.refreshWebPKINginx()
 
 	default:
 		respondWithError(w, http.StatusBadRequest, "unsupported protocol", nil)
