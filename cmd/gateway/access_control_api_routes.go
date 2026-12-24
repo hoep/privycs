@@ -128,7 +128,7 @@ func (h *NetworkAccessAPIHandler) UpdateNetworkGroup(w http.ResponseWriter, r *h
 	accessControlRepo := NewAccessControlRepository(h.repo.db)
 	group, err := accessControlRepo.UpdateNetworkGroup(r.Context(), groupID, req.GroupName, req.Description, req.Color, req.Icon, updatedBy)
 	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Failed to update network group", err)
+		respondRoutingFailure(w, "save the network group", err)
 		return
 	}
 
@@ -147,7 +147,11 @@ func (h *NetworkAccessAPIHandler) DeleteNetworkGroup(w http.ResponseWriter, r *h
 	accessControlRepo := NewAccessControlRepository(h.repo.db)
 	err := accessControlRepo.DeleteNetworkGroup(r.Context(), groupID)
 	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Failed to delete network group", err)
+		if errors.Is(err, ErrNetworkGroupInUse) {
+			respondWithError(w, http.StatusConflict, "Could not delete the group, "+strings.TrimPrefix(err.Error(), "the network group is ")+". Remove them first", nil)
+			return
+		}
+		respondRoutingFailure(w, "delete the network group", err)
 		return
 	}
 

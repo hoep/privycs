@@ -156,7 +156,7 @@
     <div class="panel" style="margin:0">
       <div class="ph">
         <div>
-          <h3>Active Networks</h3>
+          <h3>Networks</h3>
           <div style="font-size:12px;color:var(--fg-3);margin-top:3px">Manage network definitions for routing</div>
         </div>
         <div style="display:flex;align-items:center;gap:14px">
@@ -355,6 +355,9 @@
                         @input="validateCidrInput"
                       />
                       <div v-if="cidrError" class="fhint fhint-err">{{ cidrError }}</div>
+                      <div v-else-if="isEditMode && formData.network_cidr.trim() !== originalCidr" class="fhint">
+                        Routes and access rules follow the new range. Bypass lists of interfaces keep the old one, change them there.
+                      </div>
                       <div v-else class="fhint">Use CIDR notation (IPv4: 192.168.1.0/24, IPv6: 2a01:4f8::/32)</div>
                     </div>
 
@@ -466,6 +469,7 @@ import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { isValidCIDR } from '@/utils/cidrValidation'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
+import { apiErrorText } from '@/utils/apiErrorText'
 import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
 import {
   Dialog,
@@ -515,6 +519,7 @@ const isModalOpen = ref(false)
 const isEditMode = ref(false)
 const currentEditId = ref<string | null>(null)
 const cidrError = ref<string | null>(null)
+const originalCidr = ref('')
 
 // Pagination
 const currentPage = ref(1)
@@ -649,9 +654,10 @@ const paginatedNetworks = computed(() => {
 async function loadNetworks() {
   isLoading.value = true
   try {
-    networks.value = await listNetworks()
+    networks.value = await listNetworks(true)
   } catch (error) {
     console.error('Failed to load networks:', error)
+    showToast(`Failed to load networks: ${apiErrorText(error)}`, 'error')
   } finally {
     isLoading.value = false
   }
@@ -731,6 +737,7 @@ function openCreateModal() {
 function openEditModal(network: Network) {
   isEditMode.value = true
   currentEditId.value = network.id
+  originalCidr.value = network.network_cidr
   cidrError.value = null
   formData.value = {
     network_name: network.network_name,
@@ -778,7 +785,7 @@ async function handleSubmit() {
     closeModal()
   } catch (error) {
     console.error('Failed to save network:', error)
-    showToast(`Failed to ${isEditMode.value ? 'update' : 'create'} network`, 'error')
+    showToast(`Failed to ${isEditMode.value ? 'update' : 'create'} network: ${apiErrorText(error)}`, 'error')
   } finally {
     isSaving.value = false
   }
@@ -799,7 +806,7 @@ async function confirmDelete(network: Network) {
     await loadNetworks()
   } catch (error) {
     console.error('Failed to delete network:', error)
-    showToast('Failed to delete network', 'error')
+    showToast(`Failed to delete network: ${apiErrorText(error)}`, 'error')
   }
 }
 

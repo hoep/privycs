@@ -3,7 +3,7 @@ package main
 // Addendum to the earlier routing_repository tests (F-25 + assignments)
 // covering the 6 remaining 0%% funcs: NewRoutingRepository, GetRoutesForAgent,
 // GetRoutesForAgentCount, GetAssignedRoutesForAgent,
-// GetExpandedRoutesForAssignment, and ListNetworks.
+// and ListNetworks.
 
 import (
 	"context"
@@ -21,7 +21,7 @@ var routingDiscoveredRouteCols = []string{
 	"routing_table_id", "is_manageable", "discovered_at",
 }
 
-// 20-column SELECT used by GetAssignedRoutesForAgent + GetExpandedRoutesForAssignment.
+// 20-column SELECT used by GetAssignedRoutesForAgent.
 var agentRouteExpandedCols = []string{
 	"agent_id", "route_template_id", "template_name",
 	"destination_cidr", "destination_name", "gateway",
@@ -174,7 +174,7 @@ func TestGetAssignedRoutesForAgent_Happy(t *testing.T) {
 	iface := "wg0"
 	nettype := "private"
 	loc := "berlin"
-	mock.ExpectQuery(`FROM agent_routes_expanded\s+WHERE agent_id = \$1\s+AND assignment_enabled = TRUE`).
+	mock.ExpectQuery(`FROM agent_routes_expanded\s+WHERE \(\$1 = '' OR agent_id = \$1\)\s+AND assignment_enabled = TRUE`).
 		WithArgs("agent-1").
 		WillReturnRows(sqlmock.NewRows(agentRouteExpandedCols).AddRow(
 			"agent-1", tmplID, "tpl-1",
@@ -222,63 +222,6 @@ func TestGetAssignedRoutesForAgent_ScanError(t *testing.T) {
 }
 
 // ============================================================================
-// GetExpandedRoutesForAssignment
-// ============================================================================
-
-func TestGetExpandedRoutesForAssignment_Happy(t *testing.T) {
-	t.Parallel()
-	r, mock := newRoutingRepoForTest(t)
-	assignID := uuid.New()
-	tmplID := uuid.New()
-	now := time.Now().Truncate(time.Second)
-	mock.ExpectQuery(`FROM agent_routes_expanded\s+WHERE assignment_id = \$1`).
-		WithArgs(assignID).
-		WillReturnRows(sqlmock.NewRows(agentRouteExpandedCols).AddRow(
-			"agent-1", tmplID, "tpl",
-			"10.0.0.0/24", "net", nil,
-			100, nil, 254,
-			false, nil,
-			false, 30, 5,
-			assignID, "agent", true,
-			now, nil, nil,
-		))
-	got, err := r.GetExpandedRoutesForAssignment(context.Background(), assignID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 1 {
-		t.Fatalf("len = %d", len(got))
-	}
-}
-
-func TestGetExpandedRoutesForAssignment_NilDB(t *testing.T) {
-	t.Parallel()
-	r := &RoutingRepository{connectionPool: &ConnectionPoolManager{currentDB: nil}}
-	if _, err := r.GetExpandedRoutesForAssignment(context.Background(), uuid.New()); err == nil {
-		t.Fatal("expected nil-DB error")
-	}
-}
-
-func TestGetExpandedRoutesForAssignment_QueryError(t *testing.T) {
-	t.Parallel()
-	r, mock := newRoutingRepoForTest(t)
-	mock.ExpectQuery(`FROM agent_routes_expanded`).WillReturnError(errors.New("boom"))
-	if _, err := r.GetExpandedRoutesForAssignment(context.Background(), uuid.New()); err == nil {
-		t.Fatal("expected error")
-	}
-}
-
-func TestGetExpandedRoutesForAssignment_ScanError(t *testing.T) {
-	t.Parallel()
-	r, mock := newRoutingRepoForTest(t)
-	mock.ExpectQuery(`FROM agent_routes_expanded`).
-		WillReturnRows(sqlmock.NewRows([]string{"agent_id"}).AddRow("agent-1"))
-	if _, err := r.GetExpandedRoutesForAssignment(context.Background(), uuid.New()); err == nil {
-		t.Fatal("expected scan error")
-	}
-}
-
-// ============================================================================
 // ListNetworks
 // ============================================================================
 
@@ -289,7 +232,7 @@ func TestRoutingRepo_ListNetworks_NoFilters(t *testing.T) {
 	id1 := uuid.New()
 	loc := "berlin"
 	vlan := 100
-	mock.ExpectQuery(`FROM networks\s+WHERE \(\$1 = FALSE OR is_active = TRUE\)`).
+	mock.ExpectQuery(`FROM networks\s+WHERE deleted_at IS NULL\s+AND \(\$1 = FALSE OR is_active = TRUE\)`).
 		WithArgs(false, "", "", nil).
 		WillReturnRows(sqlmock.NewRows(networkListCols).
 			AddRow(id1, "main", "10.0.0.0/24", "private", &loc, nil,
@@ -319,7 +262,7 @@ func TestRoutingRepo_ListNetworks_AllFilters(t *testing.T) {
 	t.Parallel()
 	r, mock := newRoutingRepoForTest(t)
 	// All 4 parameters bound: activeOnly=true, type='private', location='berlin', tags=[prod]
-	mock.ExpectQuery(`FROM networks\s+WHERE \(\$1 = FALSE OR is_active = TRUE\).*AND \(\$2 = ''.*AND \(\$3 = ''.*AND \(\$4::text\[\] IS NULL`).
+	mock.ExpectQuery(`FROM networks\s+WHERE deleted_at IS NULL\s+AND \(\$1 = FALSE OR is_active = TRUE\).*AND \(\$2 = ''.*AND \(\$3 = ''.*AND \(\$4::text\[\] IS NULL`).
 		WithArgs(true, "private", "berlin", sqlmock.AnyArg()).
 		WillReturnRows(sqlmock.NewRows(networkListCols))
 	got, err := r.ListNetworks(context.Background(), true, "private", "berlin", []string{"prod"})

@@ -13,6 +13,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -30,19 +31,6 @@ func raRepo(t *testing.T) (*RoutingRepository, sqlmock.Sqlmock) {
 	t.Helper()
 	db, mock := testutil.NewSQLMock(t)
 	return &RoutingRepository{connectionPool: &ConnectionPoolManager{currentDB: db}}, mock
-}
-
-// raGateway returns a *Gateway whose dbManager is wired to an already-closed DB.
-// Any WireGuard-sync query the handler triggers will fail immediately; the
-// handler logs the warning and proceeds, so the HTTP outcome is unaffected.
-func raGateway(t *testing.T) *Gateway {
-	t.Helper()
-	db, _ := testutil.NewSQLMock(t)
-	_ = db.Close() // force ErrConnDone on any sync query
-	return &Gateway{
-		dbManager: &DatabaseManager{connectionPool: &ConnectionPoolManager{currentDB: db}},
-		agents:    map[string]*AgentConnection{},
-	}
 }
 
 func raBodyContains(w *httptest.ResponseRecorder, substr string) bool {
@@ -112,7 +100,6 @@ func TestRouteAssign_Validate_HappyGroup(t *testing.T) {
 // template id, target type and agent id supplied by the caller (no silent drop).
 func TestRouteAssign_Create_PersistsValues(t *testing.T) {
 	repo, mock := raRepo(t)
-	gw := raGateway(t)
 
 	tmplID := uuid.New()
 	now := raNow()
@@ -145,7 +132,7 @@ func TestRouteAssign_Create_PersistsValues(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/routing/assignments", bytes.NewReader(raw))
 	w := httptest.NewRecorder()
 
-	handleCreateRouteAssignment(w, req, repo, gw)
+	handleCreateRouteAssignment(w, req, repo)
 
 	if w.Code != http.StatusCreated {
 		t.Fatalf("expected 201, got %d (body=%s)", w.Code, w.Body.String())
@@ -161,7 +148,6 @@ func TestRouteAssign_Create_PersistsValues(t *testing.T) {
 // Invalid input (missing agent_id for target_type=agent) must 400 with NO DB write.
 func TestRouteAssign_Create_InvalidNoDBWrite(t *testing.T) {
 	repo, mock := raRepo(t)
-	gw := raGateway(t)
 	// Deliberately queue NOTHING: any INSERT would surface as an unexpected call.
 
 	body := map[string]interface{}{
@@ -172,7 +158,7 @@ func TestRouteAssign_Create_InvalidNoDBWrite(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/routing/assignments", bytes.NewReader(raw))
 	w := httptest.NewRecorder()
 
-	handleCreateRouteAssignment(w, req, repo, gw)
+	handleCreateRouteAssignment(w, req, repo)
 
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d (body=%s)", w.Code, w.Body.String())
@@ -184,10 +170,9 @@ func TestRouteAssign_Create_InvalidNoDBWrite(t *testing.T) {
 
 func TestRouteAssign_Create_BadJSON(t *testing.T) {
 	repo, _ := raRepo(t)
-	gw := raGateway(t)
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/routing/assignments", bytes.NewReader([]byte("{not json")))
 	w := httptest.NewRecorder()
-	handleCreateRouteAssignment(w, req, repo, gw)
+	handleCreateRouteAssignment(w, req, repo)
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 on malformed body, got %d", w.Code)
 	}
@@ -195,7 +180,6 @@ func TestRouteAssign_Create_BadJSON(t *testing.T) {
 
 func TestRouteAssign_Create_DBError(t *testing.T) {
 	repo, mock := raRepo(t)
-	gw := raGateway(t)
 	mock.ExpectQuery(`INSERT INTO route_assignments`).
 		WillReturnError(context.DeadlineExceeded)
 
@@ -207,7 +191,7 @@ func TestRouteAssign_Create_DBError(t *testing.T) {
 	raw, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/routing/assignments", bytes.NewReader(raw))
 	w := httptest.NewRecorder()
-	handleCreateRouteAssignment(w, req, repo, gw)
+	handleCreateRouteAssignment(w, req, repo)
 	if w.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500 on DB error, got %d (body=%s)", w.Code, w.Body.String())
 	}
@@ -284,9 +268,10 @@ func TestRouteAssign_List_Happy(t *testing.T) {
 		WithArgs(true, "").
 		WillReturnRows(rows)
 
+	mock.ExpectQuery(`FROM agent_routes_expanded`).WithArgs("").WillReturnRows(sqlmock.NewRows(agentRouteExpandedCols))
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/routing/assignments", nil)
 	w := httptest.NewRecorder()
-	handleListRouteAssignments(w, req, repo)
+	handleListRouteAssignments(w, req, repo, nil)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d (body=%s)", w.Code, w.Body.String())
@@ -302,9 +287,10 @@ func TestRouteAssign_List_Filters(t *testing.T) {
 	mock.ExpectQuery(`FROM route_assignments`).
 		WithArgs(false, "agent_group").
 		WillReturnRows(sqlmock.NewRows(assignmentSelectColumns))
+	mock.ExpectQuery(`FROM agent_routes_expanded`).WithArgs("").WillReturnRows(sqlmock.NewRows(agentRouteExpandedCols))
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/routing/assignments?enabled=false&target_type=agent_group", nil)
 	w := httptest.NewRecorder()
-	handleListRouteAssignments(w, req, repo)
+	handleListRouteAssignments(w, req, repo, nil)
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
@@ -318,7 +304,7 @@ func TestRouteAssign_List_DBError_500(t *testing.T) {
 	mock.ExpectQuery(`FROM route_assignments`).WillReturnError(context.DeadlineExceeded)
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/routing/assignments", nil)
 	w := httptest.NewRecorder()
-	handleListRouteAssignments(w, req, repo)
+	handleListRouteAssignments(w, req, repo, nil)
 	if w.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500, got %d", w.Code)
 	}
@@ -332,7 +318,6 @@ func TestRouteAssign_List_DBError_500(t *testing.T) {
 // carries the new values (id pinned from the URL, not the body).
 func TestRouteAssign_Update_Happy(t *testing.T) {
 	repo, mock := raRepo(t)
-	gw := raGateway(t)
 	id := uuid.New()
 	oldTmpl := uuid.New()
 	newTmpl := uuid.New()
@@ -371,7 +356,7 @@ func TestRouteAssign_Update_Happy(t *testing.T) {
 	req = mux.SetURLVars(req, map[string]string{"id": id.String()})
 	w := httptest.NewRecorder()
 
-	handleUpdateRouteAssignment(w, req, repo, gw)
+	handleUpdateRouteAssignment(w, req, repo)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d (body=%s)", w.Code, w.Body.String())
@@ -383,16 +368,15 @@ func TestRouteAssign_Update_Happy(t *testing.T) {
 
 func TestRouteAssign_Update_NotFound_404(t *testing.T) {
 	repo, mock := raRepo(t)
-	gw := raGateway(t)
 	id := uuid.New()
 	mock.ExpectQuery(`FROM route_assignments`).
 		WithArgs(id).
-		WillReturnError(context.Canceled) // old lookup fails -> 404, no UPDATE
+		WillReturnError(sql.ErrNoRows) // old lookup fails -> 404, no UPDATE
 	body, _ := json.Marshal(map[string]interface{}{"target_type": "agent", "agent_id": "a1"})
 	req := httptest.NewRequest(http.MethodPut, "/x", bytes.NewReader(body))
 	req = mux.SetURLVars(req, map[string]string{"id": id.String()})
 	w := httptest.NewRecorder()
-	handleUpdateRouteAssignment(w, req, repo, gw)
+	handleUpdateRouteAssignment(w, req, repo)
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d (body=%s)", w.Code, w.Body.String())
 	}
@@ -403,11 +387,10 @@ func TestRouteAssign_Update_NotFound_404(t *testing.T) {
 
 func TestRouteAssign_Update_BadID_400(t *testing.T) {
 	repo, _ := raRepo(t)
-	gw := raGateway(t)
 	req := httptest.NewRequest(http.MethodPut, "/x", bytes.NewReader([]byte("{}")))
 	req = mux.SetURLVars(req, map[string]string{"id": "nope"})
 	w := httptest.NewRecorder()
-	handleUpdateRouteAssignment(w, req, repo, gw)
+	handleUpdateRouteAssignment(w, req, repo)
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d", w.Code)
 	}
@@ -419,16 +402,8 @@ func TestRouteAssign_Update_BadID_400(t *testing.T) {
 
 func TestRouteAssign_Enable_Happy(t *testing.T) {
 	repo, mock := raRepo(t)
-	gw := raGateway(t)
 	id := uuid.New()
-	now := raNow()
 	// get (target a non-gateway agent so kernel branch is skipped)
-	mock.ExpectQuery(`FROM route_assignments\s+WHERE id = \$1`).
-		WithArgs(id).
-		WillReturnRows(sqlmock.NewRows(assignmentSelectColumns).AddRow(
-			id, uuid.New(), "agent", "a1", nil,
-			nil, nil, nil, nil, false, now, now, nil, nil, []byte("{}"),
-		))
 	mock.ExpectExec(`UPDATE route_assignments SET\s+enabled = TRUE`).
 		WithArgs(id).
 		WillReturnResult(sqlmock.NewResult(0, 1))
@@ -436,7 +411,7 @@ func TestRouteAssign_Enable_Happy(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/x", nil)
 	req = mux.SetURLVars(req, map[string]string{"id": id.String()})
 	w := httptest.NewRecorder()
-	handleEnableRouteAssignment(w, req, repo, gw)
+	handleEnableRouteAssignment(w, req, repo)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d (body=%s)", w.Code, w.Body.String())
@@ -448,13 +423,12 @@ func TestRouteAssign_Enable_Happy(t *testing.T) {
 
 func TestRouteAssign_Enable_NotFound_404(t *testing.T) {
 	repo, mock := raRepo(t)
-	gw := raGateway(t)
 	id := uuid.New()
-	mock.ExpectQuery(`FROM route_assignments`).WithArgs(id).WillReturnError(context.Canceled)
+	mock.ExpectExec(`UPDATE route_assignments`).WithArgs(id).WillReturnResult(sqlmock.NewResult(0, 0))
 	req := httptest.NewRequest(http.MethodPost, "/x", nil)
 	req = mux.SetURLVars(req, map[string]string{"id": id.String()})
 	w := httptest.NewRecorder()
-	handleEnableRouteAssignment(w, req, repo, gw)
+	handleEnableRouteAssignment(w, req, repo)
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d", w.Code)
 	}
@@ -465,11 +439,10 @@ func TestRouteAssign_Enable_NotFound_404(t *testing.T) {
 
 func TestRouteAssign_Enable_BadID_400(t *testing.T) {
 	repo, _ := raRepo(t)
-	gw := raGateway(t)
 	req := httptest.NewRequest(http.MethodPost, "/x", nil)
 	req = mux.SetURLVars(req, map[string]string{"id": "bad"})
 	w := httptest.NewRecorder()
-	handleEnableRouteAssignment(w, req, repo, gw)
+	handleEnableRouteAssignment(w, req, repo)
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d", w.Code)
 	}
@@ -477,15 +450,7 @@ func TestRouteAssign_Enable_BadID_400(t *testing.T) {
 
 func TestRouteAssign_Disable_Happy(t *testing.T) {
 	repo, mock := raRepo(t)
-	gw := raGateway(t)
 	id := uuid.New()
-	now := raNow()
-	mock.ExpectQuery(`FROM route_assignments\s+WHERE id = \$1`).
-		WithArgs(id).
-		WillReturnRows(sqlmock.NewRows(assignmentSelectColumns).AddRow(
-			id, uuid.New(), "agent", "a1", nil,
-			nil, nil, nil, nil, true, now, now, nil, nil, []byte("{}"),
-		))
 	mock.ExpectExec(`UPDATE route_assignments SET\s+enabled = FALSE`).
 		WithArgs(id).
 		WillReturnResult(sqlmock.NewResult(0, 1))
@@ -493,7 +458,7 @@ func TestRouteAssign_Disable_Happy(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/x", nil)
 	req = mux.SetURLVars(req, map[string]string{"id": id.String()})
 	w := httptest.NewRecorder()
-	handleDisableRouteAssignment(w, req, repo, gw)
+	handleDisableRouteAssignment(w, req, repo)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d (body=%s)", w.Code, w.Body.String())
@@ -505,13 +470,12 @@ func TestRouteAssign_Disable_Happy(t *testing.T) {
 
 func TestRouteAssign_Disable_NotFound_404(t *testing.T) {
 	repo, mock := raRepo(t)
-	gw := raGateway(t)
 	id := uuid.New()
-	mock.ExpectQuery(`FROM route_assignments`).WithArgs(id).WillReturnError(context.Canceled)
+	mock.ExpectExec(`UPDATE route_assignments`).WithArgs(id).WillReturnResult(sqlmock.NewResult(0, 0))
 	req := httptest.NewRequest(http.MethodPost, "/x", nil)
 	req = mux.SetURLVars(req, map[string]string{"id": id.String()})
 	w := httptest.NewRecorder()
-	handleDisableRouteAssignment(w, req, repo, gw)
+	handleDisableRouteAssignment(w, req, repo)
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d", w.Code)
 	}
@@ -523,15 +487,7 @@ func TestRouteAssign_Disable_NotFound_404(t *testing.T) {
 
 func TestRouteAssign_Delete_Happy(t *testing.T) {
 	repo, mock := raRepo(t)
-	gw := raGateway(t)
 	id := uuid.New()
-	now := raNow()
-	mock.ExpectQuery(`FROM route_assignments\s+WHERE id = \$1`).
-		WithArgs(id).
-		WillReturnRows(sqlmock.NewRows(assignmentSelectColumns).AddRow(
-			id, uuid.New(), "agent", "a1", nil,
-			nil, nil, nil, nil, true, now, now, nil, nil, []byte("{}"),
-		))
 	mock.ExpectExec(`DELETE FROM route_assignments`).
 		WithArgs(id).
 		WillReturnResult(sqlmock.NewResult(0, 1))
@@ -539,7 +495,7 @@ func TestRouteAssign_Delete_Happy(t *testing.T) {
 	req := httptest.NewRequest(http.MethodDelete, "/x", nil)
 	req = mux.SetURLVars(req, map[string]string{"id": id.String()})
 	w := httptest.NewRecorder()
-	handleDeleteRouteAssignment(w, req, repo, gw)
+	handleDeleteRouteAssignment(w, req, repo)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d (body=%s)", w.Code, w.Body.String())
@@ -551,52 +507,16 @@ func TestRouteAssign_Delete_Happy(t *testing.T) {
 
 func TestRouteAssign_Delete_NotFound_404(t *testing.T) {
 	repo, mock := raRepo(t)
-	gw := raGateway(t)
 	id := uuid.New()
-	mock.ExpectQuery(`FROM route_assignments`).WithArgs(id).WillReturnError(context.Canceled)
+	mock.ExpectExec(`DELETE FROM route_assignments`).WithArgs(id).WillReturnResult(sqlmock.NewResult(0, 0))
 	req := httptest.NewRequest(http.MethodDelete, "/x", nil)
 	req = mux.SetURLVars(req, map[string]string{"id": id.String()})
 	w := httptest.NewRecorder()
-	handleDeleteRouteAssignment(w, req, repo, gw)
+	handleDeleteRouteAssignment(w, req, repo)
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d", w.Code)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("missing assignment must not run DELETE: %v", err)
-	}
-}
-
-func TestRouteAssign_Delete_BadID_400(t *testing.T) {
-	repo, _ := raRepo(t)
-	gw := raGateway(t)
-	req := httptest.NewRequest(http.MethodDelete, "/x", nil)
-	req = mux.SetURLVars(req, map[string]string{"id": "bad"})
-	w := httptest.NewRecorder()
-	handleDeleteRouteAssignment(w, req, repo, gw)
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d", w.Code)
-	}
-}
-
-// ===========================================================================
-// shouldResyncWireGuard (pure helper)
-// ===========================================================================
-
-func TestRouteAssign_ShouldResync(t *testing.T) {
-	t.Parallel()
-	base := &RouteAssignment{RouteTemplateID: uuid.New()}
-	same := *base
-	if shouldResyncWireGuard(base, &same) {
-		t.Error("identical assignments should not require resync")
-	}
-	changed := *base
-	changed.RouteTemplateID = uuid.New()
-	if !shouldResyncWireGuard(base, &changed) {
-		t.Error("changed template id must trigger resync")
-	}
-	gwChanged := *base
-	gwChanged.OverrideGateway = raStrPtr("10.0.0.1")
-	if !shouldResyncWireGuard(base, &gwChanged) {
-		t.Error("changed override_gateway must trigger resync")
 	}
 }

@@ -4,12 +4,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"os/exec"
-	"regexp"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/hoep/privycs/internal/assignedroutes"
 	"github.com/hoep/privycs/pkg/logger"
 	"github.com/hoep/privycs/pkg/security"
 )
@@ -21,6 +21,8 @@ type RouteEntry struct {
 	Metric          int    `json:"metric"`
 	Interface       string `json:"interface_name"`
 	RoutingTableID  int    `json:"routing_table_id"`
+	// Assigned marks a route that comes from a route assignment.
+	Assigned bool `json:"assigned,omitempty"`
 }
 
 // AgentRouteExpanded represents a route from Gateway (matches Gateway's struct)
@@ -46,15 +48,16 @@ type AgentRouteExpanded struct {
 	Location            *string   `json:"location"`
 }
 
-// RouteDelta represents changes to be applied to kernel routing table
+// RouteDelta lists the site's own routes that are missing from the kernel
 type RouteDelta struct {
-	RoutesToAdd    []AgentRouteExpanded `json:"routes_to_add"`
-	RoutesToRemove []RouteEntry         `json:"routes_to_remove"`
-	RoutesToUpdate []AgentRouteExpanded `json:"routes_to_update"`
+	RoutesToAdd []AgentRouteExpanded `json:"routes_to_add"`
 }
 
 // handleRoutingSync processes routing synchronization from Gateway
-// This is the primary handler for event-driven routing configuration
+//
+// The message has two parts. "routes" are routes the site had before, as it
+// reported them; missing ones are put back, existing ones are left alone.
+// "assigned_routes" is the full set of routes assigned in the UI.
 func (w *WebSocketAgent) handleRoutingSync(msg GatewayMessage) {
 	logger.Info("Received routing sync from Gateway")
 
@@ -99,15 +102,17 @@ func (w *WebSocketAgent) handleRoutingSync(msg GatewayMessage) {
 	// Calculate delta between desired and actual state
 	delta := w.calculateRouteDelta(desiredRoutes, currentRoutes)
 
-	logger.Info("Routing delta calculated - Add: %d, Remove: %d, Update: %d",
-		len(delta.RoutesToAdd), len(delta.RoutesToRemove), len(delta.RoutesToUpdate))
+	logger.Info("Routing delta calculated - Add: %d", len(delta.RoutesToAdd))
 
 	// Apply routing changes atomically
-	appliedCount, removedCount, err := w.applyRoutingChanges(delta)
-	if err != nil {
-		logger.Error("Failed to apply routing changes: %v", err)
-		w.sendRoutingSyncResponse(false, appliedCount, removedCount, fmt.Sprintf("Failed to apply routes: %v", err))
-		return
+	appliedCount := w.applyRoutingChanges(delta)
+
+	assigned, removedCount, hasAssigned, assignedErr := w.applyAssignedRoutes(msg.Data)
+	if hasAssigned {
+		logger.Info("Assigned routes: %d configured, %d removed", len(assigned), removedCount)
+	}
+	if assignedErr != nil {
+		logger.Error("Assigned routes could not be applied: %v", assignedErr)
 	}
 
 	// Ask the kernel what it actually holds before claiming success. `ip route
@@ -128,7 +133,7 @@ func (w *WebSocketAgent) handleRoutingSync(msg GatewayMessage) {
 		// success it cannot rely on. Nothing is rolled back: the routes that DID
 		// land are correct and still wanted, and removing them would turn a
 		// partial success into an outage.
-		w.sendRoutingSyncResponse(false, appliedCount, removedCount, detail)
+		w.sendRoutingSyncResult(false, appliedCount, removedCount, detail, assigned)
 		return
 	}
 
@@ -142,12 +147,21 @@ func (w *WebSocketAgent) handleRoutingSync(msg GatewayMessage) {
 		w.ensureAllOpenVPNServerSubnetRoutes()
 	}
 
-	// Send success response to Gateway
-	w.sendRoutingSyncResponse(true, appliedCount, removedCount, "")
+	if assignedErr != nil {
+		w.sendRoutingSyncResult(false, appliedCount, removedCount, assignedErr.Error(), assigned)
+		return
+	}
+	w.sendRoutingSyncResult(true, appliedCount, removedCount, "", assigned)
 }
 
 // sendRoutingSyncResponse sends routing sync acknowledgment to Gateway
 func (w *WebSocketAgent) sendRoutingSyncResponse(success bool, appliedCount int, removedCount int, errorMsg string) {
+	w.sendRoutingSyncResult(success, appliedCount, removedCount, errorMsg, nil)
+}
+
+// sendRoutingSyncResult is sendRoutingSyncResponse with what became of each
+// assigned route.
+func (w *WebSocketAgent) sendRoutingSyncResult(success bool, appliedCount int, removedCount int, errorMsg string, assigned []assignedroutes.Result) {
 	response := GatewayMessage{
 		Type:      "routing_sync",
 		AgentID:   w.config.AgentID,
@@ -159,6 +173,9 @@ func (w *WebSocketAgent) sendRoutingSyncResponse(success bool, appliedCount int,
 			"error":         errorMsg,
 			"timestamp":     time.Now().Unix(),
 		},
+	}
+	if assigned != nil {
+		response.Data["assigned_routes"] = assigned
 	}
 
 	if err := w.sendMessage(response); err != nil {
@@ -329,76 +346,58 @@ func (w *WebSocketAgent) parseRouteLineFamily(line string, tableID int, ipv6 boo
 				}
 				i++
 			}
+		case "proto":
+			if i+1 < len(fields) {
+				route.Assigned = assignedroutes.IsOwnerProto(fields[i+1])
+				i++
+			}
 		}
 	}
 
 	return route, nil
 }
 
-// calculateRouteDelta compares desired routes from Gateway with current kernel routes
+// calculateRouteDelta finds the site's own routes that are gone.
+//
+// The gateway only knows them from the last report, so an existing route is
+// never changed to match: the site may have got a new router while the gateway
+// was out of reach, and putting the old next hop back cut it off. The default
+// route and link-local routes are not touched at all.
 func (w *WebSocketAgent) calculateRouteDelta(desiredRoutes []AgentRouteExpanded, currentRoutes []RouteEntry) RouteDelta {
-	delta := RouteDelta{
-		RoutesToAdd:    []AgentRouteExpanded{},
-		RoutesToRemove: []RouteEntry{},
-		RoutesToUpdate: []AgentRouteExpanded{},
-	}
+	delta := RouteDelta{RoutesToAdd: []AgentRouteExpanded{}}
 
-	// Build map of current routes for efficient lookup
-	currentRoutesMap := make(map[string]RouteEntry)
+	existing := make(map[string]bool, len(currentRoutes))
 	for _, route := range currentRoutes {
-		key := w.getRouteKey(route.DestinationCIDR, route.RoutingTableID)
-		currentRoutesMap[key] = route
+		existing[w.getRouteKey(route.DestinationCIDR, route.RoutingTableID)] = true
 	}
-
-	// Check which desired routes need to be added or updated
-	for _, desiredRoute := range desiredRoutes {
-		if isStartOrderDeviceRoute(desiredRoute) {
-			// Never replayed: see isStartOrderDeviceRoute.
+	for _, route := range desiredRoutes {
+		if !isRestorableRoute(route) || existing[w.getRouteKey(route.DestinationCIDR, route.RoutingTableID)] {
 			continue
 		}
-		key := w.getRouteKey(desiredRoute.DestinationCIDR, desiredRoute.RoutingTableID)
-		currentRoute, exists := currentRoutesMap[key]
-
-		if !exists {
-			// Route doesn't exist - needs to be added
-			delta.RoutesToAdd = append(delta.RoutesToAdd, desiredRoute)
-		} else {
-			// Route exists - check if update is needed
-			if w.routeNeedsUpdate(desiredRoute, currentRoute) {
-				delta.RoutesToUpdate = append(delta.RoutesToUpdate, desiredRoute)
-			}
-			// Mark as processed
-			delete(currentRoutesMap, key)
-		}
+		delta.RoutesToAdd = append(delta.RoutesToAdd, route)
 	}
-
-	// NOTE: We do NOT automatically remove routes!
-	// Routes are only removed when explicitly deleted via UI
-	// This prevents accidental deletion of WireGuard routes and other system routes
-	// The old auto-deletion logic has been removed to prevent routing table disasters
-	logger.Debug("Routing delta calculated - only adding/updating routes, no automatic deletions")
-
 	return delta
 }
 
-// startOrderDevice matches kernel device names that are numbered in start
-// order (OpenVPN `dev tun` / `dev tap`), so the same name can mean a different
-// interface after a restart.
-var startOrderDevice = regexp.MustCompile(`^(tun|tap)[0-9]+$`)
-
-// isStartOrderDeviceRoute reports whether a desired route is a gateway-less
-// device route on a start-order device. The gateway's desired set is the last
-// DISCOVERED snapshot, so such a route names the device that held the subnet
-// at discovery time. After a reboot or an OpenVPN restart tun0/tun1 can swap:
-// replaying the old name deleted the correct kernel route and pinned the
-// client subnet to the other OpenVPN interface (IPv4 dead for its clients,
-// incident 2026-07-12). OpenVPN installs these routes on the right device
-// itself; the route guard (openvpn_server_subnet_route.go) repairs drift.
-func isStartOrderDeviceRoute(route AgentRouteExpanded) bool {
-	if route.Gateway != nil && *route.Gateway != "" {
+// isRestorableRoute reports whether a route may be put back from the gateway's
+// copy: a route with a next hop that is neither the default route nor
+// link-local. Device routes come from whatever configures the device, and the
+// device name in the gateway's copy may mean another one by now: after an
+// OpenVPN restart tun0 and tun1 can be swapped (incident 2026-07-12).
+func isRestorableRoute(route AgentRouteExpanded) bool {
+	if route.Gateway == nil || *route.Gateway == "" {
 		return false
 	}
-	return route.InterfaceName != nil && startOrderDevice.MatchString(*route.InterfaceName)
+	switch route.DestinationCIDR {
+	case "default", "0.0.0.0/0", "::/0":
+		return false
+	}
+	for _, prefix := range []string{"127.", "169.254.", "fe80:", "ff"} {
+		if strings.HasPrefix(route.DestinationCIDR, prefix) {
+			return false
+		}
+	}
+	return true
 }
 
 // routingSyncRepinsOpenVPN gates the host-mutating OpenVPN route guard after
@@ -410,95 +409,18 @@ func (w *WebSocketAgent) getRouteKey(destinationCIDR string, tableID int) string
 	return fmt.Sprintf("%s@table%d", destinationCIDR, tableID)
 }
 
-// routeNeedsUpdate checks if route parameters differ
-func (w *WebSocketAgent) routeNeedsUpdate(desired AgentRouteExpanded, current RouteEntry) bool {
-	// Check gateway
-	if desired.Gateway != nil && *desired.Gateway != current.Gateway {
-		return true
-	}
-
-	// Check interface
-	if desired.InterfaceName != nil && *desired.InterfaceName != current.Interface {
-		return true
-	}
-
-	// Check metric
-	if desired.Metric != current.Metric {
-		return true
-	}
-
-	return false
-}
-
-// isManageableRoute checks if route is managed by Privycs (safe to remove)
-// System routes (local, link-local, broadcast) are not touched
-func (w *WebSocketAgent) isManageableRoute(route RouteEntry) bool {
-	// Don't remove default route
-	if route.DestinationCIDR == "0.0.0.0/0" {
-		return false
-	}
-
-	// Don't remove link-local routes (169.254.0.0/16)
-	if strings.HasPrefix(route.DestinationCIDR, "169.254.") {
-		return false
-	}
-
-	// Don't remove localhost routes (127.0.0.0/8)
-	if strings.HasPrefix(route.DestinationCIDR, "127.") {
-		return false
-	}
-
-	// Don't remove routes without gateway (local network routes)
-	if route.Gateway == "" {
-		return false
-	}
-
-	return true
-}
-
-// applyRoutingChanges applies routing delta to kernel routing table
-// NOTE: Only adds and updates routes. Deletion only happens via explicit UI delete action.
-func (w *WebSocketAgent) applyRoutingChanges(delta RouteDelta) (int, int, error) {
+// applyRoutingChanges puts the missing routes back and returns how many.
+func (w *WebSocketAgent) applyRoutingChanges(delta RouteDelta) int {
 	appliedCount := 0
-	removedCount := 0
-
-	// NOTE: We do NOT remove routes during sync anymore
-	// Routes are only removed when explicitly deleted via UI (handleDeleteRouteAssignment)
-	// This prevents accidental deletion of WireGuard routes and other system routes
-
-	// Update existing routes (remove + add pattern for atomic update)
-	for _, route := range delta.RoutesToUpdate {
-		// Remove old route
-		oldRoute := RouteEntry{
-			DestinationCIDR: route.DestinationCIDR,
-			RoutingTableID:  route.RoutingTableID,
-		}
-		if err := w.removeRoute(oldRoute); err != nil {
-			logger.Warning("Failed to remove old route during update %s: %v", route.DestinationCIDR, err)
-		}
-
-		// Add new route
-		if err := w.addRoute(route); err != nil {
-			logger.Warning("Failed to add updated route %s: %v", route.DestinationCIDR, err)
-		} else {
-			appliedCount++
-			logger.Debug("Updated route: %s via %s", route.DestinationCIDR, w.stringOrDefault(route.Gateway, "N/A"))
-		}
-	}
-
-	// Add new routes (ONLY ADD - never auto-delete)
 	for _, route := range delta.RoutesToAdd {
 		if err := w.addRoute(route); err != nil {
 			logger.Warning("Failed to add route %s: %v", route.DestinationCIDR, err)
-		} else {
-			appliedCount++
-			logger.Debug("Added route: %s via %s", route.DestinationCIDR, w.stringOrDefault(route.Gateway, "N/A"))
+			continue
 		}
+		appliedCount++
+		logger.Info("Put back route: %s via %s", route.DestinationCIDR, w.stringOrDefault(route.Gateway, "N/A"))
 	}
-
-	logger.Info("Routing sync complete - only added missing routes, no automatic deletions")
-	logger.Info("Routing changes applied - Success: %d added/updated", appliedCount)
-	return appliedCount, removedCount, nil
+	return appliedCount
 }
 
 // addRoute adds route to kernel routing table using ip route add
@@ -543,34 +465,6 @@ func (w *WebSocketAgent) addRoute(route AgentRouteExpanded) error {
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("ip route add failed: %w, output: %s", err, string(output))
-	}
-
-	return nil
-}
-
-// removeRoute removes route from kernel routing table using ip route del
-func (w *WebSocketAgent) removeRoute(route RouteEntry) error {
-	// Validate destination CIDR
-	if _, _, err := security.ValidateIPOrCIDR(route.DestinationCIDR); err != nil {
-		return fmt.Errorf("invalid destination CIDR: %w", err)
-	}
-
-	args := []string{"route", "del", route.DestinationCIDR}
-
-	// Add routing table ID if not main table (integer, safe)
-	if route.RoutingTableID != 254 {
-		args = append(args, "table", strconv.Itoa(route.RoutingTableID))
-	}
-
-	// Execute ip route del command with sudo - arguments are validated (execCommand adds sudo)
-	cmd := execCommand("ip", args...) // #nosec G204 -- destination validated by security.ValidateIPOrCIDR above, tableID is integer
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		// Ignore "No such process" errors (route already removed)
-		if strings.Contains(string(output), "No such process") {
-			return nil
-		}
-		return fmt.Errorf("ip route del failed: %w, output: %s", err, string(output))
 	}
 
 	return nil
@@ -665,6 +559,7 @@ func (w *WebSocketAgent) startRouteDiscoveryLoop(interval time.Duration) {
 
 	// Periodic discovery
 	for range ticker.C {
+		w.recheckAssignedRoutes()
 		if err := w.discoverAndReportRoutes(); err != nil {
 			logger.Warning("Route discovery failed: %v", err)
 		}

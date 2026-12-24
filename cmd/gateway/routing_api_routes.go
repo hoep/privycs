@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -52,13 +54,26 @@ func (w *networkStatusWriter) WriteHeader(code int) {
 	w.ResponseWriter.WriteHeader(code)
 }
 
-// resyncAfterNetworkChange pushes the access rules after a successful network
-// update or delete.
-func resyncAfterNetworkChange(gateway *Gateway, status int) {
+// resyncAfterNetworkChange pushes the access rules and the assigned routes after
+// a network was created, changed or deleted.
+func resyncAfterNetworkChange(r *http.Request, gateway *Gateway, status int) {
 	if gateway == nil || status >= 300 || testing.Testing() {
 		return
 	}
+	gateway.resyncAssignedRoutes(r.Context())
 	gateway.resyncUserAccess()
+}
+
+// withRouteResync runs a handler that changes what the assigned routes are made
+// of and brings the result to the gateway host and the sites.
+func withRouteResync(gateway *Gateway, h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		sw := &networkStatusWriter{ResponseWriter: w, status: http.StatusOK}
+		h(sw, r)
+		if sw.status < 300 && !testing.Testing() {
+			gateway.resyncAssignedRoutes(r.Context())
+		}
+	}
 }
 
 // RegisterRoutingAPIRoutes registers all routing-related API routes
@@ -82,7 +97,9 @@ func RegisterRoutingAPIRoutes(router *mux.Router, routingRepo *RoutingRepository
 
 	// Create new network
 	routingRouter.HandleFunc("/networks", authMiddleware(func(w http.ResponseWriter, r *http.Request) {
-		handleCreateNetwork(w, r, routingRepo)
+		sw := &networkStatusWriter{ResponseWriter: w, status: http.StatusOK}
+		handleCreateNetwork(sw, r, routingRepo)
+		resyncAfterNetworkChange(r, gateway, sw.status)
 	})).Methods("POST")
 
 	// Update network. A changed CIDR or a deactivated network changes the
@@ -91,14 +108,14 @@ func RegisterRoutingAPIRoutes(router *mux.Router, routingRepo *RoutingRepository
 	routingRouter.HandleFunc("/networks/{id}", authMiddleware(func(w http.ResponseWriter, r *http.Request) {
 		sw := &networkStatusWriter{ResponseWriter: w, status: http.StatusOK}
 		handleUpdateNetwork(sw, r, routingRepo)
-		resyncAfterNetworkChange(gateway, sw.status)
+		resyncAfterNetworkChange(r, gateway, sw.status)
 	})).Methods("PUT")
 
 	// Delete network (same reason)
 	routingRouter.HandleFunc("/networks/{id}", authMiddleware(func(w http.ResponseWriter, r *http.Request) {
 		sw := &networkStatusWriter{ResponseWriter: w, status: http.StatusOK}
 		handleDeleteNetwork(sw, r, routingRepo)
-		resyncAfterNetworkChange(gateway, sw.status)
+		resyncAfterNetworkChange(r, gateway, sw.status)
 	})).Methods("DELETE")
 
 	// ============================================================================
@@ -121,14 +138,14 @@ func RegisterRoutingAPIRoutes(router *mux.Router, routingRepo *RoutingRepository
 	})).Methods("POST")
 
 	// Update route template
-	routingRouter.HandleFunc("/templates/{id}", authMiddleware(func(w http.ResponseWriter, r *http.Request) {
+	routingRouter.HandleFunc("/templates/{id}", authMiddleware(withRouteResync(gateway, func(w http.ResponseWriter, r *http.Request) {
 		handleUpdateRouteTemplate(w, r, routingRepo)
-	})).Methods("PUT")
+	}))).Methods("PUT")
 
 	// Delete route template
-	routingRouter.HandleFunc("/templates/{id}", authMiddleware(func(w http.ResponseWriter, r *http.Request) {
+	routingRouter.HandleFunc("/templates/{id}", authMiddleware(withRouteResync(gateway, func(w http.ResponseWriter, r *http.Request) {
 		handleDeleteRouteTemplate(w, r, routingRepo)
-	})).Methods("DELETE")
+	}))).Methods("DELETE")
 
 	// ============================================================================
 	// AGENT GROUP ROUTES
@@ -150,14 +167,14 @@ func RegisterRoutingAPIRoutes(router *mux.Router, routingRepo *RoutingRepository
 	})).Methods("POST")
 
 	// Update agent group
-	routingRouter.HandleFunc("/groups/{id}", authMiddleware(func(w http.ResponseWriter, r *http.Request) {
+	routingRouter.HandleFunc("/groups/{id}", authMiddleware(withRouteResync(gateway, func(w http.ResponseWriter, r *http.Request) {
 		handleUpdateAgentGroup(w, r, routingRepo)
-	})).Methods("PUT")
+	}))).Methods("PUT")
 
 	// Delete agent group
-	routingRouter.HandleFunc("/groups/{id}", authMiddleware(func(w http.ResponseWriter, r *http.Request) {
+	routingRouter.HandleFunc("/groups/{id}", authMiddleware(withRouteResync(gateway, func(w http.ResponseWriter, r *http.Request) {
 		handleDeleteAgentGroup(w, r, routingRepo)
-	})).Methods("DELETE")
+	}))).Methods("DELETE")
 
 	// Get group members
 	routingRouter.HandleFunc("/groups/{id}/members", authMiddleware(func(w http.ResponseWriter, r *http.Request) {
@@ -165,14 +182,14 @@ func RegisterRoutingAPIRoutes(router *mux.Router, routingRepo *RoutingRepository
 	})).Methods("GET")
 
 	// Add agent to group
-	routingRouter.HandleFunc("/groups/{id}/members", authMiddleware(func(w http.ResponseWriter, r *http.Request) {
+	routingRouter.HandleFunc("/groups/{id}/members", authMiddleware(withRouteResync(gateway, func(w http.ResponseWriter, r *http.Request) {
 		handleAddAgentToGroup(w, r, routingRepo)
-	})).Methods("POST")
+	}))).Methods("POST")
 
 	// Remove agent from group
-	routingRouter.HandleFunc("/groups/{groupId}/members/{agentId}", authMiddleware(func(w http.ResponseWriter, r *http.Request) {
+	routingRouter.HandleFunc("/groups/{groupId}/members/{agentId}", authMiddleware(withRouteResync(gateway, func(w http.ResponseWriter, r *http.Request) {
 		handleRemoveAgentFromGroup(w, r, routingRepo)
-	})).Methods("DELETE")
+	}))).Methods("DELETE")
 
 	// ============================================================================
 	// ROUTE ASSIGNMENT ROUTES
@@ -180,7 +197,7 @@ func RegisterRoutingAPIRoutes(router *mux.Router, routingRepo *RoutingRepository
 
 	// List all route assignments
 	routingRouter.HandleFunc("/assignments", authMiddleware(func(w http.ResponseWriter, r *http.Request) {
-		handleListRouteAssignments(w, r, routingRepo)
+		handleListRouteAssignments(w, r, routingRepo, gateway)
 	})).Methods("GET")
 
 	// Get route assignment by ID
@@ -189,29 +206,29 @@ func RegisterRoutingAPIRoutes(router *mux.Router, routingRepo *RoutingRepository
 	})).Methods("GET")
 
 	// Create new route assignment
-	routingRouter.HandleFunc("/assignments", authMiddleware(func(w http.ResponseWriter, r *http.Request) {
-		handleCreateRouteAssignment(w, r, routingRepo, gateway)
-	})).Methods("POST")
+	routingRouter.HandleFunc("/assignments", authMiddleware(withRouteResync(gateway, func(w http.ResponseWriter, r *http.Request) {
+		handleCreateRouteAssignment(w, r, routingRepo)
+	}))).Methods("POST")
 
 	// Update route assignment
-	routingRouter.HandleFunc("/assignments/{id}", authMiddleware(func(w http.ResponseWriter, r *http.Request) {
-		handleUpdateRouteAssignment(w, r, routingRepo, gateway)
-	})).Methods("PUT")
+	routingRouter.HandleFunc("/assignments/{id}", authMiddleware(withRouteResync(gateway, func(w http.ResponseWriter, r *http.Request) {
+		handleUpdateRouteAssignment(w, r, routingRepo)
+	}))).Methods("PUT")
 
 	// Enable route assignment
-	routingRouter.HandleFunc("/assignments/{id}/enable", authMiddleware(func(w http.ResponseWriter, r *http.Request) {
-		handleEnableRouteAssignment(w, r, routingRepo, gateway)
-	})).Methods("POST")
+	routingRouter.HandleFunc("/assignments/{id}/enable", authMiddleware(withRouteResync(gateway, func(w http.ResponseWriter, r *http.Request) {
+		handleEnableRouteAssignment(w, r, routingRepo)
+	}))).Methods("POST")
 
 	// Disable route assignment
-	routingRouter.HandleFunc("/assignments/{id}/disable", authMiddleware(func(w http.ResponseWriter, r *http.Request) {
-		handleDisableRouteAssignment(w, r, routingRepo, gateway)
-	})).Methods("POST")
+	routingRouter.HandleFunc("/assignments/{id}/disable", authMiddleware(withRouteResync(gateway, func(w http.ResponseWriter, r *http.Request) {
+		handleDisableRouteAssignment(w, r, routingRepo)
+	}))).Methods("POST")
 
 	// Delete route assignment
-	routingRouter.HandleFunc("/assignments/{id}", authMiddleware(func(w http.ResponseWriter, r *http.Request) {
-		handleDeleteRouteAssignment(w, r, routingRepo, gateway)
-	})).Methods("DELETE")
+	routingRouter.HandleFunc("/assignments/{id}", authMiddleware(withRouteResync(gateway, func(w http.ResponseWriter, r *http.Request) {
+		handleDeleteRouteAssignment(w, r, routingRepo)
+	}))).Methods("DELETE")
 
 	// ============================================================================
 	// AGENT ROUTE QUERIES
@@ -219,7 +236,7 @@ func RegisterRoutingAPIRoutes(router *mux.Router, routingRepo *RoutingRepository
 
 	// Get routes for specific agent (used by WebSocket sync)
 	routingRouter.HandleFunc("/agents/{agentId}/routes", authMiddleware(func(w http.ResponseWriter, r *http.Request) {
-		handleGetAgentRoutes(w, r, routingRepo)
+		handleGetAgentRoutes(w, r, routingRepo, gateway)
 	})).Methods("GET")
 
 	// ============================================================================
@@ -323,22 +340,17 @@ func handleCreateNetwork(w http.ResponseWriter, r *http.Request, repo *RoutingRe
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	var network Network
+	network := Network{IsActive: true} // unless the request says otherwise
 	if err := json.NewDecoder(r.Body).Decode(&network); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
-
-	// Treat VLAN 0 as "no VLAN tag" - the DB CHECK constraint requires 1-4094,
-	// so coalesce a stray 0 to NULL rather than failing the insert.
-	normalizeNetworkVlan(&network)
-
-	// TODO: Extract user ID from JWT for created_by
-	// network.CreatedBy = &userID
-
-	if err := repo.CreateNetwork(ctx, &network); err != nil {
-		logger.Info("[RoutingAPI] Failed to create network: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to create network", err)
+	err := normalizeNetworkInput(&network)
+	if err == nil {
+		err = repo.CreateNetwork(ctx, &network)
+	}
+	if err != nil {
+		respondRoutingFailure(w, "create the network", err)
 		return
 	}
 
@@ -355,28 +367,42 @@ func handleUpdateNetwork(w http.ResponseWriter, r *http.Request, repo *RoutingRe
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	vars := mux.Vars(r)
-	id, err := uuid.Parse(vars["id"])
+	id, err := uuid.Parse(mux.Vars(r)["id"])
 	if err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid network ID", nil)
 		return
 	}
 
-	var network Network
-	if err := json.NewDecoder(r.Body).Decode(&network); err != nil {
+	var changes json.RawMessage
+	if err := json.NewDecoder(r.Body).Decode(&changes); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
-
+	// What the request leaves out stays as it is.
+	network, err := repo.GetNetworkByID(ctx, id)
+	if err != nil {
+		respondRoutingFailure(w, "save the network", err)
+		return
+	}
+	wasActive := network.IsActive
+	if err := json.Unmarshal(changes, network); err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
+		return
+	}
 	network.ID = id
-	// Treat VLAN 0 as "no VLAN tag" so an existing tag can be cleared on update.
-	normalizeNetworkVlan(&network)
-	// TODO: Extract user ID from JWT for updated_by
-	// network.UpdatedBy = &userID
-
-	if err := repo.UpdateNetwork(ctx, &network); err != nil {
-		logger.Info("[RoutingAPI] Failed to update network %s: %v", id, err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to update network", err)
+	if err = normalizeNetworkInput(network); err == nil && wasActive && !network.IsActive {
+		// An inactive network has no effect, just like a deleted one.
+		var users []string
+		if users, err = repo.NetworkUsers(ctx, id); err == nil && len(users) > 0 {
+			respondWithError(w, http.StatusConflict, "The network cannot be deactivated, it is still in use: "+listForOperator(users, 5), nil)
+			return
+		}
+	}
+	if err == nil {
+		err = repo.UpdateNetwork(ctx, network)
+	}
+	if err != nil {
+		respondRoutingFailure(w, "save the network", err)
 		return
 	}
 
@@ -388,20 +414,28 @@ func handleUpdateNetwork(w http.ResponseWriter, r *http.Request, repo *RoutingRe
 	})
 }
 
+// handleDeleteNetwork deletes a network nothing uses. Deleting one in use would
+// silently drop a deny rule, a route or the access of a group.
 func handleDeleteNetwork(w http.ResponseWriter, r *http.Request, repo *RoutingRepository) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 
-	vars := mux.Vars(r)
-	id, err := uuid.Parse(vars["id"])
+	id, err := uuid.Parse(mux.Vars(r)["id"])
 	if err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid network ID", nil)
 		return
 	}
-
+	users, err := repo.NetworkUsers(ctx, id)
+	if err != nil {
+		respondRoutingFailure(w, "delete the network", err)
+		return
+	}
+	if len(users) > 0 {
+		respondWithError(w, http.StatusConflict, "The network is still in use: "+listForOperator(users, 5), nil)
+		return
+	}
 	if err := repo.DeleteNetwork(ctx, id); err != nil {
-		logger.Info("[RoutingAPI] Failed to delete network %s: %v", id, err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to delete network", err)
+		respondRoutingFailure(w, "delete the network", err)
 		return
 	}
 
@@ -410,6 +444,14 @@ func handleDeleteNetwork(w http.ResponseWriter, r *http.Request, repo *RoutingRe
 		"success": true,
 		"message": "Network deleted successfully",
 	})
+}
+
+// listForOperator joins the first max entries and says how many more there are.
+func listForOperator(entries []string, max int) string {
+	if len(entries) <= max {
+		return strings.Join(entries, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(entries[:max], ", "), len(entries)-max)
 }
 
 // ============================================================================
@@ -483,34 +525,20 @@ func handleCreateRouteTemplate(w http.ResponseWriter, r *http.Request, repo *Rou
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	var template RouteTemplate
+	// The database wants values for the health check, which has no fields in
+	// the console.
+	template := RouteTemplate{HealthCheckInterval: 30, HealthCheckTimeout: 5}
 	if err := json.NewDecoder(r.Body).Decode(&template); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
-
-	// v0.9.0.11: when network_ids is non-empty, the multi-network junction
-	// is authoritative -- null out the legacy single destination_network_id
-	// so the agent_routes_expanded view's Path A fires (junction fan-out).
-	if len(template.NetworkIDs) > 0 {
-		template.DestinationNetworkID = nil
+	err := normalizeRouteTemplateInput(&template)
+	if err == nil {
+		err = repo.CreateRouteTemplate(ctx, &template)
 	}
-
-	// TODO: Extract user ID from JWT for created_by
-
-	if err := repo.CreateRouteTemplate(ctx, &template); err != nil {
-		logger.Info("[RoutingAPI] Failed to create route template: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to create route template", err)
+	if err != nil {
+		respondRoutingFailure(w, "create the route template", err)
 		return
-	}
-
-	// Persist the junction rows after the parent row exists.
-	if len(template.NetworkIDs) > 0 {
-		if err := repo.SetTemplateNetworkIDs(ctx, template.ID, template.NetworkIDs); err != nil {
-			logger.Info("[RoutingAPI] Template %s created but failed to save network_ids: %v", template.ID, err)
-			respondWithError(w, http.StatusInternalServerError, "Template created but multi-network association failed", err)
-			return
-		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -526,39 +554,36 @@ func handleUpdateRouteTemplate(w http.ResponseWriter, r *http.Request, repo *Rou
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	vars := mux.Vars(r)
-	id, err := uuid.Parse(vars["id"])
+	id, err := uuid.Parse(mux.Vars(r)["id"])
 	if err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid route template ID", nil)
 		return
 	}
 
-	var template RouteTemplate
-	if err := json.NewDecoder(r.Body).Decode(&template); err != nil {
+	var changes json.RawMessage
+	if err := json.NewDecoder(r.Body).Decode(&changes); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
-
-	template.ID = id
-	// v0.9.0.11: same multi-network precedence as Create -- junction wins,
-	// legacy destination_network_id is nulled.
-	if len(template.NetworkIDs) > 0 {
-		template.DestinationNetworkID = nil
+	// What the request leaves out stays as it is.
+	template, err := repo.GetRouteTemplateByID(ctx, id)
+	if err == nil {
+		template.NetworkIDs, err = repo.GetTemplateNetworkIDs(ctx, id)
 	}
-	// TODO: Extract user ID from JWT for updated_by
-
-	if err := repo.UpdateRouteTemplate(ctx, &template); err != nil {
-		logger.Info("[RoutingAPI] Failed to update route template %s: %v", id, err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to update route template", err)
+	if err != nil {
+		respondRoutingFailure(w, "save the route template", err)
 		return
 	}
-
-	// Always write the junction on Update -- empty list clears, non-empty
-	// replaces. This is the canonical sync point: whatever the form sent
-	// becomes the new association set.
-	if err := repo.SetTemplateNetworkIDs(ctx, id, template.NetworkIDs); err != nil {
-		logger.Info("[RoutingAPI] Template %s updated but failed to sync network_ids: %v", id, err)
-		respondWithError(w, http.StatusInternalServerError, "Template updated but multi-network sync failed", err)
+	if err := json.Unmarshal(changes, template); err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
+		return
+	}
+	template.ID, template.IsActive = id, true
+	if err = normalizeRouteTemplateInput(template); err == nil {
+		err = repo.UpdateRouteTemplate(ctx, template)
+	}
+	if err != nil {
+		respondRoutingFailure(w, "save the route template", err)
 		return
 	}
 
@@ -570,20 +595,29 @@ func handleUpdateRouteTemplate(w http.ResponseWriter, r *http.Request, repo *Rou
 	})
 }
 
+// handleDeleteRouteTemplate deletes a template that is not assigned. Its
+// assignments would stay behind without a route.
 func handleDeleteRouteTemplate(w http.ResponseWriter, r *http.Request, repo *RoutingRepository) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 
-	vars := mux.Vars(r)
-	id, err := uuid.Parse(vars["id"])
+	id, err := uuid.Parse(mux.Vars(r)["id"])
 	if err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid route template ID", nil)
 		return
 	}
-
+	assignments, err := repo.ListRouteAssignmentsForTemplate(ctx, id, false)
+	if err != nil {
+		respondRoutingFailure(w, "delete the route template", err)
+		return
+	}
+	if len(assignments) > 0 {
+		respondWithError(w, http.StatusConflict,
+			fmt.Sprintf("The template still has %d assignment(s). Delete them first, so that their routes are removed", len(assignments)), nil)
+		return
+	}
 	if err := repo.DeleteRouteTemplate(ctx, id); err != nil {
-		logger.Info("[RoutingAPI] Failed to delete route template %s: %v", id, err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to delete route template", err)
+		respondRoutingFailure(w, "delete the route template", err)
 		return
 	}
 

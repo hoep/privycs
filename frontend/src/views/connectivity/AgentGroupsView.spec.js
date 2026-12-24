@@ -94,7 +94,7 @@ describe('AgentGroupsView.vue', () => {
   it('loads groups and available agents on mount', async () => {
     const wrapper = await mountView()
     expect(listAgentGroups).toHaveBeenCalledOnce()
-    expect(apiRequest).toHaveBeenCalledWith('/api/agents', 'GET')
+    expect(apiRequest).toHaveBeenCalledWith('/api/servers')
     expect(wrapper.vm.groups).toHaveLength(2)
     expect(wrapper.vm.availableAgents).toEqual([
       { id: 'zeta-agent', name: 'zeta-agent' },
@@ -144,6 +144,14 @@ describe('AgentGroupsView.vue', () => {
     expect(wrapper.vm.formData.group_name).toBe('Edge')
     expect(wrapper.vm.formData.agent_ids).toEqual(['zeta-agent'])
     expect(wrapper.vm.isModalOpen).toBe(true)
+  })
+
+  it('does not open a group whose members could not be loaded', async () => {
+    listGroupMembers.mockRejectedValueOnce(new Error('HTTP 500: database busy'))
+    const wrapper = await mountView()
+    await wrapper.vm.openEditModal(wrapper.vm.groups[0])
+    expect(wrapper.vm.isModalOpen).toBe(false)
+    expect(showToast).toHaveBeenCalledWith(expect.stringContaining('database busy'), 'error')
   })
 
   it('handleSubmit creates a group, assigns selected agents and reloads', async () => {

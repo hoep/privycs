@@ -26,11 +26,13 @@ type NetworksRepository interface {
 	// registered -- callers branch on that to decide insert vs update.
 	FindIDByCIDR(ctx context.Context, networkCIDR string) (string, error)
 
-	// UpdateVPNNetworkBasics rewrites the name/description fields on
-	// an existing networks row, re-activating it and stamping
-	// updated_at = NOW(). Used by the IPSec/OpenVPN auto-discovery
-	// path when a VPN subnet's interface is re-created or renamed.
-	UpdateVPNNetworkBasics(ctx context.Context, id, networkName, description string) error
+	// VPNNetworkState tells whether the subnet of a VPN interface is in the
+	// catalog, or was there under this name and has been deleted.
+	VPNNetworkState(ctx context.Context, networkCIDR, networkName string) (listed, deleted bool, err error)
+
+	// MoveVPNNetwork gives the entry of a VPN interface its new subnet and
+	// reports whether there was one.
+	MoveVPNNetwork(ctx context.Context, networkName, agentID, networkCIDR string) (bool, error)
 
 	// InsertVPNNetwork creates a networks row with a hard-coded
 	// network_type = 'vpn_subnet' and discovered_by_agent = $4. Used

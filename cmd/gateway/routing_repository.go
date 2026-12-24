@@ -78,6 +78,7 @@ type RouteTemplate struct {
 	HealthCheckEnabled  bool           `json:"health_check_enabled"`
 	HealthCheckInterval int            `json:"health_check_interval"`
 	HealthCheckTimeout  int            `json:"health_check_timeout"`
+	AssignmentCount     int            `json:"assignment_count"`
 	Tags                []string       `json:"tags"`
 	IsActive            bool           `json:"is_active"`
 	CreatedAt           time.Time      `json:"created_at"`
@@ -153,6 +154,7 @@ type AgentRouteExpanded struct {
 	AssignmentEnabled   bool      `json:"assignment_enabled"`
 	AssignmentCreatedAt time.Time `json:"assignment_created_at"`
 	IsActive            bool      `json:"is_active"`
+	IsManageable        bool      `json:"is_manageable"`
 	NetworkType         *string   `json:"network_type,omitempty"`
 	Location            *string   `json:"location,omitempty"`
 	NetworkTags         []string  `json:"network_tags,omitempty"`
@@ -231,7 +233,6 @@ func (r *RoutingRepository) GetRoutesForAgent(ctx context.Context, agentID strin
 	for rows.Next() {
 		var route AgentRouteExpanded
 		var discoveredAt time.Time
-		var isManageable bool
 
 		err := rows.Scan(
 			&route.DestinationCIDR,
@@ -239,7 +240,7 @@ func (r *RoutingRepository) GetRoutesForAgent(ctx context.Context, agentID strin
 			&route.InterfaceName,
 			&route.Metric,
 			&route.RoutingTableID,
-			&isManageable,
+			&route.IsManageable,
 			&discoveredAt,
 		)
 		if err != nil {
@@ -263,6 +264,22 @@ func (r *RoutingRepository) GetRoutesForAgent(ctx context.Context, agentID strin
 
 	logger.Info("[RoutingRepository] Retrieved %d routes for agent %s", len(routes), agentID)
 	return routes, nil
+}
+
+// GetRestorableRoutesForAgent returns the routes a site had itself and may need
+// back after it lost them.
+func (r *RoutingRepository) GetRestorableRoutesForAgent(ctx context.Context, agentID string) ([]AgentRouteExpanded, error) {
+	routes, err := r.GetRoutesForAgent(ctx, agentID)
+	if err != nil {
+		return nil, err
+	}
+	restorable := []AgentRouteExpanded{}
+	for _, route := range routes {
+		if route.IsManageable && derefString(route.Gateway) != "" {
+			restorable = append(restorable, route)
+		}
+	}
+	return restorable, nil
 }
 
 // GetRoutesForAgentCount returns the count of routes assigned to an agent
@@ -289,7 +306,9 @@ func (r *RoutingRepository) GetRoutesForAgentCount(ctx context.Context, agentID 
 }
 
 // GetAssignedRoutesForAgent returns assigned routes from agent_routes_expanded view
-// This is used for applying route assignments to agents/gateway
+// This is used for applying route assignments to agents/gateway. An empty agent
+// ID returns the routes of all sites. Of two assignments for one destination
+// the one with the lower metric wins, then the older one.
 func (r *RoutingRepository) GetAssignedRoutesForAgent(ctx context.Context, agentID string) ([]AgentRouteExpanded, error) {
 	db := r.connectionPool.GetDB()
 	if db == nil {
@@ -319,9 +338,9 @@ func (r *RoutingRepository) GetAssignedRoutesForAgent(ctx context.Context, agent
 			network_type,
 			location
 		FROM agent_routes_expanded
-		WHERE agent_id = $1
+		WHERE ($1 = '' OR agent_id = $1)
 		AND assignment_enabled = TRUE
-		ORDER BY metric ASC, destination_cidr ASC;
+		ORDER BY metric ASC, destination_cidr ASC, assignment_created_at ASC;
 	`
 
 	rows, err := db.QueryContext(ctx, query, agentID)
@@ -370,90 +389,6 @@ func (r *RoutingRepository) GetAssignedRoutesForAgent(ctx context.Context, agent
 		return nil, fmt.Errorf("error iterating assigned routes: %w", err)
 	}
 
-	logger.Info("[RoutingRepository] Retrieved %d assigned routes for agent %s", len(routes), agentID)
-	return routes, nil
-}
-
-// GetExpandedRoutesForAssignment returns expanded route information for a specific assignment
-// Used for explicit route deletion when assignment is deleted via UI
-func (r *RoutingRepository) GetExpandedRoutesForAssignment(ctx context.Context, assignmentID uuid.UUID) ([]AgentRouteExpanded, error) {
-	db := r.connectionPool.GetDB()
-	if db == nil {
-		return nil, fmt.Errorf("failed to get database connection")
-	}
-
-	query := `
-		SELECT
-			agent_id,
-			route_template_id,
-			template_name,
-			destination_cidr,
-			destination_name,
-			gateway,
-			metric,
-			interface_name,
-			routing_table_id,
-			failover_enabled,
-			failover_gateway,
-			health_check_enabled,
-			health_check_interval,
-			health_check_timeout,
-			assignment_id,
-			target_type,
-			assignment_enabled,
-			assignment_created_at,
-			network_type,
-			location
-		FROM agent_routes_expanded
-		WHERE assignment_id = $1;
-	`
-
-	rows, err := db.QueryContext(ctx, query, assignmentID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to query expanded routes for assignment: %w", err)
-	}
-	defer func() {
-		if err := rows.Close(); err != nil {
-			logger.Warning("Failed to close rows: %v", err)
-		}
-	}()
-
-	routes := []AgentRouteExpanded{}
-	for rows.Next() {
-		var route AgentRouteExpanded
-		err := rows.Scan(
-			&route.AgentID,
-			&route.RouteTemplateID,
-			&route.TemplateName,
-			&route.DestinationCIDR,
-			&route.DestinationName,
-			&route.Gateway,
-			&route.Metric,
-			&route.InterfaceName,
-			&route.RoutingTableID,
-			&route.FailoverEnabled,
-			&route.FailoverGateway,
-			&route.HealthCheckEnabled,
-			&route.HealthCheckInterval,
-			&route.HealthCheckTimeout,
-			&route.AssignmentID,
-			&route.TargetType,
-			&route.AssignmentEnabled,
-			&route.AssignmentCreatedAt,
-			&route.NetworkType,
-			&route.Location,
-		)
-		if err != nil {
-			return nil, fmt.Errorf("failed to scan expanded route: %w", err)
-		}
-
-		routes = append(routes, route)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("error iterating expanded routes: %w", err)
-	}
-
 	return routes, nil
 }
 
@@ -471,7 +406,6 @@ func (r *RoutingRepository) CreateNetwork(ctx context.Context, network *Network)
 	network.ID = uuid.New()
 	network.CreatedAt = time.Now()
 	network.UpdatedAt = time.Now()
-	network.IsActive = true
 
 	if network.Tags == nil {
 		network.Tags = []string{}
@@ -518,9 +452,9 @@ func (r *RoutingRepository) GetNetworkByID(ctx context.Context, id uuid.UUID) (*
 	query := `
 		SELECT
 			id, network_name, network_cidr, network_type, location, description,
-			tags, is_active, created_at, updated_at, created_by, updated_by, metadata
+			tags, is_active, created_at, updated_at, created_by, updated_by, metadata, vlan_id
 		FROM networks
-		WHERE id = $1;
+		WHERE id = $1 AND deleted_at IS NULL;
 	`
 
 	network := &Network{}
@@ -531,11 +465,11 @@ func (r *RoutingRepository) GetNetworkByID(ctx context.Context, id uuid.UUID) (*
 		&network.ID, &network.NetworkName, &network.NetworkCIDR, &network.NetworkType,
 		&network.Location, &network.Description, &tags, &network.IsActive,
 		&network.CreatedAt, &network.UpdatedAt, &network.CreatedBy, &network.UpdatedBy,
-		&metadataJSON,
+		&metadataJSON, &network.VlanID,
 	)
 
 	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("network not found")
+		return nil, fmt.Errorf("network %w", errRoutingNotFound)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to get network: %w", err)
@@ -561,9 +495,9 @@ func (r *RoutingRepository) GetNetworkByName(ctx context.Context, name string) (
 	query := `
 		SELECT
 			id, network_name, network_cidr, network_type, location, description,
-			tags, is_active, created_at, updated_at, created_by, updated_by, metadata
+			tags, is_active, created_at, updated_at, created_by, updated_by, metadata, vlan_id
 		FROM networks
-		WHERE network_name = $1;
+		WHERE network_name = $1 AND deleted_at IS NULL;
 	`
 
 	network := &Network{}
@@ -574,7 +508,7 @@ func (r *RoutingRepository) GetNetworkByName(ctx context.Context, name string) (
 		&network.ID, &network.NetworkName, &network.NetworkCIDR, &network.NetworkType,
 		&network.Location, &network.Description, &tags, &network.IsActive,
 		&network.CreatedAt, &network.UpdatedAt, &network.CreatedBy, &network.UpdatedBy,
-		&metadataJSON,
+		&metadataJSON, &network.VlanID,
 	)
 
 	if err == sql.ErrNoRows {
@@ -606,7 +540,8 @@ func (r *RoutingRepository) ListNetworks(ctx context.Context, activeOnly bool, n
 			id, network_name, network_cidr, network_type, location, description,
 			tags, vlan_id, is_active, created_at, updated_at, created_by, updated_by, metadata, discovered_by_agent
 		FROM networks
-		WHERE ($1 = FALSE OR is_active = TRUE)
+		WHERE deleted_at IS NULL
+		AND ($1 = FALSE OR is_active = TRUE)
 		AND ($2 = '' OR network_type = $2)
 		AND ($3 = '' OR location = $3)
 		AND ($4::text[] IS NULL OR tags && $4::text[])
@@ -688,7 +623,7 @@ func (r *RoutingRepository) UpdateNetwork(ctx context.Context, network *Network)
 			updated_by = $10,
 			metadata = $11,
 			vlan_id = $12
-		WHERE id = $1
+		WHERE id = $1 AND deleted_at IS NULL
 		RETURNING updated_at;
 	`
 
@@ -700,7 +635,7 @@ func (r *RoutingRepository) UpdateNetwork(ctx context.Context, network *Network)
 	).Scan(&network.UpdatedAt)
 
 	if err == sql.ErrNoRows {
-		return fmt.Errorf("network not found")
+		return fmt.Errorf("network %w", errRoutingNotFound)
 	}
 	if err != nil {
 		return fmt.Errorf("failed to update network: %w", err)
@@ -710,7 +645,39 @@ func (r *RoutingRepository) UpdateNetwork(ctx context.Context, network *Network)
 	return nil
 }
 
-// DeleteNetwork soft-deletes a network (sets is_active = false)
+// NetworkUsers lists what uses a network, as text for the operator. Deleting it
+// would take the access away, publish or unpublish a service, or drop a route
+// without a word; a deny rule for it would simply be gone.
+func (r *RoutingRepository) NetworkUsers(ctx context.Context, id uuid.UUID) ([]string, error) {
+	db := r.connectionPool.GetDB()
+	if db == nil {
+		return nil, fmt.Errorf("failed to get database connection")
+	}
+	rows, err := db.QueryContext(ctx, `
+		SELECT 'access rule of user ' || COALESCE(u.email, a.user_id::text) FROM user_network_access a LEFT JOIN users u ON u.id::text = a.user_id::text WHERE a.network_id = $1 AND a.is_active AND (a.expires_at IS NULL OR a.expires_at > now())
+		UNION SELECT 'access rule of group ' || COALESCE(ug.group_name, a.user_group_id::text) FROM group_network_access a LEFT JOIN user_groups ug ON ug.id = a.user_group_id WHERE a.network_id = $1 AND a.is_active AND (a.expires_at IS NULL OR a.expires_at > now())
+		UNION SELECT 'an entry in the access matrix' FROM access_control_matrix WHERE network_id = $1 AND is_active AND (expires_at IS NULL OR expires_at > now())
+		UNION SELECT 'network group ' || g.group_name FROM network_group_members m JOIN network_groups g ON g.id = m.network_group_id AND g.is_active WHERE m.network_id = $1
+		UNION SELECT 'service ' || service_name FROM services WHERE network_id = $1 AND is_active
+		UNION SELECT 'route template ' || t.template_name FROM route_templates t WHERE t.is_active
+			AND (t.destination_network_id = $1 OR EXISTS (SELECT 1 FROM route_template_networks n WHERE n.template_id = t.id AND n.network_id = $1))
+		ORDER BY 1`, id)
+	users := []string{}
+	err = readRows(rows, err, func() error {
+		var user string
+		if err := rows.Scan(&user); err != nil {
+			return err
+		}
+		users = append(users, user)
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to read what uses the network: %w", err)
+	}
+	return users, nil
+}
+
+// DeleteNetwork marks a network as deleted
 func (r *RoutingRepository) DeleteNetwork(ctx context.Context, id uuid.UUID) error {
 	db := r.connectionPool.GetDB()
 	if db == nil {
@@ -720,8 +687,9 @@ func (r *RoutingRepository) DeleteNetwork(ctx context.Context, id uuid.UUID) err
 	query := `
 		UPDATE networks SET
 			is_active = FALSE,
+			deleted_at = NOW(),
 			updated_at = NOW()
-		WHERE id = $1;
+		WHERE id = $1 AND deleted_at IS NULL;
 	`
 
 	result, err := db.ExecContext(ctx, query, id)
@@ -735,7 +703,7 @@ func (r *RoutingRepository) DeleteNetwork(ctx context.Context, id uuid.UUID) err
 	}
 
 	if rowsAffected == 0 {
-		return fmt.Errorf("network not found")
+		return fmt.Errorf("network %w", errRoutingNotFound)
 	}
 
 	logger.Info("[RoutingRepository] Soft-deleted network: %s", id)

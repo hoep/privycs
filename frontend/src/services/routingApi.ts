@@ -16,6 +16,7 @@ export interface Network {
   location?: string
   description?: string
   tags?: string[]
+  vlan_id?: number | null
   is_active: boolean
   created_at: string
   updated_at: string
@@ -27,8 +28,10 @@ export interface RouteTemplate {
   id: string
   template_name: string
   description?: string
-  destination_network_id?: string
-  destination_cidr?: string
+  destination_network_id?: string | null
+  destination_cidr?: string | null
+  network_ids?: string[]
+  assignment_count?: number
   gateway?: string
   metric: number
   interface_name?: string
@@ -62,10 +65,10 @@ export interface RouteAssignment {
   id: string
   route_template_id: string
   target_type: 'agent' | 'agent_group'
-  agent_id?: string
-  agent_group_id?: string
+  agent_id?: string | null
+  agent_group_id?: string | null
   override_gateway?: string
-  override_metric?: number
+  override_metric?: number | null
   override_interface?: string
   override_routing_table_id?: number
   enabled: boolean
@@ -79,6 +82,23 @@ export interface RouteAssignment {
   group_name?: string
 }
 
+// What became of one assigned route on one site. 'present': the site already had
+// this route. 'kept': it has another one of its own, which stays.
+export interface AssignedRouteStatus {
+  assignment_id: string
+  target_type: 'agent' | 'agent_group'
+  agent_id: string
+  template_name: string
+  destination_cidr: string
+  destination_name: string
+  gateway: string
+  interface_name: string
+  metric: number
+  routing_table_id: number
+  state: 'active' | 'present' | 'kept' | 'failed' | 'pending'
+  detail?: string
+}
+
 export interface RoutingStatistics {
   networks_count: number
   templates_count: number
@@ -89,8 +109,9 @@ export interface RoutingStatistics {
 
 // ==================== NETWORKS API ====================
 
-export async function listNetworks(): Promise<Network[]> {
-  const response = await apiRequest(`${ROUTING_API_BASE}/networks`)
+// Only active networks unless includeInactive is set.
+export async function listNetworks(includeInactive = false): Promise<Network[]> {
+  const response = await apiRequest(`${ROUTING_API_BASE}/networks${includeInactive ? '?active=false' : ''}`)
   return response.data || []
 }
 
@@ -216,9 +237,14 @@ export async function removeAgentFromGroup(groupId: string, agentId: string): Pr
 
 // ==================== ROUTE ASSIGNMENTS API ====================
 
-export async function listRouteAssignments(): Promise<RouteAssignment[]> {
-  const response = await apiRequest(`${ROUTING_API_BASE}/assignments`)
-  return response.data || []
+// Enabled and disabled assignments, and the state of their routes on each site.
+export async function listRouteAssignments(): Promise<{ assignments: RouteAssignment[]; routes: AssignedRouteStatus[] }> {
+  const response = await apiRequest(`${ROUTING_API_BASE}/assignments?enabled=false`)
+  return { assignments: response.data || [], routes: response.routes || [] }
+}
+
+export async function setRouteAssignmentEnabled(id: string, enabled: boolean): Promise<void> {
+  await apiRequest(`${ROUTING_API_BASE}/assignments/${id}/${enabled ? 'enable' : 'disable'}`, { method: 'POST' })
 }
 
 export async function getRouteAssignment(id: string): Promise<RouteAssignment> {
@@ -302,9 +328,10 @@ export async function getRoutingStatistics(): Promise<RoutingStatistics> {
   return response.data
 }
 
-export async function getAgentRoutes(agentId: string): Promise<any[]> {
+// The routes a site has, and the ones assigned to it.
+export async function getAgentRoutes(agentId: string): Promise<{ routes: any[]; assigned: AssignedRouteStatus[] }> {
   const response = await apiRequest(`${ROUTING_API_BASE}/agents/${agentId}/routes`)
-  return response.data || []
+  return { routes: response.data || [], assigned: response.assigned || [] }
 }
 
 // ==================== UTILITY FUNCTIONS ====================

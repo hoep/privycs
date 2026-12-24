@@ -12,7 +12,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/pkg/logger"
-	"github.com/hoep/privycs/pkg/security"
 )
 
 // ============================================================================
@@ -50,7 +49,7 @@ func RegisterAgentIPRulesAPIRoutes(
 	base := "/agents/{agentId}/rules"
 
 	routingRouter.HandleFunc(base, authMiddleware(func(w http.ResponseWriter, r *http.Request) {
-		handleListAgentIPRules(w, r, repo)
+		handleListAgentIPRules(w, r, repo, gateway)
 	})).Methods("GET")
 
 	routingRouter.HandleFunc(base, authMiddleware(func(w http.ResponseWriter, r *http.Request) {
@@ -88,7 +87,7 @@ func RegisterAgentIPRulesAPIRoutes(
 // Handlers
 // ----------------------------------------------------------------------------
 
-func handleListAgentIPRules(w http.ResponseWriter, r *http.Request, repo *AgentIPRulesRepository) {
+func handleListAgentIPRules(w http.ResponseWriter, r *http.Request, repo *AgentIPRulesRepository, gw *Gateway) {
 	agentID := strings.TrimSpace(mux.Vars(r)["agentId"])
 	if agentID == "" {
 		respondWithError(w, http.StatusBadRequest, "Agent ID is required", nil)
@@ -105,11 +104,16 @@ func handleListAgentIPRules(w http.ResponseWriter, r *http.Request, repo *AgentI
 		return
 	}
 
+	var lastSync *ipRulesSyncState
+	if gw != nil {
+		lastSync = gw.ipRulesSync.get(agentID)
+	}
 	w.Header().Set("Content-Type", "application/json")
 	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"data":    rules,
 		"count":   len(rules),
+		"sync":    lastSync,
 	})
 }
 
@@ -399,15 +403,17 @@ func validateIPRule(rule *AgentIPRule) error {
 	// CIDR shape validation. Strings are user-supplied so this also acts as
 	// an injection-defence pre-filter for the agent which feeds them into
 	// `ip rule add` later.
-	if rule.FromCIDR != nil && *rule.FromCIDR != "" {
-		if _, _, err := security.ValidateIPOrCIDR(*rule.FromCIDR); err != nil {
-			return fmt.Errorf("from_cidr invalid: %w", err)
+	for name, cidr := range map[string]*string{"from_cidr": rule.FromCIDR, "to_cidr": rule.ToCIDR} {
+		if cidr == nil || *cidr == "" {
+			continue
+		}
+		if err := normalizeRoutingCIDR(cidr); err != nil {
+			return fmt.Errorf("%s: %w", name, err)
 		}
 	}
-	if rule.ToCIDR != nil && *rule.ToCIDR != "" {
-		if _, _, err := security.ValidateIPOrCIDR(*rule.ToCIDR); err != nil {
-			return fmt.Errorf("to_cidr invalid: %w", err)
-		}
+	if rule.FromCIDR != nil && rule.ToCIDR != nil && *rule.FromCIDR != "" && *rule.ToCIDR != "" &&
+		strings.Contains(*rule.FromCIDR, ":") != strings.Contains(*rule.ToCIDR, ":") {
+		return fmt.Errorf("from_cidr and to_cidr must be the same IP version")
 	}
 
 	// fwmark / fwmask: bigint range, but we also enforce the 32-bit ceiling

@@ -57,72 +57,6 @@ func TestParseIPRouteOutput(t *testing.T) {
 	}
 }
 
-// TestIsManageableRoute tests the safety filter for routes
-func TestIsManageableRoute(t *testing.T) {
-	agent := &WebSocketAgent{}
-
-	tests := []struct {
-		name       string
-		route      RouteEntry
-		manageable bool
-	}{
-		{
-			name: "Normal route - manageable",
-			route: RouteEntry{
-				DestinationCIDR: "192.168.1.0/24",
-				Gateway:         "10.0.0.1",
-				Interface:       "eth0",
-			},
-			manageable: true,
-		},
-		{
-			name: "0.0.0.0/0 - not manageable",
-			route: RouteEntry{
-				DestinationCIDR: "0.0.0.0/0",
-				Gateway:         "10.0.0.1",
-				Interface:       "eth0",
-			},
-			manageable: false,
-		},
-		{
-			name: "Localhost route - not manageable",
-			route: RouteEntry{
-				DestinationCIDR: "127.0.0.0/8",
-				Gateway:         "",
-				Interface:       "lo",
-			},
-			manageable: false,
-		},
-		{
-			name: "Link-local route - not manageable",
-			route: RouteEntry{
-				DestinationCIDR: "169.254.0.0/16",
-				Gateway:         "",
-				Interface:       "eth0",
-			},
-			manageable: false,
-		},
-		{
-			name: "Route without gateway - not manageable",
-			route: RouteEntry{
-				DestinationCIDR: "10.8.0.0/24",
-				Gateway:         "",
-				Interface:       "wg0",
-			},
-			manageable: false,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := agent.isManageableRoute(tt.route)
-			if result != tt.manageable {
-				t.Errorf("Expected manageable=%v, got %v for route %s", tt.manageable, result, tt.route.DestinationCIDR)
-			}
-		})
-	}
-}
-
 // TestGetRouteKey tests route key generation for comparison
 func TestGetRouteKey(t *testing.T) {
 	agent := &WebSocketAgent{}
@@ -183,49 +117,27 @@ func TestCalculateRouteDelta(t *testing.T) {
 
 	delta := agent.calculateRouteDelta(desiredRoutes, currentRoutes)
 
-	// Implementation intentionally does NOT automatically remove routes
-	// Routes are only removed via explicit UI delete action to prevent
-	// accidental deletion of WireGuard routes and other system routes
-	// Expect: 1 to add (192.168.3.0/24), 1 to update (192.168.1.0/24), 0 to remove (auto-remove disabled)
-	if len(delta.RoutesToAdd) != 1 {
-		t.Errorf("Expected 1 route to add, got %d", len(delta.RoutesToAdd))
-	}
-
-	if len(delta.RoutesToUpdate) != 1 {
-		t.Errorf("Expected 1 route to update, got %d", len(delta.RoutesToUpdate))
-	}
-
-	// Auto-removal is intentionally disabled - routes are only removed via explicit UI action
-	if len(delta.RoutesToRemove) != 0 {
-		t.Errorf("Expected 0 routes to remove (auto-remove disabled), got %d", len(delta.RoutesToRemove))
-	}
-
-	// Verify correct routes identified
-	if len(delta.RoutesToAdd) > 0 && delta.RoutesToAdd[0].DestinationCIDR != "192.168.3.0/24" {
-		t.Errorf("Expected to add 192.168.3.0/24, got %s", delta.RoutesToAdd[0].DestinationCIDR)
-	}
-
-	if len(delta.RoutesToUpdate) > 0 && delta.RoutesToUpdate[0].DestinationCIDR != "192.168.1.0/24" {
-		t.Errorf("Expected to update 192.168.1.0/24, got %s", delta.RoutesToUpdate[0].DestinationCIDR)
+	// The existing route keeps its next hop: the gateway's copy may be old.
+	if len(delta.RoutesToAdd) != 1 || delta.RoutesToAdd[0].DestinationCIDR != "192.168.3.0/24" {
+		t.Errorf("RoutesToAdd = %+v, want only 192.168.3.0/24", delta.RoutesToAdd)
 	}
 }
 
-// TestRoutingDeltaStructure tests RouteDelta structure
-func TestRoutingDeltaStructure(t *testing.T) {
-	delta := RouteDelta{
-		RoutesToAdd:    []AgentRouteExpanded{},
-		RoutesToRemove: []RouteEntry{},
-		RoutesToUpdate: []AgentRouteExpanded{},
+// The default route is never put back: the site may have a new router.
+func TestIsRestorableRoute(t *testing.T) {
+	gw, none := "10.0.0.1", ""
+	for dest, want := range map[string]bool{
+		"10.8.0.0/24": true, "fd00:1::/64": true,
+		"0.0.0.0/0": false, "::/0": false, "default": false,
+		"127.0.0.0/8": false, "169.254.0.0/16": false, "fe80::/64": false, "ff00::/8": false,
+	} {
+		if got := isRestorableRoute(AgentRouteExpanded{DestinationCIDR: dest, Gateway: &gw}); got != want {
+			t.Errorf("%s: %v, want %v", dest, got, want)
+		}
 	}
-
-	if delta.RoutesToAdd == nil {
-		t.Error("RoutesToAdd should not be nil")
-	}
-	if delta.RoutesToRemove == nil {
-		t.Error("RoutesToRemove should not be nil")
-	}
-	if delta.RoutesToUpdate == nil {
-		t.Error("RoutesToUpdate should not be nil")
+	if isRestorableRoute(AgentRouteExpanded{DestinationCIDR: "10.8.0.0/24", Gateway: &none}) ||
+		isRestorableRoute(AgentRouteExpanded{DestinationCIDR: "10.8.0.0/24"}) {
+		t.Error("a device route must not be put back")
 	}
 }
 

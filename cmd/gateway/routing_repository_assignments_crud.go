@@ -21,7 +21,6 @@ func (r *RoutingRepository) CreateRouteAssignment(ctx context.Context, assignmen
 	assignment.ID = uuid.New()
 	assignment.CreatedAt = time.Now()
 	assignment.UpdatedAt = time.Now()
-	assignment.Enabled = true
 
 	if assignment.Metadata == nil {
 		assignment.Metadata = make(map[string]any)
@@ -89,7 +88,7 @@ func (r *RoutingRepository) GetRouteAssignmentByID(ctx context.Context, id uuid.
 	)
 
 	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("route assignment not found")
+		return nil, fmt.Errorf("route assignment %w", errRoutingNotFound)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to get route assignment: %w", err)
@@ -146,7 +145,7 @@ func (r *RoutingRepository) UpdateRouteAssignment(ctx context.Context, assignmen
 	).Scan(&assignment.UpdatedAt)
 
 	if err == sql.ErrNoRows {
-		return fmt.Errorf("route assignment not found")
+		return fmt.Errorf("route assignment %w", errRoutingNotFound)
 	}
 	if err != nil {
 		return fmt.Errorf("failed to update route assignment: %w", err)

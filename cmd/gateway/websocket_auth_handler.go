@@ -233,11 +233,7 @@ func (g *Gateway) sendAuthResponse(agent *AgentConnection, success bool, message
 			// NEW: Sync WireGuard AllowedIPs with route assignments (Task 5.5.2)
 			// This ensures WireGuard peers have the correct AllowedIPs for all assigned routes
 			time.Sleep(50 * time.Millisecond)
-			if err := g.syncWireGuardAllowedIPsForAgent(agent.ID); err != nil {
-				logger.Warning("Failed to sync WireGuard AllowedIPs for agent %s: %v", agent.ID, err)
-			} else {
-				logger.Info("Successfully synced WireGuard AllowedIPs for agent %s", agent.ID)
-			}
+			go g.syncAssignedPeerNetworks(context.Background(), agent.ID)
 
 			// DNS Configuration Sync: Push CoreDNS config to agent on connect
 			time.Sleep(50 * time.Millisecond)
@@ -775,9 +771,7 @@ func (g *Gateway) handleAgentEnrollment(agent *AgentConnection, msg GatewayMessa
 		time.Sleep(20 * time.Millisecond)
 		g.sendIPRulesSyncToAgent(agent)
 		time.Sleep(50 * time.Millisecond)
-		if err := g.syncWireGuardAllowedIPsForAgent(agent.ID); err != nil {
-			logger.Warning("Failed to sync WireGuard AllowedIPs for enrolled agent %s: %v", agent.ID, err)
-		}
+		go g.syncAssignedPeerNetworks(context.Background(), agent.ID)
 		time.Sleep(50 * time.Millisecond)
 		g.SyncDNSConfigOnAgentConnect(agent.ID)
 		time.Sleep(50 * time.Millisecond)

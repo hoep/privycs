@@ -52,17 +52,21 @@ func (r *RoutingRepository) CreateRouteTemplate(ctx context.Context, template *R
 		RETURNING id, created_at, updated_at;
 	`
 
-	err = db.QueryRowContext(
-		ctx, query,
-		template.ID, template.TemplateName, template.Description,
-		template.DestinationNetworkID, template.DestinationCIDR,
-		template.Gateway, template.Metric, template.InterfaceName, template.RoutingTableID,
-		template.FailoverEnabled, template.FailoverGateway,
-		template.HealthCheckEnabled, template.HealthCheckInterval, template.HealthCheckTimeout,
-		pq.Array(template.Tags), template.IsActive,
-		template.CreatedAt, template.UpdatedAt, template.CreatedBy, metadataJSON,
-	).Scan(&template.ID, &template.CreatedAt, &template.UpdatedAt)
-
+	err = withRoutingTx(ctx, db, func(tx *sql.Tx) error {
+		if err := tx.QueryRowContext(
+			ctx, query,
+			template.ID, template.TemplateName, template.Description,
+			template.DestinationNetworkID, template.DestinationCIDR,
+			template.Gateway, template.Metric, template.InterfaceName, template.RoutingTableID,
+			template.FailoverEnabled, template.FailoverGateway,
+			template.HealthCheckEnabled, template.HealthCheckInterval, template.HealthCheckTimeout,
+			pq.Array(template.Tags), template.IsActive,
+			template.CreatedAt, template.UpdatedAt, template.CreatedBy, metadataJSON,
+		).Scan(&template.ID, &template.CreatedAt, &template.UpdatedAt); err != nil {
+			return err
+		}
+		return setTemplateNetworks(ctx, tx, template.ID, template.NetworkIDs)
+	})
 	if err != nil {
 		return fmt.Errorf("failed to create route template: %w", err)
 	}
@@ -86,7 +90,7 @@ func (r *RoutingRepository) GetRouteTemplateByID(ctx context.Context, id uuid.UU
 			health_check_enabled, health_check_interval, health_check_timeout,
 			tags, is_active, created_at, updated_at, created_by, updated_by, metadata
 		FROM route_templates
-		WHERE id = $1;
+		WHERE id = $1 AND is_active;
 	`
 
 	template := &RouteTemplate{}
@@ -105,7 +109,7 @@ func (r *RoutingRepository) GetRouteTemplateByID(ctx context.Context, id uuid.UU
 	)
 
 	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("route template not found")
+		return nil, fmt.Errorf("route template %w", errRoutingNotFound)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to get route template: %w", err)
@@ -136,7 +140,7 @@ func (r *RoutingRepository) GetRouteTemplateByName(ctx context.Context, name str
 			health_check_enabled, health_check_interval, health_check_timeout,
 			tags, is_active, created_at, updated_at, created_by, updated_by, metadata
 		FROM route_templates
-		WHERE template_name = $1;
+		WHERE template_name = $1 AND is_active;
 	`
 
 	template := &RouteTemplate{}
@@ -155,7 +159,7 @@ func (r *RoutingRepository) GetRouteTemplateByName(ctx context.Context, name str
 	)
 
 	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("route template not found")
+		return nil, fmt.Errorf("route template %w", errRoutingNotFound)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to get route template: %w", err)
@@ -184,7 +188,8 @@ func (r *RoutingRepository) ListRouteTemplates(ctx context.Context, activeOnly b
 			gateway, metric, interface_name, routing_table_id,
 			failover_enabled, failover_gateway,
 			health_check_enabled, health_check_interval, health_check_timeout,
-			tags, is_active, created_at, updated_at, created_by, updated_by, metadata
+			tags, is_active, created_at, updated_at, created_by, updated_by, metadata,
+			(SELECT count(*) FROM route_assignments ra WHERE ra.route_template_id = route_templates.id)
 		FROM route_templates
 		WHERE ($1 = FALSE OR is_active = TRUE)
 		AND ($2::text[] IS NULL OR tags && $2::text[])
@@ -220,7 +225,7 @@ func (r *RoutingRepository) ListRouteTemplates(ctx context.Context, activeOnly b
 			&template.HealthCheckEnabled, &template.HealthCheckInterval, &template.HealthCheckTimeout,
 			&templateTags, &template.IsActive,
 			&template.CreatedAt, &template.UpdatedAt, &template.CreatedBy, &template.UpdatedBy,
-			&metadataJSON,
+			&metadataJSON, &template.AssignmentCount,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan route template: %w", err)
@@ -281,19 +286,24 @@ func (r *RoutingRepository) UpdateRouteTemplate(ctx context.Context, template *R
 		RETURNING updated_at;
 	`
 
-	err = db.QueryRowContext(
-		ctx, query,
-		template.ID, template.TemplateName, template.Description,
-		template.DestinationNetworkID, template.DestinationCIDR,
-		template.Gateway, template.Metric, template.InterfaceName, template.RoutingTableID,
-		template.FailoverEnabled, template.FailoverGateway,
-		template.HealthCheckEnabled, template.HealthCheckInterval, template.HealthCheckTimeout,
-		pq.Array(template.Tags), template.IsActive,
-		template.UpdatedAt, template.UpdatedBy, metadataJSON,
-	).Scan(&template.UpdatedAt)
+	err = withRoutingTx(ctx, db, func(tx *sql.Tx) error {
+		if err := tx.QueryRowContext(
+			ctx, query,
+			template.ID, template.TemplateName, template.Description,
+			template.DestinationNetworkID, template.DestinationCIDR,
+			template.Gateway, template.Metric, template.InterfaceName, template.RoutingTableID,
+			template.FailoverEnabled, template.FailoverGateway,
+			template.HealthCheckEnabled, template.HealthCheckInterval, template.HealthCheckTimeout,
+			pq.Array(template.Tags), template.IsActive,
+			template.UpdatedAt, template.UpdatedBy, metadataJSON,
+		).Scan(&template.UpdatedAt); err != nil {
+			return err
+		}
+		return setTemplateNetworks(ctx, tx, template.ID, template.NetworkIDs)
+	})
 
 	if err == sql.ErrNoRows {
-		return fmt.Errorf("route template not found")
+		return fmt.Errorf("route template %w", errRoutingNotFound)
 	}
 	if err != nil {
 		return fmt.Errorf("failed to update route template: %w", err)
@@ -314,7 +324,7 @@ func (r *RoutingRepository) DeleteRouteTemplate(ctx context.Context, id uuid.UUI
 		UPDATE route_templates SET
 			is_active = FALSE,
 			updated_at = NOW()
-		WHERE id = $1;
+		WHERE id = $1 AND is_active;
 	`
 
 	result, err := db.ExecContext(ctx, query, id)
@@ -328,7 +338,7 @@ func (r *RoutingRepository) DeleteRouteTemplate(ctx context.Context, id uuid.UUI
 	}
 
 	if rowsAffected == 0 {
-		return fmt.Errorf("route template not found")
+		return fmt.Errorf("route template %w", errRoutingNotFound)
 	}
 
 	logger.Info("[RoutingRepository] Soft-deleted route template: %s", id)
@@ -397,7 +407,7 @@ func (r *RoutingRepository) GetAgentGroupByID(ctx context.Context, id uuid.UUID)
 			id, group_name, description, tags, is_active,
 			created_at, updated_at, created_by, updated_by, metadata
 		FROM agent_groups
-		WHERE id = $1;
+		WHERE id = $1 AND is_active;
 	`
 
 	group := &AgentGroup{}
@@ -411,7 +421,7 @@ func (r *RoutingRepository) GetAgentGroupByID(ctx context.Context, id uuid.UUID)
 	)
 
 	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("agent group not found")
+		return nil, fmt.Errorf("agent group %w", errRoutingNotFound)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to get agent group: %w", err)
@@ -439,7 +449,7 @@ func (r *RoutingRepository) GetAgentGroupByName(ctx context.Context, name string
 			id, group_name, description, tags, is_active,
 			created_at, updated_at, created_by, updated_by, metadata
 		FROM agent_groups
-		WHERE group_name = $1;
+		WHERE group_name = $1 AND is_active;
 	`
 
 	group := &AgentGroup{}
@@ -453,7 +463,7 @@ func (r *RoutingRepository) GetAgentGroupByName(ctx context.Context, name string
 	)
 
 	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("agent group not found")
+		return nil, fmt.Errorf("agent group %w", errRoutingNotFound)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to get agent group: %w", err)
@@ -567,7 +577,7 @@ func (r *RoutingRepository) UpdateAgentGroup(ctx context.Context, group *AgentGr
 	).Scan(&group.UpdatedAt)
 
 	if err == sql.ErrNoRows {
-		return fmt.Errorf("agent group not found")
+		return fmt.Errorf("agent group %w", errRoutingNotFound)
 	}
 	if err != nil {
 		return fmt.Errorf("failed to update agent group: %w", err)
@@ -577,35 +587,35 @@ func (r *RoutingRepository) UpdateAgentGroup(ctx context.Context, group *AgentGr
 	return nil
 }
 
-// DeleteAgentGroup soft-deletes an agent group
+// DeleteAgentGroup deletes an agent group and the assignments made to it
 func (r *RoutingRepository) DeleteAgentGroup(ctx context.Context, id uuid.UUID) error {
 	db := r.connectionPool.GetDB()
 	if db == nil {
 		return fmt.Errorf("failed to get database connection")
 	}
 
-	query := `
-		UPDATE agent_groups SET
-			is_active = FALSE,
-			updated_at = NOW()
-		WHERE id = $1;
-	`
-
-	result, err := db.ExecContext(ctx, query, id)
+	err := withRoutingTx(ctx, db, func(tx *sql.Tx) error {
+		result, err := tx.ExecContext(ctx, `
+			UPDATE agent_groups SET
+				is_active = FALSE,
+				updated_at = NOW()
+			WHERE id = $1 AND is_active`, id)
+		if err != nil {
+			return err
+		}
+		if n, err := result.RowsAffected(); err != nil {
+			return err
+		} else if n == 0 {
+			return fmt.Errorf("agent group %w", errRoutingNotFound)
+		}
+		_, err = tx.ExecContext(ctx, `DELETE FROM route_assignments WHERE agent_group_id = $1`, id)
+		return err
+	})
 	if err != nil {
 		return fmt.Errorf("failed to delete agent group: %w", err)
 	}
 
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("failed to get rows affected: %w", err)
-	}
-
-	if rowsAffected == 0 {
-		return fmt.Errorf("agent group not found")
-	}
-
-	logger.Info("[RoutingRepository] Soft-deleted agent group: %s", id)
+	logger.Info("[RoutingRepository] Deleted agent group: %s", id)
 	return nil
 }
 
@@ -677,7 +687,7 @@ func (r *RoutingRepository) RemoveAgentFromGroup(ctx context.Context, groupID uu
 	}
 
 	if rowsAffected == 0 {
-		return fmt.Errorf("agent not found in group")
+		return fmt.Errorf("agent %w in group", errRoutingNotFound)
 	}
 
 	logger.Info("[RoutingRepository] Removed agent %s from group %s", agentID, groupID)

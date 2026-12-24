@@ -45,19 +45,26 @@ func TestNetworksSQL_FindIDByCIDR_Error(t *testing.T) {
 	}
 }
 
-// TestNetworksSQL_UpdateVPNNetworkBasics covers the update branch.
-func TestNetworksSQL_UpdateVPNNetworkBasics(t *testing.T) {
-	db, mock := testutil.NewSQLMock(t)
-
-	mock.ExpectExec(`(?s)UPDATE networks SET network_name = \$1, description = \$2, is_active = true, updated_at = NOW\(\)\s+WHERE id = \$3`).
-		WithArgs("net", "desc", "n1").
-		WillReturnResult(sqlmock.NewResult(0, 1))
-
-	if err := NewNetworksSQL(db).UpdateVPNNetworkBasics(context.Background(), "n1", "net", "desc"); err != nil {
-		t.Fatalf("UpdateVPNNetworkBasics: %v", err)
+// TestNetworksSQL_VPNNetwork covers the catalog entry of a VPN interface.
+func TestNetworksSQL_VPNNetwork(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
 	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
+	defer db.Close()
+	repo := NewNetworksSQL(db)
+	mock.ExpectQuery(`FROM networks WHERE network_cidr`).WithArgs("10.0.0.0/24", "wg0 VPN Net").
+		WillReturnRows(sqlmock.NewRows([]string{"listed", "deleted"}).AddRow(false, true))
+	if listed, deleted, err := repo.VPNNetworkState(context.Background(), "10.0.0.0/24", "wg0 VPN Net"); err != nil || listed || !deleted {
+		t.Errorf("state: %v %v %v", listed, deleted, err)
+	}
+	mock.ExpectExec(`UPDATE networks SET network_cidr`).WithArgs("10.0.0.0/24", "wg0 VPN Net", "agent-1").WillReturnResult(sqlmock.NewResult(0, 1))
+	if moved, err := repo.MoveVPNNetwork(context.Background(), "wg0 VPN Net", "agent-1", "10.0.0.0/24"); err != nil || !moved {
+		t.Errorf("move: %v %v", moved, err)
+	}
+	mock.ExpectExec(`UPDATE networks SET network_cidr`).WillReturnError(sqlmock.ErrCancelled)
+	if _, err := repo.MoveVPNNetwork(context.Background(), "wg0 VPN Net", "agent-1", "10.0.0.0/24"); err == nil {
+		t.Error("move: error swallowed")
 	}
 }
 

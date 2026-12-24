@@ -20,7 +20,9 @@ import (
 // This file implements HTTP handlers for route assignment operations
 // Extracted from routing_api_routes_groups.go for file size compliance
 
-func handleListRouteAssignments(w http.ResponseWriter, r *http.Request, repo *RoutingRepository) {
+// handleListRouteAssignments returns the assignments, and what became of their
+// routes on each site.
+func handleListRouteAssignments(w http.ResponseWriter, r *http.Request, repo *RoutingRepository, gateway *Gateway) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
@@ -34,11 +36,19 @@ func handleListRouteAssignments(w http.ResponseWriter, r *http.Request, repo *Ro
 		return
 	}
 
+	routes, err := repo.GetAssignedRoutesForAgent(ctx, "")
+	if err != nil {
+		logger.Info("[RoutingAPI] Failed to list assigned routes: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list route assignments", err)
+		return
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"data":    assignments,
 		"count":   len(assignments),
+		"routes":  gateway.assignedRouteStatuses(routes),
 	})
 }
 
@@ -67,28 +77,23 @@ func handleGetRouteAssignment(w http.ResponseWriter, r *http.Request, repo *Rout
 	})
 }
 
-func handleCreateRouteAssignment(w http.ResponseWriter, r *http.Request, repo *RoutingRepository, gateway *Gateway) {
+func handleCreateRouteAssignment(w http.ResponseWriter, r *http.Request, repo *RoutingRepository) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	var assignment RouteAssignment
+	assignment := RouteAssignment{Enabled: true} // unless the request says otherwise
 	if err := json.NewDecoder(r.Body).Decode(&assignment); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
-
-	if err := validateRouteAssignmentInput(&assignment); err != nil {
-		respondWithError(w, http.StatusBadRequest, err.Error(), err)
+	err := normalizeRouteAssignmentInput(&assignment)
+	if err == nil {
+		err = repo.CreateRouteAssignment(ctx, &assignment)
+	}
+	if err != nil {
+		respondRoutingFailure(w, "create the route assignment", err)
 		return
 	}
-
-	if err := repo.CreateRouteAssignment(ctx, &assignment); err != nil {
-		logger.Info("[RoutingAPI] Failed to create route assignment: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to create route assignment", err)
-		return
-	}
-
-	performPostCreateActions(ctx, gateway, assignment)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
@@ -112,18 +117,7 @@ func validateRouteAssignmentInput(assignment *RouteAssignment) error {
 	return nil
 }
 
-func performPostCreateActions(ctx context.Context, gateway *Gateway, assignment RouteAssignment) {
-	if err := syncRouteAssignmentToWireGuard(ctx, gateway, assignment); err != nil {
-		logger.Info("[RoutingAPI] WARNING: Failed to sync route to WireGuard AllowedIPs: %v", err)
-	}
-	if assignment.TargetType == "agent" && assignment.AgentID != nil && *assignment.AgentID == "gateway" {
-		if err := gateway.triggerGatewayRoutingSync(); err != nil {
-			logger.Info("[RoutingAPI] Failed to trigger gateway routing sync: %v", err)
-		}
-	}
-}
-
-func handleUpdateRouteAssignment(w http.ResponseWriter, r *http.Request, repo *RoutingRepository, gateway *Gateway) {
+func handleUpdateRouteAssignment(w http.ResponseWriter, r *http.Request, repo *RoutingRepository) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
@@ -133,27 +127,29 @@ func handleUpdateRouteAssignment(w http.ResponseWriter, r *http.Request, repo *R
 		return
 	}
 
-	oldAssignment, err := repo.GetRouteAssignmentByID(ctx, id)
-	if err != nil {
-		logger.Info("[RoutingAPI] Failed to get old route assignment %s: %v", id, err)
-		respondWithError(w, http.StatusNotFound, "Route assignment not found", err)
-		return
-	}
-
-	var assignment RouteAssignment
-	if err := json.NewDecoder(r.Body).Decode(&assignment); err != nil {
+	var changes json.RawMessage
+	if err := json.NewDecoder(r.Body).Decode(&changes); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
-
-	assignment.ID = id
-	if err := repo.UpdateRouteAssignment(ctx, &assignment); err != nil {
-		logger.Info("[RoutingAPI] Failed to update route assignment %s: %v", id, err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to update route assignment", err)
+	// What the request leaves out stays as it is, the overrides above all.
+	assignment, err := repo.GetRouteAssignmentByID(ctx, id)
+	if err != nil {
+		respondRoutingFailure(w, "save the route assignment", err)
 		return
 	}
-
-	performPostUpdateActions(ctx, gateway, oldAssignment, &assignment)
+	if err := json.Unmarshal(changes, assignment); err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
+		return
+	}
+	assignment.ID = id
+	if err = normalizeRouteAssignmentInput(assignment); err == nil {
+		err = repo.UpdateRouteAssignment(ctx, assignment)
+	}
+	if err != nil {
+		respondRoutingFailure(w, "save the route assignment", err)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	respondRoutingJSON(w, map[string]interface{}{
@@ -168,77 +164,19 @@ func parseRouteAssignmentID(r *http.Request) (uuid.UUID, error) {
 	return uuid.Parse(vars["id"])
 }
 
-func performPostUpdateActions(ctx context.Context, gateway *Gateway, oldAssignment *RouteAssignment, newAssignment *RouteAssignment) {
-	if shouldResyncWireGuard(oldAssignment, newAssignment) {
-		if err := removeRouteAssignmentFromWireGuard(ctx, gateway, *oldAssignment); err != nil {
-			logger.Info("[RoutingAPI] WARNING: Failed to remove old route from WireGuard: %v", err)
-		}
-		if err := syncRouteAssignmentToWireGuard(ctx, gateway, *newAssignment); err != nil {
-			logger.Info("[RoutingAPI] WARNING: Failed to sync new route to WireGuard: %v", err)
-		}
-	}
-	if newAssignment.TargetType == "agent" && newAssignment.AgentID != nil && *newAssignment.AgentID == "gateway" {
-		if err := gateway.triggerGatewayRoutingSync(); err != nil {
-			logger.Info("[RoutingAPI] Failed to trigger gateway routing sync: %v", err)
-		}
-	}
+func handleEnableRouteAssignment(w http.ResponseWriter, r *http.Request, repo *RoutingRepository) {
+	changeRouteAssignment(w, r, "enable", "enabled", repo.EnableRouteAssignment)
 }
 
-func shouldResyncWireGuard(old, new *RouteAssignment) bool {
-	return old.RouteTemplateID != new.RouteTemplateID ||
-		old.OverrideGateway != new.OverrideGateway ||
-		old.OverrideInterface != new.OverrideInterface
+func handleDisableRouteAssignment(w http.ResponseWriter, r *http.Request, repo *RoutingRepository) {
+	changeRouteAssignment(w, r, "disable", "disabled", repo.DisableRouteAssignment)
 }
 
-func handleEnableRouteAssignment(w http.ResponseWriter, r *http.Request, repo *RoutingRepository, gateway *Gateway) {
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-	defer cancel()
-
-	vars := mux.Vars(r)
-	id, err := uuid.Parse(vars["id"])
-	if err != nil {
-		respondWithError(w, http.StatusBadRequest, "Invalid route assignment ID", nil)
-		return
-	}
-
-	// Get assignment to check if it targets gateway
-	assignment, err := repo.GetRouteAssignmentByID(ctx, id)
-	if err != nil {
-		logger.Info("[RoutingAPI] Failed to get route assignment %s: %v", id, err)
-		respondWithError(w, http.StatusNotFound, "Failed to get route assignment", err)
-		return
-	}
-
-	if err := repo.EnableRouteAssignment(ctx, id); err != nil {
-		logger.Info("[RoutingAPI] Failed to enable route assignment %s: %v", id, err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to enable route assignment", err)
-		return
-	}
-
-	// NEW: Sync route with WireGuard AllowedIPs when enabling (Task 5.5.2)
-	assignment.Enabled = true // Update local copy to reflect enabled state
-	if err := syncRouteAssignmentToWireGuard(ctx, gateway, *assignment); err != nil {
-		logger.Info("[RoutingAPI] WARNING: Failed to sync enabled route to WireGuard AllowedIPs: %v", err)
-		// Don't fail the request - route is enabled, WireGuard sync can be retried
-	}
-
-	// Trigger Gateway routing sync if assignment targets gateway (to add routes back)
-	if assignment.TargetType == "agent" && assignment.AgentID != nil && *assignment.AgentID == "gateway" {
-		if err := gateway.applyGatewayRouting("gateway"); err != nil {
-			logger.Info("[RoutingAPI] Failed to apply gateway routing: %v", err)
-		} else {
-			logger.Info("[RoutingAPI] Enabled: re-applied gateway routes")
-		}
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	respondRoutingJSON(w, map[string]interface{}{
-		"success": true,
-		"message": "Route assignment enabled successfully",
-	})
+func handleDeleteRouteAssignment(w http.ResponseWriter, r *http.Request, repo *RoutingRepository) {
+	changeRouteAssignment(w, r, "delete", "deleted", repo.DeleteRouteAssignment)
 }
 
-func handleDisableRouteAssignment(w http.ResponseWriter, r *http.Request, repo *RoutingRepository, gateway *Gateway) {
+func changeRouteAssignment(w http.ResponseWriter, r *http.Request, verb, done string, change func(context.Context, uuid.UUID) error) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 
@@ -247,107 +185,14 @@ func handleDisableRouteAssignment(w http.ResponseWriter, r *http.Request, repo *
 		respondWithError(w, http.StatusBadRequest, "Invalid route assignment ID", nil)
 		return
 	}
-
-	assignment, err := repo.GetRouteAssignmentByID(ctx, id)
-	if err != nil {
-		logger.Info("[RoutingAPI] Failed to get route assignment %s: %v", id, err)
-		respondWithError(w, http.StatusNotFound, "Failed to get route assignment", err)
-		return
-	}
-
-	performPreDisableActions(ctx, gateway, repo, assignment, id)
-
-	if err := repo.DisableRouteAssignment(ctx, id); err != nil {
-		logger.Info("[RoutingAPI] Failed to disable route assignment %s: %v", id, err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to disable route assignment", err)
+	if err := change(ctx, id); err != nil {
+		respondRoutingFailure(w, verb+" the route assignment", err)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
-		"message": "Route assignment disabled successfully",
+		"message": "Route assignment " + done + " successfully",
 	})
-}
-
-func performPreDisableActions(ctx context.Context, gateway *Gateway, repo *RoutingRepository, assignment *RouteAssignment, id uuid.UUID) {
-	if err := removeRouteAssignmentFromWireGuard(ctx, gateway, *assignment); err != nil {
-		logger.Info("[RoutingAPI] WARNING: Failed to remove route from WireGuard AllowedIPs: %v", err)
-	}
-	if assignment.TargetType == "agent" && assignment.AgentID != nil && *assignment.AgentID == "gateway" {
-		deleteGatewayKernelRoute(ctx, gateway, repo, id)
-	}
-}
-
-func deleteGatewayKernelRoute(ctx context.Context, gateway *Gateway, repo *RoutingRepository, id uuid.UUID) {
-	routes, err := repo.GetExpandedRoutesForAssignment(ctx, id)
-	if err != nil {
-		logger.Info("[RoutingAPI] Failed to get routes for assignment %s: %v", id, err)
-		return
-	}
-	if len(routes) > 0 {
-		route := routes[0]
-		if err := gateway.deleteKernelRoute(route.DestinationCIDR); err != nil {
-			logger.Info("[RoutingAPI] Failed to delete kernel route %s: %v", route.DestinationCIDR, err)
-		} else {
-			logger.Info("[RoutingAPI] Disabled: deleted kernel route %s", route.DestinationCIDR)
-		}
-	}
-}
-
-func handleDeleteRouteAssignment(w http.ResponseWriter, r *http.Request, repo *RoutingRepository, gateway *Gateway) {
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-	defer cancel()
-
-	id, err := parseRouteAssignmentID(r)
-	if err != nil {
-		respondWithError(w, http.StatusBadRequest, "Invalid route assignment ID", nil)
-		return
-	}
-
-	assignment, err := repo.GetRouteAssignmentByID(ctx, id)
-	if err != nil {
-		logger.Info("[RoutingAPI] Failed to get route assignment %s: %v", id, err)
-		respondWithError(w, http.StatusNotFound, "Failed to get route assignment", err)
-		return
-	}
-
-	performPreDeleteActions(ctx, gateway, repo, assignment, id)
-
-	if err := repo.DeleteRouteAssignment(ctx, id); err != nil {
-		logger.Info("[RoutingAPI] Failed to delete route assignment %s: %v", id, err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to delete route assignment", err)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	respondRoutingJSON(w, map[string]interface{}{
-		"success": true,
-		"message": "Route assignment deleted successfully",
-	})
-}
-
-func performPreDeleteActions(ctx context.Context, gateway *Gateway, repo *RoutingRepository, assignment *RouteAssignment, id uuid.UUID) {
-	if err := removeRouteAssignmentFromWireGuard(ctx, gateway, *assignment); err != nil {
-		logger.Info("[RoutingAPI] WARNING: Failed to remove route from WireGuard AllowedIPs: %v", err)
-	}
-	if assignment.TargetType == "agent" && assignment.AgentID != nil && *assignment.AgentID == "gateway" {
-		deleteGatewayKernelRouteExplicitly(ctx, gateway, repo, id)
-	}
-}
-
-func deleteGatewayKernelRouteExplicitly(ctx context.Context, gateway *Gateway, repo *RoutingRepository, id uuid.UUID) {
-	routes, err := repo.GetExpandedRoutesForAssignment(ctx, id)
-	if err != nil {
-		logger.Info("[RoutingAPI] Failed to get routes for assignment %s: %v", id, err)
-		return
-	}
-	if len(routes) > 0 {
-		route := routes[0]
-		if err := gateway.deleteKernelRoute(route.DestinationCIDR); err != nil {
-			logger.Info("[RoutingAPI] Failed to delete kernel route %s: %v", route.DestinationCIDR, err)
-		} else {
-			logger.Info("[RoutingAPI] Explicitly deleted kernel route: %s", route.DestinationCIDR)
-		}
-	}
 }

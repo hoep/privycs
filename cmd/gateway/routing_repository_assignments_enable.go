@@ -33,7 +33,7 @@ func (r *RoutingRepository) EnableRouteAssignment(ctx context.Context, id uuid.U
 	}
 
 	if rowsAffected == 0 {
-		return fmt.Errorf("route assignment not found")
+		return fmt.Errorf("route assignment %w", errRoutingNotFound)
 	}
 
 	logger.Info("[RoutingRepository] Enabled route assignment: %s", id)
@@ -65,7 +65,7 @@ func (r *RoutingRepository) DisableRouteAssignment(ctx context.Context, id uuid.
 	}
 
 	if rowsAffected == 0 {
-		return fmt.Errorf("route assignment not found")
+		return fmt.Errorf("route assignment %w", errRoutingNotFound)
 	}
 
 	logger.Info("[RoutingRepository] Disabled route assignment: %s", id)
@@ -95,7 +95,7 @@ func (r *RoutingRepository) DeleteRouteAssignment(ctx context.Context, id uuid.U
 	}
 
 	if rowsAffected == 0 {
-		return fmt.Errorf("route assignment not found")
+		return fmt.Errorf("route assignment %w", errRoutingNotFound)
 	}
 
 	logger.Info("[RoutingRepository] Deleted route assignment: %s", id)

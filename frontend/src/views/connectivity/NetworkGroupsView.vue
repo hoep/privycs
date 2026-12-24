@@ -533,6 +533,7 @@ import {
   CheckIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest, buildApiUrl } from '@/config/api'
+import { apiErrorText } from '@/utils/apiErrorText'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 import AppColorPicker from '@/components/ui/AppColorPicker.vue'
 
@@ -644,6 +645,7 @@ const loadNetworkGroups = async () => {
     networkGroups.value = data.data || []
   } catch (error) {
     console.error('Failed to load network groups:', error)
+    showToast(`Failed to load network groups: ${apiErrorText(error)}`, 'error')
   } finally {
     loading.value = false
   }
@@ -700,7 +702,7 @@ const createGroup = async () => {
     await loadNetworkGroups()
   } catch (error) {
     console.error('Failed to save network group:', error)
-    showToast('Failed to save network group', 'error')
+    showToast(`Failed to save network group: ${apiErrorText(error)}`, 'error')
   }
 }
 
@@ -714,6 +716,7 @@ const openManageModal = async (group) => {
     assignedNetworks.value = data.data || []
   } catch (error) {
     console.error('Failed to load group members:', error)
+    showToast(`Failed to load the networks of the group: ${apiErrorText(error)}`, 'error')
     assignedNetworks.value = []
   } finally {
     loadingMembers.value = false
@@ -731,11 +734,20 @@ const addNetworkToGroup = async (network) => {
     await loadNetworkGroups()
   } catch (error) {
     console.error('Failed to add network to group:', error)
-    showToast('Failed to add network to group', 'error')
+    showToast(`Failed to add network to group: ${apiErrorText(error)}`, 'error')
   }
 }
 
 const removeNetworkFromGroup = async (network) => {
+  const confirmed = await showConfirm({
+    title: 'Remove Network from Group',
+    message: `Remove "${networkLabel(network)}" from "${selectedGroup.value.group_name}"? The access rules of the group no longer cover this network: users lose access they had through the group, and a deny rule of the group no longer blocks it.`,
+    confirmText: 'Remove',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
+
   try {
     const url = buildApiUrl(`/api/v1/network-groups/${selectedGroup.value.id}/members/${network.id}`)
     await apiRequest(url, { method: 'DELETE' })
@@ -743,7 +755,7 @@ const removeNetworkFromGroup = async (network) => {
     await loadNetworkGroups()
   } catch (error) {
     console.error('Failed to remove network from group:', error)
-    showToast('Failed to remove network from group', 'error')
+    showToast(`Failed to remove network from group: ${apiErrorText(error)}`, 'error')
   }
 }
 
@@ -763,7 +775,7 @@ const deleteGroup = async (group) => {
     await loadNetworkGroups()
   } catch (error) {
     console.error('Failed to delete network group:', error)
-    showToast('Failed to delete network group', 'error')
+    showToast(`Failed to delete network group: ${apiErrorText(error)}`, 'error')
   }
 }
 

@@ -31,6 +31,7 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
 const listRouteAssignments = vi.fn()
 const createRouteAssignment = vi.fn()
 const updateRouteAssignment = vi.fn()
+const setRouteAssignmentEnabled = vi.fn()
 const deleteRouteAssignment = vi.fn()
 const listRouteTemplates = vi.fn()
 const listAgentGroups = vi.fn()
@@ -39,6 +40,7 @@ vi.mock('@/services/routingApi', () => ({
   listRouteAssignments: (...a) => listRouteAssignments(...a),
   createRouteAssignment: (...a) => createRouteAssignment(...a),
   updateRouteAssignment: (...a) => updateRouteAssignment(...a),
+  setRouteAssignmentEnabled: (...a) => setRouteAssignmentEnabled(...a),
   deleteRouteAssignment: (...a) => deleteRouteAssignment(...a),
   listRouteTemplates: (...a) => listRouteTemplates(...a),
   listAgentGroups: (...a) => listAgentGroups(...a)
@@ -101,10 +103,19 @@ describe('RouteAssignmentsView.vue', () => {
       { id: 'agent-x' },
       { id: 'agent-a' }
     ])
-    listRouteAssignments.mockReset().mockResolvedValue([
-      { id: 'as-1', route_template_id: 'tpl-1', target_type: 'agent', agent_id: 'agent-x', enabled: true },
-      { id: 'as-2', route_template_id: 'tpl-2', target_type: 'agent_group', agent_group_id: 'grp-1', enabled: false }
-    ])
+    listRouteAssignments.mockReset().mockResolvedValue({
+      assignments: [
+        { id: 'as-1', route_template_id: 'tpl-1', target_type: 'agent', agent_id: 'agent-x', enabled: true, override_metric: 0 },
+        { id: 'as-2', route_template_id: 'tpl-2', target_type: 'agent_group', agent_group_id: 'grp-1', enabled: false }
+      ],
+      routes: [
+        { assignment_id: 'as-1', agent_id: 'agent-x', destination_cidr: '10.1.0.0/24', state: 'active' },
+        { assignment_id: 'as-1', agent_id: 'agent-x', destination_cidr: '10.2.0.0/24', state: 'failed', detail: 'no such device' },
+        { assignment_id: 'as-1', agent_id: 'agent-x', destination_cidr: '10.3.0.0/24', state: 'pending' }
+      ]
+    })
+    createRouteAssignment.mockReset().mockResolvedValue({})
+    setRouteAssignmentEnabled.mockReset().mockResolvedValue()
     updateRouteAssignment.mockReset().mockResolvedValue({})
     deleteRouteAssignment.mockReset().mockResolvedValue({})
   })
@@ -185,7 +196,7 @@ describe('RouteAssignmentsView.vue', () => {
     wrapper.vm.openCreateModal()
     expect(wrapper.vm.isEditMode).toBe(false)
     expect(wrapper.vm.formData.route_template_id).toBe('')
-    expect(wrapper.vm.formData.priority).toBe(100)
+    expect(wrapper.vm.formData.priority).toBeNull()
   })
 
   it('toggleAssignment calls the update service then reloads', async () => {
@@ -193,7 +204,42 @@ describe('RouteAssignmentsView.vue', () => {
     listRouteAssignments.mockClear()
     await wrapper.vm.toggleAssignment('as-1', false)
     await flushPromises()
-    expect(updateRouteAssignment).toHaveBeenCalledWith('as-1', { is_enabled: false })
+    expect(setRouteAssignmentEnabled).toHaveBeenCalledWith('as-1', false)
     expect(listRouteAssignments).toHaveBeenCalled()
+  })
+
+  it('shows what became of the routes on the sites', async () => {
+    const wrapper = await mountView()
+    expect(wrapper.vm.routeLines('as-1').map(l => l.text)).toEqual([
+      '1 of 3 route(s) in place',
+      'agent-x, 10.2.0.0/24: no such device',
+      'agent-x, 10.3.0.0/24: waiting for the site'
+    ])
+    expect(wrapper.text()).toContain('no such device')
+    expect(wrapper.vm.routeLines('as-9')[0].tone).toBe('warn')
+  })
+
+  it('filters by template and group when they are applied', async () => {
+    const wrapper = await mountView()
+    wrapper.vm.filters.groupId = 'grp-1'
+    expect(wrapper.vm.visibleAssignments).toHaveLength(2)
+    wrapper.vm.applyFilters()
+    expect(wrapper.vm.visibleAssignments.map(a => a.id)).toEqual(['as-2'])
+    wrapper.vm.filters.templateId = 'tpl-1'
+    wrapper.vm.applyFilters()
+    expect(wrapper.vm.visibleAssignments).toEqual([])
+  })
+
+  it('saves the priority as the metric and keeps it when editing', async () => {
+    const wrapper = await mountView()
+    wrapper.vm.openEditModal(wrapper.vm.assignments.find(a => a.id === 'as-1'))
+    expect(wrapper.vm.formData.priority).toBe(0)
+    wrapper.vm.formData.priority = 50
+    await wrapper.vm.handleSubmit()
+    expect(updateRouteAssignment).toHaveBeenCalledWith('as-1', expect.objectContaining({ override_metric: 50, agent_id: 'agent-x' }))
+    wrapper.vm.openEditModal(wrapper.vm.assignments.find(a => a.id === 'as-2'))
+    wrapper.vm.formData.priority = ''
+    await wrapper.vm.handleSubmit()
+    expect(updateRouteAssignment).toHaveBeenLastCalledWith('as-2', expect.objectContaining({ override_metric: null, agent_group_id: 'grp-1' }))
   })
 })

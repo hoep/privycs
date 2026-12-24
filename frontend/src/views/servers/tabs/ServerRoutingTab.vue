@@ -9,7 +9,7 @@
         </div>
         <div class="ph-act">
           <button
-            @click="loadRoutes"
+            @click="loadRoutes()"
             :disabled="loading"
             class="btn btn-ghost btn-sm"
           >
@@ -121,20 +121,22 @@
               <td>{{ route.metric || '-' }}</td>
               <td>
                 <span v-if="route.template_name">{{ route.template_name }}</span>
-                <span v-else style="color:var(--fg-4);font-style:italic">Manual</span>
+                <span v-else style="color:var(--fg-4);font-style:italic">Site's own</span>
               </td>
               <td>
-                <span :class="['pill', route.is_active ? 'on' : 'off']">
+                <span :class="['pill', STATES[route.state].pill]">
                   <span class="pdot"></span>
-                  {{ route.is_active ? 'Active' : 'Inactive' }}
+                  {{ STATES[route.state].label }}
                 </span>
+                <div v-if="route.detail" style="font-size:11.5px;color:var(--fg-3);margin-top:4px;max-width:340px">{{ route.detail }}</div>
               </td>
               <td>
-                <div class="rowact">
-                  <button @click="deleteRoute(route.id)" title="Remove route">
+                <div v-if="route.target_type === 'agent'" class="rowact">
+                  <button title="Remove assignment" @click="deleteRoute(route)">
                     <TrashIcon style="width:15px;height:15px;color:var(--danger-fg)" />
                   </button>
                 </div>
+                <span v-else-if="route.assignment_id" style="font-size:11.5px;color:var(--fg-4)">through a group</span>
               </td>
             </tr>
           </tbody>
@@ -270,7 +272,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import {
   Dialog,
   DialogPanel,
@@ -294,12 +296,13 @@ import {
   createRouteAssignment,
   deleteRouteAssignment,
   type RouteTemplate,
-  type RouteAssignment
+  type AssignedRouteStatus
 } from '@/services/routingApi'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
+import { apiErrorText } from '@/utils/apiErrorText'
 
 const { showConfirm } = useDialog()
 const { showToast } = useToast()
@@ -308,7 +311,21 @@ const props = defineProps<{
   serverId: string
 }>()
 
-const routes = ref<RouteAssignment[]>([])
+interface RouteRow extends Partial<AssignedRouteStatus> {
+  id: string
+  destination_cidr: string
+  state: AssignedRouteStatus['state']
+}
+
+const STATES: Record<string, { label: string; pill: string }> = {
+  active: { label: 'Active', pill: 'on' },
+  present: { label: 'Active', pill: 'on' },
+  kept: { label: 'Not used', pill: 'warn' },
+  failed: { label: 'Failed', pill: 'err' },
+  pending: { label: 'Pending', pill: 'off' }
+}
+
+const routes = ref<RouteRow[]>([])
 const routeTemplates = ref<RouteTemplate[]>([])
 const loading = ref(false)
 const isSaving = ref(false)
@@ -332,20 +349,25 @@ const sortedRouteTemplates = computed(() =>
   )
 )
 
+function destinationsOf(template: RouteTemplate): string {
+  const n = template.network_ids?.length || 0
+  return n > 0 ? `${n} network(s)` : (template.destination_cidr || 'its network')
+}
+
 // Options for the AppListbox route-template picker. Label keeps the
 // destination/gateway context that the previous two-line dropdown showed.
 const templateOptions = computed(() =>
   sortedRouteTemplates.value.map(template => ({
     value: template.id,
-    label: `${template.template_name} — ${template.destination_cidr} via ${template.gateway || template.interface_name}`
+    label: `${template.template_name} — ${destinationsOf(template)} via ${template.gateway || template.interface_name}`
   }))
 )
 
 // Sorted routes computed
 const sortedRoutes = computed(() => {
   const sorted = [...routes.value].sort((a, b) => {
-    const aVal = a[sortColumn.value as keyof RouteAssignment]
-    const bVal = b[sortColumn.value as keyof RouteAssignment]
+    const aVal = a[sortColumn.value as keyof RouteRow]
+    const bVal = b[sortColumn.value as keyof RouteRow]
 
     if (aVal === null || aVal === undefined) return 1
     if (bVal === null || bVal === undefined) return -1
@@ -372,17 +394,48 @@ function sortBy(column: string) {
   }
 }
 
-async function loadRoutes() {
-  loading.value = true
+// The assigned routes, and the site's own. An assigned route in place is also
+// among the ones the site reports, and is shown once.
+function mergeRoutes(own: any[], assigned: AssignedRouteStatus[]): RouteRow[] {
+  const key = (r: any) => `${r.destination_cidr}@${r.routing_table_id || 254}`
+  const inPlace = new Set(assigned.filter(r => r.state === 'active' || r.state === 'present').map(key))
+  return [
+    ...assigned.map(r => ({ ...r, id: `${r.assignment_id} ${r.destination_cidr}` })),
+    ...own.filter(r => !inPlace.has(key(r))).map((r, i) => ({
+      id: `own-${i}`,
+      destination_cidr: r.destination_cidr,
+      gateway: r.gateway,
+      interface_name: r.interface_name,
+      metric: r.metric,
+      state: 'active' as const
+    }))
+  ]
+}
+
+async function loadRoutes(quiet = false) {
+  if (!quiet) loading.value = true
   try {
-    routes.value = await getAgentRoutes(props.serverId)
+    const { routes: own, assigned } = await getAgentRoutes(props.serverId)
+    routes.value = mergeRoutes(own, assigned)
   } catch (error) {
     console.error('Failed to load routes:', error)
-    routes.value = []
+    if (!quiet) {
+      routes.value = []
+      showToast(`Failed to load routes: ${apiErrorText(error)}`, 'error')
+    }
   } finally {
     loading.value = false
   }
 }
+
+// The site answers after the change was saved, so look again shortly after.
+let recheckTimer: ReturnType<typeof setTimeout> | undefined
+async function reloadAfterChange() {
+  await loadRoutes()
+  clearTimeout(recheckTimer)
+  recheckTimer = setTimeout(() => loadRoutes(true), 2500)
+}
+onUnmounted(() => clearTimeout(recheckTimer))
 
 async function loadRouteTemplates() {
   try {
@@ -415,27 +468,27 @@ async function handleAssignRoute() {
     await createRouteAssignment({
       route_template_id: assignForm.value.route_template_id,
       target_type: 'agent',
-      target_id: props.serverId,
+      agent_id: props.serverId,
       override_gateway: assignForm.value.override_gateway || undefined,
-      override_metric: assignForm.value.override_metric || undefined,
+      override_metric: assignForm.value.override_metric ?? undefined,
       override_interface: assignForm.value.override_interface || undefined,
       enabled: true
     })
 
     closeAssignModal()
-    await loadRoutes()
+    await reloadAfterChange()
   } catch (error) {
     console.error('Failed to assign route:', error)
-    showToast('Failed to assign route', 'error')
+    showToast(`Failed to assign route: ${apiErrorText(error)}`, 'error')
   } finally {
     isSaving.value = false
   }
 }
 
-async function deleteRoute(routeId: string) {
+async function deleteRoute(route: RouteRow) {
   const confirmed = await showConfirm({
     title: 'Remove Route Assignment',
-    message: 'Are you sure you want to remove this route assignment?',
+    message: `Remove the template "${route.template_name}" from this site? All routes of the template are removed.`,
     confirmText: 'Remove',
     cancelText: 'Cancel',
     danger: true
@@ -443,11 +496,11 @@ async function deleteRoute(routeId: string) {
   if (!confirmed) return
 
   try {
-    await deleteRouteAssignment(routeId)
-    await loadRoutes()
+    await deleteRouteAssignment(route.assignment_id!)
+    await reloadAfterChange()
   } catch (error) {
     console.error('Failed to delete route:', error)
-    showToast('Failed to delete route', 'error')
+    showToast(`Failed to remove the assignment: ${apiErrorText(error)}`, 'error')
   }
 }
 

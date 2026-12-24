@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -73,6 +74,37 @@ func (g *Gateway) sendIPRulesSyncToAgent(agent *AgentConnection) {
 	logger.Info("IP-rules sync sent to agent %s: %d rules pushed", agent.ID, len(rules))
 }
 
+// ipRulesSyncState is what a site last said about its IP rules.
+type ipRulesSyncState struct {
+	Success bool      `json:"success"`
+	Error   string    `json:"error,omitempty"`
+	At      time.Time `json:"at"`
+}
+
+type ipRulesSyncStates struct {
+	mu    sync.Mutex
+	sites map[string]ipRulesSyncState
+}
+
+func (s *ipRulesSyncStates) set(agentID string, state ipRulesSyncState) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.sites == nil {
+		s.sites = map[string]ipRulesSyncState{}
+	}
+	s.sites[agentID] = state
+}
+
+// get returns nil if the site has not answered since the gateway started.
+func (s *ipRulesSyncStates) get(agentID string) *ipRulesSyncState {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if state, ok := s.sites[agentID]; ok {
+		return &state
+	}
+	return nil
+}
+
 // handleIPRulesSyncResponse processes the agent's ack. We log success/failure
 // but don't persist a routing_sync_log-style audit table yet -- the existing
 // agent log stream covers the same ground for ip rules until we see a
@@ -82,6 +114,7 @@ func (g *Gateway) handleIPRulesSyncResponse(agent *AgentConnection, msg GatewayM
 	appliedCount, _ := msg.Data["applied_count"].(float64)
 	removedCount, _ := msg.Data["removed_count"].(float64)
 	errorMsg, _ := msg.Data["error"].(string)
+	g.ipRulesSync.set(agent.ID, ipRulesSyncState{Success: success, Error: errorMsg, At: time.Now()})
 
 	if success {
 		logger.Info("Agent %s applied ip-rules sync: %d added, %d removed",

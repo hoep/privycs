@@ -35,6 +35,8 @@ type ThroughputData struct {
 type Gateway struct {
 	agents               map[string]*AgentConnection
 	agentsMutex          sync.RWMutex
+	ipRulesSync          ipRulesSyncStates
+	assignedRoutes       assignedRouteStates
 	agentConns           agentConnTracker // running agent connection handlers, see Stop
 	dbManager            *DatabaseManager
 	config               *GatewayConfig

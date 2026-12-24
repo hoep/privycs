@@ -79,8 +79,8 @@
 
       <!-- Persistence-behaviour info -->
       <div class="infobar">
-        <span class="ii"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg></span>
-        <p>Route templates are applied by the connected agents via <code>ip route add</code>. They live in the kernel routing table only — there is no <code>/etc/network/interfaces</code> persistence. On agent restart or reboot, the gateway re-pushes every active assignment on the agent's re-authentication, so routes come back automatically. <b>Sync is add-only:</b> a route deleted from a template is removed from the agent only when you delete the assignment via this UI (otherwise it stays until the next reboot).</p>
+        <span class="ii"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16h.01" /></svg></span>
+        <p>An assigned template puts its routes on the sites and keeps them there: a change of the template, the assignment, a group or a network reaches the connected sites at once, the others when they connect, and a route that is no longer assigned is removed. <b>A site's own routes are never changed:</b> if it already has a route to a destination, that one stays. What became of each route is shown under Assignments.</p>
       </div>
 
       <!-- Route Templates Panel -->
@@ -402,10 +402,10 @@
                       <NumberInput
                         v-model="formData.metric"
                         :min="0"
-                        :max="999"
+                        :max="65535"
                         placeholder="0"
                       />
-                      <p class="fhint">Lower values have higher priority (0-999)</p>
+                      <p class="fhint">Lower values have higher priority</p>
                     </div>
 
                     <!-- (v0.9.0.11) Network selection moved up to the Networks
@@ -447,6 +447,7 @@ import {
 } from '@/services/routingApi'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
+import { apiErrorText } from '@/utils/apiErrorText'
 import {
   Dialog,
   DialogPanel,
@@ -585,6 +586,7 @@ async function loadTemplates() {
     templates.value = await listRouteTemplates()
   } catch (error) {
     console.error('Failed to load templates:', error)
+    showToast(`Failed to load templates: ${apiErrorText(error)}`, 'error')
   } finally {
     loading.value = false
   }
@@ -728,7 +730,7 @@ async function handleSubmit() {
     closeModal()
   } catch (error) {
     console.error('Failed to save template:', error)
-    showValidationModal(`Failed to ${isEditMode.value ? 'update' : 'create'} template.\n\nPlease check the console for details.`)
+    showValidationModal(`Failed to ${isEditMode.value ? 'update' : 'create'} template.\n\n${apiErrorText(error)}`)
   } finally {
     isSaving.value = false
   }
@@ -749,7 +751,7 @@ async function confirmDelete(template: RouteTemplateExtended) {
     await loadTemplates()
   } catch (error) {
     console.error('Failed to delete template:', error)
-    showToast('Failed to delete template', 'error')
+    showToast(`Failed to delete template: ${apiErrorText(error)}`, 'error')
   }
 }
 

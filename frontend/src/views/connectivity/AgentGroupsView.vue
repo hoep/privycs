@@ -419,6 +419,7 @@ import {
   type AgentGroup
 } from '@/services/routingApi'
 import { apiRequest } from '@/config/api'
+import { apiErrorText } from '@/utils/apiErrorText'
 import {
   Dialog,
   DialogPanel,
@@ -489,6 +490,7 @@ async function loadGroups() {
     groups.value = await listAgentGroups()
   } catch (error) {
     console.error('Failed to load groups:', error)
+    showToast(`Failed to load groups: ${apiErrorText(error)}`, 'error')
   } finally {
     loading.value = false
   }
@@ -496,8 +498,8 @@ async function loadGroups() {
 
 async function loadAvailableAgents() {
   try {
-    // Load real agents from database
-    const agents = await apiRequest('/api/agents', 'GET')
+    // All sites, also those that are offline
+    const agents = await apiRequest('/api/servers')
     availableAgents.value = agents.map((agent: any) => ({
       id: agent.id,
       name: agent.id
@@ -536,7 +538,10 @@ async function openEditModal(group: AgentGroupExtended) {
   try {
     formData.value.agent_ids = await listGroupMembers(group.id)
   } catch (error) {
+    // Without the members, saving would keep the wrong ones.
     console.error('Failed to load group members:', error)
+    showToast(`Failed to load the members of the group: ${apiErrorText(error)}`, 'error')
+    return
   }
 
   isModalOpen.value = true
@@ -594,7 +599,7 @@ async function handleSubmit() {
     closeModal()
   } catch (error) {
     console.error('Failed to save group:', error)
-    showToast(`Failed to ${isEditMode.value ? 'update' : 'create'} group`, 'error')
+    showToast(`Failed to ${isEditMode.value ? 'update' : 'create'} group: ${apiErrorText(error)}`, 'error')
   } finally {
     isSaving.value = false
   }
@@ -615,7 +620,7 @@ async function handleDelete() {
     groupToDelete.value = null
   } catch (error) {
     console.error('Failed to delete group:', error)
-    showToast('Failed to delete group', 'error')
+    showToast(`Failed to delete group: ${apiErrorText(error)}`, 'error')
   }
 }
 

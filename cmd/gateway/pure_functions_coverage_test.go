@@ -323,47 +323,6 @@ func TestRenderPushoverMessageHTML_Coverage(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// gateway_local_routing.go - buildRouteKey (pure; receiver unused)
-// ---------------------------------------------------------------------------
-
-func TestBuildRouteKey_Coverage(t *testing.T) {
-	g := &Gateway{}
-	tests := []struct {
-		name  string
-		route RouteSpec
-		want  string
-	}{
-		{
-			name:  "destination_only",
-			route: RouteSpec{Destination: "10.0.0.0/24"},
-			want:  "10.0.0.0/24",
-		},
-		{
-			name:  "with_gateway",
-			route: RouteSpec{Destination: "10.0.0.0/24", Gateway: "10.0.0.1"},
-			want:  "10.0.0.0/24 via 10.0.0.1",
-		},
-		{
-			name:  "with_interface",
-			route: RouteSpec{Destination: "10.0.0.0/24", Interface: "wg0"},
-			want:  "10.0.0.0/24 dev wg0",
-		},
-		{
-			name:  "gateway_and_interface",
-			route: RouteSpec{Destination: "10.0.0.0/24", Gateway: "10.0.0.1", Interface: "wg0"},
-			want:  "10.0.0.0/24 via 10.0.0.1 dev wg0",
-		},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := g.buildRouteKey(tc.route); got != tc.want {
-				t.Fatalf("buildRouteKey(%#v) = %q, want %q", tc.route, got, tc.want)
-			}
-		})
-	}
-}
-
-// ---------------------------------------------------------------------------
 // security_middleware.go - formatInt
 // ---------------------------------------------------------------------------
 

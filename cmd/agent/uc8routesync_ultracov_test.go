@@ -149,7 +149,7 @@ func TestUc8RouteSyncParseIPRouteOutputEmpty(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// Pure functions: getRouteKey / routeNeedsUpdate / isManageableRoute / stringOrDefault
+// Pure functions: getRouteKey / stringOrDefault
 // ---------------------------------------------------------------------------
 
 func TestUc8RouteSyncGetRouteKey(t *testing.T) {
@@ -159,52 +159,6 @@ func TestUc8RouteSyncGetRouteKey(t *testing.T) {
 	}
 	if w.getRouteKey("10.0.0.0/24", 100) == w.getRouteKey("10.0.0.0/24", 254) {
 		t.Error("keys with different tableIDs must differ")
-	}
-}
-
-func TestUc8RouteSyncRouteNeedsUpdate(t *testing.T) {
-	w := Uc8RouteSyncNewAgent()
-	current := RouteEntry{Gateway: "10.0.0.1", Interface: "eth0", Metric: 100}
-
-	tests := []struct {
-		name    string
-		desired AgentRouteExpanded
-		want    bool
-	}{
-		{"no change", AgentRouteExpanded{Gateway: Uc8RouteSyncStrPtr("10.0.0.1"), InterfaceName: Uc8RouteSyncStrPtr("eth0"), Metric: 100}, false},
-		{"gateway differs", AgentRouteExpanded{Gateway: Uc8RouteSyncStrPtr("10.0.0.2"), Metric: 100}, true},
-		{"interface differs", AgentRouteExpanded{InterfaceName: Uc8RouteSyncStrPtr("eth1"), Metric: 100}, true},
-		{"metric differs", AgentRouteExpanded{Metric: 200}, true},
-		{"nil pointers metric matches", AgentRouteExpanded{Metric: 100}, false},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := w.routeNeedsUpdate(tc.desired, current); got != tc.want {
-				t.Errorf("routeNeedsUpdate = %v, want %v", got, tc.want)
-			}
-		})
-	}
-}
-
-func TestUc8RouteSyncIsManageableRoute(t *testing.T) {
-	w := Uc8RouteSyncNewAgent()
-	tests := []struct {
-		name  string
-		route RouteEntry
-		want  bool
-	}{
-		{"default not manageable", RouteEntry{DestinationCIDR: "0.0.0.0/0", Gateway: "10.0.0.1"}, false},
-		{"link-local not manageable", RouteEntry{DestinationCIDR: "169.254.0.0/16", Gateway: "10.0.0.1"}, false},
-		{"localhost not manageable", RouteEntry{DestinationCIDR: "127.0.0.0/8", Gateway: "10.0.0.1"}, false},
-		{"no gateway not manageable", RouteEntry{DestinationCIDR: "10.8.0.0/24", Gateway: ""}, false},
-		{"normal manageable", RouteEntry{DestinationCIDR: "10.8.0.0/24", Gateway: "10.0.0.1"}, true},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := w.isManageableRoute(tc.route); got != tc.want {
-				t.Errorf("isManageableRoute = %v, want %v", got, tc.want)
-			}
-		})
 	}
 }
 
@@ -232,7 +186,7 @@ func TestUc8RouteSyncCalculateRouteDelta(t *testing.T) {
 	desired := []AgentRouteExpanded{
 		// exists, unchanged -> neither add nor update
 		{DestinationCIDR: "10.1.0.0/24", RoutingTableID: 254, Gateway: Uc8RouteSyncStrPtr("10.0.0.1"), Metric: 100},
-		// exists, different metric -> update
+		// exists, different metric -> left alone
 		{DestinationCIDR: "10.2.0.0/24", RoutingTableID: 254, Gateway: Uc8RouteSyncStrPtr("10.0.0.1"), Metric: 300},
 		// new -> add
 		{DestinationCIDR: "10.3.0.0/24", RoutingTableID: 254, Gateway: Uc8RouteSyncStrPtr("10.0.0.1"), Metric: 100},
@@ -242,13 +196,6 @@ func TestUc8RouteSyncCalculateRouteDelta(t *testing.T) {
 
 	if len(delta.RoutesToAdd) != 1 || delta.RoutesToAdd[0].DestinationCIDR != "10.3.0.0/24" {
 		t.Errorf("RoutesToAdd = %+v, want single 10.3.0.0/24", delta.RoutesToAdd)
-	}
-	if len(delta.RoutesToUpdate) != 1 || delta.RoutesToUpdate[0].DestinationCIDR != "10.2.0.0/24" {
-		t.Errorf("RoutesToUpdate = %+v, want single 10.2.0.0/24", delta.RoutesToUpdate)
-	}
-	// No automatic removals per design.
-	if len(delta.RoutesToRemove) != 0 {
-		t.Errorf("RoutesToRemove = %+v, want empty", delta.RoutesToRemove)
 	}
 }
 
@@ -469,57 +416,6 @@ func TestUc8RouteSyncAddRouteExecFailure(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// exec-backed: removeRoute
-// ---------------------------------------------------------------------------
-
-func TestUc8RouteSyncRemoveRouteSuccess(t *testing.T) {
-	orig := execCommand
-	t.Cleanup(func() { execCommand = orig })
-	execCommand = func(name string, args ...string) *exec.Cmd {
-		return exec.Command("true")
-	}
-
-	w := Uc8RouteSyncNewAgent()
-	if err := w.removeRoute(RouteEntry{DestinationCIDR: "10.50.0.0/24", RoutingTableID: 100}); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
-func TestUc8RouteSyncRemoveRouteInvalidCIDR(t *testing.T) {
-	w := Uc8RouteSyncNewAgent()
-	if err := w.removeRoute(RouteEntry{DestinationCIDR: "garbage"}); err == nil {
-		t.Error("expected error for invalid destination CIDR")
-	}
-}
-
-func TestUc8RouteSyncRemoveRouteNoSuchProcess(t *testing.T) {
-	orig := execCommand
-	t.Cleanup(func() { execCommand = orig })
-	// Emit "No such process" to stdout then exit non-zero -> treated as success.
-	execCommand = func(name string, args ...string) *exec.Cmd {
-		return exec.Command("sh", "-c", "printf 'RTNETLINK answers: No such process'; exit 2")
-	}
-
-	w := Uc8RouteSyncNewAgent()
-	if err := w.removeRoute(RouteEntry{DestinationCIDR: "10.50.0.0/24"}); err != nil {
-		t.Errorf("expected nil error for 'No such process', got: %v", err)
-	}
-}
-
-func TestUc8RouteSyncRemoveRouteExecFailure(t *testing.T) {
-	orig := execCommand
-	t.Cleanup(func() { execCommand = orig })
-	execCommand = func(name string, args ...string) *exec.Cmd {
-		return exec.Command("sh", "-c", "printf 'some other error'; exit 2")
-	}
-
-	w := Uc8RouteSyncNewAgent()
-	if err := w.removeRoute(RouteEntry{DestinationCIDR: "10.50.0.0/24"}); err == nil {
-		t.Error("expected error for non-'No such process' failure")
-	}
-}
-
-// ---------------------------------------------------------------------------
 // applyRoutingChanges
 // ---------------------------------------------------------------------------
 
@@ -535,20 +431,10 @@ func TestUc8RouteSyncApplyRoutingChanges(t *testing.T) {
 		RoutesToAdd: []AgentRouteExpanded{
 			{DestinationCIDR: "10.60.0.0/24", Gateway: Uc8RouteSyncStrPtr("192.168.1.1")},
 		},
-		RoutesToUpdate: []AgentRouteExpanded{
-			{DestinationCIDR: "10.61.0.0/24", Gateway: Uc8RouteSyncStrPtr("192.168.1.2"), Metric: 50},
-		},
 	}
-	applied, removed, err := w.applyRoutingChanges(delta)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	// 1 add + 1 update = 2 applied; removals never happen automatically.
-	if applied != 2 {
-		t.Errorf("applied = %d, want 2", applied)
-	}
-	if removed != 0 {
-		t.Errorf("removed = %d, want 0", removed)
+	applied := w.applyRoutingChanges(delta)
+	if applied != 1 {
+		t.Errorf("applied = %d, want 1", applied)
 	}
 }
 
@@ -566,15 +452,9 @@ func TestUc8RouteSyncApplyRoutingChangesAddFailure(t *testing.T) {
 			{DestinationCIDR: "10.62.0.0/24", Gateway: Uc8RouteSyncStrPtr("192.168.1.1")},
 		},
 	}
-	applied, removed, err := w.applyRoutingChanges(delta)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	applied := w.applyRoutingChanges(delta)
 	if applied != 0 {
 		t.Errorf("applied = %d, want 0 (add failed)", applied)
-	}
-	if removed != 0 {
-		t.Errorf("removed = %d, want 0", removed)
 	}
 }
 

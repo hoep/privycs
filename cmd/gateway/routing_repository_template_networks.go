@@ -9,6 +9,8 @@ package main
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -46,25 +48,13 @@ func (r *RoutingRepository) GetTemplateNetworkIDs(ctx context.Context, templateI
 	return out, rows.Err()
 }
 
-// SetTemplateNetworkIDs replaces the junction-row set for the template with
-// the supplied list. Atomic via transaction: DELETE all then INSERT desired.
-// Passing nil or an empty list clears the junction (template falls back to
-// the legacy Path B in the view).
-func (r *RoutingRepository) SetTemplateNetworkIDs(ctx context.Context, templateID uuid.UUID, networkIDs []uuid.UUID) error {
-	db := r.connectionPool.GetDB()
-	if db == nil {
-		return fmt.Errorf("failed to get database connection")
-	}
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }() // no-op if already committed
-
+// setTemplateNetworks replaces the networks of a template. It runs in the
+// transaction that writes the template, so that neither is saved alone.
+func setTemplateNetworks(ctx context.Context, tx *sql.Tx, templateID uuid.UUID, networkIDs []uuid.UUID) error {
 	if _, err := tx.ExecContext(ctx,
 		`DELETE FROM route_template_networks WHERE template_id = $1`, templateID,
 	); err != nil {
-		return fmt.Errorf("clear junction: %w", err)
+		return fmt.Errorf("clear networks: %w", err)
 	}
 	for _, nid := range networkIDs {
 		if _, err := tx.ExecContext(ctx,
@@ -72,12 +62,24 @@ func (r *RoutingRepository) SetTemplateNetworkIDs(ctx context.Context, templateI
 			 ON CONFLICT (template_id, network_id) DO NOTHING`,
 			templateID, nid,
 		); err != nil {
-			return fmt.Errorf("insert junction (network=%s): %w", nid, err)
+			return fmt.Errorf("add network %s: %w", nid, err)
 		}
 	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit: %w", err)
-	}
-	logger.Info("[RoutingRepository] Template %s networks set to %d entries", templateID, len(networkIDs))
 	return nil
+}
+
+// errRoutingNotFound marks a routing object that does not exist or is deleted.
+var errRoutingNotFound = errors.New("not found")
+
+// withRoutingTx runs fn in a transaction.
+func withRoutingTx(ctx context.Context, db *sql.DB, fn func(tx *sql.Tx) error) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }() // no-op if already committed
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
 }

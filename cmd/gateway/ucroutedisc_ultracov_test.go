@@ -143,7 +143,7 @@ func TestUcRouteDiscStoreDiscoveredNetworkInsertError(t *testing.T) {
 // TestUcRouteDiscStoreAgentRouteNoDB covers the nil-database guard.
 func TestUcRouteDiscStoreAgentRouteNoDB(t *testing.T) {
 	g := &Gateway{}
-	if err := g.storeAgentRoute("agent-1", "10.0.0.0/24", "10.0.0.1", "eth0", 100, 254); err == nil {
+	if err := g.storeAgentRoute("agent-1", "10.0.0.0/24", "10.0.0.1", "eth0", 100, 254, false); err == nil {
 		t.Fatal("expected error when database unavailable")
 	}
 }
@@ -157,7 +157,7 @@ func TestUcRouteDiscStoreAgentRouteManageable(t *testing.T) {
 		WithArgs("agent-1", "10.0.0.0/24", "10.0.0.1", "eth0", 100, 254, true).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
-	if err := g.storeAgentRoute("agent-1", "10.0.0.0/24", "10.0.0.1", "eth0", 100, 254); err != nil {
+	if err := g.storeAgentRoute("agent-1", "10.0.0.0/24", "10.0.0.1", "eth0", 100, 254, false); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
@@ -174,7 +174,7 @@ func TestUcRouteDiscStoreAgentRouteDefaultRoute(t *testing.T) {
 		WithArgs("agent-1", "0.0.0.0/0", "10.0.0.1", "eth0", 0, 254, false).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
-	if err := g.storeAgentRoute("agent-1", "0.0.0.0/0", "10.0.0.1", "eth0", 0, 254); err != nil {
+	if err := g.storeAgentRoute("agent-1", "0.0.0.0/0", "10.0.0.1", "eth0", 0, 254, false); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {

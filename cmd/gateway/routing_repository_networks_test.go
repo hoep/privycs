@@ -17,7 +17,7 @@ import (
 
 var networkCols = []string{
 	"id", "network_name", "network_cidr", "network_type", "location", "description",
-	"tags", "is_active", "created_at", "updated_at", "created_by", "updated_by", "metadata",
+	"tags", "is_active", "created_at", "updated_at", "created_by", "updated_by", "metadata", "vlan_id",
 }
 
 // ===== CreateNetwork =====
@@ -36,8 +36,8 @@ func TestRoutingRepo_CreateNetwork_Happy(t *testing.T) {
 	if n.ID == uuid.Nil {
 		t.Error("ID not set")
 	}
-	if !n.IsActive {
-		t.Error("IsActive should default to true")
+	if n.IsActive {
+		t.Error("a network created as inactive was saved as active")
 	}
 	if n.Tags == nil {
 		t.Error("Tags should be initialised")
@@ -70,7 +70,7 @@ func networkRow() *sqlmock.Rows {
 	now := time.Now().Truncate(time.Second)
 	return sqlmock.NewRows(networkCols).AddRow(
 		uuid.New(), "dev", "10.0.0.0/24", "vpn", "Berlin", "Dev network",
-		"{tag1,tag2}", true, now, now, nil, nil, []byte(`{"k":"v"}`),
+		"{tag1,tag2}", true, now, now, nil, nil, []byte(`{"k":"v"}`), 20,
 	)
 }
 
@@ -106,7 +106,7 @@ func TestRoutingRepo_GetNetworkByID_BadMetadata(t *testing.T) {
 	mock.ExpectQuery(`FROM networks`).
 		WillReturnRows(sqlmock.NewRows(networkCols).AddRow(
 			uuid.New(), "x", "10.0.0.0/24", "vpn", nil, nil,
-			"{}", true, now, now, nil, nil, []byte(`!!not json!!`),
+			"{}", true, now, now, nil, nil, []byte(`!!not json!!`), nil,
 		))
 	if _, err := r.GetNetworkByID(context.Background(), uuid.New()); err == nil {
 		t.Fatal("expected unmarshal error")

@@ -23,7 +23,7 @@
         <div class="ph-act">
           <button
             type="button"
-            @click="refreshRules"
+            @click="refreshRules()"
             :disabled="loading"
             class="btn btn-ghost btn-sm"
             style="opacity:1"
@@ -61,6 +61,13 @@
           Privycs claims priority range
           <code style="font-family:var(--mono);color:var(--teal)">1..32765</code>.
           Slots 0, 32766, 32767 are kernel-managed and never touched.
+        </div>
+
+        <div
+          v-if="lastSync && !lastSync.success"
+          style="font-size:12.5px;color:var(--danger-fg);margin-bottom:18px;line-height:1.5"
+        >
+          The site could not apply the rules: {{ lastSync.error || 'no reason given' }}
         </div>
 
         <!-- Loading -->
@@ -440,7 +447,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import {
   Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot,
 } from '@headlessui/vue'
@@ -502,6 +509,7 @@ const actionListboxOptions = actionOptions.map(a => ({ value: a, label: a }))
 // State
 // ----------------------------------------------------------------------
 const rules = ref<IPRule[]>([])
+const lastSync = ref<{ success: boolean; error?: string } | null>(null)
 const loading = ref(false)
 const syncing = ref(false)
 const submitting = ref(false)
@@ -548,23 +556,33 @@ watch(() => form.value.action, (a) => {
 // ----------------------------------------------------------------------
 const apiBase = computed(() => `/api/v1/routing/agents/${encodeURIComponent(props.serverId)}/rules`)
 
-async function refreshRules() {
-  loading.value = true
+async function refreshRules(quiet = false) {
+  if (!quiet) loading.value = true
   try {
     const res: any = await apiRequest(apiBase.value, { method: 'GET' })
     rules.value = (res?.data ?? []) as IPRule[]
+    lastSync.value = res?.sync ?? null
   } catch (e: any) {
-    showToast(`Failed to load IP rules: ${e?.message ?? e}`, 'error')
+    if (!quiet) showToast(`Failed to load IP rules: ${e?.message ?? e}`, 'error')
   } finally {
     loading.value = false
   }
 }
+
+// The site answers after the change was saved, so look again shortly after.
+let recheckTimer: ReturnType<typeof setTimeout> | undefined
+function recheckSoon() {
+  clearTimeout(recheckTimer)
+  recheckTimer = setTimeout(() => refreshRules(true), 2500)
+}
+onUnmounted(() => clearTimeout(recheckTimer))
 
 async function triggerSync() {
   syncing.value = true
   try {
     await apiRequest(`${apiBase.value}/sync`, { method: 'POST' })
     showToast('IP rules sync triggered', 'success')
+    recheckSoon()
   } catch (e: any) {
     showToast(`Sync failed: ${e?.message ?? e}`, 'error')
   } finally {
@@ -578,6 +596,7 @@ async function toggleEnabled(rule: IPRule) {
     await apiRequest(`${apiBase.value}/${rule.id}/${verb}`, { method: 'POST' })
     rule.enabled = !rule.enabled
     showToast(`Rule ${verb}d`, 'success')
+    recheckSoon()
   } catch (e: any) {
     showToast(`Toggle failed: ${e?.message ?? e}`, 'error')
   }
@@ -620,6 +639,7 @@ async function executeDelete() {
     await apiRequest(`${apiBase.value}/${target.id}`, { method: 'DELETE' })
     rules.value = rules.value.filter(r => r.id !== target.id)
     showToast(`Rule "${target.rule_name}" deleted`, 'success')
+    recheckSoon()
   } catch (e: any) {
     showToast(`Delete failed: ${e?.message ?? e}`, 'error')
   } finally {
@@ -700,6 +720,7 @@ async function submitForm() {
       showToast('Rule created', 'success')
     }
     modalOpen.value = false
+    recheckSoon()
   } catch (e: any) {
     formError.value = e?.message ?? String(e)
   } finally {
@@ -730,5 +751,5 @@ function actionPillClass(action: IPRule['action']): string {
 // ----------------------------------------------------------------------
 // Bootstrap
 // ----------------------------------------------------------------------
-onMounted(refreshRules)
+onMounted(() => refreshRules())
 </script>

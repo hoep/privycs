@@ -241,8 +241,12 @@ func (g *Gateway) handleRawRouteDiscovery(agent *AgentConnection, routesData []i
 		// Track discovered CIDRs for cleanup
 		discoveredCIDRs[destinationCIDR] = true
 
+		// An assigned route is not the site's own: it must not be put back
+		// after its assignment is gone.
+		assigned, _ := routeMap["assigned"].(bool)
+
 		// Store route in database
-		err := g.storeAgentRoute(agent.ID, destinationCIDR, gateway, interfaceName, int(metric), int(routingTableID))
+		err := g.storeAgentRoute(agent.ID, destinationCIDR, gateway, interfaceName, int(metric), int(routingTableID), assigned)
 		if err != nil {
 			logger.Error("Failed to store route %s: %v", destinationCIDR, err)
 			errorCount++
@@ -318,7 +322,7 @@ func (g *Gateway) removeStaleAgentRoutes(agentID string, currentCIDRs map[string
 }
 
 // storeAgentRoute stores a discovered route in the routing_agent_routes table
-func (g *Gateway) storeAgentRoute(agentID string, destinationCIDR string, gateway string, interfaceName string, metric int, routingTableID int) error {
+func (g *Gateway) storeAgentRoute(agentID string, destinationCIDR string, gateway string, interfaceName string, metric int, routingTableID int, assigned bool) error {
 	if g.connectionPool == nil || g.connectionPool.GetDB() == nil {
 		return fmt.Errorf("database not available")
 	}
@@ -328,7 +332,7 @@ func (g *Gateway) storeAgentRoute(agentID string, destinationCIDR string, gatewa
 	defer cancel()
 
 	// Determine if route is manageable (not default route, not localhost, has gateway)
-	isManageable := destinationCIDR != "0.0.0.0/0" &&
+	isManageable := !assigned && destinationCIDR != "0.0.0.0/0" &&
 		destinationCIDR != "default" &&
 		destinationCIDR != "127.0.0.0/8" &&
 		gateway != ""

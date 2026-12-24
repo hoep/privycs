@@ -17,7 +17,7 @@ func TestHandleListAgentIPRules_MissingAgentID_400(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/x", nil)
 	req = mux.SetURLVars(req, map[string]string{"agentId": ""})
 	w := httptest.NewRecorder()
-	handleListAgentIPRules(w, req, nil)
+	handleListAgentIPRules(w, req, nil, nil)
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("want 400, got %d", w.Code)
 	}

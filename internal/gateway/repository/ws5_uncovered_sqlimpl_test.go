@@ -255,7 +255,7 @@ func TestSiteToSiteSQL_GetLinkForDeleteRow(t *testing.T) {
 
 func TestSiteToSiteSQL_GetAgentHostnameAndIP(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
-	mock.ExpectQuery(`SELECT COALESCE\(agent_hostname, ''\), COALESCE\(public_ipv4, agent_public_ip, ''\) FROM agent_configurations WHERE agent_id = \$1`).
+	mock.ExpectQuery(`SELECT COALESCE\(agent_hostname, ''\), COALESCE\(NULLIF\(public_ipv4, ''\), agent_public_ip, ''\) FROM agent_configurations WHERE agent_id = \$1`).
 		WithArgs("agentA").
 		WillReturnRows(sqlmock.NewRows([]string{"hostname", "ip"}).AddRow("host-a", "203.0.113.5"))
 	hostname, ip, err := NewSiteToSiteSQL(db).GetAgentHostnameAndIP(context.Background(), "agentA")

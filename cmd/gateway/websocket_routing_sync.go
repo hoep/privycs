@@ -8,55 +8,13 @@ import (
 	"github.com/hoep/privycs/pkg/logger"
 )
 
-// sendRoutingSyncToAgent sends routing configuration to agent immediately after authentication
-// This implements event-driven routing synchronization - routes are pushed on agent connect
+// sendRoutingSyncToAgent sends a site that has just connected its routes.
 func (g *Gateway) sendRoutingSyncToAgent(agent *AgentConnection) {
 	if agent == nil || agent.ID == "" {
 		logger.Error("Cannot send routing sync - invalid agent connection")
 		return
 	}
-
-	// Check if routing repository is available
-	if g.connectionPool == nil {
-		logger.Warning("Cannot send routing sync to agent %s - connection pool not initialized", agent.ID)
-		return
-	}
-
-	// Create routing repository instance (will be injected from main.go later)
-	routingRepo := &RoutingRepository{
-		connectionPool: g.connectionPool,
-	}
-
-	// Query routes for this agent from database
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	routes, err := routingRepo.GetRoutesForAgent(ctx, agent.ID)
-	if err != nil {
-		logger.Error("Failed to query routes for agent %s: %v", agent.ID, err)
-		g.sendRoutingSyncError(agent, err.Error())
-		return
-	}
-
-	// Send routes to agent via WebSocket
-	routingSyncMsg := GatewayMessage{
-		Type:      MessageTypeRoutingSync,
-		AgentID:   agent.ID,
-		Timestamp: time.Now(),
-		Data: map[string]interface{}{
-			"routes":      routes,
-			"route_count": len(routes),
-			"sync_time":   time.Now().Unix(),
-		},
-	}
-
-	if err := agent.SendMessage(routingSyncMsg); err != nil {
-		logger.Error("Failed to send routing sync to agent %s: %v", agent.ID, err)
-		return
-	}
-
-	logger.Info("Routing sync sent to agent %s: %d routes pushed", agent.ID, len(routes))
-	logger.Debug("Agent %s routing sync completed successfully", agent.ID)
+	g.sendRoutingSync(agent, true)
 }
 
 // sendRoutingSyncError sends routing sync error response to agent
@@ -83,6 +41,7 @@ func (g *Gateway) handleRoutingSyncResponse(agent *AgentConnection, msg GatewayM
 	appliedCount, _ := msg.Data["applied_count"].(float64)
 	removedCount, _ := msg.Data["removed_count"].(float64)
 	errorMsg, _ := msg.Data["error"].(string)
+	g.storeAssignedRouteResults(agent.ID, msg.Data)
 
 	if success {
 		logger.Info("Agent %s successfully applied routing sync: %d routes applied, %d routes removed",

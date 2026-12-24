@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/netutil"
@@ -303,7 +304,8 @@ func (g *Gateway) updateIPSecInterface(ctx context.Context, id int, req *UpdateI
 	return g.getIPSecInterfaceByID(ctx, id)
 }
 
-// ensureVPNNetwork creates or updates a networks table entry for a VPN interface's subnet.
+// ensureVPNNetwork creates the networks table entry for a VPN interface's subnet, or
+// moves it when the subnet changed.
 // This ensures VPN subnets appear in /connectivity/networks and in the network group management modal.
 // vpnType should be "IPSec", "OpenVPN", or "WireGuard" for log messages and descriptions.
 func (g *Gateway) ensureVPNNetwork(ctx context.Context, vpnType, interfaceName, subnetCIDR, agentID string) {
@@ -324,24 +326,32 @@ func (g *Gateway) ensureVPNNetwork(ctx context.Context, vpnType, interfaceName, 
 	networkName := interfaceName + " VPN Net"
 	description := fmt.Sprintf("Auto-discovered from %s interface %s", vpnType, interfaceName)
 
-	// Check if network already exists for this CIDR
-	existingID, err := netRepo.FindIDByCIDR(ctx, subnetCIDR)
-	if err == nil {
-		// Network exists - update it
-		err = netRepo.UpdateVPNNetworkBasics(ctx, existingID, networkName, description)
-		if err != nil {
-			logger.Info("[%s] Failed to update VPN network for %s: %v", vpnType, interfaceName, err)
-		} else {
-			logger.Info("[%s] Updated VPN network entry for %s: %s", vpnType, interfaceName, subnetCIDR)
-		}
+	// An existing entry is left alone: its name and description may have been
+	// edited, and a deleted or inactive one must not come back with its grants.
+	listed, deleted, err := netRepo.VPNNetworkState(ctx, subnetCIDR, networkName)
+	if err != nil {
+		logger.Warning("[%s] Networks not readable for %s: %v", vpnType, interfaceName, err)
+		return
+	}
+	if listed || deleted {
+		return
+	}
+	moved, err := netRepo.MoveVPNNetwork(ctx, networkName, agentID, subnetCIDR)
+	if err != nil {
+		logger.Warning("[%s] Failed to change the VPN network of %s to %s: %v", vpnType, interfaceName, subnetCIDR, err)
+		return
+	}
+	if moved {
+		logger.Info("[%s] VPN network of %s is now %s", vpnType, interfaceName, subnetCIDR)
+	} else if err := netRepo.InsertVPNNetwork(ctx, networkName, subnetCIDR, description, agentID); err != nil {
+		logger.Warning("[%s] Failed to create VPN network for %s: %v", vpnType, interfaceName, err)
+		return
 	} else {
-		// Network doesn't exist - create it
-		err = netRepo.InsertVPNNetwork(ctx, networkName, subnetCIDR, description, agentID)
-		if err != nil {
-			logger.Info("[%s] Failed to create VPN network for %s: %v", vpnType, interfaceName, err)
-		} else {
-			logger.Info("[%s] Created VPN network entry for %s: %s", vpnType, interfaceName, subnetCIDR)
-		}
+		logger.Info("[%s] Created VPN network entry for %s: %s", vpnType, interfaceName, subnetCIDR)
+	}
+	if !testing.Testing() {
+		g.resyncAssignedRoutes(ctx)
+		g.resyncUserAccess()
 	}
 }
 

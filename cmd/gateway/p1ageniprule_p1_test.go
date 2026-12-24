@@ -24,7 +24,7 @@ func TestP1AgenIpRuleHandleListAgentIPRulesMissingAgentID(t *testing.T) {
 	req = mux.SetURLVars(req, map[string]string{"agentId": ""})
 	rec := httptest.NewRecorder()
 
-	handleListAgentIPRules(rec, req, nil)
+	handleListAgentIPRules(rec, req, nil, nil)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("expected 400 for missing agentId, got %d", rec.Code)
@@ -37,7 +37,7 @@ func TestP1AgenIpRuleHandleListAgentIPRulesDBError(t *testing.T) {
 	req = mux.SetURLVars(req, map[string]string{"agentId": "agent-1"})
 	rec := httptest.NewRecorder()
 
-	handleListAgentIPRules(rec, req, repo)
+	handleListAgentIPRules(rec, req, repo, nil)
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Errorf("expected 500 on DB error, got %d", rec.Code)

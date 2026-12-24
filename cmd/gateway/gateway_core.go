@@ -109,14 +109,8 @@ func (g *Gateway) startBackgroundServices() {
 	// not only by the provider's label (exit_geo_refresh.go).
 	go g.StartExitGeoRefresher()
 
-	// Apply gateway local routing on startup
-	go func() {
-		if err := g.applyGatewayRouting("gateway"); err != nil {
-			logger.Info("[Gateway] Failed to apply local routes on startup: %v", err)
-		} else {
-			logger.Info("[Gateway] Successfully applied local routes on startup")
-		}
-	}()
+	// Routes assigned to the gateway host itself.
+	go g.startGatewayRouting()
 
 	// Start batchers for efficient database writes under high load
 	if g.peerEventBatcher != nil {

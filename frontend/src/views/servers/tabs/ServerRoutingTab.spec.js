@@ -61,7 +61,7 @@ describe('ServerRoutingTab.vue', () => {
     savedResizeObserver = globalThis.ResizeObserver
     globalThis.ResizeObserver = StubResizeObserver
     listRouteTemplates.mockReset().mockResolvedValue([])
-    getAgentRoutes.mockReset().mockResolvedValue([])
+    getAgentRoutes.mockReset().mockResolvedValue({ routes: [], assigned: [] })
     createRouteAssignment.mockReset().mockResolvedValue({})
     deleteRouteAssignment.mockReset().mockResolvedValue({})
     showConfirm.mockReset()
@@ -78,7 +78,7 @@ describe('ServerRoutingTab.vue', () => {
   })
 
   it('loads routes and templates on mount for the given server', async () => {
-    getAgentRoutes.mockResolvedValueOnce([{ id: 'r1', destination_cidr: '10.0.0.0/24' }])
+    getAgentRoutes.mockResolvedValueOnce({ routes: [{ destination_cidr: '10.0.0.0/24' }], assigned: [] })
     listRouteTemplates.mockResolvedValueOnce([{ id: 'tpl1', template_name: 'A' }])
     const wrapper = await mountView('agent-9')
     expect(getAgentRoutes).toHaveBeenCalledWith('agent-9')
@@ -119,15 +119,12 @@ describe('ServerRoutingTab.vue', () => {
   })
 
   it('sortedRoutes sorts string columns respecting order and nulls last', async () => {
-    getAgentRoutes.mockResolvedValueOnce([
-      { id: 'z', destination_cidr: '10.2.0.0/24' },
-      { id: 'a', destination_cidr: '10.0.0.0/24' },
-      { id: 'n', destination_cidr: null }
-    ])
+    getAgentRoutes.mockResolvedValueOnce({
+      routes: [{ destination_cidr: '10.2.0.0/24' }, { destination_cidr: '10.0.0.0/24' }, { destination_cidr: null }],
+      assigned: []
+    })
     const wrapper = await mountView()
-    const ascIds = wrapper.vm.sortedRoutes.map(r => r.id)
-    expect(ascIds[0]).toBe('a')
-    expect(ascIds[ascIds.length - 1]).toBe('n')
+    expect(wrapper.vm.sortedRoutes.map(r => r.destination_cidr)).toEqual(['10.0.0.0/24', '10.2.0.0/24', null])
   })
 
   it('handleAssignRoute is a no-op without a selected template', async () => {
@@ -141,12 +138,12 @@ describe('ServerRoutingTab.vue', () => {
     const wrapper = await mountView('agent-5')
     wrapper.vm.isAssignModalOpen = true
     wrapper.vm.assignForm.route_template_id = 'tpl1'
-    getAgentRoutes.mockReset().mockResolvedValue([])
+    getAgentRoutes.mockReset().mockResolvedValue({ routes: [], assigned: [] })
     await wrapper.vm.handleAssignRoute()
     const payload = createRouteAssignment.mock.calls[0][0]
     expect(payload.route_template_id).toBe('tpl1')
     expect(payload.target_type).toBe('agent')
-    expect(payload.target_id).toBe('agent-5')
+    expect(payload.agent_id).toBe('agent-5')
     expect(wrapper.vm.isAssignModalOpen).toBe(false)
     expect(getAgentRoutes).toHaveBeenCalledWith('agent-5')
   })
@@ -154,7 +151,27 @@ describe('ServerRoutingTab.vue', () => {
   it('deleteRoute aborts when the confirm dialog is dismissed', async () => {
     const wrapper = await mountView()
     showConfirm.mockResolvedValueOnce(false)
-    await wrapper.vm.deleteRoute('r1')
+    await wrapper.vm.deleteRoute({ assignment_id: 'as1' })
     expect(deleteRouteAssignment).not.toHaveBeenCalled()
+  })
+
+  it('shows an assigned route once, and only an own assignment can be removed here', async () => {
+    getAgentRoutes.mockResolvedValue({
+      routes: [
+        { destination_cidr: '10.1.0.0/24', routing_table_id: 254 },
+        { destination_cidr: '10.2.0.0/24', routing_table_id: 254 }
+      ],
+      assigned: [
+        { assignment_id: 'as1', target_type: 'agent', template_name: 'Branch', destination_cidr: '10.1.0.0/24', routing_table_id: 0, state: 'active' },
+        { assignment_id: 'as2', target_type: 'agent_group', template_name: 'All', destination_cidr: '10.2.0.0/24', routing_table_id: 0, state: 'kept', detail: 'the site keeps its own route' }
+      ]
+    })
+    const wrapper = await mountView()
+    expect(wrapper.vm.routes.map(r => r.destination_cidr)).toEqual(['10.1.0.0/24', '10.2.0.0/24', '10.2.0.0/24'])
+    expect(wrapper.findAll('button[title="Remove assignment"]')).toHaveLength(1)
+    expect(wrapper.text()).toContain('the site keeps its own route')
+    showConfirm.mockResolvedValueOnce(true)
+    await wrapper.vm.deleteRoute(wrapper.vm.routes[0])
+    expect(deleteRouteAssignment).toHaveBeenCalledWith('as1')
   })
 })

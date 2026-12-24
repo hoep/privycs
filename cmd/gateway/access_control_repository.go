@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -98,6 +99,9 @@ type NetworkGroup struct {
 // ErrDuplicateNetworkGroup is returned when a network group with the same name already exists
 var ErrDuplicateNetworkGroup = fmt.Errorf("network group with this name already exists")
 
+// ErrNetworkGroupInUse is returned when access rules still refer to the group
+var ErrNetworkGroupInUse = errors.New("the network group is still in use")
+
 // CreateNetworkGroup creates a new network group
 func (r *AccessControlRepository) CreateNetworkGroup(ctx context.Context, name, description, color, icon string, createdBy *string) (*NetworkGroup, error) {
 	query := `
@@ -136,9 +140,10 @@ func (r *AccessControlRepository) ListNetworkGroups(ctx context.Context) ([]Netw
 		SELECT
 			ng.id, ng.group_name, ng.description, ng.color, ng.icon,
 			ng.is_active, ng.created_at, ng.updated_at, ng.created_by,
-			COUNT(ngm.id) as member_count
+			COUNT(n.id) as member_count
 		FROM network_groups ng
 		LEFT JOIN network_group_members ngm ON ng.id = ngm.network_group_id
+		LEFT JOIN networks n ON n.id = ngm.network_id AND n.is_active
 		WHERE ng.is_active = true
 		GROUP BY ng.id, ng.group_name, ng.description, ng.color, ng.icon,
 		         ng.is_active, ng.created_at, ng.updated_at, ng.created_by
@@ -231,13 +236,13 @@ func (r *AccessControlRepository) UpdateNetworkGroup(ctx context.Context, groupI
 	)
 	if err != nil {
 		if err == sql.ErrNoRows {
-			return nil, fmt.Errorf("network group not found")
+			return nil, fmt.Errorf("network group %w", errRoutingNotFound)
 		}
 		return nil, fmt.Errorf("failed to update network group: %w", err)
 	}
 
 	// Get member count
-	countQuery := `SELECT COUNT(*) FROM network_group_members WHERE network_group_id = $1`
+	countQuery := `SELECT COUNT(*) FROM network_group_members ngm JOIN networks n ON n.id = ngm.network_id AND n.is_active WHERE ngm.network_group_id = $1`
 	err = r.db.QueryRowContext(ctx, countQuery, groupID).Scan(&group.MemberCount)
 	if err != nil {
 		// Non-fatal error, set to 0
@@ -258,7 +263,7 @@ func (r *AccessControlRepository) DeleteNetworkGroup(ctx context.Context, groupI
 	}
 
 	if count > 0 {
-		return fmt.Errorf("cannot delete network group: %d active access grants depend on it", count)
+		return fmt.Errorf("%w: %d access rules depend on it", ErrNetworkGroupInUse, count)
 	}
 
 	// Soft delete the group
@@ -274,7 +279,7 @@ func (r *AccessControlRepository) DeleteNetworkGroup(ctx context.Context, groupI
 	}
 
 	if rowsAffected == 0 {
-		return fmt.Errorf("network group not found")
+		return fmt.Errorf("network group %w", errRoutingNotFound)
 	}
 
 	return nil
@@ -288,7 +293,7 @@ func (r *AccessControlRepository) GetNetworkGroupMembers(ctx context.Context, ne
 			n.location, n.description, n.is_active
 		FROM networks n
 		INNER JOIN network_group_members ngm ON n.id = ngm.network_id
-		WHERE ngm.network_group_id = $1
+		WHERE ngm.network_group_id = $1 AND n.deleted_at IS NULL
 		ORDER BY n.network_name ASC
 	`
 

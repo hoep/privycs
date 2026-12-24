@@ -40,7 +40,7 @@ func TestHandleCreateRouteAssignment_BadJSON_400(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/x",
 		bytes.NewBufferString("not-json"))
 	w := httptest.NewRecorder()
-	handleCreateRouteAssignment(w, req, nil, nil)
+	handleCreateRouteAssignment(w, req, nil)
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("want 400, got %d", w.Code)
 	}
@@ -55,7 +55,7 @@ func TestHandleCreateRouteAssignment_InvalidTargetType_400(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/x",
 		bytes.NewBufferString(body))
 	w := httptest.NewRecorder()
-	handleCreateRouteAssignment(w, req, nil, nil)
+	handleCreateRouteAssignment(w, req, nil)
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("want 400, got %d", w.Code)
 	}
@@ -71,7 +71,7 @@ func TestHandleUpdateRouteAssignment_BadUUID_400(t *testing.T) {
 		bytes.NewBufferString(`{}`))
 	req = mux.SetURLVars(req, map[string]string{"id": "not-a-uuid"})
 	w := httptest.NewRecorder()
-	handleUpdateRouteAssignment(w, req, nil, nil)
+	handleUpdateRouteAssignment(w, req, nil)
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("want 400, got %d", w.Code)
 	}
@@ -86,7 +86,7 @@ func TestHandleEnableRouteAssignment_BadUUID_400(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/x", nil)
 	req = mux.SetURLVars(req, map[string]string{"id": "not-a-uuid"})
 	w := httptest.NewRecorder()
-	handleEnableRouteAssignment(w, req, nil, nil)
+	handleEnableRouteAssignment(w, req, nil)
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("want 400, got %d", w.Code)
 	}
@@ -101,7 +101,7 @@ func TestHandleDisableRouteAssignment_BadUUID_400(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/x", nil)
 	req = mux.SetURLVars(req, map[string]string{"id": "not-a-uuid"})
 	w := httptest.NewRecorder()
-	handleDisableRouteAssignment(w, req, nil, nil)
+	handleDisableRouteAssignment(w, req, nil)
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("want 400, got %d", w.Code)
 	}
@@ -116,7 +116,7 @@ func TestHandleDeleteRouteAssignment_BadUUID_400(t *testing.T) {
 	req := httptest.NewRequest(http.MethodDelete, "/x", nil)
 	req = mux.SetURLVars(req, map[string]string{"id": "not-a-uuid"})
 	w := httptest.NewRecorder()
-	handleDeleteRouteAssignment(w, req, nil, nil)
+	handleDeleteRouteAssignment(w, req, nil)
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("want 400, got %d", w.Code)
 	}

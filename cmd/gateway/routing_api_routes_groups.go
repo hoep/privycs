@@ -71,13 +71,12 @@ func handleCreateAgentGroup(w http.ResponseWriter, r *http.Request, repo *Routin
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
-
-	// TODO: Extract user ID from JWT for created_by
-	// group.CreatedBy = &userID
-
-	if err := repo.CreateAgentGroup(ctx, &group); err != nil {
-		logger.Info("[RoutingAPI] Failed to create agent group: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to create agent group", err)
+	err := normalizeRoutingName(&group.GroupName, "group")
+	if err == nil {
+		err = repo.CreateAgentGroup(ctx, &group)
+	}
+	if err != nil {
+		respondRoutingFailure(w, "create the agent group", err)
 		return
 	}
 
@@ -101,19 +100,27 @@ func handleUpdateAgentGroup(w http.ResponseWriter, r *http.Request, repo *Routin
 		return
 	}
 
-	var group AgentGroup
-	if err := json.NewDecoder(r.Body).Decode(&group); err != nil {
+	var changes json.RawMessage
+	if err := json.NewDecoder(r.Body).Decode(&changes); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
-
-	group.ID = id
-	// TODO: Extract user ID from JWT for updated_by
-	// group.UpdatedBy = &userID
-
-	if err := repo.UpdateAgentGroup(ctx, &group); err != nil {
-		logger.Info("[RoutingAPI] Failed to update agent group %s: %v", id, err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to update agent group", err)
+	// What the request leaves out stays as it is.
+	group, err := repo.GetAgentGroupByID(ctx, id)
+	if err != nil {
+		respondRoutingFailure(w, "save the agent group", err)
+		return
+	}
+	if err := json.Unmarshal(changes, group); err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
+		return
+	}
+	group.ID, group.IsActive = id, true
+	if err = normalizeRoutingName(&group.GroupName, "group"); err == nil {
+		err = repo.UpdateAgentGroup(ctx, group)
+	}
+	if err != nil {
+		respondRoutingFailure(w, "save the agent group", err)
 		return
 	}
 
@@ -137,8 +144,7 @@ func handleDeleteAgentGroup(w http.ResponseWriter, r *http.Request, repo *Routin
 	}
 
 	if err := repo.DeleteAgentGroup(ctx, id); err != nil {
-		logger.Info("[RoutingAPI] Failed to delete agent group %s: %v", id, err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to delete agent group", err)
+		respondRoutingFailure(w, "delete the agent group", err)
 		return
 	}
 
@@ -203,8 +209,7 @@ func handleAddAgentToGroup(w http.ResponseWriter, r *http.Request, repo *Routing
 	// var addedBy *uuid.UUID = &userID
 
 	if err := repo.AddAgentToGroup(ctx, groupID, request.AgentID, nil); err != nil {
-		logger.Info("[RoutingAPI] Failed to add agent to group: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to add agent to group", err)
+		respondRoutingFailure(w, "add the site to the group", err)
 		return
 	}
 
@@ -233,8 +238,7 @@ func handleRemoveAgentFromGroup(w http.ResponseWriter, r *http.Request, repo *Ro
 	}
 
 	if err := repo.RemoveAgentFromGroup(ctx, groupID, agentID); err != nil {
-		logger.Info("[RoutingAPI] Failed to remove agent from group: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to remove agent from group", err)
+		respondRoutingFailure(w, "remove the site from the group", err)
 		return
 	}
 
@@ -254,7 +258,9 @@ func handleRemoveAgentFromGroup(w http.ResponseWriter, r *http.Request, repo *Ro
 // AGENT ROUTE QUERY HANDLERS
 // ============================================================================
 
-func handleGetAgentRoutes(w http.ResponseWriter, r *http.Request, repo *RoutingRepository) {
+// handleGetAgentRoutes returns the routes a site reported and, separately, the
+// routes assigned to it with their state.
+func handleGetAgentRoutes(w http.ResponseWriter, r *http.Request, repo *RoutingRepository, gateway *Gateway) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
@@ -272,6 +278,12 @@ func handleGetAgentRoutes(w http.ResponseWriter, r *http.Request, repo *RoutingR
 		respondWithError(w, http.StatusInternalServerError, "Failed to get agent routes", err)
 		return
 	}
+	assigned, err := repo.GetAssignedRoutesForAgent(ctx, agentID)
+	if err != nil {
+		logger.Info("[RoutingAPI] Failed to get assigned routes for agent %s: %v", agentID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get agent routes", err)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	respondRoutingJSON(w, map[string]interface{}{
@@ -279,6 +291,7 @@ func handleGetAgentRoutes(w http.ResponseWriter, r *http.Request, repo *RoutingR
 		"agent_id": agentID,
 		"data":     routes,
 		"count":    len(routes),
+		"assigned": gateway.assignedRouteStatuses(assigned),
 	})
 }
 

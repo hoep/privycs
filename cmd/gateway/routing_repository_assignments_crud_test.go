@@ -44,15 +44,13 @@ func TestCreateRouteAssignment_Happy(t *testing.T) {
 		RouteTemplateID: tmplID,
 		TargetType:      "agent",
 		AgentID:         &agentID,
+		Enabled:         true,
 	}
 	if err := r.CreateRouteAssignment(context.Background(), a); err != nil {
 		t.Fatal(err)
 	}
 	if a.ID == uuid.Nil {
 		t.Error("expected ID to be assigned")
-	}
-	if !a.Enabled {
-		t.Error("Enabled should default to true")
 	}
 	if a.Metadata == nil {
 		t.Error("Metadata should be initialised when nil")

@@ -72,10 +72,14 @@ func TestCreateRouteTemplate_Happy(t *testing.T) {
 	t.Parallel()
 	r, mock := newRoutingRepoForTest(t)
 	now := time.Now().Truncate(time.Second)
+	mock.ExpectBegin()
 	mock.ExpectQuery(`INSERT INTO route_templates`).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at", "updated_at"}).
 			AddRow(uuid.New(), now, now))
-	tmpl := &RouteTemplate{TemplateName: "main-route", Metric: 100}
+	mock.ExpectExec(`DELETE FROM route_template_networks`).WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec(`INSERT INTO route_template_networks`).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
+	tmpl := &RouteTemplate{NetworkIDs: []uuid.UUID{uuid.New()}, TemplateName: "main-route", Metric: 100}
 	if err := r.CreateRouteTemplate(context.Background(), tmpl); err != nil {
 		t.Fatal(err)
 	}
@@ -242,14 +246,9 @@ func TestListRouteTemplates_Happy(t *testing.T) {
 	r, mock := newRoutingRepoForTest(t)
 	mock.ExpectQuery(`FROM route_templates\s+WHERE \(\$1 = FALSE OR is_active = TRUE\)`).
 		WithArgs(false, nil).
-		WillReturnRows(routeTemplateRow(uuid.New(), "main").
-			AddRow(uuid.New(), "fallback", "", nil, nil,
-				nil, 200, nil, 254,
-				false, nil,
-				false, 30, 5,
-				"{}", true,
-				time.Now(), time.Now(), nil, nil,
-				[]byte(`{}`)))
+		WillReturnRows(sqlmock.NewRows(append(append([]string{}, routeTemplateCols...), "assignment_count")).
+			AddRow(uuid.New(), "main", "", nil, nil, nil, 100, nil, 0, false, nil, false, 30, 5, "{}", true, time.Now(), time.Now(), nil, nil, []byte(`{}`), 0).
+			AddRow(uuid.New(), "fallback", "", nil, nil, nil, 200, nil, 254, false, nil, false, 30, 5, "{}", true, time.Now(), time.Now(), nil, nil, []byte(`{}`), 3))
 	got, err := r.ListRouteTemplates(context.Background(), false, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -309,8 +308,11 @@ func TestUpdateRouteTemplate_Happy(t *testing.T) {
 	t.Parallel()
 	r, mock := newRoutingRepoForTest(t)
 	now := time.Now().Truncate(time.Second)
+	mock.ExpectBegin()
 	mock.ExpectQuery(`UPDATE route_templates SET\s+template_name = \$2`).
 		WillReturnRows(sqlmock.NewRows([]string{"updated_at"}).AddRow(now))
+	mock.ExpectExec(`DELETE FROM route_template_networks`).WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectCommit()
 	tmpl := &RouteTemplate{ID: uuid.New(), TemplateName: "x", Metric: 100}
 	if err := r.UpdateRouteTemplate(context.Background(), tmpl); err != nil {
 		t.Fatal(err)
@@ -320,6 +322,7 @@ func TestUpdateRouteTemplate_Happy(t *testing.T) {
 func TestUpdateRouteTemplate_NotFound(t *testing.T) {
 	t.Parallel()
 	r, mock := newRoutingRepoForTest(t)
+	mock.ExpectBegin()
 	mock.ExpectQuery(`UPDATE route_templates SET`).WillReturnError(sql.ErrNoRows)
 	err := r.UpdateRouteTemplate(context.Background(), &RouteTemplate{ID: uuid.New()})
 	if err == nil || err.Error() != "route template not found" {
@@ -615,8 +618,11 @@ func TestUpdateAgentGroup_DBError(t *testing.T) {
 func TestDeleteAgentGroup_Happy(t *testing.T) {
 	t.Parallel()
 	r, mock := newRoutingRepoForTest(t)
+	mock.ExpectBegin()
 	mock.ExpectExec(`UPDATE agent_groups SET\s+is_active = FALSE`).
 		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`DELETE FROM route_assignments WHERE agent_group_id`).WillReturnResult(sqlmock.NewResult(0, 2))
+	mock.ExpectCommit()
 	if err := r.DeleteAgentGroup(context.Background(), uuid.New()); err != nil {
 		t.Fatal(err)
 	}
@@ -625,6 +631,7 @@ func TestDeleteAgentGroup_Happy(t *testing.T) {
 func TestDeleteAgentGroup_NotFound(t *testing.T) {
 	t.Parallel()
 	r, mock := newRoutingRepoForTest(t)
+	mock.ExpectBegin()
 	mock.ExpectExec(`UPDATE agent_groups`).
 		WillReturnResult(sqlmock.NewResult(0, 0))
 	if err := r.DeleteAgentGroup(context.Background(), uuid.New()); err == nil {
@@ -643,6 +650,7 @@ func TestDeleteAgentGroup_NilDB(t *testing.T) {
 func TestDeleteAgentGroup_DBError(t *testing.T) {
 	t.Parallel()
 	r, mock := newRoutingRepoForTest(t)
+	mock.ExpectBegin()
 	mock.ExpectExec(`UPDATE agent_groups`).WillReturnError(errors.New("boom"))
 	if err := r.DeleteAgentGroup(context.Background(), uuid.New()); err == nil {
 		t.Fatal("expected error")

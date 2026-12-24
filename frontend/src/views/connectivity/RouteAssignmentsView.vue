@@ -71,9 +71,9 @@
 
         <!-- Pending -->
         <div class="dx-kpi" style="--acc:linear-gradient(90deg,var(--fg-3),transparent)">
-          <div class="top"><span class="l">Pending</span><span class="mk" style="background:rgba(120,130,140,.14);color:var(--fg-3)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span></div>
+          <div class="top"><span class="l">Disabled</span><span class="mk" style="background:rgba(120,130,140,.14);color:var(--fg-3)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></span></div>
           <div class="v">{{ pendingAssignmentCount }}</div>
-          <div class="d">Disabled assignments</div>
+          <div class="d">Their routes are not on the sites</div>
         </div>
       </div>
 
@@ -168,9 +168,9 @@
         <div class="ph">
           <div>
             <h3>Assignments</h3>
-            <div style="font-size:12px;color:var(--fg-3);margin-top:3px">{{ assignments.length }} assignment(s)</div>
+            <div style="font-size:12px;color:var(--fg-3);margin-top:3px">{{ visibleAssignments.length }} assignment(s)</div>
           </div>
-          <button @click="loadAssignments" :disabled="loading" class="btn btn-ghost btn-sm">
+          <button :disabled="loading" class="btn btn-ghost btn-sm" @click="loadAssignments()">
             <ArrowPathIcon :class="loading ? 'animate-spin' : ''" />
             Refresh
           </button>
@@ -183,6 +183,9 @@
         </div>
 
         <!-- Empty State -->
+        <div v-else-if="visibleAssignments.length === 0 && assignments.length > 0" class="px-4 py-12 text-center">
+          <p class="text-sm" style="color:var(--fg-3)">No assignment matches the filters</p>
+        </div>
         <div v-else-if="assignments.length === 0" class="px-4 py-12 text-center">
           <ArrowsRightLeftIcon class="mx-auto h-12 w-12" style="color:var(--fg-4)" />
           <h3 class="mt-2 text-sm font-semibold text-text">No route assignments</h3>
@@ -209,7 +212,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="assignment in assignments" :key="assignment.id">
+              <tr v-for="assignment in visibleAssignments" :key="assignment.id">
                 <td>
                   <div class="ent">
                     <b>{{ assignment.template_name }}</b>
@@ -226,6 +229,9 @@
                 <td>
                   <span v-if="assignment.enabled" class="badge-on">Enabled</span>
                   <span v-else class="badge-off">Disabled</span>
+                  <div v-if="assignment.enabled" class="rstates">
+                    <div v-for="line in routeLines(assignment.id)" :key="line.text" :class="line.tone">{{ line.text }}</div>
+                  </div>
                 </td>
                 <td>
                   <span class="mono-cell">{{ formatDate(assignment.created_at) }}</span>
@@ -251,7 +257,7 @@
             </tbody>
           </table>
           <div class="tbl-tools" style="border-top:1px solid var(--line);border-bottom:0">
-            <span class="mono" style="font-size:11px;color:var(--fg-4)">{{ assignments.length }} item(s)</span>
+            <span class="mono" style="font-size:11px;color:var(--fg-4)">{{ visibleAssignments.length }} item(s)</span>
           </div>
         </div>
       </div>
@@ -429,14 +435,14 @@
 
                     <!-- Priority -->
                     <div style="margin-top:18px">
-                      <label class="flabel">Priority</label>
+                      <label class="flabel">Priority <span class="opt">(metric)</span></label>
                       <NumberInput
                         v-model="formData.priority"
                         :min="0"
-                        :max="999"
-                        placeholder="100"
+                        :max="65535"
+                        placeholder="As in the template"
                       />
-                      <p class="fhint">Lower values have higher priority</p>
+                      <p class="fhint">Lower values have higher priority. Leave empty to use the metric of the template.</p>
                     </div>
 
                     <!-- Enabled Toggle -->
@@ -471,19 +477,22 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import {
   listRouteAssignments,
   createRouteAssignment,
   updateRouteAssignment,
+  setRouteAssignmentEnabled,
   deleteRouteAssignment,
   listRouteTemplates,
   listAgentGroups,
   type RouteAssignment,
+  type AssignedRouteStatus,
   type RouteTemplate,
   type AgentGroup
 } from '@/services/routingApi'
 import { apiRequest } from '@/config/api'
+import { apiErrorText } from '@/utils/apiErrorText'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
@@ -515,6 +524,7 @@ interface Agent {
 }
 
 const assignments = ref<RouteAssignmentExtended[]>([])
+const routeStates = ref<AssignedRouteStatus[]>([])
 const templates = ref<RouteTemplate[]>([])
 const groups = ref<AgentGroup[]>([])
 const availableAgents = ref<Agent[]>([])
@@ -528,13 +538,34 @@ const filters = ref({
   templateId: null as string | null,
   groupId: null as string | null
 })
+const appliedFilters = ref({ ...filters.value })
+
+const visibleAssignments = computed(() => assignments.value.filter(a =>
+  (!appliedFilters.value.templateId || a.route_template_id === appliedFilters.value.templateId) &&
+  (!appliedFilters.value.groupId || a.agent_group_id === appliedFilters.value.groupId)
+))
+
+// One summary line, and one line for each route that is not in place.
+function routeLines(assignmentId: string): { text: string; tone: string }[] {
+  const mine = routeStates.value.filter(r => r.assignment_id === assignmentId)
+  if (mine.length === 0) return [{ text: 'no routes: the group has no site, or the template no active network', tone: 'warn' }]
+  const inPlace = mine.filter(r => r.state === 'active' || r.state === 'present').length
+  const lines = [{ text: `${inPlace} of ${mine.length} route(s) in place`, tone: inPlace === mine.length ? 'ok' : 'mut' }]
+  const rest = mine.filter(r => r.state !== 'active' && r.state !== 'present')
+  for (const r of rest.slice(0, 6)) {
+    const what = r.detail || (r.state === 'pending' ? 'waiting for the site' : r.state)
+    lines.push({ text: `${r.agent_id}, ${r.destination_cidr}: ${what}`, tone: r.state === 'failed' ? 'bad' : 'mut' })
+  }
+  if (rest.length > 6) lines.push({ text: `and ${rest.length - 6} more`, tone: 'mut' })
+  return lines
+}
 
 const formData = ref({
   route_template_id: '',
   target_type: '' as 'agent' | 'agent_group' | '',
   target_agent_id: '',
   target_agent_group_id: '',
-  priority: 100,
+  priority: null as number | null,
   is_enabled: true
 })
 
@@ -599,10 +630,11 @@ const isFormValid = computed(() => {
   return true
 })
 
-async function loadAssignments() {
-  loading.value = true
+async function loadAssignments(quiet = false) {
+  if (!quiet) loading.value = true
   try {
-    const rawAssignments = await listRouteAssignments()
+    const { assignments: rawAssignments, routes } = await listRouteAssignments()
+    routeStates.value = routes
 
     // Enrich assignments with template names and target names
     assignments.value = rawAssignments.map((assignment: RouteAssignment) => {
@@ -625,10 +657,20 @@ async function loadAssignments() {
     })
   } catch (error) {
     console.error('Failed to load assignments:', error)
+    if (!quiet) showToast(`Failed to load assignments: ${apiErrorText(error)}`, 'error')
   } finally {
     loading.value = false
   }
 }
+
+// The sites answer after the change was saved, so look again shortly after.
+let recheckTimer: ReturnType<typeof setTimeout> | undefined
+async function reloadAfterChange() {
+  await loadAssignments()
+  clearTimeout(recheckTimer)
+  recheckTimer = setTimeout(() => loadAssignments(true), 2500)
+}
+onUnmounted(() => clearTimeout(recheckTimer))
 
 async function loadTemplates() {
   try {
@@ -653,8 +695,8 @@ async function loadAvailableAgents() {
       { id: 'gateway', name: 'Gateway (Local Server)' }
     ]
 
-    // Load real agents from database
-    const agentsData = await apiRequest('/api/agents', 'GET')
+    // All sites, also those that are offline: they get the routes when they connect
+    const agentsData = await apiRequest('/api/servers')
     const agents = agentsData.map((agent: any) => ({
       id: agent.id,
       name: agent.id
@@ -671,7 +713,7 @@ async function loadAvailableAgents() {
 }
 
 function applyFilters() {
-  loadAssignments()
+  appliedFilters.value = { ...filters.value }
 }
 
 function openCreateModal() {
@@ -682,7 +724,7 @@ function openCreateModal() {
     target_type: '',
     target_agent_id: '',
     target_agent_group_id: '',
-    priority: 100,
+    priority: null,
     is_enabled: true
   }
   isModalOpen.value = true
@@ -696,7 +738,7 @@ function openEditModal(assignment: RouteAssignmentExtended) {
     target_type: assignment.target_type as 'agent' | 'agent_group',
     target_agent_id: assignment.agent_id || '',
     target_agent_group_id: assignment.agent_group_id || '',
-    priority: 100,
+    priority: assignment.override_metric ?? null,
     is_enabled: assignment.enabled
   }
   isModalOpen.value = true
@@ -718,6 +760,7 @@ async function handleSubmit() {
       target_type: formData.value.target_type as 'agent' | 'agent_group',
       agent_id: formData.value.target_type === 'agent' ? formData.value.target_agent_id : null,
       agent_group_id: formData.value.target_type === 'agent_group' ? formData.value.target_agent_group_id : null,
+      override_metric: typeof formData.value.priority === 'number' ? formData.value.priority : null,
       enabled: formData.value.is_enabled
     }
 
@@ -727,11 +770,11 @@ async function handleSubmit() {
       await createRouteAssignment(payload)
     }
 
-    await loadAssignments()
     closeModal()
+    await reloadAfterChange()
   } catch (error) {
     console.error('Failed to save assignment:', error)
-    showToast('Failed to save assignment', 'error')
+    showToast(`Failed to save assignment: ${apiErrorText(error)}`, 'error')
   } finally {
     isSaving.value = false
   }
@@ -739,18 +782,18 @@ async function handleSubmit() {
 
 async function toggleAssignment(id: string, is_enabled: boolean) {
   try {
-    await updateRouteAssignment(id, { is_enabled })
-    await loadAssignments()
+    await setRouteAssignmentEnabled(id, is_enabled)
+    await reloadAfterChange()
   } catch (error) {
     console.error('Failed to toggle assignment:', error)
-    showToast('Failed to toggle assignment status', 'error')
+    showToast(`Failed to ${is_enabled ? 'enable' : 'disable'} assignment: ${apiErrorText(error)}`, 'error')
   }
 }
 
 async function confirmDelete(assignment: RouteAssignmentExtended) {
   const confirmed = await showConfirm({
     title: 'Delete Assignment',
-    message: `Are you sure you want to delete this assignment? This action cannot be undone.`,
+    message: `Delete this assignment? Its routes are removed from the sites. This cannot be undone.`,
     confirmText: 'Delete',
     cancelText: 'Cancel',
     danger: true
@@ -759,10 +802,10 @@ async function confirmDelete(assignment: RouteAssignmentExtended) {
 
   try {
     await deleteRouteAssignment(assignment.id)
-    await loadAssignments()
+    await reloadAfterChange()
   } catch (error) {
     console.error('Failed to delete assignment:', error)
-    showToast('Failed to delete assignment', 'error')
+    showToast(`Failed to delete assignment: ${apiErrorText(error)}`, 'error')
   }
 }
 
@@ -819,6 +862,11 @@ onMounted(async () => {
 /* ===== status badges (verbatim from mockup) ===== */
 .badge-on{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--ok-fg);background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.3);border-radius:7px;padding:4px 10px}
 .badge-off{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--fg-3);background:rgba(120,130,140,.12);border:1px solid var(--line);border-radius:7px;padding:4px 10px}
+
+.rstates{margin-top:6px;font-size:11.5px;line-height:1.5;max-width:420px;color:var(--fg-3)}
+.rstates .ok{color:var(--ok-fg)}
+.rstates .warn{color:var(--warn-fg)}
+.rstates .bad{color:var(--danger-fg)}
 
 /* ===== cell utilities (verbatim from mockup) ===== */
 .mono-cell{font-family:var(--mono);font-size:12.5px;color:var(--fg-2)}

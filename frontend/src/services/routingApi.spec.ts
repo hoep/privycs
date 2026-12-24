@@ -161,7 +161,7 @@ describe('routingApi', () => {
   describe('assignments', () => {
     it('listRouteAssignments unwraps data', async () => {
       mockedApiRequest.mockResolvedValue({ data: [{ id: 'as1' }] })
-      expect(await listRouteAssignments()).toEqual([{ id: 'as1' }])
+      expect(await listRouteAssignments()).toEqual({ assignments: [{ id: 'as1' }], routes: [] })
     })
 
     it('createRouteAssignment POSTs body', async () => {
@@ -225,7 +225,7 @@ describe('routingApi', () => {
 
     it('getAgentRoutes returns [] when data absent', async () => {
       mockedApiRequest.mockResolvedValue({})
-      expect(await getAgentRoutes('a1')).toEqual([])
+      expect(await getAgentRoutes('a1')).toEqual({ routes: [], assigned: [] })
       expect(mockedApiRequest).toHaveBeenCalledWith(`${BASE}/agents/a1/routes`)
     })
   })

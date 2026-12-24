@@ -29,6 +29,9 @@ const router = createRouter({
   ]
 })
 
+const showConfirm = vi.fn()
+vi.mock('@/composables/useDialog', () => ({ useDialog: () => ({ showConfirm }) }))
+
 const apiRequest = vi.fn()
 vi.mock('@/config/api', () => ({
   apiRequest: (...args) => apiRequest(...args),
@@ -140,6 +143,10 @@ describe('NetworkGroupsView.vue', () => {
     wrapper.vm.assignedNetworks = [{ id: 'n1' }, { id: 'n2' }]
     apiRequest.mockClear()
     apiRequest.mockImplementation((url) => Promise.resolve(routeData(url)))
+    showConfirm.mockResolvedValueOnce(false)
+    await wrapper.vm.removeNetworkFromGroup({ id: 'n1' })
+    expect(apiRequest).not.toHaveBeenCalled()
+    showConfirm.mockResolvedValueOnce(true)
     await wrapper.vm.removeNetworkFromGroup({ id: 'n1' })
     const del = apiRequest.mock.calls.find(c => c[1] && c[1].method === 'DELETE')
     expect(del[0]).toBe('/api/v1/network-groups/a/members/n1')
