@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -137,6 +138,24 @@ func TestIPSecClientLifecycle_Integration(t *testing.T) {
 			t.Errorf("ended %v", ended)
 		}
 		alice = now
+	})
+
+	t.Run("a renewed certificate names the identity the client signs in with", func(t *testing.T) {
+		carol := create(`{"connection_name":"carol","remote_id":"carol@example.org"}`)
+		// as issued by earlier versions: the certificate does not name the ID
+		if _, err := db.Exec(`UPDATE ipsec_connections SET remote_id='carol' WHERE id=$1`, carol.id); err != nil {
+			t.Fatal(err)
+		}
+		if code, out := call(g.HandleRegenerateIPSecCertificate, carol.certID, `{}`); code != 201 {
+			t.Fatalf("%d %v", code, out)
+		}
+		var certPEM string
+		if err := db.QueryRow(`SELECT certificate_pem FROM ipsec_certificates WHERE id=$1`, read(carol.id).certID).Scan(&certPEM); err != nil {
+			t.Fatal(err)
+		}
+		if sans := certificateSANs(certPEM); !slices.Contains(sans, "carol") || !slices.Contains(sans, "carol@example.org") {
+			t.Errorf("names %v", sans)
+		}
 	})
 
 	t.Run("access that runs out is refused and works again when extended", func(t *testing.T) {

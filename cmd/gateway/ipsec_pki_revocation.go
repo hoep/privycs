@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -130,24 +131,22 @@ func (g *Gateway) HandleRegenerateIPSecCertificate(w http.ResponseWriter, r *htt
 		req.SubjectAltNames = certificateSANs(existing.Certificate)
 	}
 
-	// Backfill SANs for pre-Issue-#9 client certs. Old client certs were
-	// issued with empty SubjectAltNames and Windows IKEv2 rejects them
-	// with error 13801. The connection that uses this cert carries the
-	// IKE-ID (remote_id) and its interface carries the server identity
-	// (local_id); together they reconstruct the SANs autoIssueClientCert
-	// would build today. Best-effort: a cert that isn't bound to a
-	// connection (or whose interface has no local_id) is regenerated
-	// with whatever SANs existed before — no worse than the status quo.
-	if strings.EqualFold(req.CertificateType, "client") && len(req.SubjectAltNames) == 0 {
+	// Add the names the client's connection needs today: the certificate may
+	// predate them, or name everything but the ID the client signs in with.
+	// Best-effort: a certificate without a connection keeps the names it had.
+	if strings.EqualFold(req.CertificateType, "client") {
 		var remoteID, localID sql.NullString
-		_ = repository.NewIPSecSQL(g.dbManager.GetDB()).
+		err := repository.NewIPSecSQL(g.dbManager.GetDB()).
 			GetCertSANSourceRow(r.Context(), id).Scan(&remoteID, &localID)
-		if remoteID.Valid && localID.Valid {
-			sans := services.BuildIPSecClientCertSANs(req.CommonName, localID.String, remoteID.String)
-			if len(sans) > 0 {
-				req.SubjectAltNames = sans
-				logger.Info("Regen cert %d: backfilled SANs from connection (cn=%s, local_id=%s, remote_id=%s) -> %v",
-					id, req.CommonName, localID.String, remoteID.String, sans)
+		if err != nil && err != sql.ErrNoRows {
+			logger.Error("Failed to read the connection of IPSec cert %d: %v", id, err)
+			respondWithError(w, http.StatusInternalServerError, "Failed to retrieve the certificate's connection", nil)
+			return
+		}
+		for _, san := range services.BuildIPSecClientCertSANs(req.CommonName, localID.String, remoteID.String) {
+			if !slices.Contains(req.SubjectAltNames, san) {
+				req.SubjectAltNames = append(req.SubjectAltNames, san)
+				logger.Info("Regen cert %d: added name %s of its connection", id, san)
 			}
 		}
 	}
