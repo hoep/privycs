@@ -18,12 +18,9 @@ import (
 // generic grant-scan site serves 3 static queries, so it maps to 3 named
 // methods here).
 type NetworkAccessSyncRepository interface {
-	// DeleteAgentFirewallRulesCache clears all cached firewall rules for an
-	// agent before a re-sync.
-	DeleteAgentFirewallRulesCache(ctx context.Context, agentID string) error
-	// InsertFirewallRuleCache inserts one resolved firewall_rules_cache row
-	// (15 values variadic).
-	InsertFirewallRuleCache(ctx context.Context, args ...interface{}) error
+	// ReplaceAgentFirewallRulesCache replaces all cached firewall rules of an
+	// agent. The new rows are pending until the agent confirms them.
+	ReplaceAgentFirewallRulesCache(ctx context.Context, agentID string, rows []FirewallRuleCacheRow) error
 	// ListVPNClientUserMappingsRows returns the user-assigned VPN client
 	// addresses (WG + OpenVPN + IPSec union) for an agent (Pattern-D).
 	ListVPNClientUserMappingsRows(ctx context.Context, agentID string) (*sql.Rows, error)
@@ -45,4 +42,15 @@ type NetworkAccessSyncRepository interface {
 	// ListMatrixNetworkAccessRows returns access_control_matrix grants
 	// (all 4 user/network-group variants) (Pattern-D).
 	ListMatrixNetworkAccessRows(ctx context.Context, userID string) (*sql.Rows, error)
+}
+
+// FirewallRuleCacheRow is one per-client rule in firewall_rules_cache.
+type FirewallRuleCacheRow struct {
+	UserID          string
+	Content         string
+	SourceIP        string
+	DestinationCIDR string
+	Action          string
+	PeerName        string
+	VPNProtocol     string
 }

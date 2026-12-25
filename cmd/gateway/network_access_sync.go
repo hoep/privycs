@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"net/netip"
 	"sync"
 	"time"
 
@@ -132,35 +133,44 @@ func (g *Gateway) cacheAccessRulesForAgent(agentID string, rules []NetworkAccess
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	repo := repository.NewNetworkAccessSyncSQL(g.dbManager.GetDB())
-	now := time.Now()
-
-	// Clear existing rules for all users on this agent
-	_ = repo.DeleteAgentFirewallRulesCache(ctx, agentID)
-
+	rows := []repository.FirewallRuleCacheRow{}
 	for _, rule := range rules {
 		for _, network := range rule.AllowedNetworks {
+			if !isIPOrCIDR(rule.SourceIP) || !isIPOrCIDR(network.NetworkCIDR) {
+				logger.Warning("Firewall rule for user %s not cached: %q -> %q is not a network", rule.UserID, rule.SourceIP, network.NetworkCIDR)
+				continue
+			}
 			action := "ACCEPT"
 			if network.AccessType == "deny" {
 				action = "DROP"
 			}
-
-			ruleContent := fmt.Sprintf("iptables -A PRIVYCS-ACCESS -s %s -d %s -j %s",
-				rule.SourceIP, network.NetworkCIDR, action)
-
-			// is_applied=false, applied_at=NULL: pending until the agent's ack.
-			err := repo.InsertFirewallRuleCache(ctx,
-				rule.UserID, agentID, "FORWARD", "iptables", ruleContent,
-				rule.SourceIP, network.NetworkCIDR, "all", 0, action,
-				false, nil, now, rule.PeerName, rule.Protocol,
-			)
-			if err != nil {
-				logger.Warning("Failed to cache firewall rule for user %s: %v", rule.UserID, err)
-			}
+			rows = append(rows, repository.FirewallRuleCacheRow{
+				UserID: rule.UserID,
+				Content: fmt.Sprintf("iptables -A PRIVYCS-ACCESS -s %s -d %s -j %s",
+					rule.SourceIP, network.NetworkCIDR, action),
+				SourceIP:        rule.SourceIP,
+				DestinationCIDR: network.NetworkCIDR,
+				Action:          action,
+				PeerName:        rule.PeerName,
+				VPNProtocol:     rule.Protocol,
+			})
 		}
+	}
+	if err := repository.NewNetworkAccessSyncSQL(g.dbManager.GetDB()).ReplaceAgentFirewallRulesCache(ctx, agentID, rows); err != nil {
+		logger.Warning("Failed to cache the firewall rules of agent %s: %v", agentID, err)
+		return
 	}
 
 	logger.Info("Cached %d firewall rules for agent %s as pending (awaiting agent ack)", len(rules), agentID)
+}
+
+// isIPOrCIDR reports whether PostgreSQL takes the value as a cidr.
+func isIPOrCIDR(value string) bool {
+	if prefix, err := netip.ParsePrefix(value); err == nil {
+		return prefix == prefix.Masked()
+	}
+	addr, err := netip.ParseAddr(value)
+	return err == nil && addr.Zone() == ""
 }
 
 // syncNetworkAccessToAllAgents pushes access rules to all connected agents

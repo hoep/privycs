@@ -328,21 +328,23 @@ func TestUcNetAccessResolveAccessRulesForAgentFull(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// cacheAccessRulesForAgent -- DELETE + per-network INSERT (ACCEPT/DROP).
+// cacheAccessRulesForAgent -- replaces the rows of the agent (ACCEPT/DROP).
 // ---------------------------------------------------------------------------
 
 func TestUcNetAccessCacheAccessRulesForAgent(t *testing.T) {
 	t.Parallel()
 	g, mock := ucNetAccessGateway(t)
 
+	mock.ExpectBegin()
 	mock.ExpectExec("DELETE FROM firewall_rules_cache").
 		WithArgs("agent-1").
 		WillReturnResult(sqlmock.NewResult(0, 1))
-	// Two networks -> two inserts (ACCEPT and DROP action branches).
+	// One statement for all; a value PostgreSQL would refuse is left out.
 	mock.ExpectExec("INSERT INTO firewall_rules_cache").
-		WillReturnResult(sqlmock.NewResult(1, 1))
-	mock.ExpectExec("INSERT INTO firewall_rules_cache").
-		WillReturnResult(sqlmock.NewResult(1, 1))
+		WithArgs("agent-1", `{"user-1","user-1"}`, sqlmock.AnyArg(), `{"10.101.0.4","10.101.0.4"}`,
+			`{"10.0.0.0/24","10.0.1.0/24"}`, `{"ACCEPT","DROP"}`, `{"laptop","laptop"}`, `{"wireguard","wireguard"}`).
+		WillReturnResult(sqlmock.NewResult(0, 2))
+	mock.ExpectCommit()
 
 	rules := []NetworkAccessSyncRule{
 		{
@@ -353,6 +355,7 @@ func TestUcNetAccessCacheAccessRulesForAgent(t *testing.T) {
 			AllowedNetworks: []NetworkAccessSyncEntry{
 				{NetworkCIDR: "10.0.0.0/24", NetworkName: "office", AccessType: "allow"},
 				{NetworkCIDR: "10.0.1.0/24", NetworkName: "dmz", AccessType: "deny"},
+				{NetworkCIDR: "10.0.2.1/24", NetworkName: "typo", AccessType: "allow"},
 			},
 		},
 	}

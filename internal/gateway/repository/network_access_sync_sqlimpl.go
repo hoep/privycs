@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"time"
+
+	"github.com/lib/pq"
 )
 
 // NetworkAccessSyncSQL is the production *sql.DB-backed
@@ -18,23 +20,48 @@ func NewNetworkAccessSyncSQL(db *sql.DB) *NetworkAccessSyncSQL {
 	return &NetworkAccessSyncSQL{db: db}
 }
 
-// DeleteAgentFirewallRulesCache -- cacheAccessRulesForAgent clear. SQL
-// preserved verbatim.
-func (r *NetworkAccessSyncSQL) DeleteAgentFirewallRulesCache(ctx context.Context, agentID string) error {
-	_, err := r.db.ExecContext(ctx, `DELETE FROM firewall_rules_cache WHERE agent_id = $1`, agentID)
-	return err
-}
+// ReplaceAgentFirewallRulesCache -- cacheAccessRulesForAgent. One statement and one
+// transaction: an agent has thousands of rows, and a reader must not see half of
+// them. Rows of a user who was deleted meanwhile are left out.
+func (r *NetworkAccessSyncSQL) ReplaceAgentFirewallRulesCache(ctx context.Context, agentID string, rows []FirewallRuleCacheRow) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
 
-// InsertFirewallRuleCache -- cacheAccessRulesForAgent insert. SQL preserved
-// verbatim (15 values variadic).
-func (r *NetworkAccessSyncSQL) InsertFirewallRuleCache(ctx context.Context, args ...interface{}) error {
-	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO firewall_rules_cache (
-			user_id, agent_id, rule_chain, rule_type, rule_content,
-			source_ip, destination_cidr, protocol, destination_port, action,
-			is_applied, applied_at, generated_at, peer_name, vpn_protocol
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`, args...)
-	return err
+	if _, err := tx.ExecContext(ctx, `DELETE FROM firewall_rules_cache WHERE agent_id = $1`, agentID); err != nil {
+		return err
+	}
+	var userIDs, contents, sources, destinations, actions, peers, protocols []string
+	for _, row := range rows {
+		userIDs = append(userIDs, row.UserID)
+		contents = append(contents, row.Content)
+		sources = append(sources, row.SourceIP)
+		destinations = append(destinations, row.DestinationCIDR)
+		actions = append(actions, row.Action)
+		peers = append(peers, row.PeerName)
+		protocols = append(protocols, row.VPNProtocol)
+	}
+	if len(rows) > 0 {
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO firewall_rules_cache (
+				user_id, agent_id, rule_chain, rule_type, rule_content,
+				source_ip, destination_cidr, protocol, destination_port, action,
+				is_applied, applied_at, generated_at, peer_name, vpn_protocol
+			)
+			SELECT r.user_id, $1, 'FORWARD', 'iptables', r.content,
+			       r.source::inet, r.destination::cidr, 'all', 0, r.action,
+			       FALSE, NULL, NOW(), r.peer, r.vpn_protocol
+			FROM unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[])
+			     AS r(user_id, content, source, destination, action, peer, vpn_protocol)
+			JOIN users u ON u.id = r.user_id`,
+			agentID, pq.Array(userIDs), pq.Array(contents), pq.Array(sources), pq.Array(destinations),
+			pq.Array(actions), pq.Array(peers), pq.Array(protocols)); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // MarkAgentFirewallRulesApplied reconciles the cached rows for an agent against

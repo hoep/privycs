@@ -2,53 +2,48 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
 )
 
-// TestNetworkAccessSyncSQL_DeleteAgentFirewallRulesCache verifies the cache
-// clear write.
-func TestNetworkAccessSyncSQL_DeleteAgentFirewallRulesCache(t *testing.T) {
-	db, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatalf("sqlmock.New: %v", err)
+// The rows of an agent are replaced completely or not at all.
+func TestNetworkAccessSyncSQL_ReplaceAgentFirewallRulesCache(t *testing.T) {
+	rows := []FirewallRuleCacheRow{
+		{UserID: "u1", Content: "rule 1", SourceIP: "10.0.0.2", DestinationCIDR: "10.1.0.0/24", Action: "ACCEPT", PeerName: "peer", VPNProtocol: "wireguard"},
+		{UserID: "u2", Content: "rule 2", SourceIP: "10.0.0.3", DestinationCIDR: "10.2.0.0/24", Action: "DROP", VPNProtocol: "ipsec"},
 	}
-	defer func() { _ = db.Close() }()
+	for name, insertErr := range map[string]error{"stored": nil, "rolled back": errors.New("disk full")} {
+		t.Run(name, func(t *testing.T) {
+			db, mock, err := sqlmock.New()
+			if err != nil {
+				t.Fatalf("sqlmock.New: %v", err)
+			}
+			defer func() { _ = db.Close() }()
 
-	mock.ExpectExec(`DELETE FROM firewall_rules_cache WHERE agent_id = \$1`).
-		WithArgs("agent-1").
-		WillReturnResult(sqlmock.NewResult(0, 3))
+			mock.ExpectBegin()
+			mock.ExpectExec(`DELETE FROM firewall_rules_cache WHERE agent_id = \$1`).
+				WithArgs("agent-1").WillReturnResult(sqlmock.NewResult(0, 3))
+			insert := mock.ExpectExec(`INSERT INTO firewall_rules_cache`).
+				WithArgs("agent-1", `{"u1","u2"}`, `{"rule 1","rule 2"}`, `{"10.0.0.2","10.0.0.3"}`,
+					`{"10.1.0.0/24","10.2.0.0/24"}`, `{"ACCEPT","DROP"}`, `{"peer",""}`, `{"wireguard","ipsec"}`)
+			if insertErr == nil {
+				insert.WillReturnResult(sqlmock.NewResult(0, 2))
+				mock.ExpectCommit()
+			} else {
+				insert.WillReturnError(insertErr)
+				mock.ExpectRollback()
+			}
 
-	if err := NewNetworkAccessSyncSQL(db).DeleteAgentFirewallRulesCache(context.Background(), "agent-1"); err != nil {
-		t.Fatalf("DeleteAgentFirewallRulesCache: %v", err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
-	}
-}
-
-// TestNetworkAccessSyncSQL_InsertFirewallRuleCache verifies the 15-param
-// cache insert.
-func TestNetworkAccessSyncSQL_InsertFirewallRuleCache(t *testing.T) {
-	db, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatalf("sqlmock.New: %v", err)
-	}
-	defer func() { _ = db.Close() }()
-
-	mock.ExpectExec(`INSERT INTO firewall_rules_cache`).
-		WithArgs("u1", "agent-1", "FORWARD", "iptables", "rule", "10.0.0.2", "10.0.0.0/24", "all", 0, "ACCEPT", true, "2026-06-01", "2026-06-01", "peer", "wireguard").
-		WillReturnResult(sqlmock.NewResult(1, 1))
-
-	err = NewNetworkAccessSyncSQL(db).InsertFirewallRuleCache(context.Background(),
-		"u1", "agent-1", "FORWARD", "iptables", "rule", "10.0.0.2", "10.0.0.0/24", "all", 0, "ACCEPT",
-		true, "2026-06-01", "2026-06-01", "peer", "wireguard")
-	if err != nil {
-		t.Fatalf("InsertFirewallRuleCache: %v", err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
+			err = NewNetworkAccessSyncSQL(db).ReplaceAgentFirewallRulesCache(context.Background(), "agent-1", rows)
+			if !errors.Is(err, insertErr) {
+				t.Errorf("err = %v, want %v", err, insertErr)
+			}
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Errorf("expectations: %v", err)
+			}
+		})
 	}
 }
 
