@@ -123,6 +123,26 @@ jobs:
             echo "ORIGINAL_TAG=${ORIGINAL_TAG}" >> $GITHUB_ENV
           fi
 
+      - name: Wait until CI has passed for this commit
+        # Everything before this step only builds; everything after it publishes.
+        # If CI failed for a reason outside the commit: re-run CI, then this job.
+        run: |
+          sha=$(git rev-parse HEAD)
+          for attempt in $(seq 1 120); do
+            state=$(gh run list --workflow ci.yml --commit "$sha" --limit 1 \
+                      --json status,conclusion --jq '.[] | .status + "/" + .conclusion') || state=""
+            case "$state" in
+              completed/success) echo "CI passed for $sha"; exit 0 ;;
+              completed/*)       echo "::error::CI for $sha ended with ${state#*/}, nothing is published"; exit 1 ;;
+              "")                [ "$attempt" -lt 40 ] || { echo "::error::no CI run found for $sha, nothing is published"; exit 1; } ;;
+            esac
+            sleep 15
+          done
+          echo "::error::CI for $sha did not finish within 30 minutes, nothing is published"
+          exit 1
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Remove any pre-existing release for idempotent re-runs
         run: |
           # A re-pushed tag makes GoReleaser PATCH the already-published
