@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"strconv"
 
@@ -52,29 +51,16 @@ func (g *Gateway) HandleDeleteUnifiedConnection(w http.ResponseWriter, r *http.R
 		if g.deleteBlockedByDomainRouting(w, r, repository.WireGuardExit, id, "This exit") {
 			return
 		}
-		if err := g.endConnectDeviceClients(context.WithoutCancel(ctx), id, conn.AgentID); err != nil {
+		if g.GetAgentByID(conn.AgentID) == nil {
+			respondSiteOffline(w)
+			return
+		}
+		if _, err := g.bulkDeletePeer(context.WithoutCancel(ctx), g.dbManager.GetDB(), id); err != nil {
 			logger.Error("HandleDeleteUnifiedConnection: peer %d not deleted: %v", id, err)
 			respondWithError(w, http.StatusBadGateway, "The client was not deleted: "+err.Error(), nil)
 			return
 		}
-		// obfuscation_enabled selects the AWG conf dir + tool on the agent
-		// (issue #10) so the peer is removed from the obfuscated interface's
-		// real config, not the vanilla /etc/wireguard/ path.
-		obfEnabled, _ := repository.NewWireGuardSQL(g.dbManager.GetDB()).IsInterfaceObfuscationEnabled(ctx, conn.InterfaceID)
-		cmdData := map[string]interface{}{
-			"interface_name":      conn.InterfaceName,
-			"peer_id":             id,
-			"obfuscation_enabled": obfEnabled,
-		}
-		if conn.Identifier != nil {
-			cmdData["public_key"] = *conn.Identifier
-		}
-
-		if err := g.sendUnifiedVPNCommand(conn.AgentID, "remove_wireguard_peer", cmdData); err != nil {
-			logger.Error("HandleDeleteUnifiedConnection sendCommand: %v", err)
-			respondAgentCommandError(w, err)
-			return
-		}
+		go g.refreshWebPKINginx()
 
 	case "openvpn":
 		// Revoke the certificate first; deleting only removed files and the
@@ -129,8 +115,8 @@ func (g *Gateway) HandleDeleteUnifiedConnection(w http.ResponseWriter, r *http.R
 }
 
 // HandleBulkDeleteUnifiedConnections handles POST /api/v1/vpn/connections/bulk-delete
-// Deletes multiple connections across protocols. Orphaned connections (not in config file)
-// are deleted directly from DB without contacting the agent.
+// Deletes multiple connections across protocols. Revoked OpenVPN
+// clients are deleted directly from the DB without contacting the agent.
 //
 // Request: {"connection_ids": [{"protocol": "wireguard", "id": 123}, ...]}
 // Response: {"total": 5, "success": 4, "failed": 1, "results": [...]}
@@ -167,6 +153,7 @@ func (g *Gateway) HandleBulkDeleteUnifiedConnections(w http.ResponseWriter, r *h
 
 	results := make([]result, 0, len(req.ConnectionIDs))
 	successCount := 0
+	wireGuardDeleted := false
 
 	for _, connRef := range req.ConnectionIDs {
 		conn, err := g.unifiedVPNRepo.GetConnection(ctx, connRef.Protocol, connRef.ID)
@@ -190,29 +177,11 @@ func (g *Gateway) HandleBulkDeleteUnifiedConnections(w http.ResponseWriter, r *h
 			continue
 		}
 
-		if connRef.Protocol == "wireguard" {
-			if err := exitsInUse(ctx, g.dbManager.GetDB(), repository.WireGuardExit, connRef.ID); err != nil {
-				results = append(results, result{Protocol: connRef.Protocol, ID: connRef.ID, Success: false, Error: err.Error()})
-				continue
-			}
-			if err := g.endConnectDeviceClients(context.WithoutCancel(ctx), connRef.ID, conn.AgentID); err != nil {
-				results = append(results, result{Protocol: connRef.Protocol, ID: connRef.ID, Success: false, Error: err.Error(), Method: "agent"})
-				continue
-			}
-		}
-
-		// Check if connection is an orphan (not in config file on agent).
-		// Orphaned connections can be deleted directly from DB without agent.
-		// WireGuard: in_config_file column. OpenVPN: certificate_revoked or missing CCD.
-		// IPSec: connections are always agent-managed (no orphan detection yet).
+		// A revoked OpenVPN client can be deleted without its site. A WireGuard
+		// peer never: in_config_file=false does not mean that the interface does
+		// not have it (see HandleDeletePeer).
 		isOrphan := false
-		if connRef.Protocol == "wireguard" {
-			var inConfig bool
-			_ = g.dbManager.GetDB().QueryRowContext(ctx,
-				"SELECT COALESCE(in_config_file, false) FROM wireguard_peers WHERE id = $1",
-				connRef.ID).Scan(&inConfig)
-			isOrphan = !inConfig
-		} else if connRef.Protocol == "openvpn" {
+		if connRef.Protocol == "openvpn" {
 			var revoked bool
 			_ = g.dbManager.GetDB().QueryRowContext(ctx,
 				"SELECT COALESCE(certificate_revoked, false) FROM openvpn_clients WHERE id = $1",
@@ -223,12 +192,7 @@ func (g *Gateway) HandleBulkDeleteUnifiedConnections(w http.ResponseWriter, r *h
 
 		if isOrphan {
 			// Direct DB delete — no agent needed
-			deleteTable := "wireguard_peers"
-			if connRef.Protocol == "openvpn" {
-				deleteTable = "openvpn_clients"
-			}
-			_, dbErr := g.dbManager.GetDB().ExecContext(ctx,
-				fmt.Sprintf("DELETE FROM %s WHERE id = $1", deleteTable), connRef.ID)
+			dbErr := repository.NewOpenVPNSQL(g.dbManager.GetDB()).DeleteClient(ctx, connRef.ID)
 			if dbErr != nil {
 				results = append(results, result{Protocol: connRef.Protocol, ID: connRef.ID, Success: false, Error: dbErr.Error(), Method: "db_direct"})
 			} else {
@@ -242,18 +206,10 @@ func (g *Gateway) HandleBulkDeleteUnifiedConnections(w http.ResponseWriter, r *h
 		var cmdErr error
 		switch connRef.Protocol {
 		case "wireguard":
-			// obfuscation_enabled selects the AWG conf dir + tool on the
-			// agent (issue #10) for obfuscated interfaces.
-			obfEnabled, _ := repository.NewWireGuardSQL(g.dbManager.GetDB()).IsInterfaceObfuscationEnabled(ctx, conn.InterfaceID)
-			cmdData := map[string]interface{}{
-				"interface_name":      conn.InterfaceName,
-				"peer_id":             connRef.ID,
-				"obfuscation_enabled": obfEnabled,
-			}
-			if conn.Identifier != nil {
-				cmdData["public_key"] = *conn.Identifier
-			}
-			cmdErr = g.sendUnifiedVPNCommand(conn.AgentID, "remove_wireguard_peer", cmdData)
+			// Exits need another command than clients, and the row goes only after
+			// the site confirmed.
+			_, cmdErr = g.bulkDeletePeer(context.WithoutCancel(ctx), g.dbManager.GetDB(), connRef.ID)
+			wireGuardDeleted = wireGuardDeleted || cmdErr == nil
 
 		case "openvpn":
 			cmdData := map[string]interface{}{
@@ -296,6 +252,10 @@ func (g *Gateway) HandleBulkDeleteUnifiedConnections(w http.ResponseWriter, r *h
 			results = append(results, result{Protocol: connRef.Protocol, ID: connRef.ID, Success: true, Method: "agent"})
 			successCount++
 		}
+	}
+
+	if wireGuardDeleted {
+		go g.refreshWebPKINginx()
 	}
 
 	w.Header().Set("Content-Type", "application/json")

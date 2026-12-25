@@ -193,6 +193,10 @@ func (g *Gateway) sendHealthChecks(checks []ServiceHealthCheckEntry) int {
 	g.agentsMutex.RLock()
 	agents := make([]*AgentConnection, 0, len(g.agents))
 	for _, agent := range g.agents {
+		// The gateway's own host is listed as a site without a connection.
+		if agent.IsSystemAgent && agent.DeploymentMode == "local" {
+			continue
+		}
 		agents = append(agents, agent)
 	}
 	g.agentsMutex.RUnlock()

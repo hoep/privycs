@@ -3,11 +3,9 @@ package main
 // Coverage tests for backup_restore_api.go.
 //
 // Strategy:
-//   - NewBackupRestoreHandler / findBackupFile / getDBConfig are pure-ish
-//     helpers: exercised directly, temporarily overriding the package-level
-//     gatewayBackupDir var and PRIVYCS_CONFIG env var (never in parallel,
-//     since both mutate shared/global state and t.Setenv forbids parallel
-//     tests).
+//   - NewBackupRestoreHandler / findBackupFile are pure-ish helpers:
+//     exercised directly, temporarily overriding the package-level
+//     gatewayBackupDir var (never in parallel, since it is shared state).
 //   - HandleDownloadBackup is driven via httptest with a handler backed by
 //     a real sqlmock *sql.DB (so getBackupLocation's DB lookup fails
 //     gracefully and falls back to gatewayBackupDir, rather than panicking
@@ -85,53 +83,6 @@ func TestP2BackRestApiFindBackupFile_FoundInLocalDir(t *testing.T) {
 	got := h.findBackupFile(context.Background(), name)
 	if got == "" {
 		t.Fatal("expected non-empty path for a seeded backup file")
-	}
-}
-
-// ---------------------------------------------------------------------
-// getDBConfig
-// ---------------------------------------------------------------------
-
-func TestP2BackRestApiGetDBConfig_MissingFileReturnsError(t *testing.T) {
-	// Not parallel: t.Setenv forbids parallel tests.
-	t.Setenv("PRIVYCS_CONFIG", filepath.Join(t.TempDir(), "does-not-exist.json"))
-	_, _, _, _, _, err := getDBConfig()
-	if err == nil {
-		t.Fatal("expected error for missing config file")
-	}
-}
-
-func TestP2BackRestApiGetDBConfig_IncompleteConfigReturnsError(t *testing.T) {
-	// Not parallel: t.Setenv forbids parallel tests.
-	cfgPath := filepath.Join(t.TempDir(), "privycs.json")
-	// Missing "name" -> incomplete database configuration.
-	body := `{"database":{"host":"localhost","port":5432,"username":"privycs"}}`
-	if err := os.WriteFile(cfgPath, []byte(body), 0600); err != nil {
-		t.Fatalf("failed to write config: %v", err)
-	}
-	t.Setenv("PRIVYCS_CONFIG", cfgPath)
-
-	_, _, _, _, _, err := getDBConfig()
-	if err == nil {
-		t.Fatal("expected error for incomplete database configuration")
-	}
-}
-
-func TestP2BackRestApiGetDBConfig_ValidConfigReturnsFields(t *testing.T) {
-	// Not parallel: t.Setenv forbids parallel tests.
-	cfgPath := filepath.Join(t.TempDir(), "privycs.json")
-	body := `{"database":{"host":"127.0.0.1","port":5432,"username":"privycs","password":"secret","name":"privycs_db"}}`
-	if err := os.WriteFile(cfgPath, []byte(body), 0600); err != nil {
-		t.Fatalf("failed to write config: %v", err)
-	}
-	t.Setenv("PRIVYCS_CONFIG", cfgPath)
-
-	host, port, user, _, dbname, err := getDBConfig()
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if host != "127.0.0.1" || port != 5432 || user != "privycs" || dbname != "privycs_db" {
-		t.Errorf("unexpected parsed values: host=%s port=%d user=%s dbname=%s", host, port, user, dbname)
 	}
 }
 

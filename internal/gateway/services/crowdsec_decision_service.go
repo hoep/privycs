@@ -12,23 +12,6 @@ import (
 // Gateway-bound orchestration (createDecision/storeDecision/sync*) and the
 // logging validation wrapper stay in cmd/gateway and call into these.
 
-// ParseIPForStorage parses an IP (or the network address of a CIDR) into a
-// net.IP suitable for database storage. Returns nil when neither flag is set
-// or the input is malformed.
-func ParseIPForStorage(input string, isIP, isCIDR bool) net.IP {
-	if isIP {
-		return net.ParseIP(input)
-	}
-	if isCIDR {
-		// For CIDR, parse the network address
-		parts := strings.Split(input, "/")
-		if len(parts) == 2 {
-			return net.ParseIP(parts[0])
-		}
-	}
-	return nil
-}
-
 // NormalizeDecisionType validates and normalizes a CrowdSec decision type,
 // defaulting unknown values to "ban".
 func NormalizeDecisionType(decisionType string) string {

@@ -2859,7 +2859,6 @@
 "image must be a data:image/... base64 URI": "image deve essere un URI base64 data:image/...",
 "import job not found": "Processo di importazione non trovato",
 "inactive": "inattivo",
-"incomplete database configuration": "Configurazione del database incompleta",
 "info": "info",
 "initial_backoff_ms must be positive": "initial_backoff_ms deve essere positivo",
 "initiated_by_user_id is required": "initiated_by_user_id è obbligatorio",

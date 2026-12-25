@@ -37,6 +37,12 @@ const (
 	pfTunnelInnerAddress = "169.254.244.1/32"
 	// pfTunnelRulePriority comes before the rules for DNS and VPN clients.
 	pfTunnelRulePriority = 90
+	// pfTunnelAnswerPriority comes after the main table: these rules are only
+	// for answers that have no other route.
+	pfTunnelAnswerPriority = 33001
+	// pfTunnelRulesVersion is part of the tag. A new number replaces the rules
+	// of an older version.
+	pfTunnelRulesVersion = 2
 	// A connection carries the number of its tunnel in these bits of the mark.
 	pfTunnelMarkMask = 0x7f000000
 	pfTunnelMarkBase = 0x40000000
@@ -129,6 +135,7 @@ func (w *WebSocketAgent) applyPortForwardTunnels(desired []portForwardSpec, retu
 
 	tags := map[string]bool{}
 	rules := map[string]bool{}
+	answers := map[string]bool{}
 	slot := 0
 	for _, id := range ids {
 		tunnel := tunnels[id]
@@ -148,7 +155,7 @@ func (w *WebSocketAgent) applyPortForwardTunnels(desired []portForwardSpec, retu
 			rules[fmt.Sprintf("from all fwmark %s lookup %d", mark, tunnel.table())] = true
 		}
 		// The tag says everything the rules depend on, so changed rules are found.
-		tag := fmt.Sprintf("%s%d-%d-%s-%s-%s", pfTunnelTagPrefix, id, ownSlot, tunnel.Interface, tunnel.Local, tunnel.Remote)
+		tag := fmt.Sprintf("%s%d-%d-%s-%s-%s-v%d", pfTunnelTagPrefix, id, ownSlot, tunnel.Interface, tunnel.Local, tunnel.Remote, pfTunnelRulesVersion)
 		tags[tag] = true
 		if err := w.pfEnsureTunnel(tunnel); err != nil {
 			failed[id] = err
@@ -168,8 +175,15 @@ func (w *WebSocketAgent) applyPortForwardTunnels(desired []portForwardSpec, retu
 		}
 	}
 
+	for _, ret := range returns {
+		if failed[ret.Tunnel.ID] == nil && validatePortForwardReturn(ret) == nil && isIPv6(ret.DestIP) && isLocalIP(ret.DestIP) {
+			answers[pfTunnelAnswerRule(ret)] = true
+		}
+	}
+
 	w.pfRemoveOtherTunnelRules(tags)
-	w.pfReconcileTunnelIPRules(rules, failed)
+	w.pfReconcileTunnelIPRules(pfTunnelRulePriority, rules, failed)
+	w.pfReconcileTunnelIPRules(pfTunnelAnswerPriority, answers, failed)
 	w.pfRemoveOtherTunnels(tunnels)
 	return failed
 }
@@ -179,6 +193,13 @@ func (w *WebSocketAgent) applyPortForwardTunnels(desired []portForwardSpec, retu
 func pfTunnelRouteRule(fw portForwardSpec, dest, wan string, tunnel portForwardTunnel) string {
 	return fmt.Sprintf("from all to %s iif %s ipproto %s dport %d lookup %d",
 		dest, wan, fw.Protocol, fw.DestPort, tunnel.table())
+}
+
+// pfTunnelAnswerRule gives the answers of a service on this host a route. A site
+// without IPv6 internet has none to the visitor, and the kernel then drops the
+// answer before the mark of the connection can lead it into the tunnel.
+func pfTunnelAnswerRule(ret portForwardReturn) string {
+	return fmt.Sprintf("from %s ipproto %s sport %d lookup %d", ret.DestIP, ret.Protocol, ret.DestPort, ret.Tunnel.table())
 }
 
 func (w *WebSocketAgent) pfEnsureTunnel(tunnel portForwardTunnel) error {
@@ -242,7 +263,9 @@ func (w *WebSocketAgent) pfEnsureTunnelRules(tunnel portForwardTunnel, mark, tag
 	}
 	if mark != "" {
 		mask := fmt.Sprintf("0x%x", pfTunnelMarkMask)
-		restore := append(append([]string{"-m", "connmark", "--mark", mark}, comment...),
+		// Only what goes back to the visitor. A message to the target, like
+		// "packet too big", belongs to the same connection.
+		restore := append(append([]string{"-m", "conntrack", "--ctdir", "REPLY", "-m", "connmark", "--mark", mark}, comment...),
 			"-j", "CONNMARK", "--restore-mark", "--nfmask", mask, "--ctmask", mask)
 		rules = append(rules,
 			rule{"mangle", "PREROUTING", false, append(append([]string{"-i", dev}, comment...), "-j", "CONNMARK", "--set-xmark", mark)},
@@ -305,9 +328,9 @@ func (w *WebSocketAgent) pfRemoveOtherTunnelRules(keep map[string]bool) {
 }
 
 // pfReconcileTunnelIPRules brings our routing rules in line with the wanted ones.
-// Ours are those of our priority that lead to a table of ours.
-func (w *WebSocketAgent) pfReconcileTunnelIPRules(wanted map[string]bool, failed map[int]error) {
-	priority := strconv.Itoa(pfTunnelRulePriority)
+// Ours are those of the priority that lead to a table of ours.
+func (w *WebSocketAgent) pfReconcileTunnelIPRules(at int, wanted map[string]bool, failed map[int]error) {
+	priority := strconv.Itoa(at)
 	for _, family := range []string{"-4", "-6"} {
 		present := map[string]bool{}
 		out, err := execCommand("ip", family, "rule", "show", "priority", priority).Output() // #nosec G204
@@ -316,6 +339,8 @@ func (w *WebSocketAgent) pfReconcileTunnelIPRules(wanted map[string]bool, failed
 			continue
 		}
 		for _, line := range strings.Split(string(out), "\n") {
+			// Shown when the interface of the rule is gone; not part of the rule.
+			line = strings.ReplaceAll(line, " [detached]", "")
 			_, rule, ok := strings.Cut(line, ":")
 			fields := strings.Fields(rule)
 			if !ok || pfTunnelIDOfRule(fields) == 0 {
@@ -330,7 +355,11 @@ func (w *WebSocketAgent) pfReconcileTunnelIPRules(wanted map[string]bool, failed
 		}
 		for rule := range wanted {
 			fields := strings.Fields(rule)
-			if present[rule] || (fields[2] == "to" && isIPv6(fields[3]) != (family == "-6")) {
+			address := fields[1] // "from <address>" or "from all to <address>"
+			if fields[2] == "to" {
+				address = fields[3]
+			}
+			if present[rule] || (address != "all" && isIPv6(address) != (family == "-6")) {
 				continue
 			}
 			add := append([]string{family, "rule", "add", "priority", priority}, fields...)
@@ -338,7 +367,7 @@ func (w *WebSocketAgent) pfReconcileTunnelIPRules(wanted map[string]bool, failed
 			if err == nil || strings.Contains(string(out), "File exists") {
 				continue
 			}
-			if family == "-6" && fields[2] != "to" {
+			if family == "-6" && address == "all" {
 				logger.Debug("No IPv6 rule: %s", strings.TrimSpace(string(out)))
 				continue
 			}

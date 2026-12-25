@@ -398,16 +398,11 @@ import AppSwitch from '@/components/ui/AppSwitch.vue'
 import {
   CubeIcon,
   DocumentTextIcon,
-  PlusIcon,
-  TrashIcon,
   ArrowPathIcon,
   XMarkIcon,
   PlayIcon,
   StopIcon,
-  CheckIcon,
-  ChevronUpIcon,
-  ChevronUpDownIcon,
-  AdjustmentsHorizontalIcon
+  CheckIcon
 } from '@heroicons/vue/24/outline'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { useToast } from '@/composables/useToast'

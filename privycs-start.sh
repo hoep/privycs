@@ -367,9 +367,10 @@ sleep 2
 echo "Testing WebSocket handshake through nginx (gateway.privycs.com)..."
 ws_ready=false
 for i in $(seq 1 10); do
-    # Test WebSocket upgrade through nginx - use HEAD-like approach with timeout
+    # Test WebSocket upgrade through nginx. It needs a GET over HTTP/1.1: a HEAD
+    # request or HTTP/2 is never upgraded.
     # Note: We use --max-time to kill curl after getting headers
-    ws_response=$(curl -s -k --max-time 2 -I \
+    ws_response=$(curl -s -k --http1.1 --max-time 2 -o /dev/null -D - \
         -H "Connection: Upgrade" \
         -H "Upgrade: websocket" \
         -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" \

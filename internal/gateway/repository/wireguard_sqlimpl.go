@@ -2031,6 +2031,21 @@ func (r *WireGuardSQL) GetInterfaceRoleByNameAndAgent(ctx context.Context, inter
 	return role, err
 }
 
+// IsOverlayExitName reports whether a site has an exit with this name. An exit
+// runs as an interface of its own, named like the exit, while its row belongs
+// to the provider interface.
+func (r *WireGuardSQL) IsOverlayExitName(ctx context.Context, agentID, name string) (bool, error) {
+	var found bool
+	err := r.db.QueryRowContext(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM wireguard_peers p
+			JOIN wireguard_interfaces i ON p.interface_id = i.id
+			WHERE i.agent_id = $1 AND p.peer_name = $2 AND i.interface_role = 'overlay_providers'
+		)`, agentID, name).Scan(&found)
+	return found, err
+}
+
 // GetPeerForAutoRoutingRow migrated from
 // cmd/gateway/websocket_peer_connected_handler.go's
 // processAutoRouting peer-lookup. SQL preserved verbatim including

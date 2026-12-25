@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"testing"
 
 	"github.com/hoep/privycs/pkg/logger"
 	"github.com/hoep/privycs/pkg/security"
@@ -59,6 +60,12 @@ func DeployWebPKINginx(ctx context.Context, db *sql.DB) error {
 	suffixes := settings.DomainSuffixes
 	if len(suffixes) == 0 {
 		suffixes = []string{settings.DomainSuffix}
+	}
+
+	// From here on certificates and the nginx configuration of the host are
+	// written: never from a test.
+	if testing.Testing() {
+		return errHostCommandInTest
 	}
 
 	// 3. Generate wildcard cert for each suffix and write to disk

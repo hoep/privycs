@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -77,37 +76,6 @@ func (h *BackupRestoreHandler) findBackupFile(ctx context.Context, name string) 
 		}
 	}
 	return ""
-}
-
-// getDBConfig reads database configuration from privycs.json
-func getDBConfig() (host string, port int, user, password, dbname string, err error) {
-	configData, err := os.ReadFile(privycsConfigPath())
-	if err != nil {
-		return "", 0, "", "", "", fmt.Errorf("failed to read config file: %w", err)
-	}
-
-	var config map[string]interface{}
-	if err := json.Unmarshal(configData, &config); err != nil {
-		return "", 0, "", "", "", fmt.Errorf("failed to parse config: %w", err)
-	}
-
-	dbConfig, ok := config["database"].(map[string]interface{})
-	if !ok {
-		return "", 0, "", "", "", fmt.Errorf("database section not found in config")
-	}
-
-	host, _ = dbConfig["host"].(string)
-	portFloat, _ := dbConfig["port"].(float64)
-	port = int(portFloat)
-	user, _ = dbConfig["username"].(string)
-	password, _ = dbConfig["password"].(string)
-	dbname, _ = dbConfig["name"].(string)
-
-	if host == "" || port == 0 || user == "" || dbname == "" {
-		return "", 0, "", "", "", fmt.Errorf("incomplete database configuration")
-	}
-
-	return host, port, user, password, dbname, nil
 }
 
 // formatFileSize returns a human-readable file size

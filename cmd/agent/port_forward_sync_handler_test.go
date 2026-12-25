@@ -272,11 +272,11 @@ func TestPortForwardTunnelToTheSiteOfTheTarget(t *testing.T) {
 	}
 
 	// No longer kept: tunnel rules and routing rule go.
-	b.ipRules = "90:\tfrom all to 192.168.50.10 iif eth0 ipproto tcp dport 443 lookup 60005\n90:\tfrom all lookup 77\n"
+	b.ipRules = "90:\tfrom all to 192.168.50.10 iif eth0 ipproto tcp dport 443 lookup 60005\n90:\tfrom all to 192.168.50.10 iif ppp0 [detached] ipproto tcp dport 443 lookup 60005\n90:\tfrom all lookup 77\n"
 	b.links, b.ip = "9: pfgre5@NONE: <UP> mtu 1392\n10: gre1@NONE: <UP> mtu 1392\n", nil
 	forward["preserve_source"] = false
 	b.sync(w, 0, forward)
-	if !ran("rule del priority 90 from all to 192.168.50.10") || ran("lookup 77") || !ran("link del pfgre5") || ran("link del gre1") {
+	if !ran("rule del priority 90 from all to 192.168.50.10 iif eth0") || !ran("rule del priority 90 from all to 192.168.50.10 iif ppp0 ipproto") || ran("lookup 77") || !ran("link del pfgre5") || ran("link del gre1") {
 		t.Errorf("ran:\n%s", strings.Join(b.ip, "\n"))
 	}
 	for key, rules := range b.rules {
@@ -311,9 +311,9 @@ func TestPortForwardWayBackAtTheSiteOfTheTarget(t *testing.T) {
 		t.Fatalf("not applied: %+v", report)
 	}
 	for _, want := range []string{
-		"iptables mangle PREROUTING -i pfgre6 -m comment --comment privycs-portfwd:tunnel-6-1-wg0-10.99.0.0-10.99.0.1 -j CONNMARK --set-xmark 0x41000000/0x7f000000",
-		"iptables mangle PREROUTING ! -i pfgre6 -m connmark --mark 0x41000000/0x7f000000",
-		"iptables mangle OUTPUT -m connmark",
+		"iptables mangle PREROUTING -i pfgre6 -m comment --comment privycs-portfwd:tunnel-6-1-wg0-10.99.0.0-10.99.0.1-v2 -j CONNMARK --set-xmark 0x41000000/0x7f000000",
+		"iptables mangle PREROUTING ! -i pfgre6 -m conntrack --ctdir REPLY -m connmark --mark 0x41000000/0x7f000000",
+		"iptables mangle OUTPUT -m conntrack --ctdir REPLY -m connmark",
 		"iptables nat POSTROUTING -m connmark --mark 0x41000000/0x7f000000",
 		"iptables filter INPUT -i wg0 -s 10.99.0.1 -d 10.99.0.0 -p gre",
 		"iptables filter PRIVYCS-PORTFWD-FWD -i pfgre6 -d 192.168.50.10 -p tcp --dport 443",
@@ -321,6 +321,23 @@ func TestPortForwardWayBackAtTheSiteOfTheTarget(t *testing.T) {
 		if !strings.Contains(all(), want) {
 			t.Errorf("missing: %s\nin\n%s", want, all())
 		}
+	}
+
+	// Rules of an earlier version are replaced.
+	b.rules["iptables mangle OUTPUT"] = []string{"-m connmark --mark 0x41000000/0x7f000000 -m comment --comment privycs-portfwd:tunnel-6-1-wg0-10.99.0.0-10.99.0.1 -j CONNMARK --restore-mark"}
+	sync(target("10.99.0.1"))
+	if rules := b.rules["iptables mangle OUTPUT"]; len(rules) != 1 || !strings.Contains(rules[0], "--ctdir REPLY") {
+		t.Errorf("OUTPUT: %v", rules)
+	}
+
+	// A service on this host over IPv6 gets a route for its answers.
+	local := target("10.99.0.1")
+	local["dest_ip"] = "::1"
+	b.ip = nil
+	sync(local)
+	if ran := strings.Join(b.ip, "\n"); !strings.Contains(ran, "-6 rule add priority 33001 from ::1 ipproto tcp sport 443 lookup 60006") ||
+		strings.Contains(ran, "-4 rule add priority 33001") {
+		t.Errorf("no route for the answers:\n%s", ran)
 	}
 
 	// The other site has a new address: nothing of the old one stays.

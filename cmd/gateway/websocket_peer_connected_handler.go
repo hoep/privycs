@@ -121,7 +121,11 @@ func (g *Gateway) processAutoRouting(agentID, interfaceName, peerPublicKey, endp
 
 	if err != nil {
 		if err == sql.ErrNoRows {
-			logger.Warning("Peer not found in database: interface=%s, public_key=%s", interfaceName, peerPublicKey[:16])
+			// The provider's end of an exit is not a client: nothing to route.
+			if exit, exitErr := wgRepo.IsOverlayExitName(ctx, agentID, interfaceName); exitErr == nil && exit {
+				return
+			}
+			logger.Warning("Peer not found in database: interface=%s, public_key=%.16s", interfaceName, peerPublicKey)
 		} else {
 			logger.Error("Failed to query peer: %v", err)
 		}
