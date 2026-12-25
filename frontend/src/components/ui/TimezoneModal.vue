@@ -117,7 +117,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  currentTimezone: 'UTC'
+  currentTimezone: 'Europe/Vienna'
 })
 
 // Emits
@@ -164,7 +164,6 @@ const timezoneData = {
     { value: 'America/Denver', label: 'Denver (Mountain)' },
     { value: 'America/Los_Angeles', label: 'Los Angeles (Pacific)' },
     { value: 'America/Anchorage', label: 'Anchorage (Alaska)' },
-    { value: 'America/Honolulu', label: 'Honolulu (Hawaii)' },
     { value: 'America/Toronto', label: 'Toronto' },
     { value: 'America/Vancouver', label: 'Vancouver' },
     { value: 'America/Mexico_City', label: 'Mexico City' },

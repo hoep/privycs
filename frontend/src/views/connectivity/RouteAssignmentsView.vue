@@ -477,6 +477,7 @@
 </template>
 
 <script setup lang="ts">
+import { showDate } from '@/utils/dateTime'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import {
   listRouteAssignments,
@@ -810,7 +811,7 @@ async function confirmDelete(assignment: RouteAssignmentExtended) {
 }
 
 function formatDate(date: string): string {
-  return new Date(date).toLocaleDateString()
+  return showDate(date)
 }
 
 onMounted(async () => {

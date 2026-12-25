@@ -5,6 +5,7 @@
 </template>
 
 <script setup>
+import { showDateTime, showDayMonth, showMonth, showTime } from '@/utils/dateTime'
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import * as echarts from 'echarts'
 import { useChartTheme } from '@/composables/useChartTheme'
@@ -52,42 +53,24 @@ const getTimeFormat = (date) => {
   switch(props.timeRange) {
     case '1h':
       // Show HH:mm for 1 hour (every 10 minutes)
-      return date.toLocaleTimeString('de-DE', {
-        hour: '2-digit',
-        minute: '2-digit'
-      })
+      return showTime(date, { seconds: false })
     case '1d':
       // Show HH:mm for 1 day (every 3 hours)
-      return date.toLocaleTimeString('de-DE', {
-        hour: '2-digit',
-        minute: '2-digit'
-      })
+      return showTime(date, { seconds: false })
     case '1w':
     case '1W':
       // Show DD.MM for 1 week
-      return date.toLocaleDateString('de-DE', {
-        day: '2-digit',
-        month: '2-digit'
-      })
+      return showDayMonth(date)
     case '1m':
     case '1M':
       // Show DD.MM for 1 month
-      return date.toLocaleDateString('de-DE', {
-        day: '2-digit',
-        month: '2-digit'
-      })
+      return showDayMonth(date)
     case '1y':
     case '1Y':
       // Show MM.YY for 1 year
-      return date.toLocaleDateString('de-DE', {
-        month: 'short',
-        year: '2-digit'
-      })
+      return showMonth(date)
     default:
-      return date.toLocaleTimeString('de-DE', {
-        hour: '2-digit',
-        minute: '2-digit'
-      })
+      return showTime(date, { seconds: false })
   }
 }
 
@@ -348,13 +331,7 @@ const chartOption = computed(() => ({
       const date = new Date(timestamp)
 
       // Format with date and time for tooltip (always show time)
-      const dateTimeStr = date.toLocaleString('de-DE', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
-      })
+      const dateTimeStr = showDateTime(date, { seconds: false })
 
       let html = `<div style="font-weight: 600; margin-bottom: 4px;">${dateTimeStr}</div>`
 

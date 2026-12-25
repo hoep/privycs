@@ -149,6 +149,7 @@
 </template>
 
 <script setup>
+import { showDateTime } from '@/utils/dateTime'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
@@ -268,7 +269,7 @@ async function executeTriggerRollout() {
 
 function formatTime(ts) {
   if (!ts) return '-'
-  try { return new Date(ts).toLocaleString() } catch { return ts }
+  try { return showDateTime(ts) } catch { return ts }
 }
 
 onMounted(() => {

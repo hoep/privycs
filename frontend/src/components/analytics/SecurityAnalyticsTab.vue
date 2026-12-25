@@ -177,6 +177,7 @@
 </template>
 
 <script setup>
+import { showDateTime, showDayMonth, showMonth, showTime, showWeekday, toInputValue } from '@/utils/dateTime'
 import { ref, computed, watch, onMounted } from 'vue'
 import { usePersistedRef } from '@/composables/usePersistedRef'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
@@ -365,44 +366,46 @@ function generateXAxisTicks(metricsData) {
 
   metricsData.forEach(metric => {
     const date = new Date(metric.timestamp)
+    // In the zone of the user, like the labels.
+    const [day, hour, minute] = toInputValue(date).slice(8).split(/[T:]/).map(Number)
     let label = ''
 
     switch (range) {
       case '1h':
         // Show tick every 10 minutes (00, 10, 20, 30, 40, 50) - exact minutes only
-        if (date.getMinutes() % 10 === 0 && date.getSeconds() < 10) {
-          label = date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+        if (minute % 10 === 0 && date.getSeconds() < 10) {
+          label = showTime(date, { seconds: false })
         }
         break
 
       case '1d':
         // Show tick every 4 hours (00:00, 04:00, 08:00, 12:00, 16:00, 20:00) - exact hours only
-        if (date.getHours() % 4 === 0 && date.getMinutes() === 0 && date.getSeconds() < 10) {
-          label = date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+        if (hour % 4 === 0 && minute === 0 && date.getSeconds() < 10) {
+          label = showTime(date, { seconds: false })
         }
         break
 
       case '1w':
       case '1W':
         // Show tick once per day at midnight (00:00)
-        if (date.getHours() === 0 && date.getMinutes() === 0 && date.getSeconds() < 10) {
-          label = date.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric' })
+        if (hour === 0 && minute === 0 && date.getSeconds() < 10) {
+          label = showWeekday(date)
         }
         break
 
       case '1m':
       case '1M':
         // Show tick every 7 days at midnight
-        if (date.getDate() % 7 === 1 && date.getHours() === 0 && date.getMinutes() === 0) {
-          label = date.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })
+        if (day % 7 === 1 && hour === 0 && minute === 0) {
+          label = showDayMonth(date)
         }
         break
 
       case '1y':
       case '1Y':
         // Show tick once per month (first day of month at midnight)
-        if (date.getDate() === 1 && date.getHours() === 0 && date.getMinutes() === 0) {
-          label = date.toLocaleDateString('de-DE', { month: 'short', year: '2-digit' })
+        if (day === 1 && hour === 0 && minute === 0) {
+          label = showMonth(date)
         }
         break
     }
@@ -630,14 +633,7 @@ const alertsChartOption = computed(() => {
         let result = ''
         if (timestamp) {
           const date = new Date(timestamp)
-          result = date.toLocaleString('de-DE', {
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit'
-          }) + '<br/>'
+          result = showDateTime(date) + '<br/>'
         }
         params.forEach(param => {
           result += param.marker + ' ' + param.seriesName + ': ' + formatYAxis(param.value[1]) + '<br/>'
@@ -651,7 +647,7 @@ const alertsChartOption = computed(() => {
         color: tooltipColors.value.axisLabelColor,
         formatter: (value) => {
           const date = new Date(value)
-          return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+          return showTime(date, { seconds: false })
         }
       }
     },
@@ -701,14 +697,7 @@ const eventsChartOption = computed(() => {
         let result = ''
         if (timestamp) {
           const date = new Date(timestamp)
-          result = date.toLocaleString('de-DE', {
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit'
-          }) + '<br/>'
+          result = showDateTime(date) + '<br/>'
         }
         params.forEach(param => {
           result += param.marker + ' ' + param.seriesName + ': ' + formatYAxis(param.value[1]) + '<br/>'
@@ -728,7 +717,7 @@ const eventsChartOption = computed(() => {
         color: tooltipColors.value.axisLabelColor,
         formatter: (value) => {
           const date = new Date(value)
-          return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+          return showTime(date, { seconds: false })
         }
       }
     },
@@ -806,14 +795,7 @@ const resourceChartOption = computed(() => {
         let result = ''
         if (timestamp) {
           const date = new Date(timestamp)
-          result = date.toLocaleString('de-DE', {
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit'
-          }) + '<br/>'
+          result = showDateTime(date) + '<br/>'
         }
         params.forEach(param => {
           let formattedValue
@@ -840,7 +822,7 @@ const resourceChartOption = computed(() => {
         color: tooltipColors.value.axisLabelColor,
         formatter: (value) => {
           const date = new Date(value)
-          return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+          return showTime(date, { seconds: false })
         }
       }
     },
@@ -948,14 +930,7 @@ const threatsChartOption = computed(() => {
         let result = ''
         if (timestamp) {
           const date = new Date(timestamp)
-          result = date.toLocaleString('de-DE', {
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit'
-          }) + '<br/>'
+          result = showDateTime(date) + '<br/>'
         }
         params.forEach(param => {
           result += param.marker + ' ' + param.seriesName + ': ' + formatYAxis(param.value[1]) + '<br/>'
@@ -975,7 +950,7 @@ const threatsChartOption = computed(() => {
         color: tooltipColors.value.axisLabelColor,
         formatter: (value) => {
           const date = new Date(value)
-          return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+          return showTime(date, { seconds: false })
         }
       }
     },
@@ -1123,14 +1098,7 @@ const sourceComparisonChartOption = computed(() => {
         let result = ''
         if (timestamp) {
           const date = new Date(timestamp)
-          result = date.toLocaleString('de-DE', {
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit'
-          }) + '<br/>'
+          result = showDateTime(date) + '<br/>'
         }
         let created = 0
         let released = 0
@@ -1160,7 +1128,7 @@ const sourceComparisonChartOption = computed(() => {
         color: tooltipColors.value.axisLabelColor,
         formatter: (value) => {
           const date = new Date(value)
-          return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+          return showTime(date, { seconds: false })
         }
       }
     },

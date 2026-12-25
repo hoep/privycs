@@ -3,6 +3,7 @@
  * Unified VPN Connection Detail View
  * Protocol-agnostic connection detail that shows WireGuard peer or OpenVPN client details
  */
+import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getConnection, disconnectConnection, downloadConnectionConfig, getProtocolDisplayName, formatTransferBytes } from '@/services/unifiedVpnApi'
@@ -172,7 +173,7 @@ const viewInterface = () => {
 
 const formatDate = (dateStr) => {
   if (!dateStr) return 'Never'
-  return new Date(dateStr).toLocaleString()
+  return showDateTime(dateStr)
 }
 
 const formatDuration = (startDate) => {

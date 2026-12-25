@@ -43,13 +43,13 @@
         </div>
         <div class="v" style="font-size:26px">
           <template v-if="schedule.last_run">
-            {{ new Date(schedule.last_run).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) }}
+            {{ showTime(schedule.last_run, { seconds: false }) }}
           </template>
           <template v-else>—</template>
         </div>
         <div class="d">
           <template v-if="schedule.last_run">
-            {{ schedule.last_status === 'success' ? 'OK' : 'With errors' }} &middot; {{ new Date(schedule.last_run).toLocaleDateString() }}
+            {{ schedule.last_status === 'success' ? 'OK' : 'With errors' }} &middot; {{ showDate(schedule.last_run) }}
           </template>
           <template v-else>Never run</template>
         </div>
@@ -134,7 +134,7 @@
             <span class="tlast" v-if="schedule.last_run">
               <span class="pdot" :class="{ bad: targetFailed('db') }"></span>
               {{ targetFailed('db') ? 'Failed' : 'OK' }}
-              {{ new Date(schedule.last_run).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) }}
+              {{ showTime(schedule.last_run, { seconds: false }) }}
             </span>
             <span class="tg" :class="{ on: schedule.include_db }" @click="schedule.include_db = !schedule.include_db; saveSchedule()"></span>
           </div>
@@ -191,7 +191,7 @@
             <span class="tlast" v-if="schedule.last_run">
               <span class="pdot" :class="{ bad: targetFailed('gateway') }"></span>
               {{ targetFailed('gateway') ? 'Failed' : 'OK' }}
-              {{ new Date(schedule.last_run).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) }}
+              {{ showTime(schedule.last_run, { seconds: false }) }}
             </span>
             <span class="tg" :class="{ on: schedule.include_gateway }" @click="schedule.include_gateway = !schedule.include_gateway; saveSchedule()"></span>
           </div>
@@ -213,7 +213,7 @@
             <span class="tlast" v-if="schedule.last_run">
               <span class="pdot" :class="{ bad: targetFailed('sites') }"></span>
               {{ targetFailed('sites') ? 'Failed' : 'OK' }}
-              {{ new Date(schedule.last_run).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) }}
+              {{ showTime(schedule.last_run, { seconds: false }) }}
             </span>
             <span class="tg" :class="{ on: schedule.include_agents }" @click="schedule.include_agents = !schedule.include_agents; saveSchedule()"></span>
           </div>
@@ -809,6 +809,7 @@
 </template>
 
 <script setup>
+import { showDate, showDateTime, showTime } from '@/utils/dateTime'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { apiRequest } from '@/config/api'
 import { formatBytes } from '@/services/analyticsApi'
@@ -1022,7 +1023,7 @@ async function runRetentionNow() {
 function formatBackupTime(t) {
   if (!t) return 'Never'
   const d = new Date(t)
-  return d.toLocaleString()
+  return showDateTime(d)
 }
 
 // ===== TABLE SORT & PAGINATION =====
@@ -1301,13 +1302,7 @@ const confirmModal = ref({
 
 function formatDate(dateStr) {
   const date = new Date(dateStr)
-  return date.toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+  return showDateTime(date, { seconds: false })
 }
 
 function getOperationLabel(operation) {

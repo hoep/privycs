@@ -261,6 +261,7 @@
 </template>
 
 <script setup lang="ts">
+import { showDate } from '@/utils/dateTime'
 import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
 import {
   Dialog,
@@ -404,7 +405,7 @@ const formatRelativeTime = (date: Date) => {
   if (diffMins < 1) return 'Just now'
   if (diffMins < 60) return `${diffMins}m ago`
   if (diffHours < 24) return `${diffHours}h ago`
-  return date.toLocaleDateString()
+  return showDate(date)
 }
 
 // Scroll terminal to bottom

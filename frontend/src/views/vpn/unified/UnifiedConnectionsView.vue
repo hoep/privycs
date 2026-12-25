@@ -1595,6 +1595,7 @@
 </template>
 
 <script setup>
+import { showDate } from '@/utils/dateTime'
 import { ref, reactive, toRef, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
@@ -2448,7 +2449,7 @@ const formatDate = (dateStr) => {
   if (diffMins < 1) return 'Just now'
   if (diffMins < 60) return `${diffMins}m ago`
   if (diffMins < 1440) return `${Math.floor(diffMins / 60)}h ago`
-  return date.toLocaleDateString()
+  return showDate(date)
 }
 
 // Get connection type for PeerAvatar

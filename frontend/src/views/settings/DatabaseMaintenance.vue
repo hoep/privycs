@@ -587,6 +587,7 @@
 </template>
 
 <script setup lang="ts">
+import { showTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import {
@@ -764,7 +765,7 @@ const formatNumber = (num: number) => {
 
 const formatTime = (dateStr: string) => {
   if (!dateStr) return ''
-  return new Date(dateStr).toLocaleTimeString()
+  return showTime(dateStr)
 }
 
 const formatDuration = (ms: number | null) => {

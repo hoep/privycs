@@ -72,6 +72,7 @@
 </template>
 
 <script setup>
+import { showDate } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { apiRequest } from '@/config/api'
@@ -115,7 +116,7 @@ function relTime(ts) {
   if (s < 3600) return `${Math.floor(s / 60)}m ago`
   if (s < 86400) return `${Math.floor(s / 3600)}h ago`
   if (s < 604800) return `${Math.floor(s / 86400)}d ago`
-  return new Date(ts).toLocaleDateString()
+  return showDate(ts)
 }
 
 const load = (what) => apiRequest(`/api/v1/self/${what}`)

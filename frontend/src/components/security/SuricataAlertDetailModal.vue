@@ -252,6 +252,7 @@
 </template>
 
 <script>
+import { showDateTime } from '@/utils/dateTime'
 import { ref, computed } from 'vue'
 import {
   Dialog,
@@ -381,7 +382,7 @@ export default {
     }
 
     const formatTimestamp = (timestamp) => {
-      return new Date(timestamp).toLocaleString()
+      return showDateTime(timestamp)
     }
 
     const copyToClipboard = async (text) => {

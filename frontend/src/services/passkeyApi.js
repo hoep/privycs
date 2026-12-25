@@ -1,3 +1,4 @@
+import { showDate } from '@/utils/dateTime'
 import { apiRequest } from '../config/api.js'
 
 class PasskeyAPI {
@@ -460,8 +461,8 @@ class PasskeyAPI {
     return {
       id: passkey.id,
       name: passkey.name,
-      createdAt: new Date(passkey.created_at).toLocaleDateString(),
-      lastUsed: passkey.last_used ? new Date(passkey.last_used).toLocaleDateString() : 'Never',
+      createdAt: showDate(passkey.created_at),
+      lastUsed: passkey.last_used ? showDate(passkey.last_used) : 'Never',
       signCount: passkey.sign_count,
       deviceType: this.guessDeviceType(passkey.name, passkey.aaguid)
     }

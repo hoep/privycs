@@ -120,6 +120,7 @@
 </template>
 
 <script setup>
+import { showDateTime, showDayMonth } from '@/utils/dateTime'
 import { ref, onMounted, computed } from 'vue'
 import { CameraIcon, ChartBarIcon, ExclamationTriangleIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
 import { getStorageHistory, recordStorageSnapshot } from '../../services/dataRetentionApi'
@@ -172,7 +173,7 @@ const chartOption = computed(() => {
         color: isDark.value ? '#f3f4f6' : '#1f2937'
       },
       formatter: function(params) {
-        const date = new Date(params[0].value[0]).toLocaleString('de-DE')
+        const date = showDateTime(params[0].value[0])
         const separatorColor = isDark.value ? '#4b5563' : '#e5e7eb'
         let result = `<strong>${date}</strong><br/>`
         let total = 0
@@ -198,7 +199,7 @@ const chartOption = computed(() => {
       axisLabel: {
         formatter: function(value) {
           const date = new Date(value)
-          return date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })
+          return showDayMonth(date)
         },
         rotate: 0,
         color: isDark.value ? '#9ca3af' : '#6b7280'
@@ -360,7 +361,7 @@ function formatSize(mb) {
 }
 
 function formatDate(dateString) {
-  return new Date(dateString).toLocaleString()
+  return showDateTime(dateString)
 }
 
 onMounted(() => {

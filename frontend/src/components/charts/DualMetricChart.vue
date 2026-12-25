@@ -10,6 +10,7 @@
 </template>
 
 <script setup lang="ts">
+import { showTime } from '@/utils/dateTime'
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -98,12 +99,7 @@ const generateTimeLabels = (count: number) => {
   const now = new Date()
   for (let i = count - 1; i >= 0; i--) {
     const time = new Date(now.getTime() - i * 5000) // 5 second intervals
-    labels.push(time.toLocaleTimeString(undefined, {
-      hour12: false,
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit'
-    }))
+    labels.push(showTime(time))
   }
   return labels
 }

@@ -267,6 +267,7 @@
 </template>
 
 <script setup lang="ts">
+import { showDate } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
@@ -467,9 +468,7 @@ const handleDeleteDomain = async () => {
 const isExpired = (dateStr: string) => new Date(dateStr).getTime() < Date.now()
 
 const formatDate = (dateStr: string) => {
-  return new Date(dateStr).toLocaleDateString('en-US', {
-    year: 'numeric', month: 'short', day: 'numeric'
-  })
+  return showDate(dateStr)
 }
 
 onMounted(loadDomains)

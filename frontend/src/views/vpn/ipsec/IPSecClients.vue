@@ -748,6 +748,7 @@
 </template>
 
 <script setup>
+import { showDate } from '@/utils/dateTime'
 import { ref, computed, onMounted, onUnmounted, watch, toRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
@@ -1108,7 +1109,7 @@ function formatDate(dateStr) {
   if (diffMins < 1) return 'Just now'
   if (diffMins < 60) return `${diffMins}m ago`
   if (diffMins < 1440) return `${Math.floor(diffMins / 60)}h ago`
-  return date.toLocaleDateString()
+  return showDate(date)
 }
 
 function getGeoData(endpoint) {

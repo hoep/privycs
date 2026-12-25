@@ -69,6 +69,7 @@
 </template>
 
 <script>
+import { showDateTime } from '@/utils/dateTime'
 import { computed } from 'vue'
 import {
   ExclamationCircleIcon,
@@ -146,7 +147,7 @@ export default {
         const hours = Math.floor(diff / 3600000)
         return `${hours}h ago`
       } else {
-        return date.toLocaleString()
+        return showDateTime(date)
       }
     }
 

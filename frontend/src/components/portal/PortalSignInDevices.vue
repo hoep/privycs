@@ -55,6 +55,7 @@
 </template>
 
 <script setup>
+import { showDateTime } from '@/utils/dateTime'
 import { ref, watch, onMounted } from 'vue'
 import { apiRequest } from '@/config/api'
 import { apiErrorText } from '@/utils/apiErrorText'
@@ -88,7 +89,7 @@ watch(asked, (a) => {
       }
 })
 
-const when = (t) => (t ? new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '-')
+const when = (t) => (t ? showDateTime(t, { seconds: false }) : '-')
 
 async function loadPasskeys() {
   try {

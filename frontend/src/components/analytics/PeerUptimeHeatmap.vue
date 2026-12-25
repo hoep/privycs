@@ -42,6 +42,7 @@
 </template>
 
 <script setup>
+import { showTime } from '@/utils/dateTime'
 import { computed } from 'vue'
 
 const props = defineProps({
@@ -67,7 +68,7 @@ const totalPeers = computed(() => {
 const isTruncated = computed(() => totalPeers.value > maxPeers)
 
 const fmtTime = (t) =>
-  new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+  showTime(t, { seconds: false })
 
 // Build the peers x time matrix as CSS-grid rows (analogous to the Access Matrix
 // heatmap on the Access Control page). Each cell is connected / disconnected /

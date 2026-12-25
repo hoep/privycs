@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeAll } from 'vitest'
+import { applyDateTimeSettings } from './dateTime'
 import {
   formatChartTime,
   formatChartTimes,
@@ -11,14 +12,16 @@ import {
 const d = new Date(2024, 2, 5, 7, 9) // 2024-03-05 07:09 local
 
 describe('timezone', () => {
+  beforeAll(() => applyDateTimeSettings({ date_format: 'DD.MM.YYYY', time_format: '24h', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }))
+
   describe('formatChartTime', () => {
     it('formats time (HH:mm) by default', () => {
       expect(formatChartTime(d)).toBe('07:09')
       expect(formatChartTime(d, 'time')).toBe('07:09')
     })
 
-    it('formats datetime (DD.MM HH:mm)', () => {
-      expect(formatChartTime(d, 'datetime')).toBe('05.03 07:09')
+    it('formats datetime (DD.MM. HH:mm)', () => {
+      expect(formatChartTime(d, 'datetime')).toBe('05.03. 07:09')
     })
 
     it('formats date (DD.MM.YYYY)', () => {

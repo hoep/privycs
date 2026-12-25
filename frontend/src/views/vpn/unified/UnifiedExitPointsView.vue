@@ -1179,7 +1179,8 @@ import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 import AddWireGuardExitModal from '@/components/peers/AddWireGuardExitModal.vue'
 import WireGuardPeerEditModal from '@/components/peers/WireGuardPeerEditModal.vue'
 import BulkImportExitsModal from '@/components/unified/BulkImportExitsModal.vue'
-import { formatDistanceToNow, parseISO, format } from 'date-fns'
+import { formatDistanceToNow, parseISO } from 'date-fns'
+import { showDateTime } from '@/utils/dateTime'
 import unifiedVpnApi from '@/services/unifiedVpnApi'
 import { apiRequest } from '@/config/api'
 import { getInterfaces } from '@/services/interfacesApi'
@@ -2167,11 +2168,7 @@ const sortedHistoryData = computed(() => {
 
 const formatHistoryDate = (timestamp) => {
   if (!timestamp) return ''
-  try {
-    return format(parseISO(timestamp), 'MMM d, yyyy HH:mm')
-  } catch {
-    return timestamp
-  }
+  return showDateTime(timestamp, { seconds: false })
 }
 
 const formatHistoryTime = (timestamp) => {
@@ -2186,12 +2183,7 @@ const formatHistoryTime = (timestamp) => {
 // Compact date + time for the "last latency update" line in the table.
 // Returns '' for null/missing/invalid timestamps so nothing renders.
 const formatLatencyUpdated = (timestamp) => {
-  if (!timestamp) return ''
-  try {
-    return format(parseISO(timestamp), 'MMM d, HH:mm:ss')
-  } catch {
-    return ''
-  }
+  return timestamp ? showDateTime(timestamp, { year: false }) : ''
 }
 
 const getHistoryEventIcon = (type) => {

@@ -6,6 +6,7 @@
 </template>
 
 <script setup>
+import { showTime } from '@/utils/dateTime'
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import * as echarts from 'echarts'
 import { apiRequest } from '@/config/api'
@@ -86,7 +87,7 @@ const processedData = computed(() => {
     const now = new Date()
     const times = props.uploadHistory.map((_, i) => {
       const time = new Date(now.getTime() - (props.uploadHistory.length - 1 - i) * 5000)
-      return time.toLocaleTimeString(undefined, { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      return showTime(time)
     })
 
     return {
@@ -110,7 +111,7 @@ const processedData = computed(() => {
     times: sorted.map(d => {
       const timeField = d.time || d.timestamp
       const date = new Date(timeField)
-      return date.toLocaleTimeString(undefined, { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      return showTime(date)
     }),
     tx: sorted.map(d => Number(d.tx_bytes_per_sec) || 0),
     rx: sorted.map(d => -(Number(d.rx_bytes_per_sec) || 0))

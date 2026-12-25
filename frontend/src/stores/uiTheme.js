@@ -8,6 +8,7 @@
 
 import { defineStore } from 'pinia'
 import { ref, computed, watch } from 'vue'
+import { applyDateTimeSettings } from '@/utils/dateTime'
 import { apiRequest } from '@/config/api'
 
 // UI Theme Presets - organized by mode
@@ -862,6 +863,7 @@ async function loadUIThemeFromServer() {
   try {
     const data = await apiRequest('/api/v1/user/settings')
     if (data.success && data.settings) {
+      applyDateTimeSettings(data.settings)
       return {
         darkTheme: data.settings.ui_theme_dark || null,
         lightTheme: data.settings.ui_theme_light || null,

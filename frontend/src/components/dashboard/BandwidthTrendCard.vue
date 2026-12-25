@@ -32,6 +32,7 @@
 </template>
 
 <script setup>
+import { showDayMonth, showTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { ArrowsRightLeftIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
@@ -198,8 +199,8 @@ async function loadData() {
     if (points.length > 0) {
       timeLabels.value = points.map(p => {
         const d = new Date(p.time)
-        if (timeRange.value === '1h' || timeRange.value === '24h') return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        return d.toLocaleDateString([], { month: 'short', day: 'numeric' })
+        if (timeRange.value === '1h' || timeRange.value === '24h') return showTime(d, { seconds: false })
+        return showDayMonth(d)
       })
 
       // Upload positive, Download negative (mirrored chart)

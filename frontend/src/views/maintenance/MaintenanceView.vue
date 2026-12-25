@@ -912,6 +912,7 @@
 </template>
 
 <script setup>
+import { showDate, showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -1319,14 +1320,7 @@ const formatTimestamp = (timestamp) => {
   const date = new Date(timestamp)
   if (isNaN(date.getTime())) return 'N/A'
   // Use browser's local timezone (Europe/Vienna for this user)
-  return date.toLocaleString(undefined, {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  })
+  return showDateTime(date)
 }
 
 const loadWorkerStatus = async () => {
@@ -1701,7 +1695,7 @@ const formatRelativeTime = (timestamp) => {
   if (diffMins < 60) return `${diffMins}m ago`
   if (diffHours < 24) return `${diffHours}h ago`
   if (diffDays < 7) return `${diffDays}d ago`
-  return date.toLocaleDateString()
+  return showDate(date)
 }
 
 const confirmOperation = (operation, tableName = null, warning = null) => {

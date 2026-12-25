@@ -64,6 +64,7 @@
 <script setup>
 // Analytics tab "Attacks live": the large funnel with signatures, services,
 // the ban feed and alerts by agent.
+import { showTime } from '@/utils/dateTime'
 import { ref, onMounted } from 'vue'
 import { ShieldExclamationIcon } from '@heroicons/vue/24/outline'
 import { createFunnel, funnelLogo } from '@/composables/useLiveFunnel'
@@ -73,7 +74,7 @@ import LiveFunnelLayout from './LiveFunnelLayout.vue'
 
 const live = useLiveAttacks()
 const { stats, feed, error, statusText, tiles } = live
-const hhmm = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+const hhmm = (t) => showTime(t)
 const fullCanvas = ref(null)
 
 onMounted(() => {

@@ -256,6 +256,7 @@
 </template>
 
 <script setup lang="ts">
+import { showTime } from '@/utils/dateTime'
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { apiRequest } from '@/config/api.js'
@@ -1100,7 +1101,7 @@ const networkActivity = ref([])
 const updateNetworkActivityFallback = () => {
   if (currentMetrics.value?.system) {
     const newActivity = []
-    const timestamp = new Date().toLocaleTimeString()
+    const timestamp = showTime(new Date())
 
     // Add activity based on real metrics
 

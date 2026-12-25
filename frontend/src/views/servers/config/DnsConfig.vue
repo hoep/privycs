@@ -1036,6 +1036,7 @@ cdn.trusted.net"
 </template>
 
 <script setup lang="ts">
+import { showTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiRequest } from '@/config/api'
@@ -1644,7 +1645,7 @@ async function saveDnsEnforcement() {
       body: JSON.stringify(body)
     })
     enforcementAgentConnected.value = !!res?.agent_connected
-    enforcementSavedAt.value = new Date().toLocaleTimeString()
+    enforcementSavedAt.value = showTime(new Date())
   } catch (e: any) {
     enforcementError.value = e?.message || 'Failed to apply enforcement'
     console.error('saveDnsEnforcement:', e)

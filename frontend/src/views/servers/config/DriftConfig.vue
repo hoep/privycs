@@ -101,6 +101,7 @@
 </template>
 
 <script setup lang="ts">
+import { showDateTime } from '@/utils/dateTime'
 import { ref, onMounted } from 'vue'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
@@ -124,7 +125,7 @@ const loadDriftItems = async () => {
     const response = await apiRequest(`/api/v1/admin/agent/${props.serverId}/drift`)
     // Filter to show only active (unresolved) drifts
     driftItems.value = (response.drift_items || []).filter((item: any) => !item.resolved_at)
-    lastChecked.value = new Date().toLocaleString()
+    lastChecked.value = showDateTime(new Date())
   } catch (error: any) {
     console.error('Failed to load drift items:', error)
     showToast('Failed to load drift detection data: ' + (error.message || 'Unknown error'), 'error')
@@ -200,7 +201,7 @@ const driftTagStyle = (driftType: string): string => {
 const formatDate = (dateString: string): string => {
   if (!dateString) return 'Unknown'
   const date = new Date(dateString)
-  return date.toLocaleString()
+  return showDateTime(date)
 }
 
 // Load drift items on mount

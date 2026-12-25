@@ -263,6 +263,7 @@
 </template>
 
 <script setup lang="ts">
+import { showDate } from '@/utils/dateTime'
 import { useToast } from '@/composables/useToast'
 import { ref, computed, onMounted, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
@@ -530,9 +531,7 @@ const healthDot = (status: string) => {
 }
 
 const formatDate = (dateStr: string) => {
-  return new Date(dateStr).toLocaleDateString('en-US', {
-    year: 'numeric', month: 'short', day: 'numeric'
-  })
+  return showDate(dateStr)
 }
 
 // Debounced search reload

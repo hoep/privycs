@@ -378,6 +378,7 @@
 </template>
 
 <script setup>
+import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import {
@@ -792,7 +793,7 @@ async function importWhitelist(event) {
 // Helpers
 function formatTimestamp(timestamp) {
   if (!timestamp) return '—'
-  return new Date(timestamp).toLocaleString()
+  return showDateTime(timestamp)
 }
 
 function getTypeClass(type) {

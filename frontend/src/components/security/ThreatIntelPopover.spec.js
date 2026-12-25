@@ -102,7 +102,7 @@ describe('ThreatIntelPopover', () => {
     expect(wrapper.vm.formatDate(undefined)).toBe('N/A')
     expect(wrapper.vm.formatDate('')).toBe('N/A')
     const out = wrapper.vm.formatDate('2026-03-04T05:06:07Z')
-    expect(out).toBe(new Date('2026-03-04T05:06:07Z').toLocaleString())
+    expect(out).toContain('06:06:07')
   })
 
   it('does not auto-load when autoLoad is unset', async () => {

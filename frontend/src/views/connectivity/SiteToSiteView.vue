@@ -150,6 +150,7 @@
 </template>
 
 <script setup lang="ts">
+import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import {
   LinkIcon,
@@ -207,7 +208,7 @@ const toggleSort = (field: 'link_name' | 'status' | 'created_at') => {
 
 const formatTime = (t: string) => {
   if (!t) return '-'
-  return new Date(t).toLocaleString()
+  return showDateTime(t)
 }
 
 const fetchLinks = async () => {

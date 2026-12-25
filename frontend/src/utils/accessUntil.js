@@ -1,13 +1,13 @@
-// "Access until" of a client, in the browser's time zone for datetime-local.
+import { fromInputValue, toInputValue } from './dateTime'
+
+// "Access until" of a client, in the time zone of the user for datetime-local.
 
 export function toLocalInput(iso) {
-  if (!iso) return ''
-  const d = new Date(iso)
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+  return toInputValue(iso)
 }
 
 /** What an update has to send when the time was changed. */
 export function expiryChange(local, original) {
   if (local === original) return {}
-  return local ? { expires_at: new Date(local).toISOString() } : { clear_expiry: true }
+  return local ? { expires_at: fromInputValue(local).toISOString() } : { clear_expiry: true }
 }

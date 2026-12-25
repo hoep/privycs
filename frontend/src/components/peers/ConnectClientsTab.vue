@@ -369,7 +369,7 @@
                 </span>
               </td>
               <td>
-                <span v-if="peer.expires_at" class="ip" :style="isExpiringSoon(peer.expires_at) ? 'color:var(--warn-fg)' : ''" :title="new Date(peer.expires_at).toLocaleString()">
+                <span v-if="peer.expires_at" class="ip" :style="isExpiringSoon(peer.expires_at) ? 'color:var(--warn-fg)' : ''" :title="showDateTime(peer.expires_at)">
                   {{ formatTimeRemaining(peer.expires_at) }}
                 </span>
                 <span v-else class="ip" style="color:var(--fg-4)">Permanent</span>
@@ -1090,6 +1090,7 @@
 </template>
 
 <script setup lang="ts">
+import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, watch } from 'vue'
 import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Listbox, ListboxButton, ListboxOptions, ListboxOption, RadioGroup, RadioGroupLabel, RadioGroupOption } from '@headlessui/vue'
 import {
@@ -1509,7 +1510,7 @@ const getTokenPillClass = (token: EnrollmentToken) => {
 
 const formatDate = (dateStr: string) => {
   const d = new Date(dateStr)
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  return showDateTime(d, { seconds: false })
 }
 
 const isExpiringSoon = (expiresAt: string): boolean => {

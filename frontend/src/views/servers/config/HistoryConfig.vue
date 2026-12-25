@@ -203,6 +203,7 @@
 </template>
 
 <script setup lang="ts">
+import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import { ClockIcon, ArrowPathIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
@@ -276,14 +277,7 @@ const formatJSON = (value: any): string => {
 const formatDate = (dateString: string): string => {
   if (!dateString) return 'Unknown'
   const date = new Date(dateString)
-  return date.toLocaleString('de-DE', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit'
-  })
+  return showDateTime(date)
 }
 
 // Format resolution type

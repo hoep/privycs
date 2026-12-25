@@ -311,6 +311,7 @@
 </template>
 
 <script setup lang="ts">
+import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, reactive } from 'vue'
 import { Popover, PopoverButton, PopoverPanel } from '@headlessui/vue'
 import {
@@ -493,7 +494,7 @@ const formatDate = (dateStr: string | undefined) => {
   if (!dateStr) return 'N/A'
   try {
     const date = new Date(dateStr)
-    return date.toLocaleString()
+    return showDateTime(date)
   } catch {
     return dateStr
   }

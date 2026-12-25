@@ -173,6 +173,7 @@
 </template>
 
 <script setup>
+import { showDateTime } from '@/utils/dateTime'
 import { computed, ref, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { XMarkIcon, ServerStackIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
@@ -333,6 +334,6 @@ function statusPillClass(status) {
 }
 
 function formatTime(ts) {
-  return ts ? new Date(ts).toLocaleString() : ''
+  return ts ? showDateTime(ts) : ''
 }
 </script>

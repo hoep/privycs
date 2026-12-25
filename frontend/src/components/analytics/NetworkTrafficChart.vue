@@ -11,6 +11,7 @@
 </template>
 
 <script setup>
+import { showDateTime, showTime } from '@/utils/dateTime'
 import { ref, computed } from 'vue'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -103,12 +104,7 @@ const chartOption = computed(() => {
       },
       formatter: (params) => {
         const date = new Date(params[0].axisValue)
-        const formattedDate = date.toLocaleString('de-DE', {
-          day: '2-digit',
-          month: '2-digit',
-          hour: '2-digit',
-          minute: '2-digit'
-        })
+        const formattedDate = showDateTime(date, { seconds: false, year: false })
 
         let tooltip = `<div style="margin-bottom: 8px; font-weight: 600; color: ${tooltipColors.value.textColor};">${formattedDate}</div>`
 
@@ -136,7 +132,7 @@ const chartOption = computed(() => {
         rotate: 0,
         formatter: (value) => {
           const date = new Date(value)
-          return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+          return showTime(date, { seconds: false })
         }
       }
     },

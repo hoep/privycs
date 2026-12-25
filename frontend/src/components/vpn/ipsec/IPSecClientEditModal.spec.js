@@ -220,7 +220,7 @@ describe('IPSecClientEditModal', () => {
     await wrapper.find('#ipsec-access-until').setValue('2099-05-01T12:30')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
-    expect(api.updateIPSecConnection.mock.calls[0][1]).toEqual({ expires_at: new Date('2099-05-01T12:30').toISOString() })
+    expect(api.updateIPSecConnection.mock.calls[0][1]).toEqual({ expires_at: '2099-05-01T10:30:00.000Z' })
 
     api.updateIPSecConnection.mockClear()
     await wrapper.find('#ipsec-access-until').setValue('')

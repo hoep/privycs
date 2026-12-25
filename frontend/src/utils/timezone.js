@@ -1,39 +1,27 @@
+import { showDate, showDateTime, showTime } from './dateTime'
 /**
  * Timezone Utilities
  * Converts UTC timestamps to local timezone for chart display
  */
 
 /**
- * Formats a UTC timestamp string to local time string for chart x-axis
+ * Formats a timestamp for the x-axis of a chart, as the user has set it
  * @param {string|Date} utcTimestamp - UTC timestamp from API
- * @param {string} format - Format type: 'time' (HH:mm), 'datetime' (DD.MM HH:mm), 'date' (DD.MM.YYYY)
- * @returns {string} Formatted local time string
+ * @param {string} format - 'time', 'datetime' (without the year), 'date' or 'full'
+ * @returns {string} Formatted time, empty for a missing or unreadable one
  */
 export function formatChartTime(utcTimestamp, format = 'time') {
-  if (!utcTimestamp) return ''
-
-  const date = new Date(utcTimestamp)
-
-  // Check if valid date
-  if (isNaN(date.getTime())) return ''
-
-  const hours = String(date.getHours()).padStart(2, '0')
-  const minutes = String(date.getMinutes()).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const year = date.getFullYear()
+  if (!utcTimestamp || isNaN(new Date(utcTimestamp).getTime())) return ''
 
   switch (format) {
-    case 'time':
-      return `${hours}:${minutes}`
     case 'datetime':
-      return `${day}.${month} ${hours}:${minutes}`
+      return showDateTime(utcTimestamp, { seconds: false, year: false })
     case 'date':
-      return `${day}.${month}.${year}`
+      return showDate(utcTimestamp)
     case 'full':
-      return `${day}.${month}.${year} ${hours}:${minutes}`
+      return showDateTime(utcTimestamp, { seconds: false })
     default:
-      return `${hours}:${minutes}`
+      return showTime(utcTimestamp, { seconds: false })
   }
 }
 

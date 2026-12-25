@@ -97,7 +97,7 @@ describe('MetricTrendChart', () => {
     const opt = getOption(mountChart({ data: [1, 2, 3, 4] }))
     expect(opt.xAxis.data).toHaveLength(4)
     opt.xAxis.data.forEach((label) => {
-      expect(label).toMatch(/^\d{2}:\d{2}:\d{2}$/)
+      expect(label).toMatch(/^\d{2}:\d{2}:\d{2}( [AP]M)?$/)
     })
   })
 

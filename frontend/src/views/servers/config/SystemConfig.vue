@@ -12,7 +12,7 @@
             Active: {{ SYSCTL_PROFILES[activeProfile]?.name || activeProfile }}
           </span>
           <span v-if="appliedStatus?.lastApplied" class="fh">
-            Last applied: {{ new Date(appliedStatus.lastApplied).toLocaleString() }}
+            Last applied: {{ showDateTime(appliedStatus.lastApplied) }}
           </span>
         </div>
       </div>
@@ -464,6 +464,7 @@
 </template>
 
 <script setup lang="ts">
+import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, watch, onMounted, Teleport } from 'vue'
 import { apiRequest } from '@/config/api.js'
 import { SYSCTL_PROFILES, getRecommendedProfile, profileToSysctlArray } from '@/config/sysctlProfiles.js'

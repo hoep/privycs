@@ -281,6 +281,7 @@ sudo mv privycs-connect-* /usr/local/bin/privycs-connect</pre>
 </template>
 
 <script setup>
+import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import {
@@ -453,7 +454,7 @@ async function fetchConfigData() {
 function formatExpiry(unixTimestamp) {
   if (!unixTimestamp) return 'N/A'
   const date = new Date(unixTimestamp * 1000)
-  return date.toLocaleString()
+  return showDateTime(date)
 }
 
 function copyText(text, message) {

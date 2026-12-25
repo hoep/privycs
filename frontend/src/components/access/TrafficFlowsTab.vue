@@ -283,6 +283,7 @@
 </template>
 
 <script setup lang="ts">
+import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, watch } from 'vue'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import {
@@ -381,7 +382,7 @@ const formatBytes = (bytes: number) => {
 
 const formatFlowTime = (t: string) => {
   if (!t) return '-'
-  return new Date(t).toLocaleString()
+  return showDateTime(t)
 }
 
 const getAgentName = (agentId: string) => {

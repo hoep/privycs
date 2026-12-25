@@ -217,6 +217,7 @@
 </template>
 
 <script setup>
+import { showDate } from '@/utils/dateTime'
 import AccessUntilField from '@/components/vpn/AccessUntilField.vue'
 import { expiryChange, toLocalInput } from '@/utils/accessUntil.js'
 import { ref, computed, watch } from 'vue'
@@ -318,7 +319,7 @@ const formData = ref({
 const identityChanged = computed(() =>
   !!originalData.value?.remote_id && formData.value.remote_id.trim() !== originalData.value.remote_id)
 function certificateLabel(cert) {
-  return `${cert.common_name} (valid until ${new Date(cert.expires_at).toLocaleDateString()})`
+  return `${cert.common_name} (valid until ${showDate(cert.expires_at)})`
 }
 
 watch(() => props.open, async (isOpen) => {

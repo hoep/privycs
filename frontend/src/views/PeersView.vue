@@ -1679,6 +1679,7 @@
 </template>
 
 <script setup lang="ts">
+import { showDate, showTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, onUnmounted, toRef, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { apiRequest } from '@/config/api.js'
@@ -2803,12 +2804,12 @@ const historyStats = computed(() => {
 
 const formatHistoryDate = (timestamp: string) => {
   const date = new Date(timestamp)
-  return date.toLocaleDateString()
+  return showDate(date)
 }
 
 const formatHistoryTime = (timestamp: string) => {
   const date = new Date(timestamp)
-  return date.toLocaleTimeString()
+  return showTime(date)
 }
 
 const getCountryFlag = (countryCode: string | undefined) => {

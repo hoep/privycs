@@ -4,7 +4,7 @@
  *
  * Logic under test (read from source):
  *   - onMounted loadSettings()/loadProfile() merge API data into settings/profileForm
- *   - currentLanguageLabel / currentDateFormatLabel resolve the option label
+ *   - currentLanguageLabel resolves the option label; date and time settings take effect
  *   - passwordsMatch / canChangePassword gate the password-change form
  *   - formatRelativeTime() buckets a timestamp into s/m/h/d-ago
  *   - formatKeyDate() returns '' for empty and a date string otherwise
@@ -17,6 +17,7 @@
  * components are shallow-stubbed.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { showDate } from '@/utils/dateTime'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { createPinia, setActivePinia } from 'pinia'
@@ -102,12 +103,17 @@ describe('UserSettingsView.vue', () => {
     expect(wrapper.vm.currentLanguageLabel).toContain('English')
   })
 
-  it('currentDateFormatLabel resolves to the selected date-format option', async () => {
+  it('uses a new date format at once, but not one that could not be saved', async () => {
     const wrapper = await mountView()
-    expect(wrapper.vm.currentDateFormatLabel).toContain('DD/MM/YYYY')
-    wrapper.vm.settings.date_format = 'unknown-format'
-    await flushPromises()
-    expect(wrapper.vm.currentDateFormatLabel).toContain('YYYY-MM-DD')
+    await wrapper.vm.setDisplay('date_format', 'YYYY-MM-DD')
+    const [, options] = apiRequest.mock.calls.find(([, o]) => o?.method === 'PATCH')
+    expect(JSON.parse(options.body)).toEqual({ date_format: 'YYYY-MM-DD' })
+    expect(showDate('2026-01-02T12:00:00Z')).toBe('2026-01-02')
+
+    apiRequest.mockRejectedValueOnce(new Error('offline'))
+    await wrapper.vm.setDisplay('date_format', 'MM/DD/YYYY')
+    expect(wrapper.vm.settings.date_format).toBe('YYYY-MM-DD')
+    expect(showDate('2026-01-02T12:00:00Z')).toBe('2026-01-02')
   })
 
   it('never saves a session timeout without renewing the session', async () => {

@@ -333,6 +333,7 @@
 </template>
 
 <script setup>
+import { showTime } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import {
   PlusIcon,
@@ -893,7 +894,7 @@ async function fetchCloudIPs() {
       }
 
       cloudFetchCount.value = response.count || 0
-      cloudFetchLastUpdated.value = new Date().toLocaleTimeString()
+      cloudFetchLastUpdated.value = showTime(new Date())
 
       // Auto-clear success message after 5 seconds
       setTimeout(() => {

@@ -147,6 +147,7 @@
 </template>
 
 <script setup lang="ts">
+import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import { apiRequest } from '@/config/api.js'
@@ -352,15 +353,7 @@ const exportLogs = () => {
 
 // Format timestamp
 const formatTimestamp = (timestamp: string) => {
-  return new Date(timestamp).toLocaleString('en-US', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false
-  })
+  return showDateTime(timestamp)
 }
 
 // Get level CSS class (using semantic theme colors)

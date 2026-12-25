@@ -290,6 +290,7 @@
 </template>
 
 <script setup lang="ts">
+import { showDate } from '@/utils/dateTime'
 import { ref, reactive, computed, onMounted } from 'vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import {
@@ -573,7 +574,7 @@ const downloadTrustPackage = async (platform: string) => {
 
 const formatDate = (dateStr: string): string => {
   if (!dateStr) return 'N/A'
-  return new Date(dateStr).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+  return showDate(dateStr)
 }
 
 // Initialize

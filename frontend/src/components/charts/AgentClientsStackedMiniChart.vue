@@ -17,6 +17,7 @@
 </template>
 
 <script setup>
+import { showTime } from '@/utils/dateTime'
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -159,9 +160,7 @@ const chartOption = computed(() => {
         const point = data[idx]
         if (!point) return ''
 
-        const time = new Date(point.timestamp).toLocaleTimeString('de-DE', {
-          hour: '2-digit', minute: '2-digit'
-        })
+        const time = showTime(point.timestamp, { seconds: false })
 
         let html = `<div style="font-size:10px;opacity:0.7;margin-bottom:4px;">${time}</div>`
         params.forEach(p => {

@@ -91,6 +91,7 @@
 </template>
 
 <script setup>
+import { showDate } from '@/utils/dateTime'
 import { ref, onMounted } from 'vue'
 import { CommandLineIcon, CheckCircleIcon, KeyIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
@@ -177,7 +178,7 @@ function formatRelative(dateStr) {
     const secs = Math.floor((Date.now() - d.getTime()) / 1000)
     if (secs < 0) {
       const days = Math.ceil(Math.abs(secs) / 86400)
-      return days <= 1 ? 'tomorrow' : days <= 30 ? `in ${days}d` : d.toLocaleDateString()
+      return days <= 1 ? 'tomorrow' : days <= 30 ? `in ${days}d` : showDate(d)
     }
     if (secs < 60) return 'just now'
     const m = Math.floor(secs / 60)
@@ -185,7 +186,7 @@ function formatRelative(dateStr) {
     const h = Math.floor(m / 60)
     if (h < 24) return `${h}h ago`
     const days = Math.floor(h / 24)
-    return days < 30 ? `${days}d ago` : d.toLocaleDateString()
+    return days < 30 ? `${days}d ago` : showDate(d)
   } catch {
     return dateStr
   }

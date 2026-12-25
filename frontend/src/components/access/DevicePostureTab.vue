@@ -484,6 +484,7 @@
 </template>
 
 <script setup lang="ts">
+import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
@@ -713,7 +714,7 @@ const formatStatus = (s: string) => {
 
 const formatTime = (t: string) => {
   if (!t) return '-'
-  return new Date(t).toLocaleString()
+  return showDateTime(t)
 }
 
 const formatCheckType = (ct: string) => ct.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())

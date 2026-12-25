@@ -212,6 +212,7 @@
 </template>
 
 <script setup>
+import { showDate } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import { ShieldCheckIcon, XMarkIcon } from '@heroicons/vue/24/outline'
@@ -378,7 +379,7 @@ async function addPasskey() {
   twoFASuccess.value = ''
   passkeyBusy.value = true
   try {
-    const name = `Passkey ${new Date().toLocaleDateString()}`
+    const name = `Passkey ${showDate(new Date())}`
     const res = await passkeyApi.registerPasskey(name)
     if (res && res.success === false) throw new Error(res.message || 'Passkey registration failed')
     passkeyEnabled.value = true

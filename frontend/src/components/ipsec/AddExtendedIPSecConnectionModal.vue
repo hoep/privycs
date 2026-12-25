@@ -441,6 +441,7 @@
 </template>
 
 <script setup>
+import { showDate } from '@/utils/dateTime'
 import { ref, computed, watch, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import { XMarkIcon, ChevronDownIcon, ArrowPathIcon, ExclamationCircleIcon, LockClosedIcon } from '@heroicons/vue/24/outline'
@@ -590,7 +591,7 @@ const getAuthMethodLabel = (method) => {
 const formatDate = (dateStr) => {
   if (!dateStr) return 'N/A'
   try {
-    return new Date(dateStr).toLocaleDateString()
+    return showDate(dateStr)
   } catch {
     return dateStr
   }

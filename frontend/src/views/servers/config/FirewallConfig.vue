@@ -41,7 +41,7 @@
           <b>Active iptables Rules (System State)</b>
           <span>
             Currently running firewall rules &mdash; {{ activeRulesData.ipv4_rules.length }} IPv4, {{ activeRulesData.ipv6_rules.length }} IPv6 rules
-            <template v-if="activeRulesData.last_updated">&middot; Last updated {{ new Date(activeRulesData.last_updated).toLocaleString() }}</template>
+            <template v-if="activeRulesData.last_updated">&middot; Last updated {{ showDateTime(activeRulesData.last_updated) }}</template>
           </span>
         </div>
         <div class="ph-act">
@@ -333,6 +333,7 @@
 </template>
 
 <script setup lang="ts">
+import { showDateTime } from '@/utils/dateTime'
 import { ref, onMounted, watch } from 'vue'
 import { XMarkIcon, CheckCircleIcon, ArrowUpTrayIcon, ShieldCheckIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'

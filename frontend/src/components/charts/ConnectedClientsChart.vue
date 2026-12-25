@@ -21,6 +21,7 @@
 </template>
 
 <script setup lang="ts">
+import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -196,15 +197,7 @@ const chartOption = computed(() => ({
         }
 
         // Create date object and format for Europe/Vienna timezone
-        const date = new Date(timestamp).toLocaleString('de-AT', {
-          timeZone: 'Europe/Vienna',
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit',
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: false
-        })
+        const date = showDateTime(timestamp, { seconds: false })
 
         return `${point.connected_clients} clients<br/>${date}`
       }

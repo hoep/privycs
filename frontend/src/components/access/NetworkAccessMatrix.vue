@@ -590,6 +590,7 @@
 </template>
 
 <script setup lang="ts">
+import { fromInputValue, showDate, showTime } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import { Menu, MenuButton, MenuItems, MenuItem, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import {
@@ -852,7 +853,7 @@ const getAccessTypeBadgeClass = (type: string) => {
 
 const formatDate = (dateString: string) => {
   const date = new Date(dateString)
-  return date.toLocaleDateString() + ' ' + date.toLocaleTimeString()
+  return showDate(date) + ' ' + showTime(date)
 }
 
 const fetchData = async () => {
@@ -897,9 +898,9 @@ const saveGrant = async () => {
     // Build payload for unified access control API
     const payload: any = {
       access_type: grantForm.value.access_type,
-      // datetime-local gives "2026-12-22T10:00" in local time; the API wants
+      // datetime-local gives "2026-12-22T10:00" in the zone of the user; the API wants
       // RFC 3339 with a zone, and rejected the raw value with a 400.
-      expires_at: grantForm.value.expires_at ? new Date(grantForm.value.expires_at).toISOString() : null,
+      expires_at: grantForm.value.expires_at ? fromInputValue(grantForm.value.expires_at).toISOString() : null,
       priority: 1000
     }
 

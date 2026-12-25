@@ -278,6 +278,7 @@
 </template>
 
 <script setup lang="ts">
+import { showDateTime, showDayMonth } from '@/utils/dateTime'
 import { ref, onMounted } from 'vue'
 import {
   GlobeAltIcon,
@@ -370,23 +371,14 @@ const lookupError = ref('')
 const formatDate = (dateString: string | null) => {
   if (!dateString) return 'Never'
   const date = new Date(dateString)
-  return date.toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
+  return showDateTime(date, { seconds: false })
 }
 
 // Format short date helper (for cards)
 const formatDateShort = (dateString: string | null) => {
   if (!dateString) return 'Never'
   const date = new Date(dateString)
-  return date.toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric'
-  })
+  return showDayMonth(date)
 }
 
 // Format file size helper

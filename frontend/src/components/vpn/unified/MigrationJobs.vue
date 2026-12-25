@@ -276,6 +276,7 @@
 </template>
 
 <script setup>
+import { showDate } from '@/utils/dateTime'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import {
   Menu, MenuButton, MenuItems, MenuItem,
@@ -441,7 +442,7 @@ const timeAgo = (iso) => {
   if (diff < 3600) return `${Math.floor(diff / 60)}m ago`
   if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`
   if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`
-  return new Date(iso).toLocaleDateString()
+  return showDate(iso)
 }
 
 // --- selection ---

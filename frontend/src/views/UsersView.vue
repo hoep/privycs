@@ -2000,6 +2000,7 @@
 </style>
 
 <script setup lang="ts">
+import { showDate } from '@/utils/dateTime'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { apiRequest, buildApiUrl } from '@/config/api'
@@ -2850,7 +2851,7 @@ const formatDate = (dateString: string | null) => {
   if (diffDays < 7) return `${diffDays} days ago`
   if (diffDays < 30) return `${Math.floor(diffDays / 7)} weeks ago`
   if (diffDays < 365) return `${Math.floor(diffDays / 30)} months ago`
-  return date.toLocaleDateString()
+  return showDate(date)
 }
 
 const getRoleBadgeClass = (role: string) => {
@@ -3243,7 +3244,7 @@ const formatRelativeTime = (dateStr: string | null) => {
     if (hours < 24) return `${hours}h ago`
     const days = Math.floor(hours / 24)
     if (days < 30) return `${days}d ago`
-    return d.toLocaleDateString()
+    return showDate(d)
   } catch {
     return dateStr
   }

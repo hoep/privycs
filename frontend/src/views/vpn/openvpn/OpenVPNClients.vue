@@ -1681,6 +1681,7 @@
 </template>
 
 <script setup>
+import { showDate, showTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -3881,13 +3882,13 @@ const sortHistoryBy = (column) => {
 // Format date for history table
 const formatHistoryDate = (timestamp) => {
   if (!timestamp) return ''
-  return new Date(timestamp).toLocaleDateString()
+  return showDate(timestamp)
 }
 
 // Format time for history table
 const formatHistoryTimeOnly = (timestamp) => {
   if (!timestamp) return ''
-  return new Date(timestamp).toLocaleTimeString()
+  return showTime(timestamp)
 }
 
 // Get health change direction

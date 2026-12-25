@@ -3,6 +3,7 @@
  * Unified VPN Interface Detail View
  * Protocol-agnostic interface detail that dispatches to protocol-specific logic
  */
+import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
@@ -165,7 +166,7 @@ const viewConnection = (conn) => {
 
 const formatDate = (dateStr) => {
   if (!dateStr) return 'Never'
-  return new Date(dateStr).toLocaleString()
+  return showDateTime(dateStr)
 }
 
 // Lifecycle

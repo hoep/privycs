@@ -10,6 +10,7 @@
 </template>
 
 <script setup>
+import { showTime } from '@/utils/dateTime'
 import { ref, computed, watch } from 'vue'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -279,7 +280,7 @@ const chartOption = computed(() => {
         let timeStr = ''
         if (dataPoint?.timestamp) {
           const date = new Date(dataPoint.timestamp)
-          timeStr = date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+          timeStr = showTime(date, { seconds: false })
         }
 
         const textColor = tooltipColors.value.textColor

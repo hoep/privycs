@@ -203,6 +203,7 @@
 </template>
 
 <script setup>
+import { showDateTime } from '@/utils/dateTime'
 import { ref, reactive, onMounted, onUnmounted } from 'vue'
 import { apiRequest } from '@/config/api'
 import AppListbox from '@/components/ui/AppListbox.vue'
@@ -270,7 +271,7 @@ function formatDate(dateStr) {
   if (!dateStr) return 'Never'
   try {
     const d = new Date(dateStr)
-    return d.toLocaleString()
+    return showDateTime(d)
   } catch {
     return dateStr
   }

@@ -404,6 +404,7 @@
 </template>
 
 <script setup>
+import { showDateTime } from '@/utils/dateTime'
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
@@ -586,7 +587,7 @@ const downloadQRCode = () => {
 
 const formatDate = (dateString) => {
   if (!dateString) return '-'
-  return new Date(dateString).toLocaleString()
+  return showDateTime(dateString)
 }
 
 const getTrafficPercentage = (bytes) => {

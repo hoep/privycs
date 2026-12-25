@@ -240,6 +240,7 @@
 </template>
 
 <script setup lang="ts">
+import { showDate, showTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, watch } from 'vue'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import {
@@ -394,7 +395,7 @@ const getUserName = (userId: string): string => {
 const formatDate = (dateString: string) => {
   if (!dateString) return 'Never'
   const date = new Date(dateString)
-  return date.toLocaleDateString() + ' ' + date.toLocaleTimeString()
+  return showDate(date) + ' ' + showTime(date)
 }
 
 const fetchData = async () => {

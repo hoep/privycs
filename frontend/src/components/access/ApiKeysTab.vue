@@ -253,6 +253,7 @@
 </template>
 
 <script setup lang="ts">
+import { showDate } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import { apiRequest } from '@/config/api'
 import { fetchAllUsers } from '@/utils/fetchAllUsers'
@@ -324,7 +325,7 @@ function formatRelative(dateStr: string) {
       const days = Math.ceil(Math.abs(seconds) / 86400)
       if (days <= 1) return 'tomorrow'
       if (days <= 30) return `in ${days}d`
-      return d.toLocaleDateString()
+      return showDate(d)
     }
     if (seconds < 60) return 'just now'
     const minutes = Math.floor(seconds / 60)
@@ -333,7 +334,7 @@ function formatRelative(dateStr: string) {
     if (hours < 24) return `${hours}h ago`
     const days = Math.floor(hours / 24)
     if (days < 30) return `${days}d ago`
-    return d.toLocaleDateString()
+    return showDate(d)
   } catch {
     return dateStr
   }

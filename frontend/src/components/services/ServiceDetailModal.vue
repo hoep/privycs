@@ -308,6 +308,7 @@
 </template>
 
 <script setup>
+import { showTime } from '@/utils/dateTime'
 import { ref, reactive, computed, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/vue'
 import { ServerStackIcon, XMarkIcon, ChevronDownIcon, CheckIcon } from '@heroicons/vue/24/outline'
@@ -501,7 +502,7 @@ const executeDelete = async () => {
 
 const formatTime = (dateStr) => {
   if (!dateStr) return '--'
-  return new Date(dateStr).toLocaleTimeString()
+  return showTime(dateStr)
 }
 
 watch(() => props.open, (val) => {

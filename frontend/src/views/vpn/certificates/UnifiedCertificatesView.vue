@@ -1081,6 +1081,7 @@
 </template>
 
 <script setup>
+import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -1444,7 +1445,7 @@ const caExpiryPillClass = (date) => {
 
 const formatDate = (date) => {
   if (!date) return 'N/A'
-  return new Date(date).toLocaleString()
+  return showDateTime(date)
 }
 
 const formatCertificate = (cert) => {

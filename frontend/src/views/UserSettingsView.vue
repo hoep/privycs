@@ -622,51 +622,32 @@
                 <div class="setrow">
                   <div>
                     <div class="t">Timezone</div>
-                    <div class="d">Set your local timezone</div>
+                    <div class="d">Dates and times are shown in this timezone</div>
                   </div>
                   <button
                     @click="showTimezoneModal = true"
                     type="button"
                     class="inline-flex items-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text border border-border hover:bg-surface-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
                   >
-                    <span class="truncate max-w-48">{{ settings.timezone || 'UTC' }}</span>
+                    <span class="truncate max-w-48">{{ settings.timezone || DEFAULT_TIME_ZONE }}</span>
                     <ChevronDownIcon class="ml-2 h-4 w-4 text-text-secondary" />
                   </button>
                 </div>
 
-                <!-- Date Format -->
+                <!-- Date and time format -->
                 <div class="setrow">
                   <div>
                     <div class="t">Date Format</div>
-                    <div class="d">Choose date display format</div>
+                    <div class="d">How dates are shown</div>
                   </div>
-                  <Menu as="div" class="relative inline-block">
-                    <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
-                      <CalendarIcon class="mr-2 h-4 w-4 text-text-tertiary" />
-                      {{ currentDateFormatLabel }}
-                      <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
-                    </MenuButton>
-                    <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                      <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-md bg-surface border border-border shadow-lg">
-                        <div class="py-1">
-                          <MenuItem v-for="format in dateFormatOptions" :key="format.value" v-slot="{ active }">
-                            <button
-                              @click="settings.date_format = format.value"
-                              :class="[
-                                active ? 'bg-surface-secondary text-text' : 'text-text-secondary',
-                                settings.date_format === format.value ? 'bg-primary-50 dark:bg-primary-900/20' : '',
-                                'flex items-center px-4 py-2 text-sm w-full text-left'
-                              ]"
-                            >
-                              <CalendarIcon :class="[active ? 'text-text' : 'text-text-tertiary', 'mr-3 h-5 w-5']" />
-                              <span class="flex-1">{{ format.label }}</span>
-                              <CheckIcon v-if="settings.date_format === format.value" class="h-4 w-4 text-primary-600" />
-                            </button>
-                          </MenuItem>
-                        </div>
-                      </MenuItems>
-                    </transition>
-                  </Menu>
+                  <AppListbox class="w-56" aria-label="Date format" :model-value="settings.date_format" :options="dateFormatOptions" @update:model-value="setDisplay('date_format', $event)" />
+                </div>
+                <div class="setrow">
+                  <div>
+                    <div class="t">Time Format</div>
+                    <div class="d">Example: {{ showDateTime(now) }}</div>
+                  </div>
+                  <AppListbox class="w-56" aria-label="Time format" :model-value="settings.time_format" :options="timeFormatOptions" @update:model-value="setDisplay('time_format', $event)" />
                 </div>
                 </div>
               </div>
@@ -1890,6 +1871,7 @@
 </template>
 
 <script setup lang="ts">
+import { applyDateTimeSettings, DATE_FORMATS, DEFAULT_TIME_ZONE, showDate, showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -1929,7 +1911,6 @@ import {
   CheckCircleIcon,
   EnvelopeIcon,
   GlobeAltIcon,
-  CalendarIcon,
   LanguageIcon,
   KeyIcon,
   PlusIcon,
@@ -2238,7 +2219,7 @@ function formatRelativeTime(ts) {
 
 function formatKeyDate(ts) {
   if (!ts) return ''
-  return new Date(ts).toLocaleDateString()
+  return showDate(ts)
 }
 
 // Sync activeTab to URL path
@@ -2268,9 +2249,9 @@ const profileForm = ref({
 const settings = ref({
   theme: 'system',
   language: 'en',
-  date_format: 'YYYY-MM-DD',
-  time_format: '24h',
-  timezone: 'UTC',
+  date_format: 'auto',
+  time_format: 'auto',
+  timezone: DEFAULT_TIME_ZONE,
   week_start: 'monday',
   session_timeout: 5,
   two_factor_enabled: false,
@@ -2307,23 +2288,18 @@ const languageOptions = [
   { value: 'es', label: 'Español', flag: '🇪🇸' }
 ]
 
-// Date format options
-const dateFormatOptions = [
-  { value: 'MM/DD/YYYY', label: 'MM/DD/YYYY (US)' },
-  { value: 'DD/MM/YYYY', label: 'DD/MM/YYYY (EU)' },
-  { value: 'YYYY-MM-DD', label: 'YYYY-MM-DD (ISO)' }
+const now = new Date()
+const dateFormatOptions = [{ value: 'auto', label: 'Automatic (browser)' }, ...DATE_FORMATS.map((f) => ({ value: f, label: f }))]
+const timeFormatOptions = [
+  { value: 'auto', label: 'Automatic (browser)' },
+  { value: '24h', label: '24 hours' },
+  { value: '12h', label: '12 hours (AM/PM)' }
 ]
 
 // Get current language label
 const currentLanguageLabel = computed(() => {
   const lang = languageOptions.find(l => l.value === settings.value.language)
   return lang ? `${lang.flag} ${lang.label}` : 'English'
-})
-
-// Get current date format label
-const currentDateFormatLabel = computed(() => {
-  const format = dateFormatOptions.find(f => f.value === settings.value.date_format)
-  return format ? format.label : 'YYYY-MM-DD (ISO)'
 })
 
 // Timezone modal state
@@ -2462,6 +2438,7 @@ const loadSettings = async () => {
     if (data.success && data.settings) {
       // Merge API settings with defaults
       Object.assign(settings.value, data.settings)
+      applyDateTimeSettings(data.settings)
     }
   } catch (error) {
     console.error('Failed to load settings:', error)
@@ -2497,6 +2474,7 @@ const saveSettings = async (updates) => {
         duration: 3000
       })
     }
+    return !!data.success
   } catch (error) {
     console.error('Failed to save settings:', error)
     addToast({
@@ -2505,6 +2483,7 @@ const saveSettings = async (updates) => {
       message: 'Failed to save settings. Please try again.',
       duration: 5000
     })
+    return false
   }
 }
 
@@ -2883,19 +2862,18 @@ const sendTestNotification = async () => {
 const formatDate = (dateStr) => {
   if (!dateStr) return ''
   const date = new Date(dateStr)
-  return date.toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
+  return showDateTime(date, { seconds: false })
 }
 
 // Timezone selection
-const onTimezoneSelect = (timezone) => {
-  settings.value.timezone = timezone
-  saveSettings({ timezone })
+const onTimezoneSelect = (timezone) => setDisplay('timezone', timezone)
+
+// Date format, time format and timezone take effect at once.
+const setDisplay = async (key, value) => {
+  const previous = settings.value[key]
+  settings.value[key] = value
+  if (await saveSettings({ [key]: value })) applyDateTimeSettings({ [key]: value })
+  else settings.value[key] = previous
 }
 
 // TOTP state

@@ -547,19 +547,19 @@
                     <dl class="f2">
                       <div v-if="selectedCA?.not_before">
                         <dt class="flabel" style="margin-bottom:4px">Valid From</dt>
-                        <dd style="color:var(--fg);font-size:14px">{{ new Date(selectedCA.not_before).toLocaleString() }}</dd>
+                        <dd style="color:var(--fg);font-size:14px">{{ showDateTime(selectedCA.not_before) }}</dd>
                       </div>
                       <div v-if="selectedCA?.not_after">
                         <dt class="flabel" style="margin-bottom:4px">Valid Until</dt>
-                        <dd style="color:var(--fg);font-size:14px">{{ new Date(selectedCA.not_after).toLocaleString() }}</dd>
+                        <dd style="color:var(--fg);font-size:14px">{{ showDateTime(selectedCA.not_after) }}</dd>
                       </div>
                       <div v-if="selectedCA?.created_at">
                         <dt class="flabel" style="margin-bottom:4px">Created At</dt>
-                        <dd style="color:var(--fg);font-size:14px">{{ new Date(selectedCA.created_at).toLocaleString() }}</dd>
+                        <dd style="color:var(--fg);font-size:14px">{{ showDateTime(selectedCA.created_at) }}</dd>
                       </div>
                       <div v-if="selectedCA?.updated_at">
                         <dt class="flabel" style="margin-bottom:4px">Last Updated</dt>
-                        <dd style="color:var(--fg);font-size:14px">{{ new Date(selectedCA.updated_at).toLocaleString() }}</dd>
+                        <dd style="color:var(--fg);font-size:14px">{{ showDateTime(selectedCA.updated_at) }}</dd>
                       </div>
                     </dl>
                   </div>
@@ -602,6 +602,7 @@
 </template>
 
 <script setup>
+import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import { PlusIcon, EyeIcon, ArrowLeftIcon, LockClosedIcon, CheckCircleIcon, XCircleIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { ChevronUpDownIcon, ChevronDownIcon, ChevronUpIcon } from '@heroicons/vue/20/solid'

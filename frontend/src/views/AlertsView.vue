@@ -181,6 +181,7 @@
 </template>
 
 <script setup>
+import { showDate } from '@/utils/dateTime'
 import { ref, shallowRef, computed, onMounted, onUnmounted } from 'vue'
 import { usePersistedRef } from '@/composables/usePersistedRef'
 import {
@@ -448,7 +449,7 @@ const formatDate = (dateString) => {
   if (minutes < 60) return `${minutes}m ago`
   if (hours < 24) return `${hours}h ago`
   if (days < 7) return `${days}d ago`
-  return date.toLocaleDateString()
+  return showDate(date)
 }
 </script>
 

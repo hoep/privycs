@@ -71,6 +71,7 @@
 </template>
 
 <script setup>
+import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, watch, onMounted } from 'vue'
 import { ArrowPathIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/vue/24/outline'
 import AppListbox from '@/components/ui/AppListbox.vue'
@@ -111,7 +112,7 @@ const readable = (name) => {
   return (text.charAt(0).toUpperCase() + text.slice(1)).replace(/^Vpn/, 'VPN')
 }
 const channelName = (value) => CHANNELS.find((c) => c.value === value)?.label || value
-const when = (t) => (t ? new Date(t).toLocaleString([], { dateStyle: 'short', timeStyle: 'medium' }) : '-')
+const when = (t) => (t ? showDateTime(t) : '-')
 const stateOf = (a) => (a.resolved ? 'Resolved' : a.acknowledged_at ? 'Acknowledged' : 'Open')
 
 // Pushover messages are stored as they were sent, with markup.

@@ -168,6 +168,7 @@
 </template>
 
 <script setup>
+import { showDateTime, showDayMonth, showTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, watch } from 'vue'
 import { usePersistedRef } from '@/composables/usePersistedRef'
 import { ExclamationTriangleIcon, ArrowPathIcon, ChevronDownIcon, CheckIcon } from '@heroicons/vue/24/outline'
@@ -305,7 +306,7 @@ const fragChartOption = computed(() => {
       formatter: (params) => {
         if (!params?.length) return ''
         const date = new Date(params[0].value[0])
-        let r = date.toLocaleString('de-DE', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) + '<br/>'
+        let r = showDateTime(date, { seconds: false, year: false }) + '<br/>'
         params.forEach(p => { r += p.marker + ' ' + p.seriesName + ': ' + formatNumber(p.value[1]) + '<br/>' })
         return r
       }
@@ -332,7 +333,7 @@ const txDroppedChartOption = computed(() => {
       formatter: (params) => {
         if (!params?.length) return ''
         const date = new Date(params[0].value[0])
-        let r = date.toLocaleString('de-DE', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) + '<br/>'
+        let r = showDateTime(date, { seconds: false, year: false }) + '<br/>'
         params.forEach(p => { r += p.marker + ' ' + p.seriesName + ': ' + formatNumber(p.value[1]) + '<br/>' })
         return r
       }
@@ -364,7 +365,7 @@ const txErrorsChartOption = computed(() => {
       formatter: (params) => {
         if (!params?.length) return ''
         const date = new Date(params[0].value[0])
-        let r = date.toLocaleString('de-DE', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) + '<br/>'
+        let r = showDateTime(date, { seconds: false, year: false }) + '<br/>'
         params.forEach(p => { r += p.marker + ' ' + p.seriesName + ': ' + formatNumber(p.value[1]) + '<br/>' })
         return r
       }
@@ -392,9 +393,9 @@ function formatNumber(val) {
 
 function formatTimeAxis(value) {
   const d = new Date(value)
-  if (timeRange.value === '1h') return d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
-  if (timeRange.value === '1d') return d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
-  return d.toLocaleDateString('de-DE', { month: '2-digit', day: '2-digit' })
+  if (timeRange.value === '1h') return showTime(d, { seconds: false })
+  if (timeRange.value === '1d') return showTime(d, { seconds: false })
+  return showDayMonth(d)
 }
 
 // When agentId prop changes, reset interface filter and reload

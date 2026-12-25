@@ -137,6 +137,7 @@
 </template>
 
 <script setup>
+import { showTime } from '@/utils/dateTime'
 import { computed } from 'vue'
 import { useChartThemeStore } from '@/stores/chartTheme'
 
@@ -324,6 +325,6 @@ function formatTime(timestamp) {
   if (!timestamp) return ''
 
   const date = new Date(timestamp)
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return showTime(date, { seconds: false })
 }
 </script>

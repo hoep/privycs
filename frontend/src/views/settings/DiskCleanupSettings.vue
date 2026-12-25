@@ -299,6 +299,7 @@
 </template>
 
 <script setup>
+import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import { apiRequest } from '@/config/api'
 import {
@@ -363,7 +364,7 @@ function formatDate(dateStr) {
   if (!dateStr) return 'Never'
   try {
     const d = new Date(dateStr)
-    return d.toLocaleString()
+    return showDateTime(d)
   } catch {
     return dateStr
   }

@@ -95,9 +95,9 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 		settings.UserID = userID
 		settings.Theme = "system"
 		settings.Language = "en"
-		settings.DateFormat = "YYYY-MM-DD"
-		settings.TimeFormat = "24h"
-		settings.Timezone = "UTC"
+		settings.DateFormat = "auto"
+		settings.TimeFormat = "auto"
+		settings.Timezone = "Europe/Vienna"
 		settings.WeekStart = "monday"
 		settings.EmailNotifications = map[string]interface{}{
 			"security_alerts": true,

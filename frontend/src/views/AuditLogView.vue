@@ -203,7 +203,7 @@
                       <div><span class="text-text-tertiary">IP:</span> <span class="text-text font-mono ml-1">{{ selectedEvent.ip_address || '-' }}</span></div>
                       <div v-if="targetOf(selectedEvent)"><span class="text-text-tertiary">Target:</span> <span class="text-text ml-1 break-all">{{ targetOf(selectedEvent) }}</span></div>
                       <div v-if="selectedEvent.agent_id"><span class="text-text-tertiary">Site:</span> <span class="text-text ml-1">{{ selectedEvent.agent_id }}</span></div>
-                      <div class="col-span-2"><span class="text-text-tertiary">Time:</span> <span class="text-text ml-1">{{ new Date(selectedEvent.created_at).toLocaleString() }}</span></div>
+                      <div class="col-span-2"><span class="text-text-tertiary">Time:</span> <span class="text-text ml-1">{{ showDateTime(selectedEvent.created_at) }}</span></div>
                     </div>
                     <div v-if="selectedEvent.error_message" class="bg-danger-50 dark:bg-danger-900/20 border border-danger-200 dark:border-danger-800 rounded-lg p-3">
                       <p class="text-xs font-medium text-danger-700 dark:text-danger-300">{{ selectedEvent.error_message }}</p>
@@ -240,6 +240,7 @@
 </template>
 
 <script setup>
+import { showDate, showDateTime, showTime } from '@/utils/dateTime'
 import { ref, reactive, computed, onMounted, onUnmounted, toRef, watch } from 'vue'
 import { Menu, MenuButton, MenuItem, MenuItems, TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import { ClipboardDocumentListIcon, ArrowPathIcon, ArrowDownTrayIcon, MagnifyingGlassIcon, ChevronDownIcon, ChevronUpIcon, ChevronUpDownIcon, ChevronLeftIcon, ChevronRightIcon, CheckCircleIcon, ExclamationTriangleIcon, TagIcon, DocumentMagnifyingGlassIcon, XMarkIcon } from '@heroicons/vue/24/outline'
@@ -377,7 +378,7 @@ function formatTime(t) {
   if (diff < 60) return 'just now'
   if (diff < 3600) return Math.floor(diff / 60) + 'm ago'
   if (diff < 86400) return Math.floor(diff / 3600) + 'h ago'
-  return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return showDate(d) + ' ' + showTime(d, { seconds: false })
 }
 
 function eventTypeColor(type) {

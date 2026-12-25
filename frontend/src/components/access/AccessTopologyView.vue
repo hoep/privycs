@@ -125,6 +125,7 @@
 </template>
 
 <script setup lang="ts">
+import { showDate } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import {
@@ -240,9 +241,7 @@ const ACCESS_COLORS: Record<number, string> = {
 
 function formatDate(dateStr: string): string {
   try {
-    return new Date(dateStr).toLocaleDateString(undefined, {
-      year: 'numeric', month: 'short', day: 'numeric'
-    })
+    return showDate(dateStr)
   } catch {
     return dateStr
   }

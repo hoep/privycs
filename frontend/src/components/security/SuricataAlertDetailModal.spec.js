@@ -8,7 +8,7 @@
  *       2. fallback match by src_ip against decision.value OR decision.ip_address
  *          (only when is_active === true)
  *       3. otherwise false (incl. empty bannedIps)
- *   - formatTimestamp: Date.toLocaleString passthrough
+ *   - formatTimestamp: as the user has set it
  *   - formatCategory: delegates to the (mocked) suricataApi helper
  *   - copyToClipboard / copyAlertJSON: navigator.clipboard.writeText + toast
  *   - banIP: emits 'ban' with the alert; close button emits 'close'
@@ -129,7 +129,7 @@ describe('SuricataAlertDetailModal', () => {
     const out = wrapper.vm.formatTimestamp('2026-01-02T03:04:05Z')
     expect(typeof out).toBe('string')
     expect(out.length).toBeGreaterThan(0)
-    expect(out).toBe(new Date('2026-01-02T03:04:05Z').toLocaleString())
+    expect(out).toContain('04:04:05')
   })
 
   it('copyToClipboard writes the text and shows a success toast', async () => {

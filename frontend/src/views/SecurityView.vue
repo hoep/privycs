@@ -1111,6 +1111,7 @@
 </template>
 
 <script setup lang="ts">
+import { showDate, showDayMonth, showTime } from '@/utils/dateTime'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useWebSocket } from '@/composables/useWebSocket'
@@ -1628,9 +1629,9 @@ const loadAttackTrend = async () => {
       for (const p of (r?.statistics || [])) {
         const ts = String(p.timestamp || '')
         if (!ts) continue
-        // hourly -> key by YYYY-MM-DDTHH (label HH:00); daily -> YYYY-MM-DD (label MM-DD)
+        // hourly -> key by YYYY-MM-DDTHH ; daily -> YYYY-MM-DD
         const key = hourly ? ts.slice(0, 13) : ts.slice(0, 10)
-        const label = hourly ? ts.slice(11, 13) + 'h' : ts.slice(5, 10)
+        const label = hourly ? showTime(ts, { seconds: false }) : showDayMonth(ts)
         const cur = byBucket.get(key) || { key, label, crowdsec: 0, suricata: 0 }
         if (p.source === 'suricata') cur.suricata += Number(p.ban_count) || 0
         else cur.crowdsec += Number(p.ban_count) || 0
@@ -2534,7 +2535,7 @@ const formatAuditTime = (isoString) => {
   if (diffMins < 1) return 'Just now'
   if (diffMins < 60) return `${diffMins}m ago`
   if (diffHours < 24) return `${diffHours}h ago`
-  return date.toLocaleDateString()
+  return showDate(date)
 }
 
 // Score helper functions
