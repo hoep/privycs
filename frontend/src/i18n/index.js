@@ -12,7 +12,11 @@ import { WORDS } from './words.js'
 
 export const LANGUAGES = [
   { value: 'en', label: 'English' },
-  { value: 'de', label: 'Deutsch' }
+  { value: 'de', label: 'Deutsch' },
+  { value: 'es', label: 'Español' },
+  { value: 'fr', label: 'Français' },
+  { value: 'it', label: 'Italiano' },
+  { value: 'pt', label: 'Português' }
 ]
 
 const CACHE_KEY = 'privycs:language'
@@ -53,8 +57,8 @@ export function applyLanguage(value) {
 }
 
 // The one of "{0|peer|peers}" that fits the value. English plural endings are
-// values too: "peer{1}" with "" or "s".
-const plural = (value, one, other) => (/^(1|y|)$/.test(String(value ?? '')) ? one : other)
+// values too: "peer{1}" with "" or "s". French has the singular for 0 as well.
+const plural = (value, one, other) => ((current === 'fr' ? /^(0|1|y|)$/ : /^(1|y|)$/).test(String(value ?? '')) ? one : other)
 const PLACE = /\{(\d+)(?:\|([^|{}]*)\|([^|{}]*))?\}/g
 
 /**

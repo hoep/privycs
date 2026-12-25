@@ -54,6 +54,13 @@ describe('tr', () => {
     expect(tr('{0} peer{1} selected', [3, 's'])).toBe('3 Peers ausgewählt')
   })
 
+  it('has the singular for 0 in French only', async () => {
+    const zero = async (l) => (await start(l)).tr('{0} peer{1} selected', [0, 's'])
+    const one = async (l) => (await start(l)).tr('{0} peer{1} selected', [1, '']).replace('1', '0')
+    expect(await zero('fr')).toBe(await one('fr'))
+    expect(await zero('es')).not.toBe(await one('es'))
+  })
+
   it('puts elements into a sentence', async () => {
     const { TrText } = await start('en')
     const wrapper = mount(TrText, { props: { m: 'Run {0} on the server' }, slots: { s0: () => h('code', 'top') } })
