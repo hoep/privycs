@@ -117,7 +117,7 @@
 </template>
 
 <script setup lang="ts">
-import { tr } from '@/i18n'
+import { serverText, tr } from '@/i18n'
 import { showDate } from '@/utils/dateTime'
 import { ref, nextTick } from 'vue'
 import {
@@ -277,7 +277,7 @@ const upgradeAll = async () => {
       let message = tr('Failed to initiate upgrade')
       try {
         const body = await response.json()
-        message = body.message || body.error || message
+        message = serverText(body.message || body.error) || message
       } catch {
         // no JSON body
       }

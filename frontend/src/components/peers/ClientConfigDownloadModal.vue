@@ -51,7 +51,7 @@
               </div>
 
               <!-- Error State: Private Key Not Available -->
-              <div v-else-if="error && error.includes('private key not available')" class="space-y-6">
+              <div v-else-if="error && originalMessage(error).includes('private key not available')" class="space-y-6">
                 <div class="rounded-xl p-4" style="background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3)">
                   <div class="flex">
                     <div class="flex-shrink-0">
@@ -385,7 +385,7 @@
 </template>
 
 <script setup>
-import { tr } from '@/i18n'
+import { originalMessage, tr } from '@/i18n'
 import { ref, computed, watch, nextTick } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import {
@@ -488,7 +488,7 @@ async function fetchConfigData() {
   } catch (err) {
     error.value = err.message
     // Only show toast for non-expected errors
-    if (!err.message.includes('private key not available')) {
+    if (!originalMessage(err).includes('private key not available')) {
       showToast(tr('Failed to load configuration'), 'error')
     }
   } finally {

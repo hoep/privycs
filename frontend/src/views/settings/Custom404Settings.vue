@@ -145,7 +145,7 @@
 </template>
 
 <script setup>
-import { tr } from '@/i18n'
+import { serverText, tr } from '@/i18n'
 import { reactive, ref, onMounted, watch } from 'vue'
 import { apiRequest, buildApiUrl } from '@/config/api'
 import { useToast } from '@/composables/useToast'
@@ -229,7 +229,7 @@ async function onImage(ev) {
       headers: { 'X-CSRF-Token': csrf, 'X-Requested-With': 'XMLHttpRequest' },
       body: fd,
     })
-    if (!res.ok) throw new Error((await res.json().catch(() => ({})))?.message || `HTTP ${res.status}`)
+    if (!res.ok) throw new Error(serverText((await res.json().catch(() => ({})))?.message) || `HTTP ${res.status}`)
     const data = await res.json()
     form.image_data_uri = data.image_data_uri
     showSuccess(tr('Image embedded'))

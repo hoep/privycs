@@ -124,7 +124,7 @@ func TestTgnSendNotificationNotConfigured(t *testing.T) {
 		WithArgs("d1").
 		WillReturnRows(sqlmock.NewRows([]string{"enabled", "chat_id", "bot_token", "notifications"}).
 			AddRow(false, "chat", "", nil))
-	if err := tgnService(db).SendNotification(ctx, "d1", "Title", "Body", "info"); err == nil {
+	if err := tgnService(db).SendNotification(ctx, "d1", NotificationEvent{Title: "Title", Message: "Body"}); err == nil {
 		t.Error("disabled config: expected error")
 	}
 
@@ -135,7 +135,7 @@ func TestTgnSendNotificationNotConfigured(t *testing.T) {
 		WithArgs("d2").
 		WillReturnRows(sqlmock.NewRows([]string{"enabled", "chat_id", "bot_token", "notifications"}).
 			AddRow(true, "", "", nil))
-	if err := tgnService(db2).SendNotification(ctx, "d2", "Title", "Body", "warning"); err == nil {
+	if err := tgnService(db2).SendNotification(ctx, "d2", NotificationEvent{Title: "Title", Message: "Body"}); err == nil {
 		t.Error("empty chat: expected error")
 	}
 }
@@ -147,7 +147,7 @@ func TestTgnSendNotificationConfigLoadError(t *testing.T) {
 	mock.ExpectQuery("FROM user_settings WHERE user_id").
 		WithArgs("d3").
 		WillReturnError(errors.New("db gone"))
-	if err := tgnService(db).SendNotification(ctx, "d3", "T", "M", ""); err == nil {
+	if err := tgnService(db).SendNotification(ctx, "d3", NotificationEvent{Title: "T", Message: "M"}); err == nil {
 		t.Error("config load error: expected error")
 	}
 }

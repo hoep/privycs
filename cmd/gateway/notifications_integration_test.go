@@ -5,6 +5,9 @@ package main
 import (
 	"context"
 	"database/sql"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -30,8 +33,36 @@ func TestNotificationQueries(t *testing.T) {
 	}
 	exec(`INSERT INTO user_settings (user_id, telegram_enabled, email_notifications)
 		VALUES ('boss', true, '{"frequency":"hourly","health_alerts":true}')`)
+
+	// An unknown value is the caller's mistake and changes nothing.
+	settings := NewUserSettingsAPI(getDB, g)
+	save := func(handler http.HandlerFunc, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPatch, "/api/v1/user/settings", strings.NewReader(body))
+		rec := httptest.NewRecorder()
+		handler(rec, req.WithContext(context.WithValue(req.Context(), ctxKeyUserClaims, &JWTClaims{UserID: "boss"})))
+		return rec
+	}
+	for setting, value := range map[string]string{"language": "xx", "date_format": "D.M.", "timezone": "Europe/Atlantis"} {
+		rec := save(settings.PatchUserSettings, `{"`+setting+`":"`+value+`"}`)
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "'"+setting+"'") {
+			t.Errorf("%s: %d %s", setting, rec.Code, rec.Body)
+		}
+	}
+	if rec := save(settings.PatchUserSettings, `{"language":"de","timezone":"Europe/Berlin","time_format":"24h"}`); rec.Code != http.StatusOK {
+		t.Errorf("settings: %d %s", rec.Code, rec.Body)
+	}
+	want := notificationReader{language: "de", timezone: "Europe/Berlin", dateFormat: "auto", timeFormat: "24h"}
+	for _, who := range []string{"boss", "Boss@example.com"} {
+		if got := loadNotificationReader(ctx, db, who); got == nil || *got != want {
+			t.Errorf("%s reads %+v", who, got)
+		}
+	}
+	if got := loadNotificationReader(ctx, db, "nobody"); got != nil {
+		t.Errorf("nobody reads %+v", got)
+	}
+
 	boss, err := d.getUserPrefs(ctx, db, "boss")
-	if err != nil || !boss.TelegramEnabled || boss.EmailFrequency != "hourly" {
+	if err != nil || !boss.TelegramEnabled || boss.EmailFrequency != "hourly" || boss.Reader != want {
 		t.Fatalf("settings: %+v %v", boss, err)
 	}
 

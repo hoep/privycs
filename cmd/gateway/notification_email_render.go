@@ -7,7 +7,6 @@ import (
 	"os"
 	"sort"
 	"strings"
-	"time"
 )
 
 // Notification rendering helpers.
@@ -120,11 +119,12 @@ func buildNotificationDetailRows(event NotificationEvent) []notificationDetailRo
 		}
 	}
 
-	addRow("Severity", notificationSeverityLabel(event.Severity))
-	addRow("Category", string(event.Category))
-	addRow("Type", string(event.Type))
-	addRow("Source", event.Source)
-	addRow("Time", event.Timestamp.Format(time.RFC1123))
+	r := event.reader
+	addRow(r.t("Severity"), r.severity(event.Severity))
+	addRow(r.t("Category"), r.t(string(event.Category)))
+	addRow(r.t("Type"), string(event.Type))
+	addRow(r.t("Source"), event.Source)
+	addRow(r.t("Time"), r.time(event.Timestamp))
 
 	// Surface any extra metadata the event carries (agent, interface, ...),
 	// sorted for deterministic output. Skip empty values.
@@ -135,7 +135,7 @@ func buildNotificationDetailRows(event NotificationEvent) []notificationDetailRo
 		}
 		sort.Strings(keys)
 		for _, k := range keys {
-			addRow(prettifyMetadataKey(k), fmt.Sprintf("%v", event.Metadata[k]))
+			addRow(r.t(prettifyMetadataKey(k)), fmt.Sprintf("%v", event.Metadata[k]))
 		}
 	}
 
@@ -160,7 +160,7 @@ func prettifyMetadataKey(key string) string {
 // on it.
 func renderNotificationEmailHTML(event NotificationEvent, dashboardURL string) string {
 	accent := notificationSeverityColor(event.Severity)
-	severityLabel := notificationSeverityLabel(event.Severity)
+	severityLabel := html.EscapeString(event.reader.severity(event.Severity))
 	rows := buildNotificationDetailRows(event)
 
 	var detailsTable strings.Builder
@@ -185,14 +185,14 @@ func renderNotificationEmailHTML(event NotificationEvent, dashboardURL string) s
 		dashboardButton = fmt.Sprintf(
 			`<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 4px 0;">`+
 				`<tr><td style="border-radius:10px;background:%s;">`+
-				`<a href="%s" target="_blank" style="display:inline-block;padding:12px 26px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:10px;font-family:%s;">View in dashboard</a>`+
+				`<a href="%s" target="_blank" style="display:inline-block;padding:12px 26px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:10px;font-family:%s;">%s</a>`+
 				`</td></tr></table>`,
-			dsColorPrimary600, html.EscapeString(dashboardURL), dsFontSans,
+			dsColorPrimary600, html.EscapeString(dashboardURL), dsFontSans, html.EscapeString(event.reader.t("View in dashboard")),
 		)
 	}
 
 	return fmt.Sprintf(`<!DOCTYPE html>
-<html lang="en">
+<html lang="%s">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -238,13 +238,14 @@ func renderNotificationEmailHTML(event NotificationEvent, dashboardURL string) s
     </td></tr>
     <!-- Footer -->
     <tr><td style="padding:18px 28px;background:%s;border-top:1px solid %s;">
-      <p style="margin:0;font-size:12px;color:%s;line-height:1.5;font-family:%s;">Privycs notification &middot; %s</p>
+      <p style="margin:0;font-size:12px;color:%s;line-height:1.5;font-family:%s;">%s &middot; %s</p>
     </td></tr>
   </table>
 </td></tr>
 </table>
 </body>
 </html>`,
+		event.reader.htmlLanguage(),
 		// <title>
 		html.EscapeString(event.Title),
 		// <body> bg, font
@@ -273,7 +274,7 @@ func renderNotificationEmailHTML(event NotificationEvent, dashboardURL string) s
 		detailsTable.String(),
 		// footer bg + border + text color + font + timestamp
 		dsSurface2, dsBorder,
-		dsTextTertiary, dsFontSans, html.EscapeString(event.Timestamp.Format(time.RFC1123)),
+		dsTextTertiary, dsFontSans, html.EscapeString(event.reader.t("Privycs notification")), html.EscapeString(event.reader.time(event.Timestamp)),
 	)
 }
 
@@ -281,9 +282,9 @@ func renderNotificationEmailHTML(event NotificationEvent, dashboardURL string) s
 // multipart/alternative email for non-HTML clients.
 func renderNotificationEmailText(event NotificationEvent, dashboardURL string) string {
 	var b strings.Builder
-	b.WriteString("Privycs notification\n")
-	b.WriteString("====================\n\n")
-	b.WriteString(fmt.Sprintf("[%s] %s\n\n", notificationSeverityLabel(event.Severity), event.Title))
+	heading := event.reader.t("Privycs notification")
+	b.WriteString(heading + "\n" + strings.Repeat("=", len([]rune(heading))) + "\n\n")
+	b.WriteString(fmt.Sprintf("[%s] %s\n\n", event.reader.severity(event.Severity), event.Title))
 	if strings.TrimSpace(event.Message) != "" {
 		b.WriteString(event.Message)
 		b.WriteString("\n\n")
@@ -294,7 +295,7 @@ func renderNotificationEmailText(event NotificationEvent, dashboardURL string) s
 	}
 
 	if dashboardURL != "" {
-		b.WriteString(fmt.Sprintf("\nView in dashboard: %s\n", dashboardURL))
+		b.WriteString(fmt.Sprintf("\n%s: %s\n", event.reader.t("View in dashboard"), dashboardURL))
 	}
 
 	return b.String()
@@ -333,7 +334,7 @@ func renderPushoverMessageHTML(event NotificationEvent, dashboardURL string) str
 	var b strings.Builder
 
 	b.WriteString(fmt.Sprintf(`<font color="%s"><b>%s</b></font>`,
-		accent, html.EscapeString(notificationSeverityLabel(event.Severity))))
+		accent, html.EscapeString(event.reader.severity(event.Severity))))
 	b.WriteString("\n")
 
 	if strings.TrimSpace(event.Message) != "" {
@@ -342,12 +343,12 @@ func renderPushoverMessageHTML(event NotificationEvent, dashboardURL string) str
 	}
 
 	if src := strings.TrimSpace(event.Source); src != "" {
-		b.WriteString(fmt.Sprintf("<b>Source:</b> %s\n", html.EscapeString(src)))
+		b.WriteString(fmt.Sprintf("<b>%s:</b> %s\n", html.EscapeString(event.reader.t("Source")), html.EscapeString(src)))
 	}
 	if cat := strings.TrimSpace(string(event.Category)); cat != "" {
-		b.WriteString(fmt.Sprintf("<b>Category:</b> %s\n", html.EscapeString(cat)))
+		b.WriteString(fmt.Sprintf("<b>%s:</b> %s\n", html.EscapeString(event.reader.t("Category")), html.EscapeString(event.reader.t(cat))))
 	}
-	b.WriteString(fmt.Sprintf("<b>Time:</b> %s", html.EscapeString(event.Timestamp.Format(time.RFC1123))))
+	b.WriteString(fmt.Sprintf("<b>%s:</b> %s", html.EscapeString(event.reader.t("Time")), html.EscapeString(event.reader.time(event.Timestamp))))
 
 	return b.String()
 }

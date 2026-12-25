@@ -20,6 +20,8 @@ const TEXT_ATTRIBUTES = new Set(['title', 'placeholder', 'aria-label', 'alt', 'l
 const isTextAttribute = (name) => TEXT_ATTRIBUTES.has(name?.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`))
 // Fields with a state or a kind from the server, see src/i18n/words.js.
 const WORD_FIELD = /(^|_|[a-z](?=[A-Z]))(status|state|role|type|mode|severity|priority|level|action|category|origin)$/i
+// Fields with a message from the server, see src/i18n/server.js. Not those of a log.
+const MESSAGE_FIELD = /(^|_|[a-z](?=[A-Z]))(error|warning|message|detail|reason)$/i
 const INLINE = new Set(['b', 'strong', 'em', 'i', 'a', 'span', 'code', 'kbd', 'small', 'u', 'br', 'router-link', 'RouterLink'])
 const SKIP = new Set(['pre', 'script', 'style', 'textarea', 'code', 'kbd'])
 const UNITS = new Set(['ms', 'px', 'MB', 'GB', 'KB', 'TB', 'MiB', 'GiB', 'KiB', 'Mbps', 'Kbps', 'Gbps', 'bytes', 'MHz', 'GHz', 'MTU', 'IPv4', 'IPv6'])
@@ -86,6 +88,7 @@ function expression(code, use, words = false) {
     }, (node) => {
       const name = ts.isPropertyAccessExpression(node) ? node.name.text : ts.isIdentifier(node) ? node.text : ''
       if (words && WORD_FIELD.test(name)) edits.push([node.getStart(), node.end, `$word(${node.getText()})`])
+      else if (words && MESSAGE_FIELD.test(name) && !/^log\b/.test(node.getText())) edits.push([node.getStart(), node.end, `$server(${node.getText()})`])
     })
     let out = source.text.slice(root.getStart(), root.end)
     for (const [from, to, text] of edits.reverse()) out = out.slice(0, from - root.getStart()) + text + out.slice(to - root.getStart())

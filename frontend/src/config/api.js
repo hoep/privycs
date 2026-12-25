@@ -1,4 +1,4 @@
-import { tr } from '@/i18n'
+import { serverText, tr, translateAnswer } from '@/i18n'
 /**
  * API Configuration for Privycs Frontend
  * ALL configuration values loaded dynamically from runtime config
@@ -333,7 +333,7 @@ export const apiRequest = async (url, options = {}) => {
         }
       }
 
-      const error = new Error(tr('HTTP {0}: {1}', [response.status, errorMessage]))
+      const error = new Error(`HTTP ${response.status}: ${serverText(errorMessage)}`)
       error.status = response.status
       if (errorCode) error.code = errorCode
       if (errorOutput) error.output = errorOutput
@@ -356,7 +356,7 @@ export const apiRequest = async (url, options = {}) => {
 
     // Parse JSON response for API consumption
     const data = await response.json()
-    return data
+    return MUTATING_METHODS.has(String(fetchOptions.method).toUpperCase()) || data?.success !== undefined || data?.error ? translateAnswer(data) : data
   } catch (error) {
     // Don't log 404 errors - they are often expected (resource not found)
     if (error.status !== 404) {

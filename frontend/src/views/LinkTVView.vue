@@ -46,7 +46,7 @@
 </template>
 
 <script setup>
-import { tr } from '@/i18n'
+import { originalMessage, tr } from '@/i18n'
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { CheckCircleIcon } from '@heroicons/vue/24/outline'
@@ -79,7 +79,7 @@ const submit = async () => {
     linked.value = true
   } catch (err) {
     // Map the gateway's status messages to friendly text.
-    const msg = (err?.message || '').toLowerCase()
+    const msg = originalMessage(err).toLowerCase()
     if (msg.includes('not found')) {
       error.value = tr("That code wasn't found. Check it and try again.")
     } else if (msg.includes('expired')) {

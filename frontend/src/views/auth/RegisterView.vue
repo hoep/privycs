@@ -325,7 +325,7 @@
 </template>
 
 <script setup lang="ts">
-import { tr } from '@/i18n'
+import { serverText, tr } from '@/i18n'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { EyeIcon, EyeSlashIcon } from '@heroicons/vue/24/outline'
@@ -435,7 +435,7 @@ const handleSubmit = async () => {
     if (response.ok) {
       registrationSuccess.value = true
     } else {
-      error.value = data.message || tr('Registration failed. Please try again.')
+      error.value = serverText(data.message) || tr('Registration failed. Please try again.')
     }
   } catch (err) {
     console.error('Registration error:', err)

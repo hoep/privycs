@@ -9,7 +9,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -41,7 +40,7 @@ type TelegramConfig struct {
 }
 
 // SendNotification sends a message to a user's Telegram chat
-func (s *TelegramService) SendNotification(ctx context.Context, userID string, title, message, severity string) error {
+func (s *TelegramService) SendNotification(ctx context.Context, userID string, event NotificationEvent) error {
 	config, err := s.getUserConfig(ctx, userID)
 	if err != nil {
 		return fmt.Errorf("failed to get Telegram config: %w", err)
@@ -54,14 +53,11 @@ func (s *TelegramService) SendNotification(ctx context.Context, userID string, t
 	// Clean, branded HTML message (Telegram parse_mode=HTML): bold title, a muted
 	// "Privycs · SEVERITY" subline, the body, and a dashboard link when configured.
 	// All dynamic text is HTML-escaped so it cannot break the HTML parse mode.
-	sev := strings.ToUpper(strings.TrimSpace(severity))
-	if sev == "" {
-		sev = "INFO"
-	}
+	event = event.translated()
 	text := fmt.Sprintf("<b>%s</b>\n<i>%s · %s</i>\n\n%s",
-		html.EscapeString(title), sev, time.Now().Format("2 Jan 2006, 15:04"), html.EscapeString(message))
+		html.EscapeString(event.Title), html.EscapeString(event.reader.severity(event.Severity)), html.EscapeString(event.reader.time(time.Now())), html.EscapeString(event.Message))
 	if base := getDashboardBaseURL(); base != "" {
-		text += fmt.Sprintf("\n\n<a href=\"%s\">Open in dashboard</a>", html.EscapeString(base))
+		text += fmt.Sprintf("\n\n<a href=\"%s\">%s</a>", html.EscapeString(base), html.EscapeString(event.reader.t("Open dashboard")))
 	}
 
 	// Send via Telegram Bot API

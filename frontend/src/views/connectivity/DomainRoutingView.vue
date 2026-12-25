@@ -1195,7 +1195,7 @@
 </template>
 
 <script setup>
-import { tr } from '@/i18n'
+import { originalMessage, tr } from '@/i18n'
 import { ref, computed, onMounted, onBeforeUnmount, reactive, watch, nextTick } from 'vue'
 import {
   Switch,
@@ -2092,7 +2092,7 @@ watch(() => copyForm.value.targetAgentId, async (agentId) => {
 const isAlreadyExistsError = (err) => {
   const status = err?.status ?? err?.response?.status
   if (status === 409) return true
-  const msg = String(err?.message || '').toLowerCase()
+  const msg = originalMessage(err).toLowerCase()
   return msg.includes('already exist')
 }
 

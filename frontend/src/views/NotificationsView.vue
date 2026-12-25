@@ -52,14 +52,14 @@
               <td class="time">{{ when(row.created_at) }}</td>
               <template v-if="shownTab === 'alerts'">
                 <td><span class="tag" :class="row.severity">{{ row.severity }}</span></td>
-                <td class="text"><b>{{ row.title }}</b><span>{{ row.message }}</span></td>
+                <td class="text"><b>{{ serverText(row.title) }}</b><span>{{ row.message }}</span></td>
                 <td>{{ readable(row.category) }}</td>
                 <td>{{ stateOf(row) }}</td>
               </template>
               <template v-else>
                 <td><span class="tag" :class="row.status === 'failed' ? 'critical' : 'success'">{{ row.status }}</span></td>
                 <td>{{ channelName(row.channel) }}</td>
-                <td class="text"><b>{{ row.title }}</b><span v-if="row.error" class="reason">{{ row.error }}</span><span v-else>{{ plainText(row.message) }}</span></td>
+                <td class="text"><b>{{ serverText(row.title) }}</b><span v-if="row.error" class="reason">{{ row.error }}</span><span v-else>{{ serverText(plainText(row.message)) }}</span></td>
                 <td>{{ row.user_email || row.user_id }}</td>
               </template>
             </tr>
@@ -71,7 +71,7 @@
 </template>
 
 <script setup>
-import { tr, wordTitle } from '@/i18n'
+import { serverText, tr, wordTitle } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, watch, onMounted } from 'vue'
 import { ArrowPathIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/vue/24/outline'

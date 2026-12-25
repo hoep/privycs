@@ -1846,7 +1846,7 @@
 </template>
 
 <script setup lang="ts">
-import { applyLanguage, LANGUAGES, tr } from '@/i18n'
+import { applyLanguage, LANGUAGES, serverText, tr } from '@/i18n'
 import { applyDateTimeSettings, DATE_FORMATS, DEFAULT_TIME_ZONE, showDate, showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -2774,7 +2774,7 @@ const validatePushoverCredentials = async () => {
       addToast({
         type: 'error',
         title: tr('Validation Failed'),
-        message: data.errors?.join(', ') || tr('Invalid credentials.'),
+        message: data.errors?.map(serverText).join(', ') || tr('Invalid credentials.'),
         duration: 5000
       })
     }

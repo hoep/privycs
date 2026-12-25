@@ -378,7 +378,7 @@
 </template>
 
 <script setup>
-import { tr } from '@/i18n'
+import { originalMessage, tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
@@ -658,7 +658,7 @@ async function saveEntry() {
     console.error('Failed to save entry:', error)
     addToast(tr('Error'), apiErrorText(error), 'error')
     // Stored without the site having taken it over: a second try would add it again.
-    if (/NOT applied/.test(error.message)) closeEntryModal()
+    if (/NOT applied/.test(originalMessage(error))) closeEntryModal()
     await loadAllEntries()
   } finally {
     saving.value = false

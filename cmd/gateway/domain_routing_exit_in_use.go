@@ -18,8 +18,7 @@ import (
 type errExitInUse struct{ rules []string }
 
 func (e *errExitInUse) Error() string {
-	return fmt.Sprintf("still used by domain routing (%s). Choose another exit for these rules or delete them first",
-		strings.Join(e.rules, ", "))
+	return fmt.Sprintf("still used by domain routing (%s)", strings.Join(e.rules, ", "))
 }
 
 // exitsInUse returns an *errExitInUse if domain routing uses one of the exits
@@ -44,7 +43,8 @@ func (g *Gateway) deleteBlockedByDomainRouting(w http.ResponseWriter, r *http.Re
 	}
 	var inUse *errExitInUse
 	if errors.As(err, &inUse) {
-		respondWithError(w, http.StatusConflict, what+" is "+inUse.Error(), nil)
+		respondWithError(w, http.StatusConflict, fmt.Sprintf("%s is still used by domain routing (%s). Choose another exit for these rules or delete them first",
+			what, strings.Join(inUse.rules, ", ")), nil)
 		return true
 	}
 	logger.Error("%s %d not deleted: %v", what, id, err)

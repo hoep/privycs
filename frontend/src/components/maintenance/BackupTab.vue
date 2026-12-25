@@ -427,7 +427,7 @@
       </div>
 
       <!-- DB operation banner -->
-      <div v-if="runningOperation && !runningOperation.message?.includes('Sending')" class="op-banner" :class="runningOperation.status"
+      <div v-if="runningOperation && !originalMessage(runningOperation.message).includes('Sending')" class="op-banner" :class="runningOperation.status"
         style="margin:0 22px 14px">
         <div v-if="runningOperation.status === 'running'" class="op-spin"></div>
         <svg v-else-if="runningOperation.status === 'completed'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;color:var(--ok-fg)"><path d="M5 12l5 5L20 7"/></svg>
@@ -809,7 +809,7 @@
 </template>
 
 <script setup>
-import { tr } from '@/i18n'
+import { originalMessage, serverText, tr } from '@/i18n'
 import { showDate, showDateTime, showTime } from '@/utils/dateTime'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { apiRequest } from '@/config/api'
@@ -1454,7 +1454,7 @@ async function uploadRestore(file) {
   // A proxy in front of the gateway answers with HTML.
   const result = await response.json().catch(() => ({}))
   if (!response.ok) {
-    throw new Error(result.message || result.error ||
+    throw new Error(serverText(result.message || result.error) ||
       (response.status === 413 ? tr('The web server does not accept files of this size') : `HTTP ${response.status}`))
   }
 }

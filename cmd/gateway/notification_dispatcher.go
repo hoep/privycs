@@ -105,6 +105,9 @@ type NotificationEvent struct {
 
 	// details replaces the event fields in the details table of an e-mail.
 	details []notificationDetailRow
+
+	// reader is the user the event is written for, set just before sending.
+	reader *notificationReader
 }
 
 // accountNotice reports whether the event concerns one user's own account.
@@ -268,6 +271,7 @@ type UserNotificationPrefs struct {
 	TelegramEnabled bool
 	WebhookEnabled  bool
 	Categories      map[string]bool // Which categories they want notifications for
+	Reader          notificationReader
 }
 
 // getUsersToNotify determines which users should receive the notification
@@ -313,7 +317,8 @@ func scanUserNotificationPrefs(row interface{ Scan(...interface{}) error }) (*Us
 	var user UserNotificationPrefs
 	var pushover, email, telegram, webhook []byte
 	if err := row.Scan(&user.UserID, &user.Email, &user.PushoverEnabled, &pushover, &email,
-		&user.TelegramEnabled, &telegram, &user.WebhookEnabled, &webhook); err != nil {
+		&user.TelegramEnabled, &telegram, &user.WebhookEnabled, &webhook,
+		&user.Reader.language, &user.Reader.timezone, &user.Reader.dateFormat, &user.Reader.timeFormat); err != nil {
 		return nil, err
 	}
 	user.Categories = make(map[string]bool)
@@ -376,6 +381,7 @@ func (d *NotificationDispatcher) SendTestNotificationToUser(userID string) ([]ch
 		Source:    "Privycs",
 		Timestamp: time.Now(),
 		Metadata:  map[string]interface{}{"trigger": "manual test"},
+		reader:    &prefs.Reader,
 	}
 	var results []channelTestResult
 	try := func(enabled bool, channel, label string, send func() error) {
@@ -400,6 +406,7 @@ func (d *NotificationDispatcher) SendTestNotificationToUser(userID string) ([]ch
 
 // notifyUser sends notifications to a specific user based on their preferences
 func (d *NotificationDispatcher) notifyUser(user UserNotificationPrefs, event NotificationEvent) {
+	event.reader = &user.Reader
 	// Each channel: category enabled, Critical (always sent), or the
 	// recovery of an alarm that channel received (wantsChannel).
 	if user.PushoverEnabled && d.wantsChannel(user, event, "pushover") {
@@ -436,11 +443,12 @@ func (d *NotificationDispatcher) deliverPushover(userID string, event Notificati
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
+	event = event.translated()
 	priority, sound := pushoverPriorityAndSound(event.Severity)
 	dashboardURL := getDashboardBaseURL()
 
 	msg := &PushoverMessage{
-		Title:    fmt.Sprintf("[%s] %s", notificationSeverityLabel(event.Severity), event.Title),
+		Title:    fmt.Sprintf("[%s] %s", event.reader.severity(event.Severity), event.Title),
 		Message:  renderPushoverMessageHTML(event, dashboardURL),
 		Priority: priority,
 		Sound:    sound,
@@ -448,7 +456,7 @@ func (d *NotificationDispatcher) deliverPushover(userID string, event Notificati
 	}
 	if dashboardURL != "" {
 		msg.URL = dashboardURL
-		msg.URLTitle = "Open dashboard"
+		msg.URLTitle = event.reader.t("Open dashboard")
 	}
 
 	return d.pushoverService.SendNotification(ctx, userID, msg)
@@ -465,7 +473,8 @@ func (d *NotificationDispatcher) deliverEmail(user UserNotificationPrefs, event 
 	}
 
 	// Build branded email content using the design-system renderer.
-	subject := fmt.Sprintf("[%s] %s", notificationSeverityLabel(event.Severity), event.Title)
+	event = event.translated()
+	subject := fmt.Sprintf("[%s] %s", event.reader.severity(event.Severity), event.Title)
 	dashboardURL := getDashboardBaseURL()
 	htmlBody := renderNotificationEmailHTML(event, dashboardURL)
 	textBody := renderNotificationEmailText(event, dashboardURL)
@@ -905,7 +914,7 @@ func (d *NotificationDispatcher) deliverTelegram(userID string, event Notificati
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	return d.telegramService.SendNotification(ctx, userID, event.Title, event.Message, string(event.Severity))
+	return d.telegramService.SendNotification(ctx, userID, event)
 }
 
 // sendWebhookNotification sends a notification via Webhook
@@ -915,6 +924,7 @@ func (d *NotificationDispatcher) sendWebhookNotification(userID string, event No
 	}()
 }
 
+// deliverWebhook sends the English texts: programs read them.
 func (d *NotificationDispatcher) deliverWebhook(userID string, event NotificationEvent) error {
 	if d.webhookService == nil {
 		return errors.New("the webhook service is not available")

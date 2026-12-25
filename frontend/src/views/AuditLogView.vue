@@ -240,7 +240,7 @@
 </template>
 
 <script setup>
-import { tr } from '@/i18n'
+import { serverText, tr } from '@/i18n'
 import { showDate, showDateTime, showTime } from '@/utils/dateTime'
 import { ref, reactive, computed, onMounted, onUnmounted, toRef, watch } from 'vue'
 import { Menu, MenuButton, MenuItem, MenuItems, TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
@@ -446,7 +446,7 @@ async function exportCSV() {
     const response = await fetch(`/api/v1/audit/export?${filterParams()}`, { credentials: 'include' })
     if (!response.ok) {
       const body = await response.json().catch(() => ({}))
-      throw new Error(body.message || body.error || `HTTP ${response.status}`)
+      throw new Error(serverText(body.message || body.error) || `HTTP ${response.status}`)
     }
     const url = URL.createObjectURL(await response.blob())
     const link = document.createElement('a')

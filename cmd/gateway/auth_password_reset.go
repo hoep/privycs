@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"html"
 	"net/http"
 	"strings"
 	"time"
@@ -176,13 +177,17 @@ func (ae *AuthEndpoints) sendPasswordResetEmail(r *http.Request, toEmail, resetU
 	if ae.gateway.emailService == nil {
 		return fmt.Errorf("email service not configured")
 	}
+	reader := loadNotificationReader(r.Context(), ae.gateway.dbManager.GetDB(), toEmail)
+	requested := reader.t("A password reset was requested for your Privycs account.")
+	reset := reader.t("Reset your password")
+	expires := reader.t("This link expires in 1 hour. If you did not request this, you can ignore this email.")
 	ebl := NewEmailBusinessLogic(ae.gateway.emailService)
 	now := time.Now()
 	item := &EmailQueueItem{
 		ToEmail:     toEmail,
-		Subject:     "Privycs password reset",
-		TextContent: fmt.Sprintf("A password reset was requested for your Privycs account.\n\nReset your password:\n%s\n\nThis link expires in 1 hour. If you did not request this, you can ignore this email.", resetURL),
-		HTMLContent: fmt.Sprintf("<p>A password reset was requested for your Privycs account.</p><p><a href=\"%s\">Reset your password</a></p><p>This link expires in 1 hour. If you did not request this, you can ignore this email.</p>", resetURL),
+		Subject:     reader.t("Privycs password reset"),
+		TextContent: fmt.Sprintf("%s\n\n%s:\n%s\n\n%s", requested, reset, resetURL, expires),
+		HTMLContent: fmt.Sprintf("<p>%s</p><p><a href=\"%s\">%s</a></p><p>%s</p>", html.EscapeString(requested), html.EscapeString(resetURL), html.EscapeString(reset), html.EscapeString(expires)),
 		Priority:    1,
 		SendAfter:   now,
 		Status:      "sending",

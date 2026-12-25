@@ -115,10 +115,11 @@ func (g *Gateway) HandleTestTelegram(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
-	event := NotificationEvent{Title: "Privycs Test Notification",
+	event := NotificationEvent{Title: "Privycs Test Notification", Severity: SeverityInfo,
+		reader:  loadNotificationReader(ctx, g.notificationDispatcher.getDB(), claims.UserID),
 		Message: "This is a test message from Privycs. If you see this, Telegram notifications are working."}
 	err := g.notificationDispatcher.deliver(channelTelegram, claims.UserID, event, func() error {
-		return g.notificationDispatcher.telegramService.SendNotification(ctx, claims.UserID, event.Title, event.Message, "info")
+		return g.notificationDispatcher.telegramService.SendNotification(ctx, claims.UserID, event)
 	})
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")

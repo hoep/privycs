@@ -121,6 +121,7 @@ func (d *NotificationDispatcher) sendDueEmailDigests(now time.Time) error {
 	}
 	for _, entry := range due {
 		event := digestEvent(entry.user.EmailFrequency, entry.rows, entry.more, now)
+		event.reader = &entry.user.Reader
 		_ = d.deliver(channelEmail, entry.user.UserID, event, func() error { return d.deliverEmail(entry.user, event) })
 	}
 	return nil
@@ -150,8 +151,8 @@ func digestEntries(ctx context.Context, db *sql.DB, user UserNotificationPrefs, 
 			return nil
 		}
 		entries = append(entries, notificationDetailRow{
-			Label: at.In(to.Location()).Format("2 Jan 15:04") + " " + notificationSeverityLabel(NotificationSeverity(severity)),
-			Value: title + " - " + message,
+			Label: user.Reader.time(at) + " " + user.Reader.severity(NotificationSeverity(severity)),
+			Value: user.Reader.t(title) + " - " + user.Reader.t(message),
 		})
 		return nil
 	})
@@ -165,7 +166,7 @@ func digestEvent(frequency string, entries []notificationDetailRow, more int, no
 		message = "One notification since the last digest."
 	}
 	if more > 0 {
-		message += fmt.Sprintf(" The first %d are listed here.", len(entries))
+		message = fmt.Sprintf("%s The first %d are listed here.", message, len(entries))
 	}
 	names := map[string]string{"hourly": "Hourly digest", "daily": "Daily digest", "weekly": "Weekly digest"}
 	return NotificationEvent{Severity: SeverityInfo, Title: names[frequency], Message: message, Timestamp: now, details: entries}

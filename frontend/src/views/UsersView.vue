@@ -2000,7 +2000,7 @@
 </style>
 
 <script setup lang="ts">
-import { tr, wordTitle } from '@/i18n'
+import { originalMessage, tr, wordTitle } from '@/i18n'
 import { showDate } from '@/utils/dateTime'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -2400,8 +2400,8 @@ const saveGroup = async () => {
     closeGroupModal()
     await fetchUserGroups()
   } catch (error: any) {
-    const msg = error?.message || ''
-    if (msg.includes('409') || msg.includes('already exists')) {
+    const msg = originalMessage(error)
+    if (error?.status === 409 || msg.includes('already exists')) {
       showToast(tr('A user group with this name already exists'), 'error')
     } else {
       showToast(tr('Failed to save group'), 'error')

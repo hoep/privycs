@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"fmt"
+	"html"
+	"strings"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/services"
@@ -261,7 +263,7 @@ func (ebl *EmailBusinessLogic) findTargetConfigForUpdate(configs []*SMTPConfigur
 }
 
 // TestFrontendEmailConfig tests frontend email configuration
-func (ebl *EmailBusinessLogic) TestFrontendEmailConfig(config *FrontendEmailTestRequest) error {
+func (ebl *EmailBusinessLogic) TestFrontendEmailConfig(config *FrontendEmailTestRequest, reader *notificationReader) error {
 	// Convert to SMTP configuration for testing
 	testConfig := &SMTPConfiguration{
 		SMTPHost:     config.Host,
@@ -275,13 +277,25 @@ func (ebl *EmailBusinessLogic) TestFrontendEmailConfig(config *FrontendEmailTest
 	}
 
 	// Create test email
+	subject := reader.t("Privycs SMTP Configuration Test")
+	intro := reader.t("This is a test email from Privycs.")
+	works := reader.t("If you received this message, your SMTP configuration is working correctly.")
+	details := []string{
+		fmt.Sprintf("%s: %s:%d", reader.t("SMTP server"), testConfig.SMTPHost, testConfig.SMTPPort),
+		fmt.Sprintf("%s: %s", reader.t("Encryption"), testConfig.SecurityType),
+		fmt.Sprintf("%s: %s <%s>", reader.t("From"), testConfig.FromName, testConfig.FromEmail),
+		fmt.Sprintf("%s: %s", reader.t("Time"), reader.time(time.Now())),
+	}
+	list := ""
+	for _, detail := range details {
+		list += "<li>" + html.EscapeString(detail) + "</li>"
+	}
 	testEmail := &EmailQueueItem{
-		ToEmail: config.Username, // Send to same email as username
-		Subject: "Privycs SMTP Configuration Test",
-		TextContent: fmt.Sprintf("This is a test email from Privycs.\n\nIf you received this message, your SMTP configuration is working correctly.\n\nConfiguration details:\n- SMTP Server: %s:%d\n- Encryption: %s\n- From: %s <%s>\n\nSent at: %s\n\nBest regards,\nPrivycs System",
-			testConfig.SMTPHost, testConfig.SMTPPort, testConfig.SecurityType, testConfig.FromName, testConfig.FromEmail, time.Now().Format(time.RFC3339)),
-		HTMLContent: fmt.Sprintf(`<html><body><h2>Privycs SMTP Configuration Test</h2><p>This is a test email from Privycs.</p><p>If you received this message, your SMTP configuration is working correctly.</p><h3>Configuration details:</h3><ul><li>SMTP Server: %s:%d</li><li>Encryption: %s</li><li>From: %s &lt;%s&gt;</li></ul><p>Sent at: %s</p><p>Best regards,<br>Privycs System</p></body></html>`,
-			testConfig.SMTPHost, testConfig.SMTPPort, testConfig.SecurityType, testConfig.FromName, testConfig.FromEmail, time.Now().Format(time.RFC3339)),
+		ToEmail:     config.Username, // Send to same email as username
+		Subject:     subject,
+		TextContent: intro + "\n\n" + works + "\n\n- " + strings.Join(details, "\n- "),
+		HTMLContent: fmt.Sprintf("<html><body><h2>%s</h2><p>%s</p><p>%s</p><ul>%s</ul></body></html>",
+			html.EscapeString(subject), html.EscapeString(intro), html.EscapeString(works), list),
 		Priority:  5,
 		SendAfter: time.Now(),
 		Status:    "sending",

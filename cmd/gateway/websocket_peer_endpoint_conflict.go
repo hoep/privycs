@@ -76,7 +76,7 @@ func CreatePeerEndpointConflictEvent(agentID, interfaceName, peerName, peerPubli
 		Title:    fmt.Sprintf("Peer config used on two devices: %s", label),
 		Message: fmt.Sprintf("The endpoint of peer '%s' on %s keeps alternating between %s. "+
 			"Two devices are probably using the same configuration, and both lose packets. "+
-			"Give each device its own peer.", label, interfaceName, strings.Join(endpoints, " and ")),
+			"Give each device its own peer.", label, interfaceName, strings.Join(endpoints, ", ")),
 		Source:   interfaceName,
 		SourceID: peerPublicKey,
 		Metadata: map[string]interface{}{

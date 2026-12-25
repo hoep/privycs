@@ -5,12 +5,17 @@ import (
 	"database/sql"
 )
 
-// NotificationDispatcherSQL is the production *sql.DB-backed
-// NotificationDispatcherRepository.
 // defaultEmailNotifications applies to users who never opened their settings;
 // it equals the default of the column, which the settings page shows them.
 const defaultEmailNotifications = `'{"frequency": "immediate", "security_alerts": true, "maintenance": true}'`
 
+// readerColumns are the settings that decide how a user reads a notification;
+// the defaults are those of the columns.
+const readerColumns = `COALESCE(us.language, 'en'), COALESCE(us.timezone, 'Europe/Vienna'),
+			   COALESCE(us.date_format, 'auto'), COALESCE(us.time_format, 'auto')`
+
+// NotificationDispatcherSQL is the production *sql.DB-backed
+// NotificationDispatcherRepository.
 type NotificationDispatcherSQL struct {
 	db *sql.DB
 }
@@ -31,7 +36,8 @@ func (r *NotificationDispatcherSQL) ListAdminNotificationPrefsRows(ctx context.C
 			   COALESCE(us.telegram_enabled, false) as telegram_enabled,
 			   COALESCE(us.telegram_notifications, '{}'::jsonb) as telegram_notifications,
 			   COALESCE(us.webhook_enabled, false) as webhook_enabled,
-			   COALESCE(us.webhook_notifications, '{}'::jsonb) as webhook_notifications
+			   COALESCE(us.webhook_notifications, '{}'::jsonb) as webhook_notifications,
+			   `+readerColumns+`
 		FROM users u
 		LEFT JOIN user_settings us ON u.id = us.user_id
 		WHERE u.role IN ('admin', 'superadmin') AND u.is_active
@@ -48,11 +54,23 @@ func (r *NotificationDispatcherSQL) GetUserNotificationPrefsRow(ctx context.Cont
 			   COALESCE(us.telegram_enabled, false) as telegram_enabled,
 			   COALESCE(us.telegram_notifications, '{}'::jsonb) as telegram_notifications,
 			   COALESCE(us.webhook_enabled, false) as webhook_enabled,
-			   COALESCE(us.webhook_notifications, '{}'::jsonb) as webhook_notifications
+			   COALESCE(us.webhook_notifications, '{}'::jsonb) as webhook_notifications,
+			   `+readerColumns+`
 		FROM users u
 		LEFT JOIN user_settings us ON u.id = us.user_id
 		WHERE u.id = $1
 	`, userID)
+}
+
+// GetReaderRow returns how the user with the ID or e-mail address reads.
+func (r *NotificationDispatcherSQL) GetReaderRow(ctx context.Context, userIDOrEmail string) *sql.Row {
+	return r.db.QueryRowContext(ctx, `
+		SELECT `+readerColumns+`
+		FROM users u
+		LEFT JOIN user_settings us ON u.id = us.user_id
+		WHERE u.id = $1 OR LOWER(u.email) = LOWER($1)
+		LIMIT 1
+	`, userIDOrEmail)
 }
 
 // QueueEmail -- email enqueue. SQL preserved verbatim (5 values variadic).

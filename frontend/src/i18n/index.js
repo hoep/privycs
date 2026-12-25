@@ -1,5 +1,8 @@
 import { Comment, Text } from 'vue'
 import { WORDS } from './words.js'
+import { loadServerTexts, serverText } from './server.js'
+
+export { originalMessage, serverText, translateAnswer } from './server.js'
 
 /**
  * The languages of the interface. A text is its own key: the source has the
@@ -34,7 +37,8 @@ export async function loadLanguage() {
   try { wanted = localStorage.getItem(CACHE_KEY) || 'en' } catch { /* English */ }
   if (wanted === 'en' || !known(wanted)) return
   try {
-    texts = (await files[`./locales/${wanted}.json`]()).default
+    const [file] = await Promise.all([files[`./locales/${wanted}.json`](), loadServerTexts(wanted)])
+    texts = file.default
     current = wanted
     document.documentElement.lang = wanted
   } catch (error) {
@@ -106,6 +110,7 @@ export const i18n = {
   install(app) {
     app.config.globalProperties.$t = tr
     app.config.globalProperties.$word = word
+    app.config.globalProperties.$server = serverText
     app.config.globalProperties.$u = () => ++rendering
     app.component('TrText', TrText)
   }

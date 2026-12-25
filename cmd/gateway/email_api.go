@@ -371,7 +371,11 @@ func (g *Gateway) TestEmailConfigHandler(w http.ResponseWriter, r *http.Request)
 			}
 		}
 	}
-	err := businessLogic.TestFrontendEmailConfig(&testRequest)
+	var reader *notificationReader
+	if claims, ok := GetUserClaims(r); ok && g.dbManager != nil {
+		reader = loadNotificationReader(r.Context(), g.dbManager.GetDB(), claims.UserID)
+	}
+	err := businessLogic.TestFrontendEmailConfig(&testRequest, reader)
 	if err != nil {
 		logger.Info("Failed to send test email: %v", err)
 		response := createEmailSendResponse(false, "SMTP test failed", nil, err.Error())

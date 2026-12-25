@@ -200,9 +200,10 @@ func (api *PushoverAPI) SendTestNotification(w http.ResponseWriter, r *http.Requ
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
 
+	reader := loadNotificationReader(ctx, api.pushoverService.getDB(), userID)
 	msg := &PushoverMessage{
-		Title:   "Privycs Test Notification",
-		Message: "This is a test notification from your Privycs dashboard. If you received this, your Pushover integration is working correctly!",
+		Title:   reader.t("Privycs Test Notification"),
+		Message: reader.t("This is a test notification from your Privycs dashboard. If you received this, your Pushover integration is working correctly!"),
 		HTML:    0,
 	}
 

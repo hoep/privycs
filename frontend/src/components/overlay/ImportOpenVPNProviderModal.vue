@@ -137,7 +137,7 @@
                     <div v-if="analysis.validation.warnings.length > 0" class="ovp-warn">
                       <p class="ovp-warn-title">Notes:</p>
                       <ul class="ovp-warn-list">
-                        <li v-for="warning in analysis.validation.warnings" :key="warning">{{ warning }}</li>
+                        <li v-for="warning in analysis.validation.warnings" :key="warning">{{ serverText(warning) }}</li>
                       </ul>
                     </div>
                   </div>
@@ -378,7 +378,7 @@
 </template>
 
 <script setup>
-import { tr } from '@/i18n'
+import { serverText, tr } from '@/i18n'
 import { ref, computed, watch, onMounted } from 'vue'
 import {
   Dialog,
@@ -534,7 +534,7 @@ const processFile = async (file) => {
       }
 
       if (!analysis.value.validation.valid) {
-        error.value = analysis.value.validation.errors.join(', ')
+        error.value = analysis.value.validation.errors.map(serverText).join(', ')
       }
     } catch (err) {
       error.value = tr('Failed to parse configuration: {0}', [err.message])

@@ -3676,7 +3676,6 @@
 "HTTP GET": "HTTP GET",
 "HTTP HEAD": "HTTP HEAD",
 "HTTP Strict Transport Security": "HTTP Strict Transport Security",
-"HTTP {0}: {1}": "HTTP {0} : {1}",
 "HTTPS": "HTTPS",
 "HTTPS GET": "HTTPS GET",
 "Hagezi Light": "Hagezi Light",

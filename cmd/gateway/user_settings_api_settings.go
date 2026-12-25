@@ -3,12 +3,16 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
+	"strings"
+	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
+	"github.com/lib/pq"
 )
 
 // safeIntToInt32 safely converts int to int32 with validation
@@ -188,6 +192,38 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 	})
 }
 
+// respondSettingsError tells a value that the database does not accept from a
+// failure. The constraints are named user_settings_<setting>_check.
+func respondSettingsError(w http.ResponseWriter, err error) {
+	var pqErr *pq.Error
+	if errors.As(err, &pqErr) && (pqErr.Code.Class() == "22" || pqErr.Code.Class() == "23") {
+		logger.Warning("Refused user settings: %v", err)
+		setting := strings.TrimSuffix(strings.TrimPrefix(pqErr.Constraint, "user_settings_"), "_check")
+		if setting == "" {
+			respondWithError(w, http.StatusBadRequest, "A setting has an invalid value", nil)
+			return
+		}
+		respondInvalidSetting(w, setting)
+		return
+	}
+	logger.Error("Failed to update settings: %v", err)
+	respondWithError(w, http.StatusInternalServerError, "Failed to update settings", nil)
+}
+
+func respondInvalidSetting(w http.ResponseWriter, setting string) {
+	respondWithError(w, http.StatusBadRequest, fmt.Sprintf("Invalid value for the setting '%s'", setting), nil)
+}
+
+// knownTimezone answers the request if there is no such time zone; times could
+// not be written in it.
+func knownTimezone(w http.ResponseWriter, zone string) bool {
+	if _, err := time.LoadLocation(zone); err != nil || zone == "Local" {
+		respondInvalidSetting(w, "timezone")
+		return false
+	}
+	return true
+}
+
 // UpdateUserSettings updates all user settings (PUT)
 func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Request) {
 	// Get user claims from context
@@ -206,6 +242,10 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 	if err != nil {
 		logger.Error("Failed to parse request: %v", err)
 		respondWithError(w, http.StatusBadRequest, "Invalid request format", nil)
+		return
+	}
+
+	if !knownTimezone(w, settings.Timezone) {
 		return
 	}
 
@@ -268,8 +308,7 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 	)
 
 	if err != nil {
-		logger.Error("Failed to update settings: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to update settings", nil)
+		respondSettingsError(w, err)
 		return
 	}
 
@@ -333,6 +372,10 @@ func (api *UserSettingsAPI) PatchUserSettings(w http.ResponseWriter, r *http.Req
 		}
 	}
 
+	if zone, given := updates["timezone"].(string); given && !knownTimezone(w, zone) {
+		return
+	}
+
 	// Ensure settings exist for user
 	usRepo := repository.NewUserSettingsSQL(api.getDB())
 	err = usRepo.EnsureUserSettings(r.Context(), userID)
@@ -353,8 +396,7 @@ func (api *UserSettingsAPI) PatchUserSettings(w http.ResponseWriter, r *http.Req
 	// Call database function to update settings
 	_, err = usRepo.CallUpdateUserSettingsFunc(r.Context(), userID, updatesJSON)
 	if err != nil {
-		logger.Error("Failed to update settings: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to update settings", nil)
+		respondSettingsError(w, err)
 		return
 	}
 

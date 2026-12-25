@@ -281,7 +281,7 @@ sudo mv privycs-connect-* /usr/local/bin/privycs-connect</pre>
 </template>
 
 <script setup>
-import { tr } from '@/i18n'
+import { originalMessage, tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
@@ -434,7 +434,7 @@ async function fetchConfigData() {
       method: 'GET'
     })
 
-    if (data.success === false && data.error && !data.error.includes('private key')) {
+    if (data.success === false && data.error && !originalMessage(data.error).includes('private key')) {
       throw new Error(data.error)
     }
 

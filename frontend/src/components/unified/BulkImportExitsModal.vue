@@ -293,7 +293,7 @@
 </template>
 
 <script setup>
-import { tr } from '@/i18n'
+import { serverText, tr } from '@/i18n'
 import { ref, computed, onUnmounted } from 'vue'
 import {
   Dialog,
@@ -502,7 +502,7 @@ async function handleSubmit() {
       let msg = response.statusText
       try {
         const body = await response.json()
-        msg = body.error || body.message || msg
+        msg = serverText(body.error || body.message) || msg
       } catch (_) { /* ignore parse error */ }
       formError.value = msg
       showToast(msg, 'error')

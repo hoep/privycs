@@ -45,10 +45,11 @@ func NewPasswordValidator() *PasswordValidator {
 			MaxLength:        128,
 		},
 		commonPasswords: []string{
-			"password", "123456", "123456789", "12345678", "12345",
-			"1234567", "admin", "root", "user", "test", "guest",
-			"qwerty", "abc123", "password123", "admin123", "root123",
-			"privycs", "database", "db", "postgres", "postgresql",
+			// A word before those that are part of it.
+			"password123", "admin123", "root123", "abc123",
+			"password", "123456789", "12345678", "1234567", "123456", "12345",
+			"admin", "root", "user", "test", "guest", "qwerty",
+			"privycs", "database", "db", "postgresql", "postgres",
 		},
 	}
 }
@@ -126,15 +127,17 @@ func (pv *PasswordValidator) ValidatePassword(password string) *PasswordValidati
 		result.Score += 15
 	}
 
-	// Check against common passwords
+	// A common word is no reason to refuse a password with enough else in it:
+	// random ones contain "db" or "test" by chance.
 	lowerPassword := strings.ToLower(password)
+	rest := lowerPassword
 	for _, common := range pv.commonPasswords {
-		if lowerPassword == common || strings.Contains(lowerPassword, common) {
-			result.Valid = false
-			result.Errors = append(result.Errors, "Password is too common or predictable")
-			result.Suggestions = append(result.Suggestions, "Use a unique password that's not easily guessable")
-			break
-		}
+		rest = strings.ReplaceAll(rest, common, "")
+	}
+	if rest != lowerPassword && distinctChars(rest) < minUncommonChars {
+		result.Valid = false
+		result.Errors = append(result.Errors, "Password is too common or predictable")
+		result.Suggestions = append(result.Suggestions, "Use a unique password that's not easily guessable")
 	}
 
 	// Check for patterns
@@ -179,6 +182,18 @@ func (pv *PasswordValidator) ValidatePassword(password string) *PasswordValidati
 	}
 
 	return result
+}
+
+// minUncommonChars is how many different characters a password with a common
+// word in it needs besides that word.
+const minUncommonChars = 8
+
+func distinctChars(s string) int {
+	seen := map[rune]bool{}
+	for _, char := range s {
+		seen[char] = true
+	}
+	return len(seen)
 }
 
 // hasSequentialChars checks for sequential character patterns

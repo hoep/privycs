@@ -157,7 +157,7 @@
 </template>
 
 <script setup lang="ts">
-import { tr } from '@/i18n'
+import { originalMessage, serverText, tr } from '@/i18n'
 import { ref, reactive, onMounted, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { EyeIcon, EyeSlashIcon, ExclamationTriangleIcon, LockClosedIcon, XMarkIcon } from '@heroicons/vue/24/outline'
@@ -274,7 +274,7 @@ onMounted(async () => {
     showDisabledModal.value = true
   } else if (errorType && errorMessage) {
     // Set other errors in authStore for display
-    authStore.error = decodeURIComponent(errorMessage.replace(/\+/g, ' '))
+    authStore.error = serverText(decodeURIComponent(errorMessage.replace(/\+/g, ' ')))
   }
 
   // Load OAuth providers - with fallback to empty array if not available
@@ -526,14 +526,13 @@ const resetLogin = () => {
 
 // Detect account disabled error
 const isAccountDisabled = computed(() => {
-  return authStore.error?.toLowerCase().includes('disabled') ||
-         authStore.error?.toLowerCase().includes('deactivated')
+  return /disabled|deactivated/i.test(originalMessage(authStore.error))
 })
 
 // Detect account lockout (too many failed login attempts) so it can be shown
 // distinctly from a normal "invalid credentials" error.
 const isAccountLocked = computed(() => {
-  return !!authStore.error && authStore.error.toLowerCase().includes('locked')
+  return /locked/i.test(originalMessage(authStore.error))
 })
 
 // Watch for account disabled error and show modal
