@@ -10,6 +10,10 @@ package main
 
 import (
 	"bytes"
+	"io"
+	"mime"
+	"mime/multipart"
+	"net/mail"
 	"strings"
 	"testing"
 
@@ -119,4 +123,38 @@ func TestWriteAltBody_StructureAndClosingBoundary(t *testing.T) {
 func TestLoadInlineLogo_MissingAssetReturnsFalse(t *testing.T) {
 	_, ok := loadInlineLogo()
 	assert.False(t, ok, "logo asset is not present relative to cmd/gateway during tests")
+}
+
+// A mail in another language than English arrives as it was written.
+func TestBuildEmailMessage_BeyondASCII(t *testing.T) {
+	subject := "[KRITISCH] Gerät gesperrt: " + strings.Repeat("Müller ", 12)
+	text, html := "Größe = 5 €\nZeile 2", "<p>"+strings.Repeat("Prüfung für é ", 200)+"</p>"
+	msg, err := (&EmailService{}).buildEmailMessage(
+		&EmailQueueItem{ToEmail: "to@example.com", Subject: subject, TextContent: text, HTMLContent: html},
+		&SMTPConfiguration{FromEmail: "from@example.com", FromName: "Büro"})
+	require.NoError(t, err)
+	for _, line := range strings.Split(msg, "\r\n") {
+		assert.LessOrEqual(t, len(line), 998)
+	}
+	assert.Equal(t, -1, strings.IndexFunc(msg, func(r rune) bool { return r > 126 }))
+
+	parsed, err := mail.ReadMessage(strings.NewReader(msg))
+	require.NoError(t, err)
+	got, err := new(mime.WordDecoder).DecodeHeader(parsed.Header.Get("Subject"))
+	require.NoError(t, err)
+	assert.Equal(t, strings.TrimSpace(subject), strings.TrimSpace(got))
+	from, err := parsed.Header.AddressList("From")
+	require.NoError(t, err)
+	assert.Equal(t, "Büro", from[0].Name)
+
+	_, params, err := mime.ParseMediaType(parsed.Header.Get("Content-Type"))
+	require.NoError(t, err)
+	parts := multipart.NewReader(parsed.Body, params["boundary"])
+	for _, want := range []string{text, html} {
+		part, err := parts.NextPart()
+		require.NoError(t, err)
+		body, err := io.ReadAll(part)
+		require.NoError(t, err)
+		assert.Equal(t, want, strings.ReplaceAll(strings.TrimSpace(string(body)), "\r\n", "\n"))
+	}
 }

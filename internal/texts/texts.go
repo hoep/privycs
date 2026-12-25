@@ -25,7 +25,7 @@ var files embed.FS
 var words = []string{
 	"info", "success", "warning", "critical", "error",
 	"enabled", "disabled", "activated", "deactivated", "unknown", "down", "inactive", "failed", "stopped",
-	"certificate_expiry", "health_alerts", "maintenance", "peer_status", "security_alerts", "server_status", "vpn_changes",
+	"connectivity", "certificate_expiry", "health_alerts", "maintenance", "peer_status", "security_alerts", "server_status", "vpn_changes",
 	"CPU usage", "Memory usage", "Disk usage",
 	"Severity", "Category", "Type", "Source", "Time",
 	"SMTP server", "Encryption", "From",

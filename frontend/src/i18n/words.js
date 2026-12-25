@@ -16,7 +16,8 @@ export const WORDS = new Set([
   'agent', 'interface', 'peer', 'system', 'service', 'certificate', 'config', 'cleanup', 'aggregation', 'snapshot', 'verification',
   'datacenter', 'office', 'remote_office', 'cloud_vpc', 'vpn_subnet', 'management', 'customer_network', 'partner_network', 'other',
   'site_to_site', 'roadwarrior', 'clone', 'move', 'local', 'live', 'up', 'down', 'api',
-  'peer status', 'server status', 'vpn changes', 'health alerts', 'security alerts', 'certificate expiry'
+  'peer status', 'server status', 'vpn changes', 'health alerts', 'security alerts', 'certificate expiry',
+  'connectivity', 'database', 'infrastructure'
 ])
 
 /** The path of a page, as the line above it shows it. */

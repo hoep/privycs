@@ -2511,6 +2511,7 @@
 "connection pool manager cannot be nil": "el gestor del grupo de conexiones no puede ser nil",
 "connection pool not initialized": "grupo de conexiones no inicializado",
 "connection_name is required": "connection_name es obligatorio",
+"connectivity": "conectividad",
 "copied to {0}, but still on {1} as well: {2}. Delete it there once the site is reachable.": "copiado a {0}, pero sigue también en {1}: {2}. Elimínelo allí cuando la sede esté accesible.",
 "coredns_port must be between 1 and 65535": "coredns_port debe estar entre 1 y 65535",
 "coredns_port {0} is reserved (53 = dnsmasq, 853 = DNS over TLS, 8080 = CrowdSec)": "coredns_port {0} está reservado (53 = dnsmasq, 853 = DNS over TLS, 8080 = CrowdSec)",

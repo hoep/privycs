@@ -5,6 +5,8 @@ import (
 	"crypto/tls"
 	"encoding/base64"
 	"fmt"
+	"mime"
+	"mime/quotedprintable"
 	"net"
 	"net/smtp"
 	"os"
@@ -44,7 +46,7 @@ func (s *EmailService) buildEmailMessage(email *EmailQueueItem, smtpConfig *SMTP
 	var buffer bytes.Buffer
 
 	// Headers
-	buffer.WriteString(fmt.Sprintf("From: %s <%s>\r\n", smtpConfig.FromName, smtpConfig.FromEmail))
+	buffer.WriteString(fmt.Sprintf("From: %s <%s>\r\n", mailHeader(smtpConfig.FromName), smtpConfig.FromEmail))
 	buffer.WriteString(fmt.Sprintf("To: %s", email.ToEmail))
 	if email.ToName != "" {
 		buffer.WriteString(fmt.Sprintf(" <%s>", email.ToName))
@@ -60,7 +62,7 @@ func (s *EmailService) buildEmailMessage(email *EmailQueueItem, smtpConfig *SMTP
 		buffer.WriteString(fmt.Sprintf("Reply-To: %s\r\n", smtpConfig.ReplyToEmail))
 	}
 
-	buffer.WriteString(fmt.Sprintf("Subject: %s\r\n", email.Subject))
+	buffer.WriteString(fmt.Sprintf("Subject: %s\r\n", mailHeader(email.Subject)))
 	buffer.WriteString("MIME-Version: 1.0\r\n")
 
 	// Content
@@ -87,16 +89,29 @@ func (s *EmailService) buildEmailMessage(email *EmailQueueItem, smtpConfig *SMTP
 
 	case email.HTMLContent != "":
 		// HTML only
-		buffer.WriteString("Content-Type: text/html; charset=utf-8\r\n\r\n")
-		buffer.WriteString(email.HTMLContent)
+		writeMailText(&buffer, "html", email.HTMLContent)
 
 	default:
 		// Text only
-		buffer.WriteString("Content-Type: text/plain; charset=utf-8\r\n\r\n")
-		buffer.WriteString(email.TextContent)
+		writeMailText(&buffer, "plain", email.TextContent)
 	}
 
 	return buffer.String(), nil
+}
+
+// mailHeader encodes a text for a header of an e-mail, which only holds ASCII.
+func mailHeader(text string) string {
+	return mime.QEncoding.Encode("utf-8", text)
+}
+
+// writeMailText writes a part of an e-mail with its headers. The encoding
+// keeps letters beyond ASCII and long lines intact on every mail server.
+func writeMailText(buf *bytes.Buffer, kind, text string) {
+	fmt.Fprintf(buf, "Content-Type: text/%s; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n", kind)
+	// Writing to a bytes.Buffer cannot fail.
+	w := quotedprintable.NewWriter(buf)
+	_, _ = w.Write([]byte(text))
+	_ = w.Close()
 }
 
 // writeAltBody writes a complete multipart/alternative MIME entity (its own
@@ -106,12 +121,10 @@ func writeAltBody(buf *bytes.Buffer, text, html string) {
 	b := fmt.Sprintf("alt_%s", uuid.New().String())
 	buf.WriteString(fmt.Sprintf("Content-Type: multipart/alternative; boundary=\"%s\"\r\n\r\n", b))
 	buf.WriteString(fmt.Sprintf("--%s\r\n", b))
-	buf.WriteString("Content-Type: text/plain; charset=utf-8\r\n\r\n")
-	buf.WriteString(text)
+	writeMailText(buf, "plain", text)
 	buf.WriteString("\r\n\r\n")
 	buf.WriteString(fmt.Sprintf("--%s\r\n", b))
-	buf.WriteString("Content-Type: text/html; charset=utf-8\r\n\r\n")
-	buf.WriteString(html)
+	writeMailText(buf, "html", html)
 	buf.WriteString("\r\n\r\n")
 	buf.WriteString(fmt.Sprintf("--%s--\r\n", b))
 }
