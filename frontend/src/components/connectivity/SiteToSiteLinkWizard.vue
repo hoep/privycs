@@ -354,6 +354,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, watch } from 'vue'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import {
@@ -435,11 +436,11 @@ const tunnelAddressError = computed((): string => {
   if (!a || !b) return ''
   const pa = parseCIDR(a)
   const pb = parseCIDR(b)
-  if (!pa) return 'Site A tunnel address is not a valid CIDR (e.g. 10.100.50.254/24).'
-  if (!pb) return 'Site B tunnel address is not a valid CIDR (e.g. 10.100.50.253/24).'
-  if (pa.prefix !== pb.prefix) return `Prefix lengths differ (/${pa.prefix} vs /${pb.prefix}). Both sides must use the same tunnel network.`
-  if (pa.networkAddr !== pb.networkAddr) return `Network addresses differ (${pa.networkAddr}/${pa.prefix} vs ${pb.networkAddr}/${pb.prefix}). Both tunnel addresses must be in the same network.`
-  if (pa.hostIp === pb.hostIp) return 'Both sites have the same host IP. Each gateway needs a distinct IP within the tunnel network.'
+  if (!pa) return tr('Site A tunnel address is not a valid CIDR (e.g. 10.100.50.254/24).')
+  if (!pb) return tr('Site B tunnel address is not a valid CIDR (e.g. 10.100.50.253/24).')
+  if (pa.prefix !== pb.prefix) return tr('Prefix lengths differ (/{0} vs /{1}). Both sides must use the same tunnel network.', [pa.prefix, pb.prefix])
+  if (pa.networkAddr !== pb.networkAddr) return tr('Network addresses differ ({0}/{1} vs {2}/{3}). Both tunnel addresses must be in the same network.', [pa.networkAddr, pa.prefix, pb.networkAddr, pb.prefix])
+  if (pa.hostIp === pb.hostIp) return tr('Both sites have the same host IP. Each gateway needs a distinct IP within the tunnel network.')
   return ''
 })
 
@@ -456,13 +457,13 @@ const deployProgress = ref(0)
 const deployLabel = ref('Preparing...')
 const deployError = ref('')
 const deploySteps = ref([
-  { id: 'keys_a', label: 'Generating keys on Site A', done: false, active: false, error: false },
-  { id: 'keys_b', label: 'Generating keys on Site B', done: false, active: false, error: false },
-  { id: 'iface_a', label: 'Creating interface on Site A', done: false, active: false, error: false },
-  { id: 'iface_b', label: 'Creating interface on Site B', done: false, active: false, error: false },
-  { id: 'peer_a', label: 'Adding peer on Site A', done: false, active: false, error: false },
-  { id: 'peer_b', label: 'Adding peer on Site B', done: false, active: false, error: false },
-  { id: 'verify', label: 'Verifying handshake', done: false, active: false, error: false }
+  { id: 'keys_a', label: tr('Generating keys on Site A'), done: false, active: false, error: false },
+  { id: 'keys_b', label: tr('Generating keys on Site B'), done: false, active: false, error: false },
+  { id: 'iface_a', label: tr('Creating interface on Site A'), done: false, active: false, error: false },
+  { id: 'iface_b', label: tr('Creating interface on Site B'), done: false, active: false, error: false },
+  { id: 'peer_a', label: tr('Adding peer on Site A'), done: false, active: false, error: false },
+  { id: 'peer_b', label: tr('Adding peer on Site B'), done: false, active: false, error: false },
+  { id: 'verify', label: tr('Verifying handshake'), done: false, active: false, error: false }
 ])
 
 const selectedAgentA = computed(() => agents.value.find(a => a.agent_id === form.value.site_a.agent_id))
@@ -539,7 +540,7 @@ const simulateProgress = (stepIdx: number, pct: number, label: string) => {
 const deploy = async () => {
   step.value = 4
   deployStatus.value = 'deploying'
-  simulateProgress(0, 5, 'Generating keys on Site A...')
+  simulateProgress(0, 5, tr('Generating keys on Site A...'))
 
   try {
     const response = await createQuickLink({
@@ -560,7 +561,7 @@ const deploy = async () => {
     })
 
     const linkId = response.link_id
-    simulateProgress(1, 15, 'Generating keys on Site B...')
+    simulateProgress(1, 15, tr('Generating keys on Site B...'))
 
     // Poll for status. While the backend still reports "deploying" the wait
     // goes on (both sides can take over 200 s); "no handshake yet" is only
@@ -578,12 +579,12 @@ const deploy = async () => {
           clearInterval(pollInterval)
           deploySteps.value.forEach(s => { s.done = true; s.active = false })
           deployProgress.value = 100
-          deployLabel.value = 'Site-to-site link established'
+          deployLabel.value = tr('Site-to-site link established')
           deployStatus.value = 'connected'
           emit('created')
         } else if (link.status === 'error') {
           clearInterval(pollInterval)
-          deployError.value = link.error_message || 'Deployment failed'
+          deployError.value = link.error_message || tr('Deployment failed')
           deployStatus.value = 'error'
           const activeStep = deploySteps.value.find(s => s.active)
           if (activeStep) { activeStep.error = true; activeStep.active = false }
@@ -591,7 +592,7 @@ const deploy = async () => {
           // Simulate progress through steps
           const progress = Math.min(90, 15 + (attempts * 3))
           const stepIdx = Math.min(6, Math.floor(attempts / 3))
-          const labels = ['Generating keys...', 'Creating interfaces...', 'Creating interfaces...', 'Adding peers...', 'Adding peers...', 'Verifying handshake...', 'Verifying...']
+          const labels = [tr('Generating keys...'), tr('Creating interfaces...'), tr('Creating interfaces...'), tr('Adding peers...'), tr('Adding peers...'), tr('Verifying handshake...'), 'Verifying...']
           simulateProgress(stepIdx, progress, labels[stepIdx] || 'Deploying...')
         }
 
@@ -606,7 +607,7 @@ const deploy = async () => {
           const last = deploySteps.value.length - 1
           deploySteps.value.forEach((s, i) => { s.done = i < last; s.active = false })
           deployProgress.value = 90
-          deployLabel.value = 'Link deployed, no handshake yet. It turns connected in the list once the sites reach each other.'
+          deployLabel.value = tr('Link deployed, no handshake yet. It turns connected in the list once the sites reach each other.')
           deployStatus.value = 'pending'
           emit('created')
         }
@@ -617,7 +618,7 @@ const deploy = async () => {
     activePoll = pollInterval
 
   } catch (err: any) {
-    deployError.value = err.message || 'Failed to start deployment'
+    deployError.value = err.message || tr('Failed to start deployment')
     deployStatus.value = 'error'
   }
 }

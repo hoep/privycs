@@ -5,6 +5,7 @@
  * UNIFIED AUTHENTICATION: Uses apiRequest() from @/config/api.js for consistent auth handling
  */
 
+import { tr } from '@/i18n'
 import { buildApiUrl, apiRequest } from '@/config/api.js'
 import { apiErrorText } from '@/utils/apiErrorText'
 
@@ -76,7 +77,7 @@ class SSLConfigAPI {
       })
       return response
     } catch (error) {
-      throw new Error(`Failed to save SSL configuration: ${apiErrorText(error)}`)
+      throw new Error(tr('Failed to save SSL configuration: {0}', [apiErrorText(error)]))
     }
   }
 
@@ -91,7 +92,7 @@ class SSLConfigAPI {
       })
       return response
     } catch (error) {
-      throw new Error(`Failed to update SSL configuration: ${error.message}`)
+      throw new Error(tr('Failed to update SSL configuration: {0}', [error.message]))
     }
   }
 
@@ -106,7 +107,7 @@ class SSLConfigAPI {
       })
       return response
     } catch (error) {
-      throw new Error(`DNS configuration test failed: ${apiErrorText(error)}`)
+      throw new Error(tr('DNS configuration test failed: {0}', [apiErrorText(error)]))
     }
   }
 
@@ -165,7 +166,7 @@ class SSLConfigAPI {
       })
       return response
     } catch (error) {
-      throw new Error(`Certificate renewal failed: ${error.message}`)
+      throw new Error(tr('Certificate renewal failed: {0}', [error.message]))
     }
   }
 
@@ -185,7 +186,7 @@ class SSLConfigAPI {
       })
       return response
     } catch (error) {
-      throw new Error(`Certificate deployment failed: ${error.message}`)
+      throw new Error(tr('Certificate deployment failed: {0}', [error.message]))
     }
   }
 
@@ -202,7 +203,7 @@ class SSLConfigAPI {
         responseType: 'blob'
       })
     } catch (error) {
-      throw new Error(`Certificate export failed: ${error.message}`)
+      throw new Error(tr('Certificate export failed: {0}', [error.message]))
     }
   }
 
@@ -239,7 +240,7 @@ class SSLConfigAPI {
       })
       return response
     } catch (error) {
-      throw new Error(`Service reload failed: ${error.message}`)
+      throw new Error(tr('Service reload failed: {0}', [error.message]))
     }
   }
 
@@ -294,7 +295,7 @@ class SSLConfigAPI {
       })
       return response
     } catch (error) {
-      throw new Error(`Failed to clear logs: ${error.message}`)
+      throw new Error(tr('Failed to clear logs: {0}', [error.message]))
     }
   }
 
@@ -369,7 +370,7 @@ class SSLConfigAPI {
       })
       return response
     } catch (error) {
-      throw new Error(`Health check failed: ${error.message}`)
+      throw new Error(tr('Health check failed: {0}', [error.message]))
     }
   }
 
@@ -438,7 +439,7 @@ class SSLConfigAPI {
       })
       return response
     } catch (error) {
-      throw new Error(`Service registration failed: ${error.message}`)
+      throw new Error(tr('Service registration failed: {0}', [error.message]))
     }
   }
 
@@ -452,7 +453,7 @@ class SSLConfigAPI {
       })
       return response
     } catch (error) {
-      throw new Error(`Service unregistration failed: ${error.message}`)
+      throw new Error(tr('Service unregistration failed: {0}', [error.message]))
     }
   }
 
@@ -495,17 +496,17 @@ class SSLConfigAPI {
    */
   formatCertificateExpiry(daysUntilExpiry) {
     if (daysUntilExpiry === null || daysUntilExpiry === undefined) {
-      return 'Unknown'
+      return tr('Unknown')
     }
 
     if (daysUntilExpiry < 0) {
-      return `Expired ${Math.abs(daysUntilExpiry)} days ago`
+      return tr('Expired {0} days ago', [Math.abs(daysUntilExpiry)])
     } else if (daysUntilExpiry === 0) {
-      return 'Expires today'
+      return tr('Expires today')
     } else if (daysUntilExpiry === 1) {
-      return 'Expires tomorrow'
+      return tr('Expires tomorrow')
     } else {
-      return `Expires in ${daysUntilExpiry} days`
+      return tr('Expires in {0} days', [daysUntilExpiry])
     }
   }
 
@@ -517,22 +518,22 @@ class SSLConfigAPI {
       cloudflare: {
         fields: ['cloudflare_token'],
         helpUrl: 'https://dash.cloudflare.com/profile/api-tokens',
-        description: 'Create API token with Zone:Read, DNS:Edit permissions'
+        description: tr('Create API token with Zone:Read, DNS:Edit permissions')
       },
       route53: {
         fields: ['aws_access_key_id', 'aws_secret_access_key', 'aws_region'],
         helpUrl: 'https://console.aws.amazon.com/iam/home#/security_credentials',
-        description: 'Create IAM user with Route53 permissions'
+        description: tr('Create IAM user with Route53 permissions')
       },
       digitalocean: {
         fields: ['digitalocean_token'],
         helpUrl: 'https://cloud.digitalocean.com/account/api/tokens',
-        description: 'Generate API token with read/write permissions'
+        description: tr('Generate API token with read/write permissions')
       },
       manual: {
         fields: [],
         helpUrl: null,
-        description: 'Manual DNS record management'
+        description: tr('Manual DNS record management')
       }
     }
     return templates[provider] || templates.manual

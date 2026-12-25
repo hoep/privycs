@@ -1,10 +1,11 @@
+import { tr } from '@/i18n'
 // Sysctl optimization profiles based on user count
 // Converted from internal/vpn-service/infrastructure/performance/sysctl_optimizer_profiles.go
 
 export const SYSCTL_PROFILES = {
   small_scale: {
-    name: 'Small Scale (<100 users)',
-    description: 'Light settings for <100 users - memory-friendly configuration',
+    name: tr('Small Scale (<100 users)'),
+    description: tr('Light settings for <100 users - memory-friendly configuration'),
     minUsers: 0,
     maxUsers: 99,
     parameters: {
@@ -80,8 +81,8 @@ export const SYSCTL_PROFILES = {
   },
 
   medium_scale: {
-    name: 'Medium Scale (100-500 users)',
-    description: 'Balanced settings for 100-500 users - optimal performance/resource trade-off',
+    name: tr('Medium Scale (100-500 users)'),
+    description: tr('Balanced settings for 100-500 users - optimal performance/resource trade-off'),
     minUsers: 100,
     maxUsers: 500,
     parameters: {
@@ -157,8 +158,8 @@ export const SYSCTL_PROFILES = {
   },
 
   large_scale: {
-    name: 'Large Scale (>500 users)',
-    description: 'High-performance settings for 500+ users - maximum throughput',
+    name: tr('Large Scale (>500 users)'),
+    description: tr('High-performance settings for 500+ users - maximum throughput'),
     minUsers: 501,
     maxUsers: 99999,
     parameters: {

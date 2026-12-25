@@ -590,32 +590,7 @@
                     <div class="t">Language</div>
                     <div class="d">Select your preferred language</div>
                   </div>
-                  <Menu as="div" class="relative inline-block">
-                    <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
-                      {{ currentLanguageLabel }}
-                      <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
-                    </MenuButton>
-                    <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                      <MenuItems class="absolute right-0 z-10 mt-2 w-48 origin-top-right rounded-md bg-surface border border-border shadow-lg">
-                        <div class="py-1">
-                          <MenuItem v-for="lang in languageOptions" :key="lang.value" v-slot="{ active }">
-                            <button
-                              @click="settings.language = lang.value"
-                              :class="[
-                                active ? 'bg-surface-secondary text-text' : 'text-text-secondary',
-                                settings.language === lang.value ? 'bg-primary-50 dark:bg-primary-900/20' : '',
-                                'flex items-center px-4 py-2 text-sm w-full text-left'
-                              ]"
-                            >
-                              <span class="mr-3">{{ lang.flag }}</span>
-                              <span class="flex-1">{{ lang.label }}</span>
-                              <CheckIcon v-if="settings.language === lang.value" class="h-4 w-4 text-primary-600" />
-                            </button>
-                          </MenuItem>
-                        </div>
-                      </MenuItems>
-                    </transition>
-                  </Menu>
+                  <AppListbox class="w-56" aria-label="Language" :model-value="settings.language" :options="LANGUAGES" @update:model-value="setLanguage" />
                 </div>
 
                 <!-- Timezone -->
@@ -1871,6 +1846,7 @@
 </template>
 
 <script setup lang="ts">
+import { applyLanguage, LANGUAGES, tr } from '@/i18n'
 import { applyDateTimeSettings, DATE_FORMATS, DEFAULT_TIME_ZONE, showDate, showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -1894,7 +1870,7 @@ import ChartThemeSelector from '@/components/analytics/ChartThemeSelector.vue'
 import TelegramWebhookSettings from '@/components/notifications/TelegramWebhookSettings.vue'
 import { useUITheme } from '@/composables/useUITheme'
 import { SwatchIcon, ComputerDesktopIcon } from '@heroicons/vue/24/outline'
-import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
+import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import {
   UserIcon,
   UserCircleIcon,
@@ -2036,8 +2012,8 @@ function handleCreateUITheme() {
   if (!newUIThemeName.value.trim()) {
     addToast({
       type: 'error',
-      title: 'Error',
-      message: 'Please enter a theme name'
+      title: tr('Error'),
+      message: tr('Please enter a theme name')
     })
     return
   }
@@ -2046,8 +2022,8 @@ function handleCreateUITheme() {
   showCreateUIThemeModal.value = false
   addToast({
     type: 'success',
-    title: 'Theme Created',
-    message: `UI theme "${newUIThemeName.value}" has been created and activated.`
+    title: tr('Theme Created'),
+    message: tr('UI theme "{0}" has been created and activated.', [newUIThemeName.value])
   })
 }
 
@@ -2064,8 +2040,8 @@ function confirmDeleteUITheme() {
     themeToDelete.value = null
     addToast({
       type: 'success',
-      title: 'Theme Deleted',
-      message: `UI theme "${themeName}" has been deleted.`
+      title: tr('Theme Deleted'),
+      message: tr('UI theme "{0}" has been deleted.', [themeName])
     })
   }
 }
@@ -2089,8 +2065,8 @@ function confirmEditUITheme() {
   if (!editUIThemeName.value.trim()) {
     addToast({
       type: 'error',
-      title: 'Error',
-      message: 'Please enter a theme name'
+      title: tr('Error'),
+      message: tr('Please enter a theme name')
     })
     return
   }
@@ -2103,8 +2079,8 @@ function confirmEditUITheme() {
   showEditUIThemeModal.value = false
   addToast({
     type: 'success',
-    title: 'Theme Updated',
-    message: `UI theme "${editUIThemeName.value}" has been updated.`
+    title: tr('Theme Updated'),
+    message: tr('UI theme "{0}" has been updated.', [editUIThemeName.value])
   })
 }
 
@@ -2112,8 +2088,8 @@ function handleResetFonts() {
   resetFonts()
   addToast({
     type: 'success',
-    title: 'Fonts Reset',
-    message: 'Fonts have been reset to defaults (Inter & Fira Code).'
+    title: tr('Fonts Reset'),
+    message: tr('Fonts have been reset to defaults (Inter & Fira Code).')
   })
 }
 
@@ -2165,32 +2141,32 @@ async function createApiKey() {
     })
     if (data?.key) {
       newlyCreatedKey.value = data.key
-      addToast({ type: 'success', message: 'API key created successfully' })
+      addToast({ type: 'success', message: tr('API key created successfully') })
       showCreateKeyModal.value = false
       newKeyName.value = ''
       loadApiKeys()
     }
   } catch (e) {
-    addToast({ type: 'error', title: 'API key not created', message: apiErrorText(e) })
+    addToast({ type: 'error', title: tr('API key not created'), message: apiErrorText(e) })
   }
 }
 
 async function revokeApiKey(key) {
   const owner = key.user_email && key.user_email !== user?.email ? ` of ${key.user_email}` : ''
   const ok = await showConfirm({
-    title: 'Revoke API Key',
-    message: `Revoke "${key.name}" (${key.key_prefix}...)${owner}? This cannot be undone. Any applications using this key will lose access.`,
-    confirmText: 'Revoke',
-    cancelText: 'Cancel',
+    title: tr('Revoke API Key'),
+    message: tr('Revoke "{0}" ({1}...){2}? This cannot be undone. Any applications using this key will lose access.', [key.name, key.key_prefix, owner]),
+    confirmText: tr('Revoke'),
+    cancelText: tr('Cancel'),
     danger: true
   })
   if (!ok) return
   try {
     await apiRequest(`/api/v1/auth/api-keys/${key.id}`, { method: 'DELETE' })
-    addToast({ type: 'success', message: 'API key revoked' })
+    addToast({ type: 'success', message: tr('API key revoked') })
     loadApiKeys()
   } catch (e) {
-    addToast({ type: 'error', title: 'API key not revoked', message: apiErrorText(e) })
+    addToast({ type: 'error', title: tr('API key not revoked'), message: apiErrorText(e) })
   }
 }
 
@@ -2205,16 +2181,16 @@ function copyKeyToClipboard() {
     document.execCommand('copy')
     document.body.removeChild(ta)
   }
-  addToast({ type: 'success', message: 'Copied to clipboard' })
+  addToast({ type: 'success', message: tr('Copied to clipboard') })
 }
 
 function formatRelativeTime(ts) {
   if (!ts) return ''
   const diff = Math.floor((Date.now() - new Date(ts).getTime()) / 1000)
-  if (diff < 60) return `${diff}s ago`
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`
-  return `${Math.floor(diff / 86400)}d ago`
+  if (diff < 60) return tr('{0}s ago', [diff])
+  if (diff < 3600) return tr('{0}m ago', [Math.floor(diff / 60)])
+  if (diff < 86400) return tr('{0}h ago', [Math.floor(diff / 3600)])
+  return tr('{0}d ago', [Math.floor(diff / 86400)])
 }
 
 function formatKeyDate(ts) {
@@ -2280,27 +2256,13 @@ const settings = ref({
 const isLoading = ref(false)
 const isSaving = ref(false)
 
-// Language options
-const languageOptions = [
-  { value: 'en', label: 'English', flag: '🇺🇸' },
-  { value: 'de', label: 'Deutsch', flag: '🇩🇪' },
-  { value: 'fr', label: 'Français', flag: '🇫🇷' },
-  { value: 'es', label: 'Español', flag: '🇪🇸' }
-]
-
 const now = new Date()
-const dateFormatOptions = [{ value: 'auto', label: 'Automatic (browser)' }, ...DATE_FORMATS.map((f) => ({ value: f, label: f }))]
+const dateFormatOptions = [{ value: 'auto', label: tr('Automatic (browser)') }, ...DATE_FORMATS.map((f) => ({ value: f, label: f }))]
 const timeFormatOptions = [
-  { value: 'auto', label: 'Automatic (browser)' },
-  { value: '24h', label: '24 hours' },
-  { value: '12h', label: '12 hours (AM/PM)' }
+  { value: 'auto', label: tr('Automatic (browser)') },
+  { value: '24h', label: tr('24 hours') },
+  { value: '12h', label: tr('12 hours (AM/PM)') }
 ]
-
-// Get current language label
-const currentLanguageLabel = computed(() => {
-  const lang = languageOptions.find(l => l.value === settings.value.language)
-  return lang ? `${lang.flag} ${lang.label}` : 'English'
-})
 
 // Timezone modal state
 const showTimezoneModal = ref(false)
@@ -2344,43 +2306,43 @@ const showPushoverApiToken = ref(false)
 const pushoverKeysFetched = ref(false)
 const pushoverKeysLoading = ref(false)
 const pushoverSounds = ref([
-  { id: 'pushover', name: 'Pushover (default)' },
-  { id: 'bike', name: 'Bike' },
-  { id: 'bugle', name: 'Bugle' },
-  { id: 'cashregister', name: 'Cash Register' },
-  { id: 'classical', name: 'Classical' },
-  { id: 'cosmic', name: 'Cosmic' },
-  { id: 'falling', name: 'Falling' },
-  { id: 'gamelan', name: 'Gamelan' },
-  { id: 'incoming', name: 'Incoming' },
-  { id: 'intermission', name: 'Intermission' },
-  { id: 'magic', name: 'Magic' },
-  { id: 'mechanical', name: 'Mechanical' },
-  { id: 'pianobar', name: 'Piano Bar' },
-  { id: 'siren', name: 'Siren' },
-  { id: 'spacealarm', name: 'Space Alarm' },
-  { id: 'tugboat', name: 'Tugboat' },
-  { id: 'alien', name: 'Alien Alarm' },
-  { id: 'climb', name: 'Climb' },
-  { id: 'persistent', name: 'Persistent' },
-  { id: 'echo', name: 'Echo' },
-  { id: 'updown', name: 'Up Down' },
-  { id: 'vibrate', name: 'Vibrate Only' },
-  { id: 'none', name: 'None (Silent)' }
+  { id: 'pushover', name: tr('Pushover (default)') },
+  { id: 'bike', name: tr('Bike') },
+  { id: 'bugle', name: tr('Bugle') },
+  { id: 'cashregister', name: tr('Cash Register') },
+  { id: 'classical', name: tr('Classical') },
+  { id: 'cosmic', name: tr('Cosmic') },
+  { id: 'falling', name: tr('Falling') },
+  { id: 'gamelan', name: tr('Gamelan') },
+  { id: 'incoming', name: tr('Incoming') },
+  { id: 'intermission', name: tr('Intermission') },
+  { id: 'magic', name: tr('Magic') },
+  { id: 'mechanical', name: tr('Mechanical') },
+  { id: 'pianobar', name: tr('Piano Bar') },
+  { id: 'siren', name: tr('Siren') },
+  { id: 'spacealarm', name: tr('Space Alarm') },
+  { id: 'tugboat', name: tr('Tugboat') },
+  { id: 'alien', name: tr('Alien Alarm') },
+  { id: 'climb', name: tr('Climb') },
+  { id: 'persistent', name: tr('Persistent') },
+  { id: 'echo', name: tr('Echo') },
+  { id: 'updown', name: tr('Up Down') },
+  { id: 'vibrate', name: tr('Vibrate Only') },
+  { id: 'none', name: tr('None (Silent)') }
 ])
 const pushoverPriorities = ref([
-  { value: -2, name: 'Lowest (No sound)' },
-  { value: -1, name: 'Low (Quiet)' },
-  { value: 0, name: 'Normal' },
-  { value: 1, name: 'High' },
-  { value: 2, name: 'Emergency' }
+  { value: -2, name: tr('Lowest (No sound)') },
+  { value: -1, name: tr('Low (Quiet)') },
+  { value: 0, name: tr('Normal') },
+  { value: 1, name: tr('High') },
+  { value: 2, name: tr('Emergency') }
 ])
 const emailFrequencyOptions = ref([
-  { value: 'immediate', name: 'Immediate' },
-  { value: 'hourly', name: 'Hourly Digest' },
-  { value: 'daily', name: 'Daily Digest' },
-  { value: 'weekly', name: 'Weekly Digest' },
-  { value: 'never', name: 'Off' }
+  { value: 'immediate', name: tr('Immediate') },
+  { value: 'hourly', name: tr('Hourly Digest') },
+  { value: 'daily', name: tr('Daily Digest') },
+  { value: 'weekly', name: tr('Weekly Digest') },
+  { value: 'never', name: tr('Off') }
 ])
 
 // Password validation computed properties
@@ -2416,17 +2378,17 @@ const sessionTimeout = computed({
 const sessionTimeoutOptions = computed(() => {
   const current = sessionTimeout.value
   if (SESSION_TIMEOUTS.some(o => o.value === current)) return SESSION_TIMEOUTS
-  return [...SESSION_TIMEOUTS, { value: current, label: `${current} minutes` }]
+  return [...SESSION_TIMEOUTS, { value: current, label: tr('{0} minutes', [current]) }]
 })
 const SESSION_TIMEOUTS = [
-  { value: '5', label: '5 minutes' },
-  { value: '15', label: '15 minutes' },
-  { value: '30', label: '30 minutes' },
-  { value: '60', label: '1 hour' },
-  { value: '240', label: '4 hours' },
-  { value: '480', label: '8 hours' },
-  { value: '720', label: '12 hours' },
-  { value: 'never', label: 'Never' }
+  { value: '5', label: tr('5 minutes') },
+  { value: '15', label: tr('15 minutes') },
+  { value: '30', label: tr('30 minutes') },
+  { value: '60', label: tr('1 hour') },
+  { value: '240', label: tr('4 hours') },
+  { value: '480', label: tr('8 hours') },
+  { value: '720', label: tr('12 hours') },
+  { value: 'never', label: tr('Never') }
 ]
 
 // Load user settings from API
@@ -2444,8 +2406,8 @@ const loadSettings = async () => {
     console.error('Failed to load settings:', error)
     addToast({
       type: 'error',
-      title: 'Settings Load Error',
-      message: 'Failed to load user settings. Using defaults.',
+      title: tr('Settings Load Error'),
+      message: tr('Failed to load user settings. Using defaults.'),
       duration: 5000
     })
   } finally {
@@ -2469,8 +2431,8 @@ const saveSettings = async (updates) => {
 
       addToast({
         type: 'success',
-        title: 'Settings Saved',
-        message: 'Your preferences have been updated.',
+        title: tr('Settings Saved'),
+        message: tr('Your preferences have been updated.'),
         duration: 3000
       })
     }
@@ -2479,8 +2441,8 @@ const saveSettings = async (updates) => {
     console.error('Failed to save settings:', error)
     addToast({
       type: 'error',
-      title: 'Save Error',
-      message: 'Failed to save settings. Please try again.',
+      title: tr('Save Error'),
+      message: tr('Failed to save settings. Please try again.'),
       duration: 5000
     })
     return false
@@ -2499,8 +2461,8 @@ const saveAllSettings = async () => {
     if (data.success) {
       addToast({
         type: 'success',
-        title: 'Settings Saved',
-        message: 'All preferences have been updated successfully.',
+        title: tr('Settings Saved'),
+        message: tr('All preferences have been updated successfully.'),
         duration: 3000
       })
     }
@@ -2508,8 +2470,8 @@ const saveAllSettings = async () => {
     console.error('Failed to save all settings:', error)
     addToast({
       type: 'error',
-      title: 'Save Error',
-      message: 'Failed to save settings. Please try again.',
+      title: tr('Save Error'),
+      message: tr('Failed to save settings. Please try again.'),
       duration: 5000
     })
   } finally {
@@ -2522,8 +2484,8 @@ const checkNewPasswordSecurity = async () => {
   if (!newPassword.value) {
     addToast({
       type: 'warning',
-      title: 'Password Check',
-      message: 'Please enter a new password to check.',
+      title: tr('Password Check'),
+      message: tr('Please enter a new password to check.'),
       duration: 5000
     })
     return
@@ -2564,14 +2526,14 @@ const checkNewPasswordSecurity = async () => {
       secure: breachCount === 0,
       breachCount,
       message: breachCount === 0
-        ? 'Great! This password has not been found in any known data breaches.'
-        : `Warning! This password has been compromised in data breaches.`
+        ? tr('Great! This password has not been found in any known data breaches.')
+        : tr(`Warning! This password has been compromised in data breaches.`)
     }
   } catch (error) {
     console.error('Password security check failed:', error)
     passwordCheckResult.value = {
       secure: false,
-      message: 'Failed to check password security. Please try again.',
+      message: tr('Failed to check password security. Please try again.'),
       error: true
     }
   }
@@ -2582,8 +2544,8 @@ const changePassword = async () => {
   if (!canChangePassword.value) {
     addToast({
       type: 'error',
-      title: 'Password Change Error',
-      message: 'Please fill all fields correctly before changing password.',
+      title: tr('Password Change Error'),
+      message: tr('Please fill all fields correctly before changing password.'),
       duration: 5000
     })
     return
@@ -2609,15 +2571,15 @@ const changePassword = async () => {
 
       addToast({
         type: 'success',
-        title: 'Password Changed',
-        message: 'Your password has been successfully updated.',
+        title: tr('Password Changed'),
+        message: tr('Your password has been successfully updated.'),
         duration: 5000
       })
     } else {
       addToast({
         type: 'error',
-        title: 'Password Change Failed',
-        message: data.message || 'Failed to change password. Please check your current password.',
+        title: tr('Password Change Failed'),
+        message: data.message || tr('Failed to change password. Please check your current password.'),
         duration: 5000
       })
     }
@@ -2625,8 +2587,8 @@ const changePassword = async () => {
     console.error('Password change error:', error)
     addToast({
       type: 'error',
-      title: 'Password Change Error',
-      message: apiErrorText(error) || 'Failed to change password. Please try again.',
+      title: tr('Password Change Error'),
+      message: apiErrorText(error) || tr('Failed to change password. Please try again.'),
       duration: 5000
     })
   } finally {
@@ -2691,8 +2653,8 @@ const savePushoverConfig = async () => {
   if (pushoverLoadError.value) {
     addToast({
       type: 'error',
-      title: 'Not Saved',
-      message: `The stored Pushover settings could not be loaded: ${pushoverLoadError.value}. Reload the page before changing them.`,
+      title: tr('Not Saved'),
+      message: tr('The stored Pushover settings could not be loaded: {0}. Reload the page before changing them.', [pushoverLoadError.value]),
       duration: 8000
     })
     return
@@ -2707,19 +2669,19 @@ const savePushoverConfig = async () => {
     if (data.success) {
       addToast({
         type: 'success',
-        title: 'Pushover Configuration Saved',
-        message: 'Your Pushover settings have been updated.',
+        title: tr('Pushover Configuration Saved'),
+        message: tr('Your Pushover settings have been updated.'),
         duration: 3000
       })
     } else {
-      throw new Error(data.error || 'Failed to save configuration')
+      throw new Error(data.error || tr('Failed to save configuration'))
     }
   } catch (error) {
     console.error('Failed to save Pushover config:', error)
     addToast({
       type: 'error',
-      title: 'Save Failed',
-      message: apiErrorText(error) || 'Failed to save Pushover configuration.',
+      title: tr('Save Failed'),
+      message: apiErrorText(error) || tr('Failed to save Pushover configuration.'),
       duration: 5000
     })
   } finally {
@@ -2738,18 +2700,18 @@ const sendAllChannelsTest = async () => {
       const n = data.channels_sent || 0
       addToast({
         type: 'success',
-        title: 'Test notification sent',
-        message: `Dispatched to ${n} channel${n === 1 ? '' : 's'}. Check your inbox / device.`,
+        title: tr('Test notification sent'),
+        message: tr('Dispatched to {0} channel{1}. Check your inbox / device.', [n, n === 1 ? '' : 's']),
         duration: 4000
       })
     } else {
-      throw new Error(data.error || 'No enabled notification channels')
+      throw new Error(data.error || tr('No enabled notification channels'))
     }
   } catch (error) {
     addToast({
       type: 'error',
-      title: 'Test failed',
-      message: apiErrorText(error) || 'Failed to send test notification.',
+      title: tr('Test failed'),
+      message: apiErrorText(error) || tr('Failed to send test notification.'),
       duration: 5000
     })
   } finally {
@@ -2769,19 +2731,19 @@ const saveEmailSettings = async () => {
     if (data.success) {
       addToast({
         type: 'success',
-        title: 'Email Settings Saved',
-        message: 'Your email notification preferences have been updated.',
+        title: tr('Email Settings Saved'),
+        message: tr('Your email notification preferences have been updated.'),
         duration: 3000
       })
     } else {
-      throw new Error(data.error || 'Failed to save email settings')
+      throw new Error(data.error || tr('Failed to save email settings'))
     }
   } catch (error) {
     console.error('Failed to save email settings:', error)
     addToast({
       type: 'error',
-      title: 'Save Failed',
-      message: apiErrorText(error) || 'Failed to save email notification settings.',
+      title: tr('Save Failed'),
+      message: apiErrorText(error) || tr('Failed to save email notification settings.'),
       duration: 5000
     })
   } finally {
@@ -2804,15 +2766,15 @@ const validatePushoverCredentials = async () => {
       pushoverConfig.value.verified_at = new Date().toISOString()
       addToast({
         type: 'success',
-        title: 'Credentials Valid',
-        message: 'Your Pushover credentials have been verified.',
+        title: tr('Credentials Valid'),
+        message: tr('Your Pushover credentials have been verified.'),
         duration: 3000
       })
     } else {
       addToast({
         type: 'error',
-        title: 'Validation Failed',
-        message: data.errors?.join(', ') || 'Invalid credentials.',
+        title: tr('Validation Failed'),
+        message: data.errors?.join(', ') || tr('Invalid credentials.'),
         duration: 5000
       })
     }
@@ -2820,8 +2782,8 @@ const validatePushoverCredentials = async () => {
     console.error('Pushover validation error:', error)
     addToast({
       type: 'error',
-      title: 'Validation Error',
-      message: apiErrorText(error) || 'Failed to validate credentials.',
+      title: tr('Validation Error'),
+      message: apiErrorText(error) || tr('Failed to validate credentials.'),
       duration: 5000
     })
   } finally {
@@ -2839,19 +2801,19 @@ const sendTestNotification = async () => {
     if (data.success) {
       addToast({
         type: 'success',
-        title: 'Test Notification Sent',
-        message: 'Check your device for the test notification.',
+        title: tr('Test Notification Sent'),
+        message: tr('Check your device for the test notification.'),
         duration: 5000
       })
     } else {
-      throw new Error(data.error || 'Failed to send test notification')
+      throw new Error(data.error || tr('Failed to send test notification'))
     }
   } catch (error) {
     console.error('Test notification error:', error)
     addToast({
       type: 'error',
-      title: 'Test Failed',
-      message: apiErrorText(error) || 'Failed to send test notification.',
+      title: tr('Test Failed'),
+      message: apiErrorText(error) || tr('Failed to send test notification.'),
       duration: 5000
     })
   } finally {
@@ -2874,6 +2836,13 @@ const setDisplay = async (key, value) => {
   settings.value[key] = value
   if (await saveSettings({ [key]: value })) applyDateTimeSettings({ [key]: value })
   else settings.value[key] = previous
+}
+
+const setLanguage = async (value) => {
+  const previous = settings.value.language
+  settings.value.language = value
+  if (await saveSettings({ language: value })) applyLanguage(value)
+  else settings.value.language = previous
 }
 
 // TOTP state
@@ -2926,19 +2895,19 @@ const generateTOTPSecret = async () => {
       totpSetupData.value = data
       addToast({
         type: 'success',
-        title: 'TOTP QR Code Generated',
-        message: 'Scan the QR code with your authenticator app.',
+        title: tr('TOTP QR Code Generated'),
+        message: tr('Scan the QR code with your authenticator app.'),
         duration: 5000
       })
     } else {
-      throw new Error(data.message || 'Failed to generate TOTP secret')
+      throw new Error(data.message || tr('Failed to generate TOTP secret'))
     }
   } catch (error) {
     console.error('TOTP setup error:', error)
     addToast({
       type: 'error',
-      title: 'TOTP Setup Error',
-      message: apiErrorText(error) || 'Failed to generate TOTP secret. Please try again.',
+      title: tr('TOTP Setup Error'),
+      message: apiErrorText(error) || tr('Failed to generate TOTP secret. Please try again.'),
       duration: 5000
     })
   } finally {
@@ -2950,8 +2919,8 @@ const verifyTOTPSetup = async () => {
   if (!totpVerificationCode.value || totpVerificationCode.value.length !== 6) {
     addToast({
       type: 'error',
-      title: 'Invalid Code',
-      message: 'Please enter a valid 6-digit TOTP code.',
+      title: tr('Invalid Code'),
+      message: tr('Please enter a valid 6-digit TOTP code.'),
       duration: 5000
     })
     return
@@ -2972,19 +2941,19 @@ const verifyTOTPSetup = async () => {
       await loadTOTPStatus()
       addToast({
         type: 'success',
-        title: 'TOTP Enabled',
-        message: 'Two-factor authentication has been successfully enabled.',
+        title: tr('TOTP Enabled'),
+        message: tr('Two-factor authentication has been successfully enabled.'),
         duration: 5000
       })
     } else {
-      throw new Error(data.message || 'TOTP verification failed')
+      throw new Error(data.message || tr('TOTP verification failed'))
     }
   } catch (error) {
     console.error('TOTP verification error:', error)
     addToast({
       type: 'error',
-      title: 'Verification Failed',
-      message: apiErrorText(error) || 'Invalid TOTP code. Please try again.',
+      title: tr('Verification Failed'),
+      message: apiErrorText(error) || tr('Invalid TOTP code. Please try again.'),
       duration: 5000
     })
   } finally {
@@ -3008,8 +2977,8 @@ const cancelTOTPSetup = () => {
 
 const disableTOTP = async () => {
   const confirmed = await showConfirm({
-    title: 'Disable Two-Factor Authentication',
-    message: 'Are you sure you want to disable two-factor authentication? This will reduce your account security.',
+    title: tr('Disable Two-Factor Authentication'),
+    message: tr('Are you sure you want to disable two-factor authentication? This will reduce your account security.'),
     danger: true
   })
   if (!confirmed) return
@@ -3024,19 +2993,19 @@ const disableTOTP = async () => {
       await loadTOTPStatus()
       addToast({
         type: 'success',
-        title: 'TOTP Disabled',
-        message: 'Two-factor authentication has been disabled.',
+        title: tr('TOTP Disabled'),
+        message: tr('Two-factor authentication has been disabled.'),
         duration: 5000
       })
     } else {
-      throw new Error(data.message || 'Failed to disable TOTP')
+      throw new Error(data.message || tr('Failed to disable TOTP'))
     }
   } catch (error) {
     console.error('TOTP disable error:', error)
     addToast({
       type: 'error',
-      title: 'Disable TOTP Error',
-      message: apiErrorText(error) || 'Failed to disable TOTP. Please try again.',
+      title: tr('Disable TOTP Error'),
+      message: apiErrorText(error) || tr('Failed to disable TOTP. Please try again.'),
       duration: 5000
     })
   }
@@ -3050,19 +3019,19 @@ const showBackupCodes = async () => {
       // Show backup codes in a modal or dedicated view
       const codes = data.backup_codes.join('\n')
       await showAlert({
-        title: 'Backup Codes',
-        message: `Your backup codes:\n\n${codes}\n\nSave these codes in a secure location.`,
+        title: tr('Backup Codes'),
+        message: tr("Your backup codes:\n\n{0}\n\nSave these codes in a secure location.", [codes]),
         type: 'info'
       })
     } else {
-      throw new Error(data.message || 'No backup codes available')
+      throw new Error(data.message || tr('No backup codes available'))
     }
   } catch (error) {
     console.error('Backup codes error:', error)
     addToast({
       type: 'error',
-      title: 'Backup Codes Error',
-      message: apiErrorText(error) || 'Failed to retrieve backup codes.',
+      title: tr('Backup Codes Error'),
+      message: apiErrorText(error) || tr('Failed to retrieve backup codes.'),
       duration: 5000
     })
   }
@@ -3071,7 +3040,7 @@ const showBackupCodes = async () => {
 const downloadBackupCodes = () => {
   if (totpSetupData.value && totpSetupData.value.backup_codes) {
     const codes = totpSetupData.value.backup_codes.join('\n')
-    const blob = new Blob([`Privycs Backup Codes\nGenerated: ${new Date().toISOString()}\n\n${codes}\n\nImportant: Store these codes securely. Each code can only be used once.`],
+    const blob = new Blob([tr("Privycs Backup Codes\nGenerated: {0}\n\n{1}\n\nImportant: Store these codes securely. Each code can only be used once.", [new Date().toISOString(), codes])],
       { type: 'text/plain' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -3084,8 +3053,8 @@ const downloadBackupCodes = () => {
 
     addToast({
       type: 'success',
-      title: 'Backup Codes Downloaded',
-      message: 'Your backup codes have been downloaded. Store them securely.',
+      title: tr('Backup Codes Downloaded'),
+      message: tr('Your backup codes have been downloaded. Store them securely.'),
       duration: 5000
     })
   }
@@ -3118,8 +3087,8 @@ const loadProfile = async () => {
     console.error('Failed to load profile:', error)
     addToast({
       type: 'warning',
-      title: 'Profile Load Warning',
-      message: 'Could not load latest profile data. Using cached data.',
+      title: tr('Profile Load Warning'),
+      message: tr('Could not load latest profile data. Using cached data.'),
       duration: 3000
     })
   }
@@ -3148,15 +3117,15 @@ const saveProfile = async () => {
 
       addToast({
         type: 'success',
-        title: 'Profile Updated',
-        message: 'Your profile information has been saved successfully.',
+        title: tr('Profile Updated'),
+        message: tr('Your profile information has been saved successfully.'),
         duration: 3000
       })
     } else {
       addToast({
         type: 'error',
-        title: 'Save Failed',
-        message: data.message || 'Failed to save profile information.',
+        title: tr('Save Failed'),
+        message: data.message || tr('Failed to save profile information.'),
         duration: 5000
       })
     }
@@ -3164,8 +3133,8 @@ const saveProfile = async () => {
     console.error('Failed to save profile:', error)
     addToast({
       type: 'error',
-      title: 'Save Error',
-      message: apiErrorText(error) || 'Failed to save profile information. Please try again.',
+      title: tr('Save Error'),
+      message: apiErrorText(error) || tr('Failed to save profile information. Please try again.'),
       duration: 5000
     })
   } finally {
@@ -3201,27 +3170,27 @@ const handleRemoveAvatar = async () => {
 const userTabs = [
   {
     id: 'profile',
-    name: 'Profile',
+    name: tr('Profile'),
     icon: UserIcon
   },
   {
     id: 'security',
-    name: 'Security',
+    name: tr('Security'),
     icon: ShieldCheckIcon
   },
   {
     id: 'preferences',
-    name: 'Preferences',
+    name: tr('Preferences'),
     icon: Cog6ToothIcon
   },
   {
     id: 'notifications',
-    name: 'Notifications',
+    name: tr('Notifications'),
     icon: BellIcon
   },
   {
     id: 'api-keys',
-    name: 'API Keys',
+    name: tr('API Keys'),
     icon: KeyIcon
   }
 ]

@@ -2,6 +2,7 @@
  * Helpers for banning an address by hand. A manual ban applies to all sites;
  * the server answers with what happened at each of them.
  */
+import { tr } from '@/i18n'
 import { isValidIPv4, isInternalAddress } from '@/utils/ipValidation'
 
 // The eight groups of an IPv6 address as numbers, null when it is none. The
@@ -30,13 +31,13 @@ export function checkBanTarget(input) {
   const fail = error => ({ valid: false, isNetwork: false, error })
   const [ip, prefix, ...rest] = text.split('/')
   const v4 = isValidIPv4(ip)
-  if (!v4 && !ipv6Groups(ip)) return fail('Not a valid IP address')
+  if (!v4 && !ipv6Groups(ip)) return fail(tr('Not a valid IP address'))
   if (prefix === undefined) return { valid: true, isNetwork: false, error: '' }
 
   // The server refuses larger networks, see parseBanTarget.
   const [min, max] = v4 ? [8, 32] : [16, 128]
   if (rest.length > 0 || !/^\d{1,3}$/.test(prefix) || Number(prefix) < min || Number(prefix) > max) {
-    return fail(`The prefix of a network must be between /${min} and /${max}`)
+    return fail(tr('The prefix of a network must be between /{0} and /{1}', [min, max]))
   }
   return { valid: true, isNetwork: Number(prefix) < max, error: '' }
 }
@@ -60,7 +61,7 @@ export function ipSortKey(address) {
   return '2' + groups.map(group => group.toString(16).padStart(4, '0')).join('')
 }
 
-const plural = count => `${count} site${count === 1 ? '' : 's'}`
+const plural = count => tr('{0} site{1}', [count, count === 1 ? '' : 's'])
 
 /**
  * What the server's answer to a ban or its removal means for the sites.
@@ -68,15 +69,15 @@ const plural = count => `${count} site${count === 1 ? '' : 's'}`
  * @returns {{message: string, type: 'success'|'warning'}}
  */
 export function banResult(data) {
-  const parts = [data.message || 'Done']
+  const parts = [data.message || tr('Done')]
   const failed = Object.keys(data.failed_agents || {})
   const offline = data.offline_agents || []
   const without = Object.keys(data.skipped_agents || {})
-  if (failed.length > 0) parts.push(`Failed on ${failed.join(', ')}`)
+  if (failed.length > 0) parts.push(tr('Failed on {0}', [failed.join(', ')]))
   if (offline.length > 0) {
-    parts.push(`${plural(offline.length)} offline (${offline.join(', ')}), applied when back online`)
+    parts.push(tr('{0} offline ({1}), applied when back online', [plural(offline.length), offline.join(', ')]))
   }
-  if (without.length > 0) parts.push(`Not on ${without.join(', ')}: no CrowdSec there`)
-  if (failed.length === 0 && without.length === 0 && offline.length === 0) parts.push('Applied on all sites')
+  if (without.length > 0) parts.push(tr('Not on {0}: no CrowdSec there', [without.join(', ')]))
+  if (failed.length === 0 && without.length === 0 && offline.length === 0) parts.push(tr('Applied on all sites'))
   return { message: `${parts.join('. ')}.`.replace(/\.\./g, '.'), type: failed.length > 0 ? 'warning' : 'success' }
 }

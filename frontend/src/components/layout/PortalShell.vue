@@ -73,6 +73,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -90,23 +91,23 @@ const authStore = useAuthStore()
 const theme = useUIThemeStore()
 
 const navItems = [
-  { to: '/portal', label: 'Dashboard', exact: true, icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10"/></svg>' },
-  { to: '/portal/devices', label: 'My Devices', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M11 18h2"/></svg>' },
-  { to: '/portal/security', label: 'Security', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 3v5c0 5-3.4 8-8 10-4.6-2-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>' },
+  { to: '/portal', label: tr('Dashboard'), exact: true, icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10"/></svg>' },
+  { to: '/portal/devices', label: tr('My Devices'), icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M11 18h2"/></svg>' },
+  { to: '/portal/security', label: tr('Security'), icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 3v5c0 5-3.4 8-8 10-4.6-2-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>' },
 ]
 
 function isActive(item) {
   return item.exact ? route.path === item.to : route.path.startsWith(item.to)
 }
 
-const crumbLabel = computed(() => props.crumb || route.meta?.title || 'Dashboard')
+const crumbLabel = computed(() => props.crumb || route.meta?.title || tr('Dashboard'))
 
 const displayName = computed(() => {
   const u = authStore.user
   const f = u?.firstName || u?.first_name
   const l = u?.lastName || u?.last_name
   if (f || l) return [f, l].filter(Boolean).join(' ')
-  return u?.email?.split('@')[0] || 'User'
+  return u?.email?.split('@')[0] || tr('User')
 })
 const userEmail = computed(() => authStore.user?.email || '')
 const initials = computed(() => {

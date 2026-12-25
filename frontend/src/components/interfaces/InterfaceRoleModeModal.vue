@@ -577,6 +577,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, watch, nextTick } from 'vue'
 import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
@@ -591,10 +592,10 @@ import {
 
 // Routing table options for WireGuard
 const tableOptions = [
-  { value: 'auto', label: 'Auto (Default)' },
-  { value: 'off', label: 'Off (No routing)' },
-  { value: 'main', label: 'Main (Table 254)' },
-  { value: 'custom', label: 'Custom (Enter Number)' }
+  { value: 'auto', label: tr('Auto (Default)') },
+  { value: 'off', label: tr('Off (No routing)') },
+  { value: 'main', label: tr('Main (Table 254)') },
+  { value: 'custom', label: tr('Custom (Enter Number)') }
 ]
 import { useInterfaceValidation } from '@/composables/useInterfaceValidation.js'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
@@ -815,26 +816,26 @@ watch(
 const roles = [
   {
     id: 'server',
-    name: 'Server Role',
-    description: 'VPN server providing internet access to clients. Always enables NAT for client internet routing.',
+    name: tr('Server Role'),
+    description: tr('VPN server providing internet access to clients. Always enables NAT for client internet routing.'),
     natBehavior: 'always'
   },
   {
     id: 'routing',
-    name: 'Routing Role',
-    description: 'Site-to-site VPN router. Preserves source IPs, never uses NAT for transparent routing.',
+    name: tr('Routing Role'),
+    description: tr('Site-to-site VPN router. Preserves source IPs, never uses NAT for transparent routing.'),
     natBehavior: 'never'
   },
   {
     id: 'overlay_providers',
-    name: 'Overlay Providers',
-    description: 'Interface for external VPN provider peers (Mullvad, NordVPN, etc.). Outgoing connections only.',
+    name: tr('Overlay Providers'),
+    description: tr('Interface for external VPN provider peers (Mullvad, NordVPN, etc.). Outgoing connections only.'),
     natBehavior: 'never'
   },
   {
     id: 'overlay_clients',
-    name: 'Overlay Clients',
-    description: 'Server for clients that route through external VPN providers. Link to provider interface.',
+    name: tr('Overlay Clients'),
+    description: tr('Server for clients that route through external VPN providers. Link to provider interface.'),
     natBehavior: 'always'
   }
 ]
@@ -842,15 +843,15 @@ const roles = [
 // Overlay provider interfaces (fetched from API)
 const overlayProviderInterfaces = ref([])
 const overlayRoutingPolicies = [
-  { id: 'lowest_latency', name: 'Lowest Latency', description: 'Route through provider with lowest latency' },
-  { id: 'round_robin', name: 'Round Robin', description: 'Rotate between healthy providers' },
-  { id: 'geo_nearest', name: 'Geo Nearest', description: 'Route based on client country' },
-  { id: 'manual', name: 'Manual', description: 'Use specific provider peer' }
+  { id: 'lowest_latency', name: tr('Lowest Latency'), description: tr('Route through provider with lowest latency') },
+  { id: 'round_robin', name: tr('Round Robin'), description: tr('Rotate between healthy providers') },
+  { id: 'geo_nearest', name: tr('Geo Nearest'), description: tr('Route based on client country') },
+  { id: 'manual', name: tr('Manual'), description: tr('Use specific provider peer') }
 ]
 
 // ThemedSelect options computed from data
 const overlayProviderInterfaceOptions = computed(() => {
-  const options = [{ value: null, label: 'Select provider interface...' }]
+  const options = [{ value: null, label: tr('Select provider interface...') }]
   overlayProviderInterfaces.value.forEach(iface => {
     options.push({ value: iface.id, label: iface.display_name })
   })
@@ -915,18 +916,18 @@ const fetchOverlayProviderInterfaces = async () => {
 const modes = [
   {
     id: 'server',
-    name: 'Server Mode',
-    description: 'Listen for incoming connections. Requires ListenPort configuration.'
+    name: tr('Server Mode'),
+    description: tr('Listen for incoming connections. Requires ListenPort configuration.')
   },
   {
     id: 'client',
-    name: 'Client Mode',
-    description: 'Connect to remote peer. Requires endpoint configuration, no listen port.'
+    name: tr('Client Mode'),
+    description: tr('Connect to remote peer. Requires endpoint configuration, no listen port.')
   },
   {
     id: 'hybrid',
-    name: 'Hybrid Mode',
-    description: 'Both listen and connect. Requires both ListenPort and at least one peer endpoint.'
+    name: tr('Hybrid Mode'),
+    description: tr('Both listen and connect. Requires both ListenPort and at least one peer endpoint.')
   }
 ]
 
@@ -954,25 +955,25 @@ const natConfigDescription = computed(() => {
   const mode = formData.value.mode
 
   if (role === 'server') {
-    return 'Server role uses NAT for internet access; switch a family off to route it without NAT'
+    return tr('Server role uses NAT for internet access; switch a family off to route it without NAT')
   }
 
   if (role === 'overlay_clients') {
-    return 'Overlay clients use NAT towards the provider exit; switch a family off to route it without NAT'
+    return tr('Overlay clients use NAT towards the provider exit; switch a family off to route it without NAT')
   }
 
   if (role === 'routing') {
-    return 'Routing role never uses NAT to preserve source IPs'
+    return tr('Routing role never uses NAT to preserve source IPs')
   }
 
   if (role === 'overlay') {
     if (mode === 'client') {
-      return 'Overlay client mode enables NAT as exit node'
+      return tr('Overlay client mode enables NAT as exit node')
     }
-    return 'Overlay server/hybrid mode uses pure forwarding without NAT'
+    return tr('Overlay server/hybrid mode uses pure forwarding without NAT')
   }
 
-  return 'NAT configuration based on Role and Mode combination'
+  return tr('NAT configuration based on Role and Mode combination')
 })
 
 // Auto-adjust NAT config and listen port when role/mode changes
@@ -1117,7 +1118,7 @@ const copyConfig = async () => {
 const overlayProviderError = computed(() => {
   if (formData.value.role !== 'overlay_clients') return ''
   if (!formData.value.overlayProviderInterfaceId) {
-    return 'Overlay clients must link to a provider interface.'
+    return tr('Overlay clients must link to a provider interface.')
   }
   return ''
 })

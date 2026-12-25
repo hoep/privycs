@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { apiRequest } from '../config/api'
 
 /**
@@ -9,7 +10,7 @@ import { apiRequest } from '../config/api'
  */
 const clientUrl = (peerId, path, protocol, query = '') => {
   if (!['wireguard', 'openvpn', 'ipsec'].includes(protocol)) {
-    throw new Error(`Client protocol missing for client ${peerId}`)
+    throw new Error(tr('Client protocol missing for client {0}', [peerId]))
   }
   return `/api/v1/overlay/routing/peer/${peerId}/${path}?client_protocol=${protocol}${query}`
 }
@@ -33,7 +34,7 @@ const clientUrl = (peerId, path, protocol, query = '') => {
  * @returns {Promise} Selected exit with details
  */
 export const selectExit = async (clientPeerId, policy, providerInterfaceId, serverInterfaceId, protocol) => {
-  if (!protocol) throw new Error(`Client protocol missing for client ${clientPeerId}`)
+  if (!protocol) throw new Error(tr('Client protocol missing for client {0}', [clientPeerId]))
   return await apiRequest('/api/v1/overlay/routing/select-exit', {
     method: 'POST',
     data: {
@@ -392,10 +393,10 @@ export const updatePeerGeoInfo = async (peerId, clientIP) => {
  */
 export const getRoutingPolicyName = (policy) => {
   const names = {
-    manual: 'Manual',
-    geo: 'Geographic',
-    lowest_latency: 'Lowest Latency',
-    round_robin: 'Round Robin'
+    manual: tr('Manual'),
+    geo: tr('Geographic'),
+    lowest_latency: tr('Lowest Latency'),
+    round_robin: tr('Round Robin')
   }
   return names[policy] || policy
 }
@@ -407,12 +408,12 @@ export const getRoutingPolicyName = (policy) => {
  */
 export const getRegionName = (region) => {
   const names = {
-    europe: 'Europe',
-    americas: 'Americas',
-    asia: 'Asia',
-    oceania: 'Oceania',
-    africa: 'Africa',
-    all: 'All Regions'
+    europe: tr('Europe'),
+    americas: tr('Americas'),
+    asia: tr('Asia'),
+    oceania: tr('Oceania'),
+    africa: tr('Africa'),
+    all: tr('All Regions')
   }
   return names[region] || region
 }

@@ -10,6 +10,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { showTime } from '@/utils/dateTime'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { use } from 'echarts/core'
@@ -147,7 +148,7 @@ const chartOption = computed(() => {
         return `
           <div style="font-size: 11px; opacity: 0.7;">${point.name}</div>
           <div style="font-weight: 600; margin-top: 2px;">
-            ${props.title || 'Value'}: ${point.value.toFixed(1)}${props.unit}
+            ${props.title || tr('Value')}: ${point.value.toFixed(1)}${props.unit}
           </div>
         `
       }

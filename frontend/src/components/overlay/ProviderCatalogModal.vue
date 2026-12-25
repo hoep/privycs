@@ -173,6 +173,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { computed, ref, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
@@ -206,7 +207,7 @@ const exitFindings = computed(() =>
 )
 
 const catalogOptions = computed(() => [
-  { value: '', label: 'None (off)' },
+  { value: '', label: tr('None (off)') },
   ...(settings.value?.available_catalogs || []).map((c) => ({ value: c.name, label: catalogLabel(c.name) }))
 ])
 
@@ -217,7 +218,7 @@ const selectedCatalog = computed(() =>
 const defaultLimitHint = computed(() => {
   const c = selectedCatalog.value
   return c && c.default_max_connections_per_key
-    ? `${catalogLabel(c.name)} rejects keys used on more than ${c.default_max_connections_per_key} servers at once.`
+    ? tr('{0} rejects keys used on more than {1} servers at once.', [catalogLabel(c.name), c.default_max_connections_per_key])
     : ''
 })
 
@@ -234,7 +235,7 @@ watch(() => props.isOpen, (open) => {
 }, { immediate: true })
 
 function catalogLabel(name) {
-  return name === 'mullvad' ? 'Mullvad' : name
+  return name === 'mullvad' ? tr('Mullvad') : name
 }
 
 function applySettings(data) {
@@ -254,7 +255,7 @@ async function load() {
     applySettings(await apiRequest(`/api/v1/overlay/providers/interfaces/${props.interfaceId}/catalog`))
     await loadExitStatus()
   } catch (e) {
-    error.value = e?.message || 'Failed to load catalog settings'
+    error.value = e?.message || tr('Failed to load catalog settings')
   } finally {
     loading.value = false
   }
@@ -276,7 +277,7 @@ async function save() {
     applySettings(data)
     emit('saved', data)
   } catch (e) {
-    error.value = e?.message || 'Failed to save catalog settings'
+    error.value = e?.message || tr('Failed to save catalog settings')
   } finally {
     saving.value = false
   }
@@ -300,26 +301,26 @@ async function setExcluded(exit, excluded) {
       data: { excluded }
     })
     exit.catalog_status = excluded ? 'excluded' : ''
-    exit.catalog_note = excluded ? '' : 'Included again, checked shortly'
+    exit.catalog_note = excluded ? '' : tr('Included again, checked shortly')
   } catch (e) {
-    error.value = e?.message || 'Failed to change the exclusion'
+    error.value = e?.message || tr('Failed to change the exclusion')
   } finally {
     togglingId.value = null
   }
 }
 
 const STATUS_LABELS = {
-  ok: 'Current',
-  endpoint_updated: 'Address updated',
-  endpoint_changed: 'Address changed',
-  server_inactive: 'Server deactivated',
-  server_gone: 'Server removed',
-  identity_mismatch: 'Wrong exit server',
-  exit_ip_listed: 'Exit IP blocklisted',
-  key_unregistered: 'Key not in any account',
-  address_mismatch: 'Wrong tunnel address',
-  address_updated: 'Address corrected',
-  excluded: 'Excluded'
+  ok: tr('Current'),
+  endpoint_updated: tr('Address updated'),
+  endpoint_changed: tr('Address changed'),
+  server_inactive: tr('Server deactivated'),
+  server_gone: tr('Server removed'),
+  identity_mismatch: tr('Wrong exit server'),
+  exit_ip_listed: tr('Exit IP blocklisted'),
+  key_unregistered: tr('Key not in any account'),
+  address_mismatch: tr('Wrong tunnel address'),
+  address_updated: tr('Address corrected'),
+  excluded: tr('Excluded')
 }
 
 function statusLabel(status) {

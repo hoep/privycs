@@ -117,6 +117,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { showDate } from '@/utils/dateTime'
 import { ref, nextTick } from 'vue'
 import {
@@ -205,9 +206,9 @@ const formatRelativeTime = (date: Date) => {
   const diffMins = Math.floor(diffMs / 60000)
   const diffHours = Math.floor(diffMins / 60)
 
-  if (diffMins < 1) return 'Just now'
-  if (diffMins < 60) return `${diffMins}m ago`
-  if (diffHours < 24) return `${diffHours}h ago`
+  if (diffMins < 1) return tr('Just now')
+  if (diffMins < 60) return tr('{0}m ago', [diffMins])
+  if (diffHours < 24) return tr('{0}h ago', [diffHours])
   return showDate(date)
 }
 
@@ -237,12 +238,12 @@ const checkForUpdates = async () => {
     if (response.warning) {
       showToast(response.warning, 'warning')
     } else if (upgradablePackages.value.length === 0) {
-      showToast('System is up to date', 'success')
+      showToast(tr('System is up to date'), 'success')
     } else {
-      showToast(`Found ${upgradablePackages.value.length} available updates`, 'info')
+      showToast(tr('Found {0} available updates', [upgradablePackages.value.length]), 'info')
     }
   } catch (error: any) {
-    showToast(error.message || 'Failed to check for updates', 'error')
+    showToast(error.message || tr('Failed to check for updates'), 'error')
   } finally {
     isCheckingUpdates.value = false
   }
@@ -253,7 +254,7 @@ const upgradeAll = async () => {
   isUpgrading.value = true
   upgradeSuccess.value = false
   upgradePending.value = false
-  upgradeOutput.value = [{ text: 'Starting system upgrade...', type: 'info' }]
+  upgradeOutput.value = [{ text: tr('Starting system upgrade...'), type: 'info' }]
   scrollTerminalToBottom()
 
   try {
@@ -273,7 +274,7 @@ const upgradeAll = async () => {
     })
 
     if (!response.ok) {
-      let message = 'Failed to initiate upgrade'
+      let message = tr('Failed to initiate upgrade')
       try {
         const body = await response.json()
         message = body.message || body.error || message
@@ -318,11 +319,11 @@ const upgradeAll = async () => {
             } else if (data.complete) {
               upgradeSuccess.value = data.success
               if (data.success) {
-                showToast('System upgrade completed successfully', 'success')
+                showToast(tr('System upgrade completed successfully'), 'success')
                 // Refresh package list after upgrade
                 setTimeout(() => checkForUpdates(), 2000)
               } else {
-                showToast(data.error || 'System upgrade failed', 'error')
+                showToast(data.error || tr('System upgrade failed'), 'error')
               }
             }
           } catch {
@@ -334,8 +335,8 @@ const upgradeAll = async () => {
       }
     }
   } catch (error: any) {
-    upgradeOutput.value.push({ text: error.message || 'Failed to start upgrade', type: 'error' })
-    showToast(error.message || 'Failed to start upgrade', 'error')
+    upgradeOutput.value.push({ text: error.message || tr('Failed to start upgrade'), type: 'error' })
+    showToast(error.message || tr('Failed to start upgrade'), 'error')
   } finally {
     isUpgrading.value = false
   }

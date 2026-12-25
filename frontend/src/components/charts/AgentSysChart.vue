@@ -8,6 +8,7 @@
  * CPU as bars, Memory as a smooth spline line, sharing a 0–100% y-axis.
  * CPU = teal bars, Memory = amber spline (matches the design pack).
  */
+import { tr } from '@/i18n'
 import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import * as echarts from 'echarts'
 
@@ -43,8 +44,8 @@ function buildOption() {
         const c = cpu[i] ?? 0
         const m = memory[i] ?? 0
         return `<div style="font-family:monospace;font-size:11px">`
-          + `<span style="color:${TEAL}">● CPU</span> ${c.toFixed(1)}%<br>`
-          + `<span style="color:${AMBER}">● Memory</span> ${m.toFixed(1)}%</div>`
+          + `<span style="color:${TEAL}">${tr('● CPU')}</span> ${c.toFixed(1)}%<br>`
+          + `<span style="color:${AMBER}">${tr('● Memory')}</span> ${m.toFixed(1)}%</div>`
       },
     },
     xAxis: { type: 'category', data: xs, show: false, boundaryGap: true },
@@ -66,7 +67,7 @@ function buildOption() {
     ],
     series: [
       {
-        name: 'CPU', type: 'bar', data: cpu, barWidth: '55%',
+        name: tr('CPU'), type: 'bar', data: cpu, barWidth: '55%',
         itemStyle: {
           borderRadius: [2, 2, 0, 0],
           color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
@@ -76,7 +77,7 @@ function buildOption() {
         },
       },
       {
-        name: 'Memory', type: 'line', data: memory, smooth: 0.45, showSymbol: false,
+        name: tr('Memory'), type: 'line', data: memory, smooth: 0.45, showSymbol: false,
         yAxisIndex: 1,
         lineStyle: { width: 2, color: AMBER },
         areaStyle: {

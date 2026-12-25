@@ -148,6 +148,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, nextTick, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import {
@@ -171,7 +172,7 @@ const phase = ref<'config' | 'progress'>('config')
 const configureIPSet = ref(true)
 const startService = ref(true)
 const progress = ref(0)
-const progressLabel = ref('Starting deployment...')
+const progressLabel = ref(tr('Starting deployment...'))
 const logOutput = ref('')
 const installStatus = ref('')
 const isCompleted = ref(false)
@@ -179,19 +180,19 @@ const isRunning = ref(false)
 const logContainer = ref<HTMLElement | null>(null)
 
 const installationSteps = ref([
-  { id: 'check', name: 'System Requirements', status: 'pending', message: '' },
-  { id: 'packages', name: 'Package Installation', status: 'pending', message: '' },
-  { id: 'bouncer', name: 'Firewall Bouncer', status: 'pending', message: '' },
-  { id: 'config', name: 'Configuration', status: 'pending', message: '' },
-  { id: 'collections', name: 'Hub Collections', status: 'pending', message: '' },
-  { id: 'service', name: 'Service Setup', status: 'pending', message: '' },
-  { id: 'verify', name: 'Verification', status: 'pending', message: '' }
+  { id: 'check', name: tr('System Requirements'), status: 'pending', message: '' },
+  { id: 'packages', name: tr('Package Installation'), status: 'pending', message: '' },
+  { id: 'bouncer', name: tr('Firewall Bouncer'), status: 'pending', message: '' },
+  { id: 'config', name: tr('Configuration'), status: 'pending', message: '' },
+  { id: 'collections', name: tr('Hub Collections'), status: 'pending', message: '' },
+  { id: 'service', name: tr('Service Setup'), status: 'pending', message: '' },
+  { id: 'verify', name: tr('Verification'), status: 'pending', message: '' }
 ])
 
 const resetState = () => {
   phase.value = 'config'
   progress.value = 0
-  progressLabel.value = 'Starting deployment...'
+  progressLabel.value = tr('Starting deployment...')
   logOutput.value = ''
   installStatus.value = ''
   isCompleted.value = false
@@ -232,7 +233,7 @@ const startDeploy = async () => {
 
     const sessionId = response.session_id
     if (!sessionId) {
-      throw new Error('No session_id returned from deploy API')
+      throw new Error(tr('No session_id returned from deploy API'))
     }
 
     // Connect to WebSocket progress stream. Auth is the httpOnly auth-token cookie,
@@ -299,7 +300,7 @@ const startDeploy = async () => {
     }
 
     ws.onerror = () => {
-      logOutput.value += 'WebSocket connection error\n'
+      logOutput.value += tr('WebSocket connection error\n')
       installStatus.value = 'error'
       isCompleted.value = true
       isRunning.value = false
@@ -308,13 +309,13 @@ const startDeploy = async () => {
     ws.onclose = () => {
       if (!isCompleted.value) {
         // Connection closed before completion -- may still be running
-        logOutput.value += 'Connection closed. Check agent logs for status.\n'
+        logOutput.value += tr('Connection closed. Check agent logs for status.\n')
         isRunning.value = false
       }
     }
 
   } catch (err: any) {
-    logOutput.value += 'Failed to start deployment: ' + (err.message || err) + '\n'
+    logOutput.value += tr("Failed to start deployment: {0}\n", [(err.message || err)])
     installStatus.value = 'error'
     isCompleted.value = true
     isRunning.value = false

@@ -272,6 +272,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import {
   Dialog,
@@ -318,11 +319,11 @@ interface RouteRow extends Partial<AssignedRouteStatus> {
 }
 
 const STATES: Record<string, { label: string; pill: string }> = {
-  active: { label: 'Active', pill: 'on' },
-  present: { label: 'Active', pill: 'on' },
-  kept: { label: 'Not used', pill: 'warn' },
-  failed: { label: 'Failed', pill: 'err' },
-  pending: { label: 'Pending', pill: 'off' }
+  active: { label: tr('Active'), pill: 'on' },
+  present: { label: tr('Active'), pill: 'on' },
+  kept: { label: tr('Not used'), pill: 'warn' },
+  failed: { label: tr('Failed'), pill: 'err' },
+  pending: { label: tr('Pending'), pill: 'off' }
 }
 
 const routes = ref<RouteRow[]>([])
@@ -351,7 +352,7 @@ const sortedRouteTemplates = computed(() =>
 
 function destinationsOf(template: RouteTemplate): string {
   const n = template.network_ids?.length || 0
-  return n > 0 ? `${n} network(s)` : (template.destination_cidr || 'its network')
+  return n > 0 ? tr('{0} network(s)', [n]) : (template.destination_cidr || tr('its network'))
 }
 
 // Options for the AppListbox route-template picker. Label keeps the
@@ -359,7 +360,7 @@ function destinationsOf(template: RouteTemplate): string {
 const templateOptions = computed(() =>
   sortedRouteTemplates.value.map(template => ({
     value: template.id,
-    label: `${template.template_name} — ${destinationsOf(template)} via ${template.gateway || template.interface_name}`
+    label: tr('{0} — {1} via {2}', [template.template_name, destinationsOf(template), template.gateway || template.interface_name])
   }))
 )
 
@@ -421,7 +422,7 @@ async function loadRoutes(quiet = false) {
     console.error('Failed to load routes:', error)
     if (!quiet) {
       routes.value = []
-      showToast(`Failed to load routes: ${apiErrorText(error)}`, 'error')
+      showToast(tr('Failed to load routes: {0}', [apiErrorText(error)]), 'error')
     }
   } finally {
     loading.value = false
@@ -479,7 +480,7 @@ async function handleAssignRoute() {
     await reloadAfterChange()
   } catch (error) {
     console.error('Failed to assign route:', error)
-    showToast(`Failed to assign route: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to assign route: {0}', [apiErrorText(error)]), 'error')
   } finally {
     isSaving.value = false
   }
@@ -487,10 +488,10 @@ async function handleAssignRoute() {
 
 async function deleteRoute(route: RouteRow) {
   const confirmed = await showConfirm({
-    title: 'Remove Route Assignment',
-    message: `Remove the template "${route.template_name}" from this site? All routes of the template are removed.`,
-    confirmText: 'Remove',
-    cancelText: 'Cancel',
+    title: tr('Remove Route Assignment'),
+    message: tr('Remove the template "{0}" from this site? All routes of the template are removed.', [route.template_name]),
+    confirmText: tr('Remove'),
+    cancelText: tr('Cancel'),
     danger: true
   })
   if (!confirmed) return
@@ -500,7 +501,7 @@ async function deleteRoute(route: RouteRow) {
     await reloadAfterChange()
   } catch (error) {
     console.error('Failed to delete route:', error)
-    showToast(`Failed to remove the assignment: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to remove the assignment: {0}', [apiErrorText(error)]), 'error')
   }
 }
 

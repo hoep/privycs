@@ -1,3 +1,5 @@
+import { tr } from '@/i18n'
+
 /**
  * OpenVPN Configuration Parser
  * Analyzes .ovpn files to extract provider info, server details, and certificates
@@ -80,86 +82,86 @@ const PROVIDER_PATTERNS = {
 export const PROVIDER_AUTH_HINTS = {
   mullvad: {
     name: 'Mullvad',
-    usernameHint: 'Your 16-digit Mullvad account number',
-    passwordHint: 'Enter the letter "m" (lowercase)',
-    usernameLabel: 'Account Number',
-    passwordLabel: 'Password',
+    usernameHint: tr('Your 16-digit Mullvad account number'),
+    passwordHint: tr('Enter the letter "m" (lowercase)'),
+    usernameLabel: tr('Account Number'),
+    passwordLabel: tr('Password'),
     example: { username: '1234567890123456', password: 'm' }
   },
   nordvpn: {
     name: 'NordVPN',
-    usernameHint: 'Your NordVPN service credentials username (not email)',
-    passwordHint: 'Your NordVPN service credentials password',
-    usernameLabel: 'Service Username',
-    passwordLabel: 'Service Password',
+    usernameHint: tr('Your NordVPN service credentials username (not email)'),
+    passwordHint: tr('Your NordVPN service credentials password'),
+    usernameLabel: tr('Service Username'),
+    passwordLabel: tr('Service Password'),
     helpUrl: 'https://my.nordaccount.com/dashboard/nordvpn/'
   },
   protonvpn: {
     name: 'ProtonVPN',
-    usernameHint: 'Your ProtonVPN OpenVPN username (ends with +oXX)',
-    passwordHint: 'Your ProtonVPN OpenVPN password',
-    usernameLabel: 'OpenVPN Username',
-    passwordLabel: 'OpenVPN Password',
+    usernameHint: tr('Your ProtonVPN OpenVPN username (ends with +oXX)'),
+    passwordHint: tr('Your ProtonVPN OpenVPN password'),
+    usernameLabel: tr('OpenVPN Username'),
+    passwordLabel: tr('OpenVPN Password'),
     helpUrl: 'https://account.protonvpn.com/account#openvpn'
   },
   surfshark: {
     name: 'Surfshark',
-    usernameHint: 'Your Surfshark service credentials',
-    passwordHint: 'Your Surfshark service password',
-    usernameLabel: 'Service Credentials',
-    passwordLabel: 'Password',
+    usernameHint: tr('Your Surfshark service credentials'),
+    passwordHint: tr('Your Surfshark service password'),
+    usernameLabel: tr('Service Credentials'),
+    passwordLabel: tr('Password'),
     helpUrl: 'https://my.surfshark.com/vpn/manual-setup/main'
   },
   windscribe: {
     name: 'Windscribe',
-    usernameHint: 'Your Windscribe OpenVPN username',
-    passwordHint: 'Your Windscribe OpenVPN password',
-    usernameLabel: 'OpenVPN Username',
-    passwordLabel: 'OpenVPN Password',
+    usernameHint: tr('Your Windscribe OpenVPN username'),
+    passwordHint: tr('Your Windscribe OpenVPN password'),
+    usernameLabel: tr('OpenVPN Username'),
+    passwordLabel: tr('OpenVPN Password'),
     helpUrl: 'https://windscribe.com/getconfig/openvpn'
   },
   expressvpn: {
     name: 'ExpressVPN',
-    usernameHint: 'Your ExpressVPN username',
-    passwordHint: 'Your ExpressVPN password',
-    usernameLabel: 'Username',
-    passwordLabel: 'Password'
+    usernameHint: tr('Your ExpressVPN username'),
+    passwordHint: tr('Your ExpressVPN password'),
+    usernameLabel: tr('Username'),
+    passwordLabel: tr('Password')
   },
   pia: {
     name: 'Private Internet Access',
-    usernameHint: 'Your PIA username (from client area)',
-    passwordHint: 'Your PIA password',
-    usernameLabel: 'Username',
-    passwordLabel: 'Password'
+    usernameHint: tr('Your PIA username (from client area)'),
+    passwordHint: tr('Your PIA password'),
+    usernameLabel: tr('Username'),
+    passwordLabel: tr('Password')
   },
   ivpn: {
     name: 'IVPN',
-    usernameHint: 'Your IVPN account ID (starts with ivpn-)',
-    passwordHint: 'Any value (IVPN only uses account ID)',
-    usernameLabel: 'Account ID',
-    passwordLabel: 'Password',
+    usernameHint: tr('Your IVPN account ID (starts with ivpn-)'),
+    passwordHint: tr('Any value (IVPN only uses account ID)'),
+    usernameLabel: tr('Account ID'),
+    passwordLabel: tr('Password'),
     example: { username: 'ivpn-xxxxxxxxxx', password: 'x' }
   },
   cyberghost: {
     name: 'CyberGhost',
-    usernameHint: 'Your CyberGhost device username',
-    passwordHint: 'Your CyberGhost device password',
-    usernameLabel: 'Device Username',
-    passwordLabel: 'Device Password'
+    usernameHint: tr('Your CyberGhost device username'),
+    passwordHint: tr('Your CyberGhost device password'),
+    usernameLabel: tr('Device Username'),
+    passwordLabel: tr('Device Password')
   },
   airvpn: {
     name: 'AirVPN',
-    usernameHint: 'Your AirVPN username',
-    passwordHint: 'Your AirVPN password',
-    usernameLabel: 'Username',
-    passwordLabel: 'Password'
+    usernameHint: tr('Your AirVPN username'),
+    passwordHint: tr('Your AirVPN password'),
+    usernameLabel: tr('Username'),
+    passwordLabel: tr('Password')
   },
   custom: {
     name: 'Custom Provider',
-    usernameHint: 'Your VPN username',
-    passwordHint: 'Your VPN password',
-    usernameLabel: 'Username',
-    passwordLabel: 'Password'
+    usernameHint: tr('Your VPN username'),
+    passwordHint: tr('Your VPN password'),
+    usernameLabel: tr('Username'),
+    passwordLabel: tr('Password')
   }
 }
 
@@ -651,31 +653,31 @@ export function validateConfig(config) {
 
   // Must have at least one remote
   if (config.remotes.length === 0) {
-    errors.push('No remote server specified')
+    errors.push(tr('No remote server specified'))
   }
 
   // Must have CA certificate
   if (!config.ca.inline && !config.ca.file) {
-    errors.push('No CA certificate specified (ca option or <ca> block)')
+    errors.push(tr('No CA certificate specified (ca option or <ca> block)'))
   }
 
   // Check for external file references (need to be uploaded separately)
   if (config.ca.file) {
-    warnings.push(`External CA file referenced: ${config.ca.file}`)
+    warnings.push(tr('External CA file referenced: {0}', [config.ca.file]))
   }
   if (config.authUserPassFile) {
-    warnings.push(`External auth file referenced: ${config.authUserPassFile}`)
+    warnings.push(tr('External auth file referenced: {0}', [config.authUserPassFile]))
   }
   if (config.tlsAuth.file) {
-    warnings.push(`External tls-auth file referenced: ${config.tlsAuth.file}`)
+    warnings.push(tr('External tls-auth file referenced: {0}', [config.tlsAuth.file]))
   }
   if (config.tlsCrypt.file) {
-    warnings.push(`External tls-crypt file referenced: ${config.tlsCrypt.file}`)
+    warnings.push(tr('External tls-crypt file referenced: {0}', [config.tlsCrypt.file]))
   }
 
   // Check cipher strength
   if (config.cipher && !config.cipher.includes('256') && !config.cipher.includes('AES')) {
-    warnings.push(`Cipher ${config.cipher} may not be optimal for security`)
+    warnings.push(tr('Cipher {0} may not be optimal for security', [config.cipher]))
   }
 
   return {
@@ -701,7 +703,7 @@ export function extractProviderData(config, overrides = {}) {
 
   return {
     name: overrides.name || provider.name,
-    description: overrides.description || `${provider.name} VPN Provider`,
+    description: overrides.description || tr('{0} VPN Provider', [provider.name]),
     provider_type: provider.type,
     auth_type: detectAuthType(config),
     ca_certificate: config.ca.inline || '',
@@ -735,7 +737,7 @@ export function extractExitData(config, providerId, overrides = {}) {
     return {
       provider_id: providerId,
       exit_name: overrides.exitName || exitName,
-      description: overrides.description || `${geo.city || geo.countryName || 'Server'} Exit`,
+      description: overrides.description || tr('{0} Exit', [geo.city || geo.countryName || tr('Server')]),
       server_hostname: remote.host,
       port: remote.port || 1194,
       protocol: remote.proto || config.protocol || 'udp',

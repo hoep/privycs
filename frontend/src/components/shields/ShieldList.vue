@@ -261,6 +261,7 @@
 </template>
 
 <script setup>
+import { tr, wordTitle } from '@/i18n'
 import { ref, computed } from 'vue'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import {
@@ -295,18 +296,18 @@ const selectedLatencyFilter = ref('all')
 const selectedSort = ref('latency')
 
 const latencyFilters = [
-  { label: 'All Latencies', value: 'all' },
-  { label: 'Excellent (< 50ms)', value: 'excellent' },
-  { label: 'Good (50-100ms)', value: 'good' },
-  { label: 'Acceptable (100-200ms)', value: 'acceptable' },
-  { label: 'Poor (> 200ms)', value: 'poor' }
+  { label: tr('All Latencies'), value: 'all' },
+  { label: tr('Excellent (< 50ms)'), value: 'excellent' },
+  { label: tr('Good (50-100ms)'), value: 'good' },
+  { label: tr('Acceptable (100-200ms)'), value: 'acceptable' },
+  { label: tr('Poor (> 200ms)'), value: 'poor' }
 ]
 
 const sortOptions = [
-  { label: 'Latency (Low to High)', value: 'latency' },
-  { label: 'Latency (High to Low)', value: 'latency_desc' },
-  { label: 'Client Name', value: 'name' },
-  { label: 'Exit Point', value: 'exit' }
+  { label: tr('Latency (Low to High)'), value: 'latency' },
+  { label: tr('Latency (High to Low)'), value: 'latency_desc' },
+  { label: tr('Client Name'), value: 'name' },
+  { label: tr('Exit Point'), value: 'exit' }
 ]
 
 // Pagination
@@ -383,7 +384,7 @@ function getInitials(peerName) {
 }
 
 function formatPeerName(peerName) {
-  if (!peerName) return 'Unknown'
+  if (!peerName) return tr('Unknown')
   if (peerName.length > 20) {
     return peerName.substring(0, 20) + '...'
   }
@@ -391,8 +392,8 @@ function formatPeerName(peerName) {
 }
 
 function formatPolicy(policy) {
-  if (!policy) return 'Unknown'
-  return policy.charAt(0).toUpperCase() + policy.slice(1)
+  if (!policy) return tr('Unknown')
+  return wordTitle(policy)
 }
 
 function getLatencyColorClass(latencyMs) {

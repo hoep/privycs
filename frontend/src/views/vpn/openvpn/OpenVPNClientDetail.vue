@@ -404,6 +404,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
@@ -470,7 +471,7 @@ const downloadConfig = async () => {
   } catch (error) {
     console.error('Failed to download config:', error)
     // Say why, e.g. that the site has no public address yet.
-    showToast('Failed to download config: ' + (error.message || 'Unknown error'), 'error')
+    showToast(tr('Failed to download config: {0}', [(error.message || tr('Unknown error'))]), 'error')
   } finally {
     loading.value = false
   }
@@ -478,10 +479,10 @@ const downloadConfig = async () => {
 
 const disconnectClient = async () => {
   const confirmed = await showConfirm({
-    title: 'Disconnect Client',
-    message: 'Are you sure you want to disconnect this client?',
-    confirmText: 'Disconnect',
-    cancelText: 'Cancel',
+    title: tr('Disconnect Client'),
+    message: tr('Are you sure you want to disconnect this client?'),
+    confirmText: tr('Disconnect'),
+    cancelText: tr('Cancel'),
     danger: true
   })
   if (!confirmed) return
@@ -492,7 +493,7 @@ const disconnectClient = async () => {
     await loadClient()
   } catch (error) {
     console.error('Failed to disconnect client:', error)
-    showToast('Failed to disconnect client: ' + (error.message || 'Unknown error'), 'error')
+    showToast(tr('Failed to disconnect client: {0}', [(error.message || tr('Unknown error'))]), 'error')
   } finally {
     loading.value = false
   }
@@ -500,10 +501,10 @@ const disconnectClient = async () => {
 
 const regenerateCert = async () => {
   const confirmed = await showConfirm({
-    title: 'Regenerate Certificate',
-    message: 'Are you sure you want to regenerate the certificate? This will invalidate the old certificate.',
-    confirmText: 'Regenerate',
-    cancelText: 'Cancel',
+    title: tr('Regenerate Certificate'),
+    message: tr('Are you sure you want to regenerate the certificate? This will invalidate the old certificate.'),
+    confirmText: tr('Regenerate'),
+    cancelText: tr('Cancel'),
     danger: true
   })
   if (!confirmed) return
@@ -515,7 +516,7 @@ const regenerateCert = async () => {
     await loadClient()
   } catch (error) {
     console.error('Failed to regenerate certificate:', error)
-    showToast('Failed to regenerate certificate: ' + (error.message || 'Unknown error'), 'error')
+    showToast(tr('Failed to regenerate certificate: {0}', [(error.message || tr('Unknown error'))]), 'error')
   } finally {
     loading.value = false
   }
@@ -523,10 +524,10 @@ const regenerateCert = async () => {
 
 const revokeCert = async () => {
   const confirmed = await showConfirm({
-    title: 'Revoke Certificate',
-    message: 'Are you sure you want to revoke this certificate? This action cannot be undone.',
-    confirmText: 'Revoke',
-    cancelText: 'Cancel',
+    title: tr('Revoke Certificate'),
+    message: tr('Are you sure you want to revoke this certificate? This action cannot be undone.'),
+    confirmText: tr('Revoke'),
+    cancelText: tr('Cancel'),
     danger: true
   })
   if (!confirmed) return
@@ -537,7 +538,7 @@ const revokeCert = async () => {
     await loadClient()
   } catch (error) {
     console.error('Failed to revoke certificate:', error)
-    showToast('Failed to revoke certificate: ' + (error.message || 'Unknown error'), 'error')
+    showToast(tr('Failed to revoke certificate: {0}', [(error.message || tr('Unknown error'))]), 'error')
   } finally {
     loading.value = false
   }
@@ -562,7 +563,7 @@ const generateQRCode = async () => {
     })
   } catch (error) {
     console.error('Failed to generate QR code:', error)
-    qrError.value = error.message || 'Failed to generate QR code'
+    qrError.value = error.message || tr('Failed to generate QR code')
   } finally {
     generatingQR.value = false
   }

@@ -173,6 +173,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, watch } from 'vue'
 import {
   Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild,
@@ -341,15 +342,15 @@ const submit = async () => {
     })
     const ok = resp?.success ?? resp?.data?.success
     if (ok === false) {
-      errorMessage.value = resp?.message || resp?.data?.message || 'Twin clone failed to start'
+      errorMessage.value = resp?.message || resp?.data?.message || tr('Twin clone failed to start')
       return
     }
-    toast.success('Digital twin clone started — track progress in Migration Jobs')
+    toast.success(tr('Digital twin clone started — track progress in Migration Jobs'))
     for (const warning of (resp?.job || resp?.data?.job)?.warnings || []) toast.warning(warning, 15000)
     emit('created')
     emit('close')
   } catch (err) {
-    errorMessage.value = `Request failed: ${err.message || err}`
+    errorMessage.value = tr('Request failed: {0}', [err.message || err])
   } finally {
     busy.value = false
   }

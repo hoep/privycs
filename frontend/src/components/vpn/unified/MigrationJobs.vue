@@ -276,6 +276,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDate } from '@/utils/dateTime'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import {
@@ -320,20 +321,20 @@ const load = async () => {
     const live = new Set(jobs.value.map((j) => j.id))
     selectedIds.value = selectedIds.value.filter((id) => live.has(id))
   } catch (e) {
-    showToast(e?.message || 'Failed to load migration jobs', 'error')
+    showToast(e?.message || tr('Failed to load migration jobs'), 'error')
   } finally {
     loading.value = false
   }
 }
 
 const filterOptions = [
-  { value: 'all', label: 'All jobs' },
-  { value: 'running', label: 'Running' },
-  { value: 'done', label: 'Completed' },
-  { value: 'failed', label: 'Failed' },
-  { value: 'rolledback', label: 'Rolled back' },
+  { value: 'all', label: tr('All jobs') },
+  { value: 'running', label: tr('Running') },
+  { value: 'done', label: tr('Completed') },
+  { value: 'failed', label: tr('Failed') },
+  { value: 'rolledback', label: tr('Rolled back') },
 ]
-const filterLabel = computed(() => filterOptions.find((o) => o.value === statusFilter.value)?.label || 'All jobs')
+const filterLabel = computed(() => filterOptions.find((o) => o.value === statusFilter.value)?.label || tr('All jobs'))
 
 const sortedJobs = computed(() =>
   [...jobs.value].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
@@ -346,13 +347,13 @@ const filteredJobs = computed(() =>
 
 const countOf = (kind) => jobs.value.filter((j) => statusKind(j.status) === kind).length
 const statCards = computed(() => [
-  { key: 'total', label: 'Total Jobs', value: jobs.value.length, icon: ArrowsRightLeftIcon,
+  { key: 'total', label: tr('Total Jobs'), value: jobs.value.length, icon: ArrowsRightLeftIcon,
     iconBg: 'rgba(0,205,171,.1)', iconFg: 'var(--teal)', accent: 'linear-gradient(90deg,var(--teal),transparent)' },
-  { key: 'running', label: 'Running', value: countOf('running'), icon: ClockIcon,
+  { key: 'running', label: tr('Running'), value: countOf('running'), icon: ClockIcon,
     iconBg: 'rgba(37,99,235,.14)', iconFg: 'rgb(var(--color-info-500))', accent: 'linear-gradient(90deg,rgb(var(--color-info-500)),transparent)' },
-  { key: 'done', label: 'Completed', value: countOf('done'), icon: CheckCircleIcon,
+  { key: 'done', label: tr('Completed'), value: countOf('done'), icon: CheckCircleIcon,
     iconBg: 'rgba(34,197,94,.12)', iconFg: 'var(--ok-fg)', accent: 'linear-gradient(90deg,var(--ok-fg),transparent)' },
-  { key: 'failed', label: 'Failed', value: countOf('failed'), icon: XCircleIcon,
+  { key: 'failed', label: tr('Failed'), value: countOf('failed'), icon: XCircleIcon,
     iconBg: 'rgba(238,66,61,.12)', iconFg: 'var(--danger-fg)', accent: 'linear-gradient(90deg,var(--danger-fg),transparent)' },
 ])
 
@@ -360,10 +361,10 @@ const clampPct = (p) => Math.max(0, Math.min(100, Math.round(Number(p) || 0)))
 
 const statusLabel = (s) => {
   switch (statusKind(s)) {
-    case 'done': return 'Completed'
-    case 'failed': return 'Failed'
-    case 'rolledback': return 'Rolled back'
-    default: return s ? String(s).replace(/_/g, ' ') : 'Running'
+    case 'done': return tr('Completed')
+    case 'failed': return tr('Failed')
+    case 'rolledback': return tr('Rolled back')
+    default: return s ? String(s).replace(/_/g, ' ') : tr('Running')
   }
 }
 const statusIcon = (s) => {
@@ -403,10 +404,10 @@ const progressFillClass = (s) => {
 
 const protocolLabel = (p) => {
   switch (String(p || '').toLowerCase()) {
-    case 'wireguard': return 'WireGuard'
-    case 'openvpn': return 'OpenVPN'
-    case 'ipsec': return 'IPSec'
-    default: return p || 'Unknown'
+    case 'wireguard': return tr('WireGuard')
+    case 'openvpn': return tr('OpenVPN')
+    case 'ipsec': return tr('IPSec')
+    default: return p || tr('Unknown')
   }
 }
 const protocolBadgeClass = (p) => {
@@ -422,7 +423,7 @@ const jobDetail = (job) => {
   if (statusKind(job.status) === 'failed' && job.error_message) return job.error_message
   if (job.progress_detail) return job.progress_detail
   const total = Number(job.items_total) || 0
-  if (total > 0) return `${Number(job.items_completed) || 0} of ${total} items`
+  if (total > 0) return tr('{0} of {1} items', [Number(job.items_completed) || 0, total])
   return ''
 }
 
@@ -430,18 +431,18 @@ const jobDetail = (job) => {
 // refuses it for completed jobs: after a move the target is the only copy.
 const canRollback = (job) => statusKind(job.status) === 'failed' && !!job.target_interface_id
 const noRollbackHint = (job) => statusKind(job.status) === 'done'
-  ? (job.migration_mode === 'move' ? 'Completed. To undo it, move the interface back.' : 'Completed. To undo it, delete the clone.')
-  : 'No rollback available'
+  ? (job.migration_mode === 'move' ? tr('Completed. To undo it, move the interface back.') : tr('Completed. To undo it, delete the clone.'))
+  : tr('No rollback available')
 
 const timeAgo = (iso) => {
   if (!iso) return '—'
   const t = new Date(iso).getTime()
   if (Number.isNaN(t)) return '—'
   const diff = Math.floor((Date.now() - t) / 1000)
-  if (diff < 60) return 'just now'
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`
-  if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`
+  if (diff < 60) return tr('just now')
+  if (diff < 3600) return tr('{0}m ago', [Math.floor(diff / 60)])
+  if (diff < 86400) return tr('{0}h ago', [Math.floor(diff / 3600)])
+  if (diff < 604800) return tr('{0}d ago', [Math.floor(diff / 86400)])
   return showDate(iso)
 }
 
@@ -480,16 +481,16 @@ const closeConfirm = () => { if (!acting.value) { confirmOpen.value = false; pen
 
 const dialogTitle = computed(() => {
   if (!pending.value) return ''
-  if (pending.value.kind === 'rollback') return 'Roll back migration?'
-  if (pending.value.kind === 'bulk-delete') return `Delete ${pending.value.ids.length} job record(s)?`
-  return 'Delete job record?'
+  if (pending.value.kind === 'rollback') return tr('Roll back migration?')
+  if (pending.value.kind === 'bulk-delete') return tr('Delete {0} job record(s)?', [pending.value.ids.length])
+  return tr('Delete job record?')
 })
 const dialogBody = computed(() => {
   if (!pending.value) return ''
   if (pending.value.kind === 'rollback') {
-    return 'This reverses the migration: the cloned interface and its entities on the target agent are removed. The source interface is untouched.'
+    return tr('This reverses the migration: the cloned interface and its entities on the target agent are removed. The source interface is untouched.')
   }
-  return 'This removes the job record(s) from the list. It does not undo a completed migration — use Roll back for that.'
+  return tr('This removes the job record(s) from the list. It does not undo a completed migration — use Roll back for that.')
 })
 
 const confirmAction = async () => {
@@ -498,23 +499,23 @@ const confirmAction = async () => {
   try {
     if (pending.value.kind === 'rollback') {
       await rollbackMigration(pending.value.job.id)
-      showToast('Rollback started', 'success')
+      showToast(tr('Rollback started'), 'success')
     } else if (pending.value.kind === 'bulk-delete') {
       let ok = 0
       for (const id of pending.value.ids) {
         try { await cancelMigration(id); ok++ } catch { /* counted below */ }
       }
       selectedIds.value = []
-      showToast(`Deleted ${ok} of ${pending.value.ids.length} job record(s)`, ok > 0 ? 'success' : 'error')
+      showToast(tr('Deleted {0} of {1} job record(s)', [ok, pending.value.ids.length]), ok > 0 ? 'success' : 'error')
     } else {
       await cancelMigration(pending.value.job.id)
-      showToast('Migration job record deleted', 'success')
+      showToast(tr('Migration job record deleted'), 'success')
     }
     confirmOpen.value = false
     pending.value = null
     await load()
   } catch (e) {
-    showToast(e?.message || 'Action failed', 'error')
+    showToast(e?.message || tr('Action failed'), 'error')
   } finally {
     acting.value = false
   }

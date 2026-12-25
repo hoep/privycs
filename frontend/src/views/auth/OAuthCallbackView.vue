@@ -80,6 +80,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -130,7 +131,7 @@ onMounted(async () => {
 
     const finalToken = token || hashToken
     if (!finalToken) {
-      throw new Error('No authentication token received from OAuth provider. Check backend OAuth callback implementation.')
+      throw new Error(tr('No authentication token received from OAuth provider. Check backend OAuth callback implementation.'))
     }
 
     // The backend OAuth callback (oauth_api.go) has already set the httpOnly
@@ -156,7 +157,7 @@ onMounted(async () => {
 
   } catch (err) {
     console.error('OAuth callback error:', err)
-    error.value = err.message || 'Failed to complete OAuth login'
+    error.value = err.message || tr('Failed to complete OAuth login')
   } finally {
     isLoading.value = false
   }

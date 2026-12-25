@@ -184,6 +184,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
@@ -263,7 +264,7 @@ const loadInterface = async () => {
     }
   } catch (err) {
     console.error('Failed to load interface:', err)
-    error.value = err.message || 'Failed to load interface'
+    error.value = err.message || tr('Failed to load interface')
   } finally {
     loading.value = false
   }
@@ -318,9 +319,9 @@ const getProviderVpnType = () => {
 const getProviderType = () => {
   if (!primaryProvider.value) return ''
   const t = getProviderVpnType()
-  if (t === 'openvpn') return 'OpenVPN'
-  if (t === 'ipsec') return 'IPSec'
-  return 'WireGuard'
+  if (t === 'openvpn') return tr('OpenVPN')
+  if (t === 'ipsec') return tr('IPSec')
+  return tr('WireGuard')
 }
 
 const getTotalExits = () => {

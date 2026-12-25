@@ -120,6 +120,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDateTime, showDayMonth } from '@/utils/dateTime'
 import { ref, onMounted, computed } from 'vue'
 import { CameraIcon, ChartBarIcon, ExclamationTriangleIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
@@ -182,14 +183,14 @@ const chartOption = computed(() => {
           total += value
           result += `${param.marker} ${param.seriesName}: <strong>${formatSize(value)}</strong><br/>`
         })
-        result += `<hr style="margin: 4px 0; border-color: ${separatorColor}"/>Total: <strong>${formatSize(total)}</strong>`
+        result += `<hr style="margin: 4px 0; border-color: ${separatorColor}"/>${tr('Total:')} <strong>${formatSize(total)}</strong>`
         return result
       }
     },
     legend: {
       top: '0',
       left: 'center',
-      data: ['Raw Metrics', '1-Min Aggregates', '5-Min Aggregates', 'Hourly Aggregates', 'Daily Aggregates'],
+      data: [tr('Raw Metrics'), tr('1-Min Aggregates'), tr('5-Min Aggregates'), tr('Hourly Aggregates'), tr('Daily Aggregates')],
       textStyle: {
         color: isDark.value ? '#f3f4f6' : '#1f2937'
       }
@@ -231,7 +232,7 @@ const chartOption = computed(() => {
     },
     series: [
       {
-        name: 'Raw Metrics',
+        name: tr('Raw Metrics'),
         type: 'line',
         stack: 'total',
         areaStyle: {
@@ -248,7 +249,7 @@ const chartOption = computed(() => {
         data: snapshots.value.map(s => [new Date(s.recorded_at).getTime(), s.raw_size_mb])
       },
       {
-        name: '1-Min Aggregates',
+        name: tr('1-Min Aggregates'),
         type: 'line',
         stack: 'total',
         areaStyle: {
@@ -265,7 +266,7 @@ const chartOption = computed(() => {
         data: snapshots.value.map(s => [new Date(s.recorded_at).getTime(), s.one_min_size_mb])
       },
       {
-        name: '5-Min Aggregates',
+        name: tr('5-Min Aggregates'),
         type: 'line',
         stack: 'total',
         areaStyle: {
@@ -282,7 +283,7 @@ const chartOption = computed(() => {
         data: snapshots.value.map(s => [new Date(s.recorded_at).getTime(), s.five_min_size_mb])
       },
       {
-        name: 'Hourly Aggregates',
+        name: tr('Hourly Aggregates'),
         type: 'line',
         stack: 'total',
         areaStyle: {
@@ -299,7 +300,7 @@ const chartOption = computed(() => {
         data: snapshots.value.map(s => [new Date(s.recorded_at).getTime(), s.hourly_size_mb])
       },
       {
-        name: 'Daily Aggregates',
+        name: tr('Daily Aggregates'),
         type: 'line',
         stack: 'total',
         areaStyle: {
@@ -329,7 +330,7 @@ async function loadStorageHistory() {
     trend.value = response.trend || null
   } catch (err) {
     console.error('Failed to load storage history:', err)
-    error.value = err.message || 'Failed to load storage history'
+    error.value = err.message || tr('Failed to load storage history')
   } finally {
     loading.value = false
   }
@@ -344,7 +345,7 @@ async function recordSnapshot() {
     await loadStorageHistory()
   } catch (err) {
     console.error('Failed to record snapshot:', err)
-    error.value = err.message || 'Failed to record snapshot'
+    error.value = err.message || tr('Failed to record snapshot')
   } finally {
     recording.value = false
   }

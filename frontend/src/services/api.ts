@@ -1,4 +1,5 @@
 // API Service - HTTP Client with JWT Authentication
+import { tr } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
 
 class ApiService {
@@ -39,14 +40,14 @@ class ApiService {
         })
 
         if (!retryResponse.ok) {
-          throw new Error(`API Error: ${retryResponse.status}`)
+          throw new Error(tr('API Error: {0}', [retryResponse.status]))
         }
 
         return retryResponse.json()
       } catch (error) {
         // Refresh failed, redirect to login
         authStore.logout()
-        throw new Error('Authentication failed')
+        throw new Error(tr('Authentication failed'))
       }
     }
 

@@ -207,6 +207,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { SignalIcon, ArrowRightIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { useToast } from '@/composables/useToast'
@@ -285,7 +286,7 @@ async function loadData() {
       }
     })
   } catch (err) {
-    loadError.value = err.message || 'Failed to load NAT traversal configuration'
+    loadError.value = err.message || tr('Failed to load NAT traversal configuration')
   } finally {
     isLoading.value = false
   }
@@ -294,7 +295,7 @@ async function loadData() {
 async function addTunnel(iface) {
   const port = newTunnelPorts[iface.id]
   if (port < 1 || port > 65535) {
-    showToast('TCP port must be between 1 and 65535', 'error')
+    showToast(tr('TCP port must be between 1 and 65535'), 'error')
     return
   }
   try {
@@ -304,11 +305,11 @@ async function addTunnel(iface) {
     })
     tunnels.value.push(tunnel)
     nextAutoPort.value = computeNextAutoPort()
-    showToast(`TCP tunnel created for ${iface.interface_name} on port ${tunnel.tcp_port}`, 'success')
+    showToast(tr('TCP tunnel created for {0} on port {1}', [iface.interface_name, tunnel.tcp_port]), 'success')
     // Close the modal once every interface has a tunnel; otherwise keep it open to add more.
     if (availableInterfaces.value.length === 0) showAddModal.value = false
   } catch (err) {
-    showToast(err.message || 'Failed to create TCP tunnel', 'error')
+    showToast(err.message || tr('Failed to create TCP tunnel'), 'error')
   }
 }
 
@@ -317,7 +318,7 @@ async function toggleTunnel(tunnel, enabled) {
     await updateTCPTunnel(tunnel.id, { enabled })
     tunnel.enabled = enabled
   } catch (err) {
-    showToast(err.message || 'Failed to update tunnel', 'error')
+    showToast(err.message || tr('Failed to update tunnel'), 'error')
   }
 }
 
@@ -328,7 +329,7 @@ async function savePort(tunnel) {
     return
   }
   if (newPort < 1 || newPort > 65535 || isNaN(newPort)) {
-    showToast('TCP port must be between 1 and 65535', 'error')
+    showToast(tr('TCP port must be between 1 and 65535'), 'error')
     delete editPorts[tunnel.id]
     return
   }
@@ -336,9 +337,9 @@ async function savePort(tunnel) {
     await updateTCPTunnel(tunnel.id, { tcp_port: newPort })
     tunnel.tcp_port = newPort
     delete editPorts[tunnel.id]
-    showToast(`TCP port updated to ${newPort} for ${tunnel.interface_name}`, 'success')
+    showToast(tr('TCP port updated to {0} for {1}', [newPort, tunnel.interface_name]), 'success')
   } catch (err) {
-    showToast(err.message || 'Failed to update TCP port', 'error')
+    showToast(err.message || tr('Failed to update TCP port'), 'error')
     delete editPorts[tunnel.id]
   }
 }
@@ -348,9 +349,9 @@ async function removeTunnel(tunnel) {
     await deleteTCPTunnel(tunnel.id)
     tunnels.value = tunnels.value.filter(t => t.id !== tunnel.id)
     nextAutoPort.value = computeNextAutoPort()
-    showToast(`TCP tunnel for ${tunnel.interface_name} removed`, 'success')
+    showToast(tr('TCP tunnel for {0} removed', [tunnel.interface_name]), 'success')
   } catch (err) {
-    showToast(err.message || 'Failed to delete tunnel', 'error')
+    showToast(err.message || tr('Failed to delete tunnel'), 'error')
   }
 }
 </script>

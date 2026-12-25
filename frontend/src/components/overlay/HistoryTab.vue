@@ -92,6 +92,8 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
+import { showAgo } from '@/utils/dateTime'
 import { ref, onMounted } from 'vue'
 import {
   ArrowPathIcon,
@@ -103,7 +105,6 @@ import {
   BoltIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
-import { formatDistanceToNow, parseISO } from 'date-fns'
 import AppListbox from '@/components/ui/AppListbox.vue'
 
 const loading = ref(false)
@@ -158,21 +159,17 @@ const getEventBadgeClass = (type) => {
 
 const formatEventType = (type) => {
   switch (type) {
-    case 'health_change': return 'Health Change'
-    case 'activated': return 'Activated'
-    case 'deactivated': return 'Deactivated'
-    case 'rotated': return 'Rotated'
+    case 'health_change': return tr('Health Change')
+    case 'activated': return tr('Activated')
+    case 'deactivated': return tr('Deactivated')
+    case 'rotated': return tr('Rotated')
     default: return type
   }
 }
 
 const formatTime = (timestamp) => {
-  if (!timestamp) return 'Unknown'
-  try {
-    return formatDistanceToNow(parseISO(timestamp), { addSuffix: true })
-  } catch {
-    return timestamp
-  }
+  if (!timestamp) return tr('Unknown')
+  return showAgo(timestamp)
 }
 
 onMounted(() => {

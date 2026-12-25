@@ -299,6 +299,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import { apiRequest } from '@/config/api'
@@ -347,10 +348,10 @@ const hourOptions = Array.from({ length: 24 }, (_, h) => ({
   value: h,
   label: `${String(h).padStart(2, '0')}:00`
 }))
-const dayOptions = [1, 2, 3, 5, 7, 14, 30].map(d => ({ value: d, label: `${d} days` }))
+const dayOptions = [1, 2, 3, 5, 7, 14, 30].map(d => ({ value: d, label: tr('{0} days', [d]) }))
 const statsSizeOptions = [100, 250, 500, 1000, 2000, 5000].map(s => ({ value: s, label: `${s} MB` }))
 const mbSizeOptions = [50, 100, 200, 300, 500, 1000].map(s => ({ value: s, label: `${s} MB` }))
-const backupKeepOptions = [1, 2, 3, 5, 10].map(b => ({ value: b, label: `${b} backups` }))
+const backupKeepOptions = [1, 2, 3, 5, 10].map(b => ({ value: b, label: tr('{0} backups', [b]) }))
 const warningPercentOptions = [60, 70, 75, 80, 85, 90, 95].map(p => ({ value: p, label: `${p}%` }))
 
 const diskBarColor = computed(() => {
@@ -361,7 +362,7 @@ const diskBarColor = computed(() => {
 })
 
 function formatDate(dateStr) {
-  if (!dateStr) return 'Never'
+  if (!dateStr) return tr('Never')
   try {
     const d = new Date(dateStr)
     return showDateTime(d)
@@ -386,10 +387,10 @@ async function loadConfig() {
       config.value = { ...config.value, ...response.config }
       disk.value = { ...disk.value, ...response.disk }
     } else {
-      showMessage('Failed to load disk cleanup settings', 'error')
+      showMessage(tr('Failed to load disk cleanup settings'), 'error')
     }
   } catch (error) {
-    showMessage(error.message || 'Failed to load settings', 'error')
+    showMessage(error.message || tr('Failed to load settings'), 'error')
   } finally {
     loading.value = false
   }
@@ -415,12 +416,12 @@ async function saveSettings() {
       }
     })
     if (response.success) {
-      showMessage('Disk cleanup settings saved successfully')
+      showMessage(tr('Disk cleanup settings saved successfully'))
     } else {
-      showMessage(response.message || 'Failed to save settings', 'error')
+      showMessage(response.message || tr('Failed to save settings'), 'error')
     }
   } catch (error) {
-    showMessage(error.message || 'Failed to save settings', 'error')
+    showMessage(error.message || tr('Failed to save settings'), 'error')
   } finally {
     saving.value = false
   }
@@ -433,14 +434,14 @@ async function runCleanupNow() {
       method: 'POST'
     })
     if (response.success) {
-      showMessage('Disk cleanup triggered. Refresh in a moment to see results.', 'success')
+      showMessage(tr('Disk cleanup triggered. Refresh in a moment to see results.'), 'success')
       // Reload after a short delay to pick up the updated last_run
       setTimeout(() => loadConfig(), 3000)
     } else {
-      showMessage(response.message || 'Failed to trigger cleanup', 'error')
+      showMessage(response.message || tr('Failed to trigger cleanup'), 'error')
     }
   } catch (error) {
-    showMessage(error.message || 'Failed to trigger cleanup', 'error')
+    showMessage(error.message || tr('Failed to trigger cleanup'), 'error')
   } finally {
     runningCleanup.value = false
   }

@@ -84,6 +84,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, reactive, onMounted } from 'vue'
 import { ArrowPathIcon } from '@heroicons/vue/24/outline'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
@@ -92,9 +93,9 @@ import AppListbox from '@/components/ui/AppListbox.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 
 const encryptionOptions = [
-  { value: 'TLS', label: 'TLS' },
-  { value: 'SSL', label: 'SSL' },
-  { value: 'NONE', label: 'None' }
+  { value: 'TLS', label: tr('TLS') },
+  { value: 'SSL', label: tr('SSL') },
+  { value: 'NONE', label: tr('None') }
 ]
 
 const config = reactive({
@@ -143,13 +144,13 @@ const testConfiguration = async () => {
       data: config
     })
     if (response.success) {
-      message.value = 'SMTP test successful! Configuration is working correctly.'
+      message.value = tr('SMTP test successful! Configuration is working correctly.')
       messageType.value = 'success'
     } else {
-      throw new Error(response.message || 'SMTP test failed')
+      throw new Error(response.message || tr('SMTP test failed'))
     }
   } catch (error) {
-    message.value = error.message || 'Failed to test SMTP configuration'
+    message.value = error.message || tr('Failed to test SMTP configuration')
     messageType.value = 'error'
   } finally {
     isTesting.value = false
@@ -169,13 +170,13 @@ const saveConfiguration = async () => {
       data: config
     })
     if (response.success) {
-      message.value = 'SMTP configuration saved successfully'
+      message.value = tr('SMTP configuration saved successfully')
       messageType.value = 'success'
     } else {
-      throw new Error(response.message || 'Failed to save configuration')
+      throw new Error(response.message || tr('Failed to save configuration'))
     }
   } catch (error) {
-    message.value = error.message || 'Failed to save SMTP configuration'
+    message.value = error.message || tr('Failed to save SMTP configuration')
     messageType.value = 'error'
   } finally {
     isLoading.value = false

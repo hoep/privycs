@@ -263,6 +263,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import {
@@ -311,15 +312,15 @@ const sortByColumn = (column) => {
 }
 
 const statusOptions = [
-  { value: 'healthy', label: 'Healthy' },
-  { value: 'unhealthy', label: 'Unhealthy' },
-  { value: 'degraded', label: 'Degraded' },
-  { value: 'unknown', label: 'Unknown' }
+  { value: 'healthy', label: tr('Healthy') },
+  { value: 'unhealthy', label: tr('Unhealthy') },
+  { value: 'degraded', label: tr('Degraded') },
+  { value: 'unknown', label: tr('Unknown') }
 ]
 
 const networkLabel = (id) => {
   const net = networks.value.find(n => n.id === id)
-  return net ? net.name : 'Unknown'
+  return net ? net.name : tr('Unknown')
 }
 
 // Alphabetically sorted networks for the filter dropdown (A->Z, case-insensitive)

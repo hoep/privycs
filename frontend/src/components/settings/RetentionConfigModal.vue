@@ -232,6 +232,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed } from 'vue'
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import { CheckCircleIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/solid'
@@ -316,7 +317,7 @@ async function applyConfiguration() {
   } catch (err) {
     console.error('Failed to apply retention configuration:', err)
     // Handle both fetch API errors and other errors
-    error.value = err.message || 'Failed to apply configuration'
+    error.value = err.message || tr('Failed to apply configuration')
   } finally {
     loading.value = false
   }

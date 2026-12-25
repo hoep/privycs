@@ -362,6 +362,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, reactive, computed, watch } from 'vue'
 import { findPortConflict, isSameInterface } from '@/utils/interfaceConflicts'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
@@ -426,7 +427,7 @@ const checkPortConflict = () => {
     port, agentId, protocol: 'ipsec', id: props.interfaceData?.id,
   })
   if (conflict) {
-    portError.value = `Port ${port} is already in use by "${conflict.interface_name}" (${conflict.protocol || 'unknown'}) on the same agent.`
+    portError.value = tr('Port {0} is already in use by "{1}" ({2}) on the same agent.', [port, conflict.interface_name, conflict.protocol || tr('unknown')])
   }
 }
 
@@ -448,7 +449,7 @@ const checkNetworkConflict = () => {
     for (const ours of checkSubnets) {
       for (const c of candidates) {
         if (c && cidrOverlap(ours, c)) {
-          networkError.value = `Network ${ours} overlaps with "${iface.interface_name}" (${iface.protocol || 'unknown'}) using ${c}.`
+          networkError.value = tr('Network {0} overlaps with "{1}" ({2}) using {3}.', [ours, iface.interface_name, iface.protocol || tr('unknown'), c])
           return
         }
       }
@@ -458,9 +459,9 @@ const checkNetworkConflict = () => {
 
 // Post-quantum PPK mode (separate endpoint; saved together with the form).
 const ppkModeOptions = [
-  { value: 'off', label: 'Off' },
-  { value: 'optional', label: 'Optional (clients without a key still connect)' },
-  { value: 'required', label: 'Required (clients without a key are refused)' }
+  { value: 'off', label: tr('Off') },
+  { value: 'optional', label: tr('Optional (clients without a key still connect)') },
+  { value: 'required', label: tr('Required (clients without a key are refused)') }
 ]
 const ppkMode = ref('off')
 const ppkOriginal = ref('off')
@@ -492,14 +493,14 @@ async function savePPKMode() {
   if (ppkUnavailable.value || ppkMode.value === ppkOriginal.value) return ''
   const result = await setIPSecInterfacePPK(props.interfaceData.id, ppkMode.value)
   ppkOriginal.value = ppkMode.value
-  return result?.apply_error ? `PPK mode saved but not applied yet: ${result.apply_error}` : ''
+  return result?.apply_error ? tr('PPK mode saved but not applied yet: {0}', [result.apply_error]) : ''
 }
 
 // Tab definitions
 const tabs = [
-  { id: 'identity', name: 'Identity & Network' },
-  { id: 'security', name: 'Security' },
-  { id: 'options', name: 'Options' }
+  { id: 'identity', name: tr('Identity & Network') },
+  { id: 'security', name: tr('Security') },
+  { id: 'options', name: tr('Options') }
 ]
 
 // Tab navigation
@@ -603,23 +604,23 @@ watch(() => props.open, (isOpen) => {
 
 function getTypeDisplayName(type) {
   const names = {
-    roadwarrior: 'Road Warrior',
-    site_to_site: 'Site-to-Site',
-    'site-to-site': 'Site-to-Site',
-    overlay_exit: 'Overlay Exit',
-    overlay_providers: 'Overlay Provider',
-    overlay_clients: 'Overlay Client'
+    roadwarrior: tr('Road Warrior'),
+    site_to_site: tr('Site-to-Site'),
+    'site-to-site': tr('Site-to-Site'),
+    overlay_exit: tr('Overlay Exit'),
+    overlay_providers: tr('Overlay Provider'),
+    overlay_clients: tr('Overlay Client')
   }
   return names[type] || type
 }
 
 function getAuthDisplayName(method) {
   const names = {
-    psk: 'PSK',
-    pubkey: 'Certificate',
-    'eap-mschapv2': 'EAP-MSCHAPv2',
-    'eap-tls': 'EAP-TLS',
-    'eap-radius': 'EAP-RADIUS'
+    psk: tr('PSK'),
+    pubkey: tr('Certificate'),
+    'eap-mschapv2': tr('EAP-MSCHAPv2'),
+    'eap-tls': tr('EAP-TLS'),
+    'eap-radius': tr('EAP-RADIUS')
   }
   return names[method] || method
 }
@@ -627,18 +628,18 @@ function getAuthDisplayName(method) {
 async function handleSubmit() {
   submitError.value = ''
   if (!props.interfaceData?.id) {
-    submitError.value = 'No interface selected'
+    submitError.value = tr('No interface selected')
     return
   }
 
   if (!formData.local_id) {
-    submitError.value = 'Local Identity is required'
+    submitError.value = tr('Local Identity is required')
     activeTab.value = 'identity'
     return
   }
 
   if (requiresRemoteId.value && !formData.remote_id) {
-    submitError.value = 'Remote Identity is required for this interface type'
+    submitError.value = tr('Remote Identity is required for this interface type')
     activeTab.value = 'identity'
     return
   }
@@ -648,7 +649,7 @@ async function handleSubmit() {
   checkPortConflict()
   checkNetworkConflict()
   if (portError.value || networkError.value) {
-    submitError.value = 'Please resolve the conflicts above before saving.'
+    submitError.value = tr('Please resolve the conflicts above before saving.')
     activeTab.value = 'identity'
     return
   }
@@ -693,7 +694,7 @@ async function handleSubmit() {
     await updateIPSecInterface(props.interfaceData.id, updateData)
     const ppkWarning = await savePPKMode()
 
-    toast.success(identityChanged.value ? 'Interface updated and restarted' : 'Interface updated')
+    toast.success(identityChanged.value ? tr('Interface updated and restarted') : tr('Interface updated'))
     if (ppkWarning) toast.warning(ppkWarning)
     emit('saved')
     emit('close')
@@ -701,7 +702,7 @@ async function handleSubmit() {
     console.error('Failed to update interface:', error)
     // Inline error rather than only a toast — backend 400/409 messages
     // are actionable and the user needs them next to the form.
-    submitError.value = error?.message || 'Failed to save changes. Please check server logs.'
+    submitError.value = error?.message || tr('Failed to save changes. Please check server logs.')
   } finally {
     saving.value = false
     savingStatus.value = ''

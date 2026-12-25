@@ -11,6 +11,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDateTime, showTime } from '@/utils/dateTime'
 import { ref, computed } from 'vue'
 import { use } from 'echarts/core'
@@ -125,7 +126,7 @@ const chartOption = computed(() => {
       }
     },
     legend: {
-      data: ['RX (Download)', 'TX (Upload)'],
+      data: [tr('RX (Download)'), tr('TX (Upload)')],
       top: 6,
       right: 10,
       icon: 'roundRect',
@@ -160,7 +161,7 @@ const chartOption = computed(() => {
     ],
     series: [
       {
-        name: 'RX (Download)',
+        name: tr('RX (Download)'),
         type: 'line',
         smooth: 0.4,
         symbol: 'none',
@@ -178,7 +179,7 @@ const chartOption = computed(() => {
         }
       },
       {
-        name: 'TX (Upload)',
+        name: tr('TX (Upload)'),
         type: 'line',
         smooth: 0.4,
         symbol: 'none',

@@ -587,6 +587,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { showTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
@@ -709,11 +710,11 @@ const autovacuumConfig = ref<AutovacuumConfig>({
 })
 
 const autovacuumTooltips = {
-  vacuum_threshold: 'Minimum number of dead tuples before VACUUM is triggered. Lower values = more frequent vacuuming.',
-  analyze_threshold: 'Minimum number of changed tuples before ANALYZE is triggered. Lower values = more frequent statistics updates.',
-  vacuum_scale_factor: 'Fraction of table size added to vacuum_threshold. E.g., 0.2 = VACUUM when dead tuples > threshold + 20% of table rows.',
-  analyze_scale_factor: 'Fraction of table size added to analyze_threshold. E.g., 0.1 = ANALYZE when changes > threshold + 10% of table rows.',
-  naptime: 'Time in seconds between autovacuum runs. Lower = more responsive but more CPU overhead.'
+  vacuum_threshold: tr('Minimum number of dead tuples before VACUUM is triggered. Lower values = more frequent vacuuming.'),
+  analyze_threshold: tr('Minimum number of changed tuples before ANALYZE is triggered. Lower values = more frequent statistics updates.'),
+  vacuum_scale_factor: tr('Fraction of table size added to vacuum_threshold. E.g., 0.2 = VACUUM when dead tuples > threshold + 20% of table rows.'),
+  analyze_scale_factor: tr('Fraction of table size added to analyze_threshold. E.g., 0.1 = ANALYZE when changes > threshold + 10% of table rows.'),
+  naptime: tr('Time in seconds between autovacuum runs. Lower = more responsive but more CPU overhead.')
 }
 
 // Operation color mapping
@@ -806,10 +807,10 @@ const formatRelativeTime = (dateStr: string) => {
     const futureHours = Math.floor(futureMins / 60)
     const futureDays = Math.floor(futureHours / 24)
 
-    if (futureMins < 1) return 'In less than 1m'
-    if (futureMins < 60) return `In ${futureMins}m`
-    if (futureHours < 24) return `In ${futureHours}h`
-    return `In ${futureDays}d`
+    if (futureMins < 1) return tr('In less than 1m')
+    if (futureMins < 60) return tr('In {0}m', [futureMins])
+    if (futureHours < 24) return tr('In {0}h', [futureHours])
+    return tr('In {0}d', [futureDays])
   }
 
   // Handle past dates (positive diff)
@@ -817,10 +818,10 @@ const formatRelativeTime = (dateStr: string) => {
   const diffHours = Math.floor(diffMins / 60)
   const diffDays = Math.floor(diffHours / 24)
 
-  if (diffMins < 1) return 'Just now'
-  if (diffMins < 60) return `${diffMins}m ago`
-  if (diffHours < 24) return `${diffHours}h ago`
-  return `${diffDays}d ago`
+  if (diffMins < 1) return tr('Just now')
+  if (diffMins < 60) return tr('{0}m ago', [diffMins])
+  if (diffHours < 24) return tr('{0}h ago', [diffHours])
+  return tr('{0}d ago', [diffDays])
 }
 
 const fetchDBHealth = async () => {
@@ -852,13 +853,13 @@ const refreshData = async () => {
 // the browser console.
 const reportStart = (data: any, label: string) => {
   if (data && data.success === false) {
-    showToast(data.message || `${label} did not start`, 'warning')
+    showToast(data.message || tr('{0} did not start', [label]), 'warning')
   }
 }
 
 const reportFailure = (error: any, label: string) => {
   console.error(`Failed to start ${label}:`, error)
-  showToast(error?.message || `Failed to start ${label}`, 'error')
+  showToast(error?.message || tr('Failed to start {0}', [label]), 'error')
 }
 
 const runVacuum = async (full: boolean) => {
@@ -905,10 +906,10 @@ const updateAutovacuumConfig = async () => {
       method: 'POST',
       body: JSON.stringify(autovacuumConfig.value)
     })
-    showToast('Autovacuum settings saved', 'success')
+    showToast(tr('Autovacuum settings saved'), 'success')
   } catch (error: any) {
     console.error('Failed to update autovacuum config:', error)
-    showToast(error?.message || 'Failed to save settings', 'error')
+    showToast(error?.message || tr('Failed to save settings'), 'error')
   }
 }
 
@@ -964,7 +965,7 @@ const updateScheduledConfig = async () => {
     })
   } catch (error: any) {
     console.error('Failed to update scheduled config:', error)
-    showToast(error?.message || 'Failed to save scheduled maintenance', 'error')
+    showToast(error?.message || tr('Failed to save scheduled maintenance'), 'error')
   } finally {
     scheduledSaving.value = false
   }
@@ -983,7 +984,7 @@ const runScheduledNow = async () => {
     await fetchScheduledConfig()
   } catch (error: any) {
     console.error('Failed to run scheduled maintenance:', error)
-    showToast(error?.message || 'Failed to start maintenance', 'error')
+    showToast(error?.message || tr('Failed to start maintenance'), 'error')
   } finally {
     scheduledSaving.value = false
   }

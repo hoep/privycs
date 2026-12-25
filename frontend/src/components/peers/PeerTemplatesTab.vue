@@ -320,6 +320,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, onMounted } from 'vue'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import {
@@ -382,7 +383,7 @@ const loadTemplates = async () => {
     templates.value = response.data || []
   } catch (error) {
     console.error('Failed to load templates:', error)
-    showToast('Failed to load templates', 'error')
+    showToast(tr('Failed to load templates'), 'error')
   } finally {
     loading.value = false
   }
@@ -419,21 +420,21 @@ const handleTemplateSaved = () => {
 
 const confirmDelete = async (template) => {
   const confirmed = await showConfirm({
-    title: 'Delete Template',
-    message: `Are you sure you want to delete template "${template.template_name}"?`,
-    confirmText: 'Delete',
-    cancelText: 'Cancel',
+    title: tr('Delete Template'),
+    message: tr('Are you sure you want to delete template "{0}"?', [template.template_name]),
+    confirmText: tr('Delete'),
+    cancelText: tr('Cancel'),
     danger: true
   })
   if (!confirmed) return
 
   try {
     await deletePeerTemplate(template.id)
-    showToast('Template deleted successfully', 'success')
+    showToast(tr('Template deleted successfully'), 'success')
     loadTemplates()
   } catch (error) {
     console.error('Failed to delete template:', error)
-    showToast(error.response?.data?.message || 'Failed to delete template', 'error')
+    showToast(error.response?.data?.message || tr('Failed to delete template'), 'error')
   }
 }
 

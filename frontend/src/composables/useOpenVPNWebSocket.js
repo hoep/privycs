@@ -25,6 +25,7 @@
  * - Memory leak prevention via cleanup
  */
 
+import { tr } from '@/i18n'
 import { ref, reactive, onMounted, onUnmounted, computed } from 'vue'
 import { useWebSocket } from './useWebSocket'
 import { useToast } from './useToast'
@@ -91,11 +92,11 @@ export function useOpenVPNWebSocket(options = {}) {
     // Show toast notification
     if (config.showToasts && data.status) {
       const statusMessages = {
-        active: { type: 'success', msg: `OpenVPN ${data.interface_name} is now active` },
-        starting: { type: 'info', msg: `OpenVPN ${data.interface_name} is starting...` },
-        stopping: { type: 'info', msg: `OpenVPN ${data.interface_name} is stopping...` },
-        stopped: { type: 'warning', msg: `OpenVPN ${data.interface_name} has stopped` },
-        error: { type: 'error', msg: `OpenVPN ${data.interface_name} encountered an error` }
+        active: { type: 'success', msg: tr('OpenVPN {0} is now active', [data.interface_name]) },
+        starting: { type: 'info', msg: tr('OpenVPN {0} is starting...', [data.interface_name]) },
+        stopping: { type: 'info', msg: tr('OpenVPN {0} is stopping...', [data.interface_name]) },
+        stopped: { type: 'warning', msg: tr('OpenVPN {0} has stopped', [data.interface_name]) },
+        error: { type: 'error', msg: tr('OpenVPN {0} encountered an error', [data.interface_name]) }
       }
 
       const notification = statusMessages[data.status]
@@ -145,7 +146,7 @@ export function useOpenVPNWebSocket(options = {}) {
     lastUpdate.value = new Date()
 
     if (config.showToasts) {
-      toast.success(`Client ${data.client_name || data.common_name} connected to ${data.interface_name}`)
+      toast.success(tr('Client {0} connected to {1}', [data.client_name || data.common_name, data.interface_name]))
     }
 
     if (config.onClientConnected) {
@@ -186,7 +187,7 @@ export function useOpenVPNWebSocket(options = {}) {
     lastUpdate.value = new Date()
 
     if (config.showToasts) {
-      toast.info(`Client ${data.client_name} disconnected from ${data.interface_name}`)
+      toast.info(tr('Client {0} disconnected from {1}', [data.client_name, data.interface_name]))
     }
 
     if (config.onClientDisconnected) {

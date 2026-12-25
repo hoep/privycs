@@ -227,6 +227,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed } from 'vue'
 import {
   Dialog,
@@ -387,25 +388,25 @@ function validateExitName() {
   if (!name) return true
 
   if (name.length < 2) {
-    exitNameError.value = 'Exit name must be at least 2 characters'
+    exitNameError.value = tr('Exit name must be at least 2 characters')
     return false
   }
 
   // The name becomes the exit's WireGuard interface; wg-quick allows 15.
   if (name.length > 15) {
-    exitNameError.value = 'Exit name must be at most 15 characters'
+    exitNameError.value = tr('Exit name must be at most 15 characters')
     return false
   }
 
   const validPattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/
   if (!validPattern.test(name)) {
-    exitNameError.value = 'Exit name can only contain letters, numbers, hyphens, and underscores'
+    exitNameError.value = tr('Exit name can only contain letters, numbers, hyphens, and underscores')
     return false
   }
 
   const placeholderPattern = /^(insert|your|placeholder|example|xxx|replace|todo|fixme|change_me|edit_this|test|exit|name)$/i
   if (placeholderPattern.test(name)) {
-    exitNameError.value = 'Please provide a meaningful exit name (not a placeholder)'
+    exitNameError.value = tr('Please provide a meaningful exit name (not a placeholder)')
     return false
   }
 
@@ -450,10 +451,10 @@ async function handleSubmit() {
       body: JSON.stringify(peerData)
     })
 
-    if (!warnIfPeerNotApplied(created)) showToast('Exit point created', 'success')
+    if (!warnIfPeerNotApplied(created)) showToast(tr('Exit point created'), 'success')
     emit('created')
   } catch (err) {
-    error.value = err.message || 'Failed to create exit point'
+    error.value = err.message || tr('Failed to create exit point')
     showToast(error.value, 'error')
   } finally {
     submitting.value = false

@@ -285,6 +285,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, watch, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { ExclamationCircleIcon, CheckCircleIcon, PlusIcon, ArrowDownTrayIcon, ClipboardDocumentIcon, GlobeAltIcon, XMarkIcon } from '@heroicons/vue/24/outline'
@@ -445,7 +446,7 @@ const calculate = () => {
   networkCount.value = 0
 
   if (!allowedIPs.value.trim()) {
-    error.value = props.mode === 'openvpn' ? 'Please enter base routes' : 'Please enter allowed IPs'
+    error.value = props.mode === 'openvpn' ? tr('Please enter base routes') : tr('Please enter allowed IPs')
     return
   }
 
@@ -459,7 +460,7 @@ const calculate = () => {
     }
 
     if (calcResult.pushRoutes.length === 0) {
-      error.value = 'No IPv4 routes calculated (OpenVPN push routes only support IPv4)'
+      error.value = tr('No IPv4 routes calculated (OpenVPN push routes only support IPv4)')
       return
     }
 

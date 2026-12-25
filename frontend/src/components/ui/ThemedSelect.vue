@@ -74,6 +74,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { computed } from 'vue'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import { ChevronDownIcon, CheckIcon } from '@heroicons/vue/20/solid'
@@ -90,7 +91,7 @@ const props = defineProps({
   },
   placeholder: {
     type: String,
-    default: 'Select option'
+    default: tr('Select option')
   },
   disabled: {
     type: Boolean,

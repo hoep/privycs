@@ -37,6 +37,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, onMounted, onUnmounted } from 'vue'
 import { apiRequest } from '@/config/api.js'
 import { formatIP } from '@/utils/ipFormat.js'
@@ -57,7 +58,7 @@ const load = async () => {
     count.value = res.count || 0
     authenticated.value = res.authenticated || 0
   } catch (e) {
-    error.value = 'Could not load connected dashboards.'
+    error.value = tr('Could not load connected dashboards.')
   } finally {
     isLoading.value = false
   }

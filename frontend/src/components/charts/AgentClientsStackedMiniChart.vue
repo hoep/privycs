@@ -17,6 +17,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showTime } from '@/utils/dateTime'
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { use } from 'echarts/core'
@@ -176,7 +177,7 @@ const chartOption = computed(() => {
     },
     series: [
       {
-        name: 'WireGuard',
+        name: tr('WireGuard'),
         type: 'bar',
         stack: 'clients',
         data: data.map(p => p.wireguard_clients || 0),
@@ -187,7 +188,7 @@ const chartOption = computed(() => {
         }
       },
       {
-        name: 'OpenVPN',
+        name: tr('OpenVPN'),
         type: 'bar',
         stack: 'clients',
         data: data.map(p => p.openvpn_clients || 0),
@@ -198,7 +199,7 @@ const chartOption = computed(() => {
         }
       },
       {
-        name: 'IPSec',
+        name: tr('IPSec'),
         type: 'bar',
         stack: 'clients',
         data: data.map(p => p.ipsec_clients || 0),

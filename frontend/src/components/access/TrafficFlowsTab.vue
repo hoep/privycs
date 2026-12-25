@@ -283,6 +283,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, watch } from 'vue'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
@@ -360,7 +361,7 @@ const sortedAgents = computed(() =>
 )
 
 const selectedAgentLabel = computed(() => {
-  if (!filters.value.agent_id) return 'All Agents'
+  if (!filters.value.agent_id) return tr('All Agents')
   const agent = agents.value.find(a => a.agent_id === filters.value.agent_id)
   return agent?.agent_id || filters.value.agent_id
 })

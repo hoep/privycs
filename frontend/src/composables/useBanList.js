@@ -1,5 +1,6 @@
 // One page of the bans in force, sorted and searched by the server. A site has
 // tens of thousands of automatic bans, so the browser never holds the list.
+import { tr } from '@/i18n'
 import { computed, onScopeDispose, reactive, watch } from 'vue'
 import { apiRequest } from '@/config/api'
 import { apiErrorText } from '@/utils/apiErrorText'
@@ -51,7 +52,7 @@ export function useBanList (kind, agentId = () => '', onLoaded = () => {}) {
     } catch (error) {
       if (current !== request) return
       // The old page stays: an empty table would read as "nothing is banned".
-      list.error = apiErrorText(error) || 'The bans could not be loaded'
+      list.error = apiErrorText(error) || tr('The bans could not be loaded')
     }
   }
 

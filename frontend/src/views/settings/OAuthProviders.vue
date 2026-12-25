@@ -519,6 +519,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import { useToast } from '@/composables/useToast'
@@ -604,18 +605,18 @@ const scopesString = computed({
 
 // Provider options for dropdown with display names
 const providerOptions = [
-  { value: 'google', label: 'Google', color: '#4285F4' },
+  { value: 'google', label: tr('Google'), color: '#4285F4' },
   { value: 'github', label: 'GitHub', color: '#24292e' },
   { value: 'gitlab', label: 'GitLab', color: '#FC6D26' },
-  { value: 'discord', label: 'Discord', color: '#5865F2' },
-  { value: 'custom', label: 'Custom OAuth 2.0', color: '#6366f1' }
+  { value: 'discord', label: tr('Discord'), color: '#5865F2' },
+  { value: 'custom', label: tr('Custom OAuth 2.0'), color: '#6366f1' }
 ]
 
 // Get selected provider display name
 const selectedProviderLabel = computed(() => {
-  if (!providerForm.provider_type) return 'Select provider type'
+  if (!providerForm.provider_type) return tr('Select provider type')
   const provider = providerOptions.find(p => p.value === providerForm.provider_type)
-  return provider ? provider.label : 'Select provider type'
+  return provider ? provider.label : tr('Select provider type')
 })
 
 // Get provider icon component (returns sanitized SVG markup as string for use in template)
@@ -646,12 +647,12 @@ const getProviderIconSVG = (providerType: string) => {
 // Predefined provider configurations
 const providerDefaults = {
   google: {
-    name: 'Google',
+    name: tr('Google'),
     auth_url: 'https://accounts.google.com/o/oauth2/v2/auth',
     token_url: 'https://oauth2.googleapis.com/token',
     user_info_url: 'https://www.googleapis.com/oauth2/v2/userinfo',
     scopes: ['openid', 'email', 'profile'],
-    button_text: 'Sign in with Google',
+    button_text: tr('Sign in with Google'),
     button_color: '#4285F4',
     button_text_color: '#FFFFFF',
     button_text_color_dark: '#FFFFFF',
@@ -663,7 +664,7 @@ const providerDefaults = {
     token_url: 'https://github.com/login/oauth/access_token',
     user_info_url: 'https://api.github.com/user',
     scopes: ['user:email', 'read:user'],
-    button_text: 'Sign in with GitHub',
+    button_text: tr('Sign in with GitHub'),
     button_color: '#24292e',
     button_text_color: '#FFFFFF',
     button_text_color_dark: '#FFFFFF',
@@ -675,19 +676,19 @@ const providerDefaults = {
     token_url: 'https://gitlab.com/oauth/token',
     user_info_url: 'https://gitlab.com/api/v4/user',
     scopes: ['read_user', 'email'],
-    button_text: 'Sign in with GitLab',
+    button_text: tr('Sign in with GitLab'),
     button_color: '#FC6D26',
     button_text_color: '#FFFFFF',
     button_text_color_dark: '#FFFFFF',
     icon_url: 'https://about.gitlab.com/ico/favicon-32x32.png'
   },
   discord: {
-    name: 'Discord',
+    name: tr('Discord'),
     auth_url: 'https://discord.com/api/oauth2/authorize',
     token_url: 'https://discord.com/api/oauth2/token',
     user_info_url: 'https://discord.com/api/users/@me',
     scopes: ['identify', 'email'],
-    button_text: 'Sign in with Discord',
+    button_text: tr('Sign in with Discord'),
     button_color: '#5865F2',
     button_text_color: '#FFFFFF',
     button_text_color_dark: '#FFFFFF',
@@ -719,8 +720,8 @@ const applyDefaultColors = () => {
 
     addToast({
       type: 'success',
-      title: 'Applied',
-      message: `Applied default ${defaults.name} brand colors`,
+      title: tr('Applied'),
+      message: tr('Applied default {0} brand colors', [defaults.name]),
       duration: 3000
     })
   }
@@ -734,14 +735,14 @@ const loadProviders = async () => {
     if (data.success) {
       providers.value = data.providers || []
     } else {
-      throw new Error(data.message || 'Failed to load OAuth providers')
+      throw new Error(data.message || tr('Failed to load OAuth providers'))
     }
   } catch (error) {
     console.error('Failed to load OAuth providers:', error)
     addToast({
       type: 'error',
-      title: 'Error',
-      message: 'Failed to load OAuth providers',
+      title: tr('Error'),
+      message: tr('Failed to load OAuth providers'),
       duration: 5000
     })
   }
@@ -759,22 +760,22 @@ const createProvider = async () => {
     if (data.success) {
       addToast({
         type: 'success',
-        title: 'Success',
-        message: 'OAuth provider created successfully',
+        title: tr('Success'),
+        message: tr('OAuth provider created successfully'),
         duration: 5000
       })
 
       await loadProviders()
       closeModal()
     } else {
-      throw new Error(data.message || 'Failed to create OAuth provider')
+      throw new Error(data.message || tr('Failed to create OAuth provider'))
     }
   } catch (error) {
     console.error('Failed to create OAuth provider:', error)
     addToast({
       type: 'error',
-      title: 'Error',
-      message: error.message || 'Failed to create OAuth provider',
+      title: tr('Error'),
+      message: error.message || tr('Failed to create OAuth provider'),
       duration: 5000
     })
   }
@@ -792,22 +793,22 @@ const updateProvider = async () => {
     if (data.success) {
       addToast({
         type: 'success',
-        title: 'Success',
-        message: 'OAuth provider updated successfully',
+        title: tr('Success'),
+        message: tr('OAuth provider updated successfully'),
         duration: 5000
       })
 
       await loadProviders()
       closeModal()
     } else {
-      throw new Error(data.message || 'Failed to update OAuth provider')
+      throw new Error(data.message || tr('Failed to update OAuth provider'))
     }
   } catch (error) {
     console.error('Failed to update OAuth provider:', error)
     addToast({
       type: 'error',
-      title: 'Error',
-      message: error.message || 'Failed to update OAuth provider',
+      title: tr('Error'),
+      message: error.message || tr('Failed to update OAuth provider'),
       duration: 5000
     })
   }
@@ -860,8 +861,8 @@ const deleteProvider = async () => {
     if (data.success) {
       addToast({
         type: 'success',
-        title: 'Success',
-        message: 'OAuth provider deleted successfully',
+        title: tr('Success'),
+        message: tr('OAuth provider deleted successfully'),
         duration: 5000
       })
 
@@ -869,14 +870,14 @@ const deleteProvider = async () => {
       showDeleteModal.value = false
       providerToDelete.value = null
     } else {
-      throw new Error(data.message || 'Failed to delete OAuth provider')
+      throw new Error(data.message || tr('Failed to delete OAuth provider'))
     }
   } catch (error) {
     console.error('Failed to delete OAuth provider:', error)
     addToast({
       type: 'error',
-      title: 'Error',
-      message: error.message || 'Failed to delete OAuth provider',
+      title: tr('Error'),
+      message: error.message || tr('Failed to delete OAuth provider'),
       duration: 5000
     })
   } finally {
@@ -897,15 +898,15 @@ const testProvider = async (provider) => {
     if (data.success) {
       addToast({
         type: 'success',
-        title: 'Test Successful',
-        message: 'OAuth provider configuration is valid',
+        title: tr('Test Successful'),
+        message: tr('OAuth provider configuration is valid'),
         duration: 5000
       })
     } else {
       addToast({
         type: 'error',
-        title: 'Test Failed',
-        message: data.error || 'Provider configuration test failed',
+        title: tr('Test Failed'),
+        message: data.error || tr('Provider configuration test failed'),
         duration: 5000
       })
     }
@@ -913,8 +914,8 @@ const testProvider = async (provider) => {
     console.error('Failed to test OAuth provider:', error)
     addToast({
       type: 'error',
-      title: 'Test Error',
-      message: 'Failed to test OAuth provider configuration',
+      title: tr('Test Error'),
+      message: tr('Failed to test OAuth provider configuration'),
       duration: 5000
     })
   } finally {

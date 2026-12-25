@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { apiRequest } from '../config/api'
 
 /**
@@ -33,7 +34,7 @@ import { apiRequest } from '../config/api'
  * }>>}
  */
 export const listSyncSources = async (agentId) => {
-  if (!agentId) throw new Error('agentId is required')
+  if (!agentId) throw new Error(tr('agentId is required'))
   return await apiRequest(`/api/v1/agents/${agentId}/dns/sync-sources`, {
     method: 'GET'
   })
@@ -54,7 +55,7 @@ export const listSyncSources = async (agentId) => {
  * @returns {Promise<Object>} Created source (without password)
  */
 export const createSyncSource = async (agentId, data) => {
-  if (!agentId) throw new Error('agentId is required')
+  if (!agentId) throw new Error(tr('agentId is required'))
   return await apiRequest(`/api/v1/agents/${agentId}/dns/sync-sources`, {
     method: 'POST',
     data
@@ -71,8 +72,8 @@ export const createSyncSource = async (agentId, data) => {
  * @returns {Promise<Object>} Updated source (without password)
  */
 export const updateSyncSource = async (agentId, sourceId, data) => {
-  if (!agentId) throw new Error('agentId is required')
-  if (!sourceId) throw new Error('sourceId is required')
+  if (!agentId) throw new Error(tr('agentId is required'))
+  if (!sourceId) throw new Error(tr('sourceId is required'))
   return await apiRequest(`/api/v1/agents/${agentId}/dns/sync-sources/${sourceId}`, {
     method: 'PUT',
     data
@@ -87,8 +88,8 @@ export const updateSyncSource = async (agentId, sourceId, data) => {
  * @returns {Promise<null>}
  */
 export const deleteSyncSource = async (agentId, sourceId) => {
-  if (!agentId) throw new Error('agentId is required')
-  if (!sourceId) throw new Error('sourceId is required')
+  if (!agentId) throw new Error(tr('agentId is required'))
+  if (!sourceId) throw new Error(tr('sourceId is required'))
   return await apiRequest(`/api/v1/agents/${agentId}/dns/sync-sources/${sourceId}`, {
     method: 'DELETE'
   })
@@ -102,8 +103,8 @@ export const deleteSyncSource = async (agentId, sourceId) => {
  * @returns {Promise<{ fetched: number, error: string|null }>}
  */
 export const syncSourceNow = async (agentId, sourceId) => {
-  if (!agentId) throw new Error('agentId is required')
-  if (!sourceId) throw new Error('sourceId is required')
+  if (!agentId) throw new Error(tr('agentId is required'))
+  if (!sourceId) throw new Error(tr('sourceId is required'))
   return await apiRequest(`/api/v1/agents/${agentId}/dns/sync-sources/${sourceId}/sync-now`, {
     method: 'POST'
   })
@@ -128,7 +129,7 @@ export const syncSourceNow = async (agentId, sourceId) => {
  * }>>}
  */
 export const getSyncedRecords = async (agentId) => {
-  if (!agentId) throw new Error('agentId is required')
+  if (!agentId) throw new Error(tr('agentId is required'))
   return await apiRequest(`/api/v1/agents/${agentId}/dns/synced-records`, {
     method: 'GET'
   })

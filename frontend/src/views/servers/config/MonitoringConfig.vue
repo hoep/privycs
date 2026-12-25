@@ -97,6 +97,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, onMounted } from 'vue'
 import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api.js'
@@ -132,43 +133,43 @@ const defaults = {
 const intervalFields = [
   {
     model: 'metrics_collection_interval',
-    label: 'System Metrics Collection Interval',
-    description: 'How often to collect CPU, RAM, disk, and network metrics',
+    label: tr('System Metrics Collection Interval'),
+    description: tr('How often to collect CPU, RAM, disk, and network metrics'),
     placeholder: 'e.g., 2s, 5s, 10s',
     recommended: '2s-10s'
   },
   {
     model: 'vpn_monitor_interval',
-    label: 'VPN Monitoring Interval',
-    description: 'How often to check WireGuard and OpenVPN configuration changes and synchronize with the Gateway',
+    label: tr('VPN Monitoring Interval'),
+    description: tr('How often to check WireGuard and OpenVPN configuration changes and synchronize with the Gateway'),
     placeholder: 'e.g., 2s, 5s, 10s',
     recommended: '2s-10s'
   },
   {
     model: 'vpn_traffic_metrics_interval',
-    label: 'VPN Traffic Metrics Interval',
-    description: 'How often to collect traffic statistics (bytes sent/received) from Shield overlay clients and OpenVPN server clients',
+    label: tr('VPN Traffic Metrics Interval'),
+    description: tr('How often to collect traffic statistics (bytes sent/received) from Shield overlay clients and OpenVPN server clients'),
     placeholder: 'e.g., 30s, 1m, 5m',
     recommended: '30s-2m'
   },
   {
     model: 'overlay_health_check_interval',
-    label: 'Overlay Health Check Interval',
-    description: 'How often to check health of WireGuard and OpenVPN overlay exit namespaces and reroute clients if unhealthy. Lower values enable faster failover detection.',
+    label: tr('Overlay Health Check Interval'),
+    description: tr('How often to check health of WireGuard and OpenVPN overlay exit namespaces and reroute clients if unhealthy. Lower values enable faster failover detection.'),
     placeholder: 'e.g., 1m, 5m, 10m',
     recommended: '1m-5m (faster failover)'
   },
   {
     model: 'crowdsec_report_interval',
-    label: 'CrowdSec Report Interval',
-    description: 'How often to send CrowdSec alerts and decisions to gateway',
+    label: tr('CrowdSec Report Interval'),
+    description: tr('How often to send CrowdSec alerts and decisions to gateway'),
     placeholder: 'e.g., 1m, 5m, 10m',
     recommended: '1m-10m'
   },
   {
     model: 'firewall_drift_check_interval',
-    label: 'Firewall Drift Check Interval',
-    description: 'How often to check for firewall configuration drift',
+    label: tr('Firewall Drift Check Interval'),
+    description: tr('How often to check for firewall configuration drift'),
     placeholder: 'e.g., 30s, 1m, 5m',
     recommended: '30s-5m'
   }
@@ -187,7 +188,7 @@ const loadConfig = async () => {
     }
   } catch (error) {
     console.error('Failed to load monitoring intervals:', error)
-    showToast('Load Failed', 'Could not load monitoring intervals. Using defaults.', 'warning')
+    showToast(tr('Load Failed'), tr('Could not load monitoring intervals. Using defaults.'), 'warning')
   } finally {
     isLoading.value = false
   }
@@ -203,10 +204,10 @@ const saveConfig = async () => {
     })
 
     if (data.success) {
-      showToast('Configuration Saved', 'Monitoring intervals updated successfully. Changes will be applied to the agent.', 'success')
+      showToast(tr('Configuration Saved'), tr('Monitoring intervals updated successfully. Changes will be applied to the agent.'), 'success')
       await loadConfig() // Reload to get server values
     } else {
-      throw new Error(data.message || 'Save failed')
+      throw new Error(data.message || tr('Save failed'))
     }
   } catch (error) {
     console.error('Failed to save monitoring intervals:', error)
@@ -216,7 +217,7 @@ const saveConfig = async () => {
     for (const field of intervalFields) {
       detail = detail.replace(`${field.model}:`, `${field.label}:`)
     }
-    showToast('Save Failed', detail || 'Could not save monitoring intervals. Please try again.', 'error')
+    showToast(tr('Save Failed'), detail || tr('Could not save monitoring intervals. Please try again.'), 'error')
   } finally {
     isSaving.value = false
   }
@@ -225,7 +226,7 @@ const saveConfig = async () => {
 // Reset to default values
 const resetToDefaults = () => {
   config.value = { ...defaults }
-  showToast('Reset to Defaults', 'Configuration has been reset to default values. Click Save to apply.', 'info')
+  showToast(tr('Reset to Defaults'), tr('Configuration has been reset to default values. Click Save to apply.'), 'info')
 }
 
 onMounted(() => {

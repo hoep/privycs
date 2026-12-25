@@ -9,6 +9,7 @@
  * - NO hardcoded values
  */
 
+import { tr } from '@/i18n'
 import { apiRequest } from '@/config/api'
 import { validateMultipleCIDRs } from '@/utils/cidrValidation'
 
@@ -43,7 +44,7 @@ const API_BASE = '/api/v1/admin/suricata'
  */
 export async function getSuricataStatus(agentId) {
   if (!agentId) {
-    throw new Error('Agent ID is required')
+    throw new Error(tr('Agent ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/status`, {
@@ -71,25 +72,25 @@ export async function getSuricataStatus(agentId) {
  */
 export async function installSuricata(agentId, config) {
   if (!agentId) {
-    throw new Error('Agent ID is required')
+    throw new Error(tr('Agent ID is required'))
   }
 
   if (!config.interface) {
-    throw new Error('Interface is required')
+    throw new Error(tr('Interface is required'))
   }
 
   if (!config.home_net) {
-    throw new Error('Home network CIDR is required')
+    throw new Error(tr('Home network CIDR is required'))
   }
 
   // Validate CIDR format
   if (!validateCIDR(config.home_net)) {
-    throw new Error('Invalid CIDR format for home_net')
+    throw new Error(tr('Invalid CIDR format for home_net'))
   }
 
   // Validate mode
   if (config.mode && !['ids', 'ips'].includes(config.mode)) {
-    throw new Error('Mode must be "ids" or "ips"')
+    throw new Error(tr('Mode must be "ids" or "ips"'))
   }
 
   return await apiRequest(`${API_BASE}/install`, {
@@ -111,11 +112,11 @@ export async function installSuricata(agentId, config) {
  */
 export async function controlSuricataService(agentId, action) {
   if (!agentId) {
-    throw new Error('Agent ID is required')
+    throw new Error(tr('Agent ID is required'))
   }
 
   if (!['start', 'stop', 'restart'].includes(action)) {
-    throw new Error('Action must be "start", "stop", or "restart"')
+    throw new Error(tr('Action must be "start", "stop", or "restart"'))
   }
 
   return await apiRequest(`${API_BASE}/${action}`, {
@@ -160,7 +161,7 @@ export async function controlSuricataService(agentId, action) {
  */
 export async function getSuricataAlerts(agentId, filters = {}) {
   if (!agentId) {
-    throw new Error('Agent ID is required')
+    throw new Error(tr('Agent ID is required'))
   }
 
   const params = {
@@ -218,11 +219,11 @@ export async function getSuricataAlerts(agentId, filters = {}) {
  */
 export async function getSuricataStatistics(agentId, timeRange = '24h') {
   if (!agentId) {
-    throw new Error('Agent ID is required')
+    throw new Error(tr('Agent ID is required'))
   }
 
   if (!['1h', '24h', '7d', '30d'].includes(timeRange)) {
-    throw new Error('Invalid time range')
+    throw new Error(tr('Invalid time range'))
   }
 
   return await apiRequest(`${API_BASE}/statistics`, {
@@ -253,7 +254,7 @@ export async function getSuricataStatistics(agentId, timeRange = '24h') {
  */
 export async function updateSuricataConfig(agentId, config) {
   if (!agentId) {
-    throw new Error('Agent ID is required')
+    throw new Error(tr('Agent ID is required'))
   }
 
   // Validate duration format if provided
@@ -267,7 +268,7 @@ export async function updateSuricataConfig(agentId, config) {
   config = { ...config }
   for (const field of durationFields) {
     if (config[field] && !validateDuration(config[field])) {
-      throw new Error(`${config[field]} is not a duration. Use for example 30m, 24h or 7d.`)
+      throw new Error(tr('{0} is not a duration. Use for example 30m, 24h or 7d.', [config[field]]))
     }
     // The gateway knows hours, minutes and seconds only.
     if (config[field]?.endsWith('d')) {
@@ -291,7 +292,7 @@ export async function updateSuricataConfig(agentId, config) {
  */
 export async function reloadSuricataRules(agentId) {
   if (!agentId) {
-    throw new Error('Agent ID is required')
+    throw new Error(tr('Agent ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/reload-rules`, {
@@ -309,7 +310,7 @@ export async function reloadSuricataRules(agentId) {
  */
 export function connectToInstallProgress(sessionId) {
   if (!sessionId) {
-    throw new Error('Session ID is required')
+    throw new Error(tr('Session ID is required'))
   }
 
   // Auth is carried by the httpOnly auth-token cookie, which the browser sends
@@ -362,7 +363,7 @@ export function validateDuration(duration) {
 export function formatSeverity(severity) {
   const severityMap = {
     critical: {
-      label: 'Critical',
+      label: tr('Critical'),
       color: 'error',
       bgColor: 'bg-error-100',
       textColor: 'text-error-800',
@@ -370,7 +371,7 @@ export function formatSeverity(severity) {
       icon: 'ExclamationCircleIcon'
     },
     high: {
-      label: 'High',
+      label: tr('High'),
       color: 'warning',
       bgColor: 'bg-warning-100',
       textColor: 'text-warning-800',
@@ -378,7 +379,7 @@ export function formatSeverity(severity) {
       icon: 'ExclamationTriangleIcon'
     },
     medium: {
-      label: 'Medium',
+      label: tr('Medium'),
       color: 'warning',
       bgColor: 'bg-warning-100',
       textColor: 'text-warning-800',
@@ -386,7 +387,7 @@ export function formatSeverity(severity) {
       icon: 'InformationCircleIcon'
     },
     low: {
-      label: 'Low',
+      label: tr('Low'),
       color: 'info',
       bgColor: 'bg-info-100',
       textColor: 'text-info-800',
@@ -404,7 +405,7 @@ export function formatSeverity(severity) {
  * @returns {string} Formatted category
  */
 export function formatCategory(category) {
-  if (!category) return 'Unknown'
+  if (!category) return tr('Unknown')
 
   // Convert kebab-case to Title Case
   return category

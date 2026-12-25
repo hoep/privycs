@@ -577,6 +577,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -624,8 +625,8 @@ const showAlertDialog = ref(false)
 const dialogConfig = ref({
   title: '',
   message: '',
-  confirmText: 'Confirm',
-  cancelText: 'Cancel',
+  confirmText: tr('Confirm'),
+  cancelText: tr('Cancel'),
   variant: 'warning', // 'warning', 'danger', 'success', 'error'
   onConfirm: null
 })
@@ -645,8 +646,8 @@ const showConfirm = (title, message, onConfirm, options = {}) => {
   dialogConfig.value = {
     title,
     message,
-    confirmText: options.confirmText || 'Confirm',
-    cancelText: options.cancelText || 'Cancel',
+    confirmText: options.confirmText || tr('Confirm'),
+    cancelText: options.cancelText || tr('Cancel'),
     variant: options.variant || 'warning',
     onConfirm
   }
@@ -679,7 +680,7 @@ const closeRenameModal = () => {
 
 const handleRename = async () => {
   if (!newCAName.value.trim()) {
-    showAlert('Validation Error', 'CA name cannot be empty', 'error')
+    showAlert(tr('Validation Error'), tr('CA name cannot be empty'), 'error')
     return
   }
 
@@ -691,12 +692,12 @@ const handleRename = async () => {
   try {
     renaming.value = true
     await renameOpenVPNCA(caId, newCAName.value.trim())
-    showAlert('Success', `CA renamed to "${newCAName.value.trim()}"`, 'success')
+    showAlert(tr('Success'), tr('CA renamed to "{0}"', [newCAName.value.trim()]), 'success')
     closeRenameModal()
     await loadCA() // Reload CA data
   } catch (error) {
     console.error('Failed to rename CA:', error)
-    showAlert('Rename Failed', error.message || 'Failed to rename CA', 'error')
+    showAlert(tr('Rename Failed'), error.message || tr('Failed to rename CA'), 'error')
   } finally {
     renaming.value = false
   }
@@ -785,13 +786,13 @@ const viewCRL = async () => {
     }
     // Only log and alert for unexpected errors
     console.error('Failed to load CRL:', error)
-    showAlert('CRL Load Failed', 'Failed to load Certificate Revocation List', 'error')
+    showAlert(tr('CRL Load Failed'), tr('Failed to load Certificate Revocation List'), 'error')
   }
 }
 
 const downloadCACert = async () => {
   if (!ca.value || !ca.value.ca_cert) {
-    showAlert('Download Failed', 'No CA certificate available', 'error')
+    showAlert(tr('Download Failed'), tr('No CA certificate available'), 'error')
     return
   }
 
@@ -820,41 +821,41 @@ const saveText = (text, filename) => {
 
 const generateDHParams = () => {
   showConfirm(
-    'Generate DH Parameters',
-    `Generate Diffie-Hellman parameters for ${ca.value.key_size} bit key size and download them? This may take several minutes. Existing interfaces keep their parameters.`,
+    tr('Generate DH Parameters'),
+    tr('Generate Diffie-Hellman parameters for {0} bit key size and download them? This may take several minutes. Existing interfaces keep their parameters.', [ca.value.key_size]),
     async () => {
       try {
         const response = await generateOpenVPNDH(caId, ca.value.key_size)
         const params = response?.data?.result?.dh_params
-        if (!params) throw new Error('The site returned no parameters')
+        if (!params) throw new Error(tr('The site returned no parameters'))
         saveText(params, `${ca.value.name}-dh.pem`)
-        showAlert('Success', 'The DH parameters were generated and downloaded. They are not applied to any interface.', 'success')
+        showAlert(tr('Success'), tr('The DH parameters were generated and downloaded. They are not applied to any interface.'), 'success')
       } catch (error) {
         console.error('Failed to generate DH params:', error)
-        showAlert('Generation Failed', 'Failed to generate DH parameters: ' + (error.message || 'Unknown error'), 'error')
+        showAlert(tr('Generation Failed'), tr('Failed to generate DH parameters: {0}', [(error.message || tr('Unknown error'))]), 'error')
       }
     },
-    { confirmText: 'Generate', variant: 'warning' }
+    { confirmText: tr('Generate'), variant: 'warning' }
   )
 }
 
 const generateTLSAuth = () => {
   showConfirm(
-    'Generate TLS-Auth Key',
-    'Generate a new TLS-Auth key and download it? Existing interfaces keep the key they use.',
+    tr('Generate TLS-Auth Key'),
+    tr('Generate a new TLS-Auth key and download it? Existing interfaces keep the key they use.'),
     async () => {
       try {
         const response = await generateOpenVPNTLSAuth(caId)
         const key = response?.data?.result?.tls_auth_key
-        if (!key) throw new Error('The site returned no key')
+        if (!key) throw new Error(tr('The site returned no key'))
         saveText(key, `${ca.value.name}-ta.key`)
-        showAlert('Success', 'The TLS-Auth key was generated and downloaded. It is not applied to any interface.', 'success')
+        showAlert(tr('Success'), tr('The TLS-Auth key was generated and downloaded. It is not applied to any interface.'), 'success')
       } catch (error) {
         console.error('Failed to generate TLS-Auth key:', error)
-        showAlert('Generation Failed', 'Failed to generate TLS-Auth key: ' + (error.message || 'Unknown error'), 'error')
+        showAlert(tr('Generation Failed'), tr('Failed to generate TLS-Auth key: {0}', [(error.message || tr('Unknown error'))]), 'error')
       }
     },
-    { confirmText: 'Generate', variant: 'warning' }
+    { confirmText: tr('Generate'), variant: 'warning' }
   )
 }
 
@@ -868,8 +869,8 @@ const deleteCA = async () => {
     if (dependentInterfaces.length > 0) {
       const interfaceNames = dependentInterfaces.map(i => `"${i.interface_name}"`).join(', ')
       showAlert(
-        'Cannot Delete CA',
-        `This CA is currently in use by the following interface(s): ${interfaceNames}. Please delete or unlink these interfaces first before deleting the CA.`,
+        tr('Cannot Delete CA'),
+        tr('This CA is currently in use by the following interface(s): {0}. Please delete or unlink these interfaces first before deleting the CA.', [interfaceNames]),
         'error'
       )
       return
@@ -881,29 +882,29 @@ const deleteCA = async () => {
 
   // No dependencies found, proceed with confirmation
   showConfirm(
-    'Delete Certificate Authority',
-    `Are you sure you want to delete CA "${ca.value.name}"? This action cannot be undone and will invalidate all certificates issued by this CA.`,
+    tr('Delete Certificate Authority'),
+    tr('Are you sure you want to delete CA "{0}"? This action cannot be undone and will invalidate all certificates issued by this CA.', [ca.value.name]),
     () => {
       // Second confirmation
       showConfirm(
-        'Final Warning',
-        'This is your final warning. All data will be permanently deleted. Continue?',
+        tr('Final Warning'),
+        tr('This is your final warning. All data will be permanently deleted. Continue?'),
         async () => {
           try {
             const response = await deleteCAApi(caId)
             if (response) {
-              showAlert('Success', 'CA deleted successfully', 'success')
+              showAlert(tr('Success'), tr('CA deleted successfully'), 'success')
               setTimeout(() => router.push('/vpn/openvpn/pki'), 1500)
             }
           } catch (error) {
             console.error('Failed to delete CA:', error)
-            showAlert('Deletion Failed', 'Failed to delete CA: ' + (error.message || 'Unknown error'), 'error')
+            showAlert(tr('Deletion Failed'), tr('Failed to delete CA: {0}', [(error.message || tr('Unknown error'))]), 'error')
           }
         },
-        { confirmText: 'Delete Permanently', variant: 'danger' }
+        { confirmText: tr('Delete Permanently'), variant: 'danger' }
       )
     },
-    { confirmText: 'Continue', variant: 'danger' }
+    { confirmText: tr('Continue'), variant: 'danger' }
   )
 }
 
@@ -913,7 +914,7 @@ const formatDate = (date) => {
 }
 
 const formatCertificate = (cert) => {
-  if (!cert) return 'No certificate data'
+  if (!cert) return tr('No certificate data')
 
   // Extract key information from PEM
   const lines = cert.split('\n')

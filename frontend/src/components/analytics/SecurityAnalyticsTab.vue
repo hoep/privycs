@@ -177,6 +177,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDateTime, showDayMonth, showMonth, showTime, showWeekday, toInputValue } from '@/utils/dateTime'
 import { ref, computed, watch, onMounted } from 'vue'
 import { usePersistedRef } from '@/composables/usePersistedRef'
@@ -653,7 +654,7 @@ const alertsChartOption = computed(() => {
     },
     yAxis: {
       type: 'value',
-      name: 'Alerts',
+      name: tr('Alerts'),
       nameTextStyle: {
         color: tooltipColors.value.axisLabelColor
       },
@@ -664,7 +665,7 @@ const alertsChartOption = computed(() => {
     },
     series: [
       {
-        name: 'Alerts',
+        name: tr('Alerts'),
         type: 'bar',
         data: chartData,
         itemStyle: {
@@ -723,7 +724,7 @@ const eventsChartOption = computed(() => {
     },
     yAxis: {
       type: 'value',
-      name: 'Events',
+      name: tr('Events'),
       nameTextStyle: {
         color: tooltipColors.value.axisLabelColor
       },
@@ -734,7 +735,7 @@ const eventsChartOption = computed(() => {
     },
     series: [
       {
-        name: 'Total',
+        name: tr('Total'),
         type: 'line',
         data: totalData,
         smooth: true,
@@ -747,7 +748,7 @@ const eventsChartOption = computed(() => {
         itemStyle: { color: themeColors.value[0] }
       },
       {
-        name: 'Success',
+        name: tr('Success'),
         type: 'line',
         data: okData,
         smooth: true,
@@ -760,7 +761,7 @@ const eventsChartOption = computed(() => {
         itemStyle: { color: themeColors.value[2] }
       },
       {
-        name: 'Failed',
+        name: tr('Failed'),
         type: 'line',
         data: failedData,
         smooth: true,
@@ -799,7 +800,7 @@ const resourceChartOption = computed(() => {
         }
         params.forEach(param => {
           let formattedValue
-          if (param.seriesName === 'CPU (%)') {
+          if (param.seriesName === tr('CPU (%)')) {
             // CPU: max 1 decimal place
             formattedValue = param.value[1].toFixed(1) + '%'
           } else {
@@ -811,7 +812,7 @@ const resourceChartOption = computed(() => {
       }
     },
     legend: {
-      data: ['CPU (%)', 'Memory (MB)'],
+      data: [tr('CPU (%)'), tr('Memory (MB)')],
       textStyle: {
         color: '#d1d5db'
       }
@@ -829,7 +830,7 @@ const resourceChartOption = computed(() => {
     yAxis: [
       {
         type: 'value',
-        name: 'CPU (%)',
+        name: tr('CPU (%)'),
         max: 100,
         nameTextStyle: {
           color: tooltipColors.value.axisLabelColor
@@ -843,7 +844,7 @@ const resourceChartOption = computed(() => {
       },
       {
         type: 'value',
-        name: 'Memory (MB)',
+        name: tr('Memory (MB)'),
         nameTextStyle: {
           color: tooltipColors.value.axisLabelColor
         },
@@ -858,7 +859,7 @@ const resourceChartOption = computed(() => {
     ],
     series: [
       {
-        name: 'CPU (%)',
+        name: tr('CPU (%)'),
         type: 'line',
         data: cpuData,
         smooth: true,
@@ -872,7 +873,7 @@ const resourceChartOption = computed(() => {
         yAxisIndex: 0
       },
       {
-        name: 'Memory (MB)',
+        name: tr('Memory (MB)'),
         type: 'line',
         data: memoryData,
         smooth: true,
@@ -939,7 +940,7 @@ const threatsChartOption = computed(() => {
       }
     },
     legend: {
-      data: ['Active Threats', 'Block Decisions (Created)'],
+      data: [tr('Active Threats'), tr('Block Decisions (Created)')],
       textStyle: {
         color: '#d1d5db'
       }
@@ -957,7 +958,7 @@ const threatsChartOption = computed(() => {
     yAxis: [
       {
         type: 'value',
-        name: 'Active Threats',
+        name: tr('Active Threats'),
         position: 'left',
         nameTextStyle: {
           color: tooltipColors.value.axisLabelColor
@@ -969,7 +970,7 @@ const threatsChartOption = computed(() => {
       },
       {
         type: 'value',
-        name: 'Block Decisions',
+        name: tr('Block Decisions'),
         position: 'right',
         nameTextStyle: {
           color: tooltipColors.value.axisLabelColor
@@ -985,14 +986,14 @@ const threatsChartOption = computed(() => {
     ],
     series: [
       {
-        name: 'Active Threats',
+        name: tr('Active Threats'),
         type: 'bar',
         yAxisIndex: 0,
         data: threatsData,
         itemStyle: { color: themeColors.value[0] }
       },
       {
-        name: 'Block Decisions (Created)',
+        name: tr('Block Decisions (Created)'),
         type: 'bar',
         yAxisIndex: 1,
         data: blocksData,
@@ -1019,7 +1020,7 @@ const sourceComparisonChartOption = computed(() => {
       },
       yAxis: {
         type: 'value',
-        name: 'Bans Created / Released',
+        name: tr('Bans Created / Released'),
         nameTextStyle: { color: tooltipColors.value.axisLabelColor },
         axisLabel: { color: tooltipColors.value.axisLabelColor }
       },
@@ -1112,12 +1113,12 @@ const sourceComparisonChartOption = computed(() => {
             result += param.marker + ' ' + param.seriesName + ': -' + value + '<br/>'
           }
         })
-        result += '<br/><strong>Net: ' + (created - released) + '</strong>'
+        result += '<br/><strong>' + tr('Net:') + ' ' + (created - released) + '</strong>'
         return result
       }
     },
     legend: {
-      data: ['CrowdSec Bans', 'Suricata Bans', 'CrowdSec Released', 'Suricata Released'],
+      data: [tr('CrowdSec Bans'), tr('Suricata Bans'), tr('CrowdSec Released'), tr('Suricata Released')],
       textStyle: {
         color: '#d1d5db'
       }
@@ -1134,7 +1135,7 @@ const sourceComparisonChartOption = computed(() => {
     },
     yAxis: {
       type: 'value',
-      name: 'Bans Created / Released',
+      name: tr('Bans Created / Released'),
       nameTextStyle: {
         color: tooltipColors.value.axisLabelColor
       },
@@ -1147,7 +1148,7 @@ const sourceComparisonChartOption = computed(() => {
     },
     series: [
       {
-        name: 'CrowdSec Bans',
+        name: tr('CrowdSec Bans'),
         type: 'bar',
         stack: 'total', // All series in same stack for vertical alignment
         data: crowdsecBans,
@@ -1157,7 +1158,7 @@ const sourceComparisonChartOption = computed(() => {
         }
       },
       {
-        name: 'Suricata Bans',
+        name: tr('Suricata Bans'),
         type: 'bar',
         stack: 'total', // Same stack - stacks on top of CrowdSec
         data: suricataBans,
@@ -1167,7 +1168,7 @@ const sourceComparisonChartOption = computed(() => {
         }
       },
       {
-        name: 'CrowdSec Released',
+        name: tr('CrowdSec Released'),
         type: 'bar',
         stack: 'total', // Same stack - negative values go below
         data: crowdsecReleased,
@@ -1177,7 +1178,7 @@ const sourceComparisonChartOption = computed(() => {
         }
       },
       {
-        name: 'Suricata Released',
+        name: tr('Suricata Released'),
         type: 'bar',
         stack: 'total', // Same stack - stacks below CrowdSec releases
         data: suricataReleased,

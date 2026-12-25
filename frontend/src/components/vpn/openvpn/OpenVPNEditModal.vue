@@ -470,6 +470,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, watch } from 'vue'
 import { findPortConflict, isSameInterface } from '@/utils/interfaceConflicts'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
@@ -517,7 +518,7 @@ const checkPortConflict = () => {
     port, agentId, protocol: 'openvpn', id: props.interfaceData?.id,
   })
   if (conflict) {
-    portError.value = `Port ${port} is already in use by "${conflict.interface_name}" (${conflict.protocol || 'unknown'}) on the same agent.`
+    portError.value = tr('Port {0} is already in use by "{1}" ({2}) on the same agent.', [port, conflict.interface_name, conflict.protocol || tr('unknown')])
   }
 }
 
@@ -537,7 +538,7 @@ const checkNetworkConflict = () => {
     if (iface.virtual_ip_pool) candidates.push(iface.virtual_ip_pool)
     for (const c of candidates) {
       if (c && cidrOverlap(subnet, c)) {
-        networkError.value = `Network ${subnet} overlaps with "${iface.interface_name}" (${iface.protocol || 'unknown'}) using ${c}.`
+        networkError.value = tr('Network {0} overlaps with "{1}" ({2}) using {3}.', [subnet, iface.interface_name, iface.protocol || tr('unknown'), c])
         return
       }
     }
@@ -567,8 +568,8 @@ const formData = ref({
 
 // Option arrays for Listbox components
 const protocolOptions = [
-  { value: 'udp', label: 'UDP (Recommended)' },
-  { value: 'tcp', label: 'TCP' }
+  { value: 'udp', label: tr('UDP (Recommended)') },
+  { value: 'tcp', label: tr('TCP') }
 ]
 
 const cipherOptions = ['AES-256-GCM', 'AES-128-GCM', 'AES-256-CBC', 'CHACHA20-POLY1305']
@@ -580,24 +581,24 @@ const agentSupportsV2 = ref(true)
 
 const tlsModeOptions = computed(() => {
   const opts = [
-    { value: 'none', label: 'None' },
-    { value: 'tls-auth', label: 'TLS-Auth' },
-    { value: 'tls-crypt', label: 'TLS-Crypt' },
-    { value: 'tls-crypt-v2', label: 'TLS-Crypt-v2' }
+    { value: 'none', label: tr('None') },
+    { value: 'tls-auth', label: tr('TLS-Auth') },
+    { value: 'tls-crypt', label: tr('TLS-Crypt') },
+    { value: 'tls-crypt-v2', label: tr('TLS-Crypt-v2') }
   ]
   return agentSupportsV2.value ? opts : opts.filter(o => o.value !== 'tls-crypt-v2')
 })
 const compressionOptions = [
-  { value: 'none', label: 'None' },
-  { value: 'lz4-v2', label: 'LZ4 v2' },
-  { value: 'lz4', label: 'LZ4' },
-  { value: 'lzo', label: 'LZO' }
+  { value: 'none', label: tr('None') },
+  { value: 'lz4-v2', label: tr('LZ4 v2') },
+  { value: 'lz4', label: tr('LZ4') },
+  { value: 'lzo', label: tr('LZO') }
 ]
 const verbosityOptions = [
-  { value: 0, label: '0 - Silent' },
-  { value: 1, label: '1 - Minimal' },
-  { value: 3, label: '3 - Normal' },
-  { value: 5, label: '5 - Debug' }
+  { value: 0, label: tr('0 - Silent') },
+  { value: 1, label: tr('1 - Minimal') },
+  { value: 3, label: tr('3 - Normal') },
+  { value: 5, label: tr('5 - Debug') }
 ]
 
 // Label helper functions
@@ -701,7 +702,7 @@ const handleSubmit = async () => {
   checkPortConflict()
   checkNetworkConflict()
   if (portError.value || networkError.value) {
-    submitError.value = 'Please resolve the conflicts above before saving.'
+    submitError.value = tr('Please resolve the conflicts above before saving.')
     return
   }
 
@@ -738,7 +739,7 @@ const handleSubmit = async () => {
     emit('close')
   } catch (err) {
     console.error('Failed to update OpenVPN interface:', err)
-    submitError.value = err?.message || 'Failed to save changes. Please check the server logs.'
+    submitError.value = err?.message || tr('Failed to save changes. Please check the server logs.')
   } finally {
     saving.value = false
   }

@@ -189,6 +189,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { usePersistedRef } from '@/composables/usePersistedRef'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
@@ -365,7 +366,7 @@ async function loadMetrics() {
       granularity: metrics?.granularity,
       query_time_ms: metrics?.query_time_ms,
       rows_returned: metrics?.rows_returned || 0,
-      reason: `Query took ${metrics?.query_time_ms || 0}ms`
+      reason: tr('Query took {0}ms', [metrics?.query_time_ms || 0])
     }
   } catch (error) {
     if (request !== latestRequest) return

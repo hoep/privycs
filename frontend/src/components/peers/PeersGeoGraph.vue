@@ -44,6 +44,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, onMounted, onUnmounted, watch, computed } from 'vue'
 import * as echarts from 'echarts'
 import { apiRequest } from '@/config/api'
@@ -61,11 +62,11 @@ const props = defineProps({
   },
   title: {
     type: String,
-    default: 'VPN Peers Global Network'
+    default: tr('VPN Peers Global Network')
   },
   subtitle: {
     type: String,
-    default: 'Geographic distribution of agents, interfaces, and peers'
+    default: tr('Geographic distribution of agents, interfaces, and peers')
   },
   searchTerm: {
     type: String,
@@ -124,7 +125,7 @@ const protocolColors = {
   ipsec: '#2563EB',
   unknown: '#6b7280'
 }
-const protoLabels = { wireguard: 'WireGuard', amneziawg: 'AmneziaWG', openvpn: 'OpenVPN', ipsec: 'IPSec' }
+const protoLabels = { wireguard: tr('WireGuard'), amneziawg: 'AmneziaWG', openvpn: tr('OpenVPN'), ipsec: tr('IPSec') }
 // The /api/v1/peers/geo-graph data source is WireGuard (interfaces + peers
 // have NO `protocol` field), so resolve to a concrete protocol rather than
 // ever surfacing an "Other" bucket. Obfuscated WireGuard renders as AmneziaWG.
@@ -229,7 +230,7 @@ const fetchGeoData = async () => {
     })
 
     if (merged.nodes.length === 0 && results.every(r => r.status === 'rejected')) {
-      throw new Error('Invalid response format')
+      throw new Error(tr('Invalid response format'))
     }
 
     await enrichNodesWithGeolocation(merged)
@@ -238,7 +239,7 @@ const fetchGeoData = async () => {
     renderChart(merged)
   } catch (err) {
     console.error('[PeersGeoGraph] Failed to fetch geo data:', err)
-    error.value = 'Failed to load geo-location data'
+    error.value = tr('Failed to load geo-location data')
   } finally {
     loading.value = false
   }
@@ -473,7 +474,7 @@ const renderChart = (graphData) => {
     const primaryInterface = interfaces[0]
 
     const point = {
-      name: interfaceCount > 1 ? `${interfaceCount} Interfaces` : primaryInterface.name,
+      name: interfaceCount > 1 ? tr('{0} Interfaces', [interfaceCount]) : primaryInterface.name,
       value: [location.longitude, location.latitude, interfaceCount],
       interfaces: interfaces, // Store all interfaces for this location
       node: primaryInterface // For backward compatibility
@@ -498,9 +499,9 @@ const renderChart = (graphData) => {
   if (props.filter === 'exitpoints') {
     // For exit points, show status-based legend (matching OpenVPN overlay geo view)
     legendItems.value = [
-      { name: 'Active (Healthy)', color: statusColors.value.healthy },
-      { name: 'Active (Degraded)', color: statusColors.value.degraded },
-      { name: 'Inactive', color: statusColors.value.inactive }
+      { name: tr('Active (Healthy)'), color: statusColors.value.healthy },
+      { name: tr('Active (Degraded)'), color: statusColors.value.degraded },
+      { name: tr('Inactive'), color: statusColors.value.inactive }
     ]
   } else {
     // For clients or all, show a PROTOCOL legend whose colors match the markers
@@ -524,7 +525,7 @@ const renderChart = (graphData) => {
     // Debug: check endpoint values
 
     const point = {
-      name: peerCount > 1 ? `${peerCount} Peers` : primaryPeer.name,
+      name: peerCount > 1 ? tr('{0} Peers', [peerCount]) : primaryPeer.name,
       value: [location.longitude, location.latitude, peerCount],
       peers: peers, // Store all peers for this location
       node: primaryPeer // For backward compatibility
@@ -675,7 +676,7 @@ const renderChart = (graphData) => {
           let html = `<div style="padding: 12px; max-width: 340px; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 8px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);">
             <div style="font-weight: 600; font-size: 14px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid ${dividerColor}; color: ${textColor}; display: flex; align-items: center; gap: 6px;">
               ${mapPinIcon}
-              <span>${interfaceCount} Interface${interfaceCount > 1 ? 's' : ''} at this Location</span>
+              <span>${tr('{0} Interface{1} at this Location', [interfaceCount, interfaceCount > 1 ? 's' : ''])}</span>
             </div>`
 
           // Show location info from first interface
@@ -706,7 +707,7 @@ const renderChart = (graphData) => {
               </div>
               <div style="font-size: 11px; color: ${secondaryText}; margin-bottom: 2px; display: flex; align-items: center; gap: 4px;">
                 ${cogIcon}
-                <span>Role: <span style="font-weight: 500; color: ${textColor};">${role}</span></span>
+                <span>${tr('Role:')} <span style="font-weight: 500; color: ${textColor};">${role}</span></span>
               </div>
             </div>`
           })
@@ -729,7 +730,7 @@ const renderChart = (graphData) => {
           let html = `<div style="padding: 12px; max-width: 340px; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 8px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);">
             <div style="font-weight: 600; font-size: 14px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid ${dividerColor}; color: ${textColor}; display: flex; align-items: center; gap: 6px;">
               ${mapPinIcon}
-              <span>${peerCount} Peer${peerCount > 1 ? 's' : ''} at this Location</span>
+              <span>${tr('{0} Peer{1} at this Location', [peerCount, peerCount > 1 ? 's' : ''])}</span>
             </div>`
 
           // Show location info from first peer
@@ -756,15 +757,15 @@ const renderChart = (graphData) => {
             if (!peer.is_connected) {
               statusColor = statusColors.value.disconnected
               statusIcon = '●'
-              statusText = 'Disconnected'
+              statusText = tr('Disconnected')
             } else if (peer.health_status === 'unhealthy') {
               statusColor = statusColors.value.unhealthy
               statusIcon = '●'
-              statusText = 'Connected (Unhealthy)'
+              statusText = tr('Connected (Unhealthy)')
             } else {
               statusColor = semanticColors.value?.success || '#10b981' // Theme success color
               statusIcon = '●'
-              statusText = 'Connected (Healthy)'
+              statusText = tr('Connected (Healthy)')
             }
 
             html += `<div style="margin-bottom: 8px; padding: 10px; background: ${cardBg}; border-radius: 6px; border-left: 3px solid ${statusColor};">
@@ -780,7 +781,7 @@ const renderChart = (graphData) => {
               </div>
               <div style="font-size: 10px; color: ${secondaryText}; font-family: monospace; display: flex; align-items: flex-start; gap: 4px;">
                 ${signalIcon}
-                <span style="word-break: break-all; word-wrap: break-word; overflow-wrap: anywhere; flex: 1; max-width: 100%;">${peer.endpoint || 'No endpoint'}</span>
+                <span style="word-break: break-all; word-wrap: break-word; overflow-wrap: anywhere; flex: 1; max-width: 100%;">${peer.endpoint || tr('No endpoint')}</span>
               </div>
             </div>`
           })
@@ -833,15 +834,15 @@ const renderChart = (graphData) => {
           // Get status color based on connection and health (using theme colors)
           let status, color, icon
           if (!node.is_connected) {
-            status = 'Disconnected'
+            status = tr('Disconnected')
             color = statusColors.value.disconnected
             icon = '●'
           } else if (node.health_status === 'unhealthy') {
-            status = 'Connected (Unhealthy)'
+            status = tr('Connected (Unhealthy)')
             color = statusColors.value.unhealthy
             icon = '●'
           } else {
-            status = 'Connected (Healthy)'
+            status = tr('Connected (Healthy)')
             color = semanticColors.value?.success || '#10b981' // Theme success color
             icon = '●'
           }
@@ -864,7 +865,7 @@ const renderChart = (graphData) => {
             <svg style="width: 14px; height: 14px; color: ${latencyColor};" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
             </svg>
-            <span>Latency: <span style="font-weight: 600; color: ${latencyColor};">${latency.toFixed(1)} ms</span></span>
+            <span>${tr('Latency:')} <span style="font-weight: 600; color: ${latencyColor};">${latency.toFixed(1)} ms</span></span>
           </div>`
         }
 
@@ -872,14 +873,14 @@ const renderChart = (graphData) => {
           const role = node.interface_role || node.interface_type || 'unknown'
           html += `<div style="font-size: 11px; color: ${secondaryText}; margin-top: 4px; display: flex; align-items: center; gap: 4px;">
             ${cogIcon}
-            <span>Role: <span style="font-weight: 500; color: ${textColor};">${role}</span></span>
+            <span>${tr('Role:')} <span style="font-weight: 500; color: ${textColor};">${role}</span></span>
           </div>`
         }
 
         if (node.type === 'peer' && node.peer_type) {
           html += `<div style="font-size: 11px; color: ${secondaryText}; margin-top: 4px; display: flex; align-items: center; gap: 4px;">
             ${plugIcon}
-            <span>Type: <span style="font-weight: 500; color: ${textColor};">${node.peer_type}</span></span>
+            <span>${tr('Type:')} <span style="font-weight: 500; color: ${textColor};">${node.peer_type}</span></span>
           </div>`
         }
 
@@ -916,13 +917,13 @@ const renderChart = (graphData) => {
         show: false
       },
       // Hide Antarctica for a cleaner world frame (matches design pack)
-      regions: [{ name: 'Antarctica', itemStyle: { opacity: 0 }, emphasis: { itemStyle: { opacity: 0 } } }],
+      regions: [{ name: tr('Antarctica'), itemStyle: { opacity: 0 }, emphasis: { itemStyle: { opacity: 0 } } }],
       silent: false
     },
     series: [
       // Interfaces (blue/purple/green based on role) — ripple effectScatter
       {
-        name: 'Interfaces',
+        name: tr('Interfaces'),
         type: 'effectScatter',
         rippleEffect: { brushType: 'stroke', scale: 4 },
         coordinateSystem: 'geo',
@@ -947,7 +948,7 @@ const renderChart = (graphData) => {
       },
       // Peers (colored by their interface) — ripple effectScatter
       {
-        name: 'Peers',
+        name: tr('Peers'),
         type: 'effectScatter',
         rippleEffect: { brushType: 'stroke', scale: 2.8 },
         coordinateSystem: 'geo',
@@ -998,7 +999,7 @@ const renderChart = (graphData) => {
       },
       // Connection lines for DISCONNECTED peers (gray, no animation)
       {
-        name: 'Disconnected',
+        name: tr('Disconnected'),
         type: 'lines',
         coordinateSystem: 'geo',
         zlevel: 1,
@@ -1012,7 +1013,7 @@ const renderChart = (graphData) => {
       },
       // Connection lines for CONNECTED peers (colored, subtle animation)
       {
-        name: 'Connected',
+        name: tr('Connected'),
         type: 'lines',
         coordinateSystem: 'geo',
         zlevel: 2,
@@ -1038,7 +1039,7 @@ const renderChart = (graphData) => {
   // Add click event handler for peers and interfaces
   chart.off('click') // Remove any existing handlers
   chart.on('click', (params) => {
-    if (params.seriesName === 'Peers') {
+    if (params.seriesName === tr('Peers')) {
       // Clicked on a peer point
       if (params.data.peers && params.data.peers.length > 0) {
         // Grouped peers - emit first peer or all peers
@@ -1052,7 +1053,7 @@ const renderChart = (graphData) => {
         // Single peer (backward compatibility)
         emit('peer-click', params.data.node)
       }
-    } else if (params.seriesName === 'Interfaces') {
+    } else if (params.seriesName === tr('Interfaces')) {
       // Clicked on an interface point
       if (params.data.interfaces && params.data.interfaces.length > 0) {
         // Grouped interfaces
@@ -1079,13 +1080,13 @@ onMounted(async () => {
   try {
     const response = await fetch('/world.json')
     if (!response.ok) {
-      throw new Error(`Failed to fetch world map: ${response.status}`)
+      throw new Error(tr('Failed to fetch world map: {0}', [response.status]))
     }
     const worldJson = await response.json()
     echarts.registerMap('world', worldJson)
   } catch (err) {
     console.error('[PeersGeoGraph] Failed to load world map:', err)
-    error.value = 'Failed to load world map data'
+    error.value = tr('Failed to load world map data')
     loading.value = false
     return
   }

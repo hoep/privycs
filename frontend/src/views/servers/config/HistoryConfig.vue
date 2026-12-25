@@ -203,6 +203,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import { ClockIcon, ArrowPathIcon, XMarkIcon } from '@heroicons/vue/24/outline'
@@ -245,7 +246,7 @@ const loadDriftHistory = async () => {
     driftHistory.value = response.drift_items || []
   } catch (error: any) {
     console.error('Failed to load drift history:', error)
-    showToast('Failed to load drift history: ' + (error.message || 'Unknown error'), 'error')
+    showToast(tr('Failed to load drift history: {0}', [(error.message || tr('Unknown error'))]), 'error')
   } finally {
     isLoading.value = false
   }
@@ -254,7 +255,7 @@ const loadDriftHistory = async () => {
 // Refresh history
 const refreshHistory = async () => {
   await loadDriftHistory()
-  showToast('Drift history refreshed', 'info')
+  showToast(tr('Drift history refreshed'), 'info')
 }
 
 // View drift details
@@ -275,7 +276,7 @@ const formatJSON = (value: any): string => {
 
 // Format date for display
 const formatDate = (dateString: string): string => {
-  if (!dateString) return 'Unknown'
+  if (!dateString) return tr('Unknown')
   const date = new Date(dateString)
   return showDateTime(date)
 }
@@ -283,11 +284,11 @@ const formatDate = (dateString: string): string => {
 // Format resolution type
 const formatResolution = (resolution: string): string => {
   const resolutionMap: Record<string, string> = {
-    'auto_resolved': 'Auto-Resolved',
-    'reverted': 'Reverted to Desired',
-    'accepted_update_desired': 'Accepted & Updated',
-    'ignored': 'Ignored',
-    'manual': 'Manual Resolution'
+    'auto_resolved': tr('Auto-Resolved'),
+    'reverted': tr('Reverted to Desired'),
+    'accepted_update_desired': tr('Accepted & Updated'),
+    'ignored': tr('Ignored'),
+    'manual': tr('Manual Resolution')
   }
   return resolutionMap[resolution] || resolution
 }

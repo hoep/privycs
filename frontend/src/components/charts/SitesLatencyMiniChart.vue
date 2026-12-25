@@ -10,6 +10,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showTime } from '@/utils/dateTime'
 import { ref, computed, watch } from 'vue'
 import { use } from 'echarts/core'
@@ -135,7 +136,7 @@ const chartOption = computed(() => {
   // Average/aggregate line first (legend position matches tooltip sort)
   if (chartData.value.length > 0) {
     series.push({
-      name: hasAgentSeries ? 'Average' : 'Latency',
+      name: hasAgentSeries ? tr('Average') : tr('Latency'),
       type: 'line',
       // [timestamp, value] pairs so the time x-axis aligns each point to its
       // real wall-clock time, not its array index. Without this, series with
@@ -274,7 +275,7 @@ const chartOption = computed(() => {
         if (!params || params.length === 0) return ''
 
         // Find timestamp from the average series data
-        const avgParam = params.find(p => p.seriesName === 'Average' || p.seriesName === 'Latency')
+        const avgParam = params.find(p => p.seriesName === tr('Average') || p.seriesName === tr('Latency'))
         const firstParam = avgParam || params[0]
         const dataPoint = chartData.value[firstParam.dataIndex]
         let timeStr = ''
@@ -289,8 +290,8 @@ const chartOption = computed(() => {
 
         // Sort: average first, then agents
         const sorted = [...params].sort((a, b) => {
-          if (a.seriesName === 'Average' || a.seriesName === 'Latency') return -1
-          if (b.seriesName === 'Average' || b.seriesName === 'Latency') return 1
+          if (a.seriesName === tr('Average') || a.seriesName === tr('Latency')) return -1
+          if (b.seriesName === tr('Average') || b.seriesName === tr('Latency')) return 1
           return 0
         })
 
@@ -300,7 +301,7 @@ const chartOption = computed(() => {
           const val = Array.isArray(p.value) ? p.value[1] : p.value
           if (val === null || val === undefined) continue
           const label = p.seriesName
-          const isBold = label === 'Average' || label === 'Latency'
+          const isBold = label === tr('Average') || label === tr('Latency')
           rows += `
             <div style="display: flex; align-items: center; gap: 6px; margin-top: 2px;">
               <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: ${p.color};"></span>

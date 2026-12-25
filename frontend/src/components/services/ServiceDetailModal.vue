@@ -308,6 +308,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showTime } from '@/utils/dateTime'
 import { ref, reactive, computed, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/vue'
@@ -346,37 +347,37 @@ const form = reactive({
 })
 
 const protocolOptions = [
-  { value: 'tcp', label: 'TCP' },
-  { value: 'udp', label: 'UDP' },
-  { value: 'http', label: 'HTTP' },
-  { value: 'https', label: 'HTTPS' },
+  { value: 'tcp', label: tr('TCP') },
+  { value: 'udp', label: tr('UDP') },
+  { value: 'http', label: tr('HTTP') },
+  { value: 'https', label: tr('HTTPS') },
   { value: 'grpc', label: 'gRPC' }
 ]
 
 const checkTypeOptions = [
-  { value: 'none', label: 'None' },
-  { value: 'tcp_port', label: 'TCP Port' },
-  { value: 'http_get', label: 'HTTP GET' },
-  { value: 'https_get', label: 'HTTPS GET' },
-  { value: 'http_head', label: 'HTTP HEAD' },
-  { value: 'icmp_ping', label: 'ICMP Ping' }
+  { value: 'none', label: tr('None') },
+  { value: 'tcp_port', label: tr('TCP Port') },
+  { value: 'http_get', label: tr('HTTP GET') },
+  { value: 'https_get', label: tr('HTTPS GET') },
+  { value: 'http_head', label: tr('HTTP HEAD') },
+  { value: 'icmp_ping', label: tr('ICMP Ping') }
 ]
 
 const intervalOptions = [
-  { value: 15, label: '15 seconds' },
-  { value: 30, label: '30 seconds' },
-  { value: 60, label: '1 minute' },
-  { value: 300, label: '5 minutes' }
+  { value: 15, label: tr('15 seconds') },
+  { value: 30, label: tr('30 seconds') },
+  { value: 60, label: tr('1 minute') },
+  { value: 300, label: tr('5 minutes') }
 ]
 
 const selectedCheckTypeLabel = computed(() => {
   const opt = checkTypeOptions.find(o => o.value === form.health_check_type)
-  return opt ? opt.label : 'None'
+  return opt ? opt.label : tr('None')
 })
 
 const selectedIntervalLabel = computed(() => {
   const opt = intervalOptions.find(o => o.value === form.health_check_interval_seconds)
-  return opt ? opt.label : '30 seconds'
+  return opt ? opt.label : tr('30 seconds')
 })
 
 const healthDotKind = computed(() => {
@@ -444,11 +445,11 @@ const saveService = async () => {
       }
     })
 
-    reportSaved(response, 'Service updated successfully')
+    reportSaved(response, tr('Service updated successfully'))
     emit('updated')
     emit('close')
   } catch (err) {
-    addToast(`Failed to update service: ${apiErrorText(err)}`, 'error')
+    addToast(tr('Failed to update service: {0}', [apiErrorText(err)]), 'error')
   } finally {
     saving.value = false
   }
@@ -469,10 +470,10 @@ const triggerHealthCheck = async () => {
   checking.value = true
   try {
     await apiRequest(`/api/v1/services/${props.service.id}/check-now`, { method: 'POST' })
-    addToast('Health check triggered', 'success')
+    addToast(tr('Health check triggered'), 'success')
     setTimeout(loadHealthHistory, 3000)
   } catch (err) {
-    addToast(`Failed to trigger health check: ${apiErrorText(err)}`, 'error')
+    addToast(tr('Failed to trigger health check: {0}', [apiErrorText(err)]), 'error')
   } finally {
     checking.value = false
   }
@@ -492,11 +493,11 @@ const executeDelete = async () => {
   if (!props.service?.id) return
   try {
     const response = await apiRequest(`/api/v1/services/${props.service.id}`, { method: 'DELETE' })
-    reportSaved(response, 'Service deleted successfully')
+    reportSaved(response, tr('Service deleted successfully'))
     emit('deleted')
     emit('close')
   } catch (err) {
-    addToast(`Failed to delete service: ${apiErrorText(err)}`, 'error')
+    addToast(tr('Failed to delete service: {0}', [apiErrorText(err)]), 'error')
   }
 }
 

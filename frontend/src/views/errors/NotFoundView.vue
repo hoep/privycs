@@ -57,6 +57,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { reactive, computed, onMounted } from 'vue'
 import { apiRequest } from '@/config/api'
 
@@ -66,15 +67,15 @@ const cfg = reactive({
   mode: 'fields',
   enabled: false,
   code: '404',
-  kicker: 'Error 404 · Route Not Found',
-  title: 'Congratulations! You found the end of the Internet.',
-  line1: 'There is nothing more to explore. Every packet that came this way has already fallen off the edge.',
-  line2: 'We suggest you read a book now.',
-  button_label: 'Back to Dashboard',
+  kicker: tr('Error 404 · Route Not Found'),
+  title: tr('Congratulations! You found the end of the Internet.'),
+  line1: tr('There is nothing more to explore. Every packet that came this way has already fallen off the edge.'),
+  line2: tr('We suggest you read a book now.'),
+  button_label: tr('Back to Dashboard'),
   button_target: '/dashboard',
   secondary_label: '',
   secondary_target: '',
-  hint: '// the last route drifted past the edge. nothing else out here.',
+  hint: tr('// the last route drifted past the edge. nothing else out here.'),
   accent: '#00cdab',
   animation: true,
   image_data_uri: '',

@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { apiRequest } from '@/config/api'
 
 /**
@@ -251,7 +252,7 @@ export async function updateAggregationConfig(config) {
  * @returns {string} Formatted size (e.g., "1.5 GB")
  */
 export function formatBytes(bytes, decimals = 2) {
-  if (bytes === 0) return '0 Bytes'
+  if (bytes === 0) return tr('0 Bytes')
 
   const k = 1024
   const dm = decimals < 0 ? 0 : decimals
@@ -285,32 +286,32 @@ export function formatDuration(ms) {
 export function getPresetInfo(presetName) {
   const presets = {
     minimal_storage: {
-      label: 'Minimal Storage',
-      description: 'Cost-optimized with minimal retention',
+      label: tr('Minimal Storage'),
+      description: tr('Cost-optimized with minimal retention'),
       color: 'blue',
       icon: 'ServerIcon'
     },
     balanced: {
-      label: 'Balanced',
-      description: 'Standard production configuration',
+      label: tr('Balanced'),
+      description: tr('Standard production configuration'),
       color: 'green',
       icon: 'ScaleIcon'
     },
     compliance_365: {
-      label: 'Compliance 365',
-      description: '1-year retention for compliance',
+      label: tr('Compliance 365'),
+      description: tr('1-year retention for compliance'),
       color: 'yellow',
       icon: 'ShieldCheckIcon'
     },
     extended_730: {
-      label: 'Extended 730',
-      description: '2-year retention for forensics',
+      label: tr('Extended 730'),
+      description: tr('2-year retention for forensics'),
       color: 'purple',
       icon: 'ArchiveBoxIcon'
     },
     custom: {
-      label: 'Custom',
-      description: 'Custom retention configuration',
+      label: tr('Custom'),
+      description: tr('Custom retention configuration'),
       color: 'gray',
       icon: 'CogIcon'
     }

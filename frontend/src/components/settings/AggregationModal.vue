@@ -142,6 +142,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref } from 'vue'
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import { ArchiveBoxIcon, ExclamationTriangleIcon, CheckCircleIcon, XMarkIcon } from '@heroicons/vue/24/outline'
@@ -155,28 +156,28 @@ const emit = defineEmits(['close', 'triggered'])
 const tiers = [
   {
     value: 'raw',
-    label: 'Raw → 1-Minute',
-    description: 'Aggregate raw data to 1-minute intervals'
+    label: tr('Raw → 1-Minute'),
+    description: tr('Aggregate raw data to 1-minute intervals')
   },
   {
     value: '1min',
-    label: 'Raw → 1-Minute',
-    description: 'Same as raw tier (backwards compatibility)'
+    label: tr('Raw → 1-Minute'),
+    description: tr('Same as raw tier (backwards compatibility)')
   },
   {
     value: '5min',
-    label: '1-Minute → 5-Minute',
-    description: 'Aggregate 1-minute data to 5-minute intervals'
+    label: tr('1-Minute → 5-Minute'),
+    description: tr('Aggregate 1-minute data to 5-minute intervals')
   },
   {
     value: 'hourly',
-    label: '5-Minute → Hourly',
-    description: 'Aggregate 5-minute data to hourly intervals'
+    label: tr('5-Minute → Hourly'),
+    description: tr('Aggregate 5-minute data to hourly intervals')
   },
   {
     value: 'all',
-    label: 'All Tiers',
-    description: 'Run all aggregation tiers in sequence'
+    label: tr('All Tiers'),
+    description: tr('Run all aggregation tiers in sequence')
   }
 ]
 
@@ -211,7 +212,7 @@ async function triggerAggregation() {
       emit('triggered')
     }, 2000)
   } catch (err) {
-    error.value = err.response?.data?.error || err.message || 'Failed to trigger aggregation'
+    error.value = err.response?.data?.error || err.message || tr('Failed to trigger aggregation')
   } finally {
     loading.value = false
   }

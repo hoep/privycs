@@ -1034,9 +1034,9 @@
               <DialogPanel class="dlg dlg--sm">
                 <div class="dlg-head">
                   <span class="gi">
-                    <TrashIcon v-if="confirmConfig.title.includes('Delete')" aria-hidden="true" />
-                    <NoSymbolIcon v-else-if="confirmConfig.title.includes('Revoke')" aria-hidden="true" />
-                    <ArrowPathIcon v-else-if="confirmConfig.title.includes('Regenerate')" aria-hidden="true" />
+                    <TrashIcon v-if="confirmConfig.kind === 'delete'" aria-hidden="true" />
+                    <NoSymbolIcon v-else-if="confirmConfig.kind === 'revoke'" aria-hidden="true" />
+                    <ArrowPathIcon v-else-if="confirmConfig.kind === 'regenerate'" aria-hidden="true" />
                     <ExclamationTriangleIcon v-else aria-hidden="true" />
                   </span>
                   <div>
@@ -1081,6 +1081,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -1182,9 +1183,9 @@ const pageSize = ref(10)
 
 // Protocol label for dropdown
 const protocolLabel = computed(() => {
-  if (selectedProtocol.value === 'openvpn') return 'OpenVPN'
-  if (selectedProtocol.value === 'ipsec') return 'IPSec'
-  return 'All Protocols'
+  if (selectedProtocol.value === 'openvpn') return tr('OpenVPN')
+  if (selectedProtocol.value === 'ipsec') return tr('IPSec')
+  return tr('All Protocols')
 })
 
 // 3-state sort toggle (asc -> desc -> clear)
@@ -1263,21 +1264,21 @@ const caForm = ref({
 // ECDSA -> NIST curve identifier. Computed so the AppListbox swaps
 // options automatically when the user flips key_type.
 const keyTypeOptions = computed(() => [
-  { value: 'rsa', label: 'RSA' },
-  ...(caForm.value.protocol === 'ipsec' ? [{ value: 'ecdsa', label: 'ECDSA' }] : []),
+  { value: 'rsa', label: tr('RSA') },
+  ...(caForm.value.protocol === 'ipsec' ? [{ value: 'ecdsa', label: tr('ECDSA') }] : []),
 ])
 const keySizeOptions = computed(() => {
   if (caForm.value.protocol === 'openvpn') {
     return [
-      { value: 2048, label: '2048 bit' },
-      { value: 4096, label: '4096 bit' },
+      { value: 2048, label: tr('2048 bit') },
+      { value: 4096, label: tr('4096 bit') },
     ]
   }
   if (caForm.value.key_type === 'rsa') {
     return [
-      { value: 2048, label: '2048 bit' },
-      { value: 3072, label: '3072 bit' },
-      { value: 4096, label: '4096 bit' },
+      { value: 2048, label: tr('2048 bit') },
+      { value: 3072, label: tr('3072 bit') },
+      { value: 4096, label: tr('4096 bit') },
     ]
   }
   return [
@@ -1295,9 +1296,9 @@ const certForm = ref({
 
 // Detail tabs
 const detailTabs = [
-  { id: 'overview', name: 'Overview' },
-  { id: 'certificates', name: 'Issued Certificates' },
-  { id: 'security', name: 'CRL & Security' }
+  { id: 'overview', name: tr('Overview') },
+  { id: 'certificates', name: tr('Issued Certificates') },
+  { id: 'security', name: tr('CRL & Security') }
 ]
 
 // Combined CAs
@@ -1426,10 +1427,10 @@ const formatExpiry = (date) => {
   const d = new Date(date)
   const now = new Date()
   const daysUntil = Math.ceil((d - now) / (1000 * 60 * 60 * 24))
-  if (daysUntil < 0) return 'Expired'
-  if (daysUntil < 30) return `${daysUntil} days`
-  if (daysUntil < 365) return `${Math.floor(daysUntil / 30)} months`
-  return `${Math.floor(daysUntil / 365)} years`
+  if (daysUntil < 0) return tr('Expired')
+  if (daysUntil < 30) return tr('{0} days', [daysUntil])
+  if (daysUntil < 365) return tr('{0} months', [Math.floor(daysUntil / 30)])
+  return tr('{0} years', [Math.floor(daysUntil / 365)])
 }
 
 // Console-kit .pill modifier for expiry status: err (expired), warn (<30d), off (default)
@@ -1449,7 +1450,7 @@ const formatDate = (date) => {
 }
 
 const formatCertificate = (cert) => {
-  if (!cert) return 'No certificate data'
+  if (!cert) return tr('No certificate data')
   const lines = cert.split('\n')
   const filtered = lines.filter(line =>
     !line.includes('BEGIN CERTIFICATE') &&
@@ -1496,7 +1497,7 @@ const loadOpenVPNCAs = async () => {
     openVPNCAs.value = response.cas || response || []
   } catch (error) {
     console.error('Failed to load OpenVPN CAs:', error)
-    showToast('The OpenVPN certificate authorities could not be loaded', 'error')
+    showToast(tr('The OpenVPN certificate authorities could not be loaded'), 'error')
   }
 }
 
@@ -1505,7 +1506,7 @@ const loadIPSecCAs = async () => {
     ipsecCAs.value = await loadAllPages(getIPSecCAs, 'cas')
   } catch (error) {
     console.error('Failed to load IPSec CAs:', error)
-    showToast('The IPSec certificate authorities could not be loaded', 'error')
+    showToast(tr('The IPSec certificate authorities could not be loaded'), 'error')
   }
 }
 
@@ -1537,7 +1538,7 @@ const loadOpenVPNCertificates = async () => {
         }
       } catch (err) {
         console.warn(`Failed to load OpenVPN certificates for CA ${ca.id}:`, err)
-        showToast(`The certificates of "${ca.name}" could not be loaded`, 'error')
+        showToast(tr('The certificates of "{0}" could not be loaded', [ca.name]), 'error')
       }
     }
     openVPNCertificates.value = allClients
@@ -1556,7 +1557,7 @@ const loadIPSecCertificates = async () => {
         allCerts.push(...certs)
       } catch (err) {
         console.warn(`Failed to load certificates for CA ${ca.id}:`, err)
-        showToast(`The certificates of "${ca.name}" could not be loaded`, 'error')
+        showToast(tr('The certificates of "{0}" could not be loaded', [ca.name]), 'error')
       }
     }
     ipsecCertificates.value = allCerts
@@ -1607,12 +1608,12 @@ const submitCreateCA = async () => {
     } else {
       await createIPSecCA(data)
     }
-    showToast(`CA "${data.name}" created successfully`, 'success')
+    showToast(tr('CA "{0}" created successfully', [data.name]), 'success')
     closeCreateCAModal()
     await loadData()
   } catch (error) {
     console.error('Failed to create CA:', error)
-    showToast(error.message || 'Failed to create CA', 'error')
+    showToast(error.message || tr('Failed to create CA'), 'error')
   } finally {
     creatingCA.value = false
   }
@@ -1642,16 +1643,16 @@ const submitIssueCert = async () => {
     if (selectedCAForCert.value.protocol === 'ipsec') {
       await issueIPSecCertificate(selectedCAForCert.value.id, data)
     } else {
-      showToast('OpenVPN certificate issuance not yet implemented', 'warning')
+      showToast(tr('OpenVPN certificate issuance not yet implemented'), 'warning')
       closeIssueCertModal()
       return
     }
-    showToast(`Certificate for "${data.common_name}" issued successfully`, 'success')
+    showToast(tr('Certificate for "{0}" issued successfully', [data.common_name]), 'success')
     closeIssueCertModal()
     await loadData()
   } catch (error) {
     console.error('Failed to issue certificate:', error)
-    showToast(error.message || 'Failed to issue certificate', 'error')
+    showToast(error.message || tr('Failed to issue certificate'), 'error')
   } finally {
     issuingCert.value = false
   }
@@ -1677,7 +1678,7 @@ const openCADetail = async (ca) => {
     }
   } catch (error) {
     console.error('Failed to load CA detail:', error)
-    showToast('Failed to load CA details', 'error')
+    showToast(tr('Failed to load CA details'), 'error')
   } finally {
     detailLoading.value = false
   }
@@ -1772,7 +1773,7 @@ const closeCADetailModal = () => {
 const downloadCADetailCert = () => {
   const certPEM = detailCAData.value?.ca_cert || detailCACertPEM.value
   if (!certPEM) {
-    showToast('No CA certificate available for download', 'warning')
+    showToast(tr('No CA certificate available for download'), 'warning')
     return
   }
   const blob = new Blob([certPEM], { type: 'application/x-pem-file' })
@@ -1784,26 +1785,27 @@ const downloadCADetailCert = () => {
   a.click()
   window.URL.revokeObjectURL(url)
   document.body.removeChild(a)
-  showToast('CA certificate downloaded', 'success')
+  showToast(tr('CA certificate downloaded'), 'success')
 }
 
 const generateDetailDH = async () => {
   if (!detailCA.value || detailCA.value.protocol !== 'openvpn') return
   try {
     await generateOpenVPNDH(detailCA.value.id, detailCAData.value?.key_size || 2048)
-    showToast('DH parameters generation started', 'success')
+    showToast(tr('DH parameters generation started'), 'success')
   } catch (error) {
     console.error('Failed to generate DH params:', error)
-    showToast(error.message || 'Failed to generate DH parameters', 'error')
+    showToast(error.message || tr('Failed to generate DH parameters'), 'error')
   }
 }
 
 // Delete CA
 const confirmDeleteCA = (ca) => {
   confirmConfig.value = {
-    title: `Delete ${ca.protocol === 'openvpn' ? 'OpenVPN' : 'IPSec'} CA`,
-    message: `Are you sure you want to delete CA "${ca.name}"? This action cannot be undone and will invalidate all certificates issued by this CA.`,
-    confirmText: 'Delete CA',
+    kind: 'delete',
+    title: tr('Delete {0} CA', [ca.protocol === 'openvpn' ? tr('OpenVPN') : tr('IPSec')]),
+    message: tr('Are you sure you want to delete CA "{0}"? This action cannot be undone and will invalidate all certificates issued by this CA.', [ca.name]),
+    confirmText: tr('Delete CA'),
     onConfirm: async () => {
       try {
         if (ca.protocol === 'openvpn') {
@@ -1811,11 +1813,11 @@ const confirmDeleteCA = (ca) => {
         } else {
           await deleteIPSecCA(ca.id)
         }
-        showToast(`CA "${ca.name}" deleted successfully`, 'success')
+        showToast(tr('CA "{0}" deleted successfully', [ca.name]), 'success')
         await loadData()
       } catch (error) {
         console.error('Failed to delete CA:', error)
-        showToast(error.message || 'Failed to delete CA', 'error')
+        showToast(error.message || tr('Failed to delete CA'), 'error')
       }
     }
   }
@@ -1830,11 +1832,12 @@ const handleConfirmAction = () => {
 }
 
 const confirmRevokeCert = (cert) => {
-  const protocolLabel = cert.protocol === 'openvpn' ? 'OpenVPN' : 'IPSec'
+  const protocolLabel = cert.protocol === 'openvpn' ? tr('OpenVPN') : tr('IPSec')
   confirmConfig.value = {
-    title: `Revoke ${protocolLabel} Certificate`,
-    message: `Are you sure you want to revoke "${cert.common_name}"? This will permanently invalidate the certificate and disconnect any active VPN sessions using it. This action cannot be undone.`,
-    confirmText: 'Revoke Certificate',
+    kind: 'revoke',
+    title: tr('Revoke {0} Certificate', [protocolLabel]),
+    message: tr('Are you sure you want to revoke "{0}"? This will permanently invalidate the certificate and disconnect any active VPN sessions using it. This action cannot be undone.', [cert.common_name]),
+    confirmText: tr('Revoke Certificate'),
     onConfirm: async () => {
       try {
         if (cert.protocol === 'openvpn') {
@@ -1843,11 +1846,11 @@ const confirmRevokeCert = (cert) => {
           const result = await revokeIPSecCertificate(cert.id)
           if (result?.warning) showToast(result.warning, 'warning', 15000)
         }
-        showToast(`Certificate "${cert.common_name}" has been revoked`, 'success')
+        showToast(tr('Certificate "{0}" has been revoked', [cert.common_name]), 'success')
         await loadData()
       } catch (error) {
         console.error('Failed to revoke certificate:', error)
-        showToast(error.message || 'Failed to revoke certificate', 'error')
+        showToast(error.message || tr('Failed to revoke certificate'), 'error')
       }
     }
   }
@@ -1862,18 +1865,19 @@ const confirmRevokeCert = (cert) => {
 // the new cert on their device.
 const confirmRegenerateCert = (cert) => {
   confirmConfig.value = {
-    title: 'Regenerate IPSec Certificate',
-    message: `Regenerate "${cert.common_name}"? The current certificate will be revoked and a fresh one issued with the same identity but current extensions. Any active VPN session using the old certificate will be disconnected, and the user must re-download their .sswan profile to connect again.`,
-    confirmText: 'Regenerate Certificate',
+    kind: 'regenerate',
+    title: tr('Regenerate IPSec Certificate'),
+    message: tr('Regenerate "{0}"? The current certificate will be revoked and a fresh one issued with the same identity but current extensions. Any active VPN session using the old certificate will be disconnected, and the user must re-download their .sswan profile to connect again.', [cert.common_name]),
+    confirmText: tr('Regenerate Certificate'),
     onConfirm: async () => {
       try {
         const result = await regenerateIPSecCertificate(cert.id)
         if (result?.warning) showToast(result.warning, 'warning', 15000)
-        showToast(`Certificate "${cert.common_name}" regenerated — user needs to re-download the profile`, 'success')
+        showToast(tr('Certificate "{0}" regenerated — user needs to re-download the profile', [cert.common_name]), 'success')
         await loadData()
       } catch (error) {
         console.error('Failed to regenerate certificate:', error)
-        showToast(error.message || 'Failed to regenerate certificate', 'error')
+        showToast(error.message || tr('Failed to regenerate certificate'), 'error')
       }
     }
   }
@@ -1895,7 +1899,7 @@ const downloadCert = async (cert) => {
       a.click()
       document.body.removeChild(a)
       URL.revokeObjectURL(url)
-      showToast(`Configuration for "${cert.common_name}" downloaded`, 'success')
+      showToast(tr('Configuration for "{0}" downloaded', [cert.common_name]), 'success')
       return
     }
 
@@ -1928,10 +1932,10 @@ const downloadCert = async (cert) => {
     document.body.removeChild(a)
     URL.revokeObjectURL(url)
 
-    showToast(`Certificate "${cert.common_name}" downloaded`, 'success')
+    showToast(tr('Certificate "{0}" downloaded', [cert.common_name]), 'success')
   } catch (err) {
     console.error('Failed to download certificate:', err)
-    showToast('Failed to download certificate: ' + (err.message || 'Unknown error'), 'error')
+    showToast(tr('Failed to download certificate: {0}', [(err.message || tr('Unknown error'))]), 'error')
   }
 }
 

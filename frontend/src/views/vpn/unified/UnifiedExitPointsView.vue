@@ -1131,6 +1131,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, reactive, toRef, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
@@ -1179,8 +1180,7 @@ import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 import AddWireGuardExitModal from '@/components/peers/AddWireGuardExitModal.vue'
 import WireGuardPeerEditModal from '@/components/peers/WireGuardPeerEditModal.vue'
 import BulkImportExitsModal from '@/components/unified/BulkImportExitsModal.vue'
-import { formatDistanceToNow, parseISO } from 'date-fns'
-import { showDateTime } from '@/utils/dateTime'
+import { showAgo, showDateTime } from '@/utils/dateTime'
 import unifiedVpnApi from '@/services/unifiedVpnApi'
 import { apiRequest } from '@/config/api'
 import { getInterfaces } from '@/services/interfacesApi'
@@ -1258,14 +1258,14 @@ function handleExitCreated() {
 
 // Country name mapping
 const countryNames = {
-  AT: 'Austria', AU: 'Australia', BE: 'Belgium', BR: 'Brazil', CA: 'Canada',
-  CH: 'Switzerland', CZ: 'Czech Republic', DE: 'Germany', DK: 'Denmark',
-  ES: 'Spain', FI: 'Finland', FR: 'France', GB: 'United Kingdom', GR: 'Greece',
-  HK: 'Hong Kong', HU: 'Hungary', IE: 'Ireland', IL: 'Israel', IN: 'India',
-  IT: 'Italy', JP: 'Japan', KR: 'South Korea', MX: 'Mexico', NL: 'Netherlands',
-  NO: 'Norway', NZ: 'New Zealand', PL: 'Poland', PT: 'Portugal', RO: 'Romania',
-  RU: 'Russia', SE: 'Sweden', SG: 'Singapore', TR: 'Turkey', TW: 'Taiwan',
-  UA: 'Ukraine', US: 'United States', ZA: 'South Africa'
+  AT: tr('Austria'), AU: tr('Australia'), BE: tr('Belgium'), BR: tr('Brazil'), CA: tr('Canada'),
+  CH: tr('Switzerland'), CZ: tr('Czech Republic'), DE: tr('Germany'), DK: tr('Denmark'),
+  ES: tr('Spain'), FI: tr('Finland'), FR: tr('France'), GB: tr('United Kingdom'), GR: tr('Greece'),
+  HK: tr('Hong Kong'), HU: tr('Hungary'), IE: tr('Ireland'), IL: tr('Israel'), IN: tr('India'),
+  IT: tr('Italy'), JP: tr('Japan'), KR: tr('South Korea'), MX: tr('Mexico'), NL: tr('Netherlands'),
+  NO: tr('Norway'), NZ: tr('New Zealand'), PL: tr('Poland'), PT: tr('Portugal'), RO: tr('Romania'),
+  RU: tr('Russia'), SE: tr('Sweden'), SG: tr('Singapore'), TR: tr('Turkey'), TW: tr('Taiwan'),
+  UA: tr('Ukraine'), US: tr('United States'), ZA: tr('South Africa')
 }
 
 // State
@@ -1306,9 +1306,9 @@ const historyTimeRanges = [
 ]
 
 const historyEventTypeLabels = {
-  'health_change': 'Health Changes',
-  'client_assignment': 'Client Assignments',
-  'client_reroute': 'Client Reroutes'
+  'health_change': tr('Health Changes'),
+  'client_assignment': tr('Client Assignments'),
+  'client_reroute': tr('Client Reroutes')
 }
 
 // Tooltip state for geolocation hover
@@ -1373,19 +1373,19 @@ const uniqueInterfaceNames = computed(() => {
 })
 
 const interfaceLabel = computed(() => {
-  return filters.interface_name || 'All Interfaces'
+  return filters.interface_name || tr('All Interfaces')
 })
 
 const protocolLabel = computed(() => {
-  if (!filters.protocol) return 'All Protocols'
-  if (filters.protocol === 'wireguard') return 'WireGuard'
-  if (filters.protocol === 'openvpn') return 'OpenVPN'
-  return 'All Protocols'
+  if (!filters.protocol) return tr('All Protocols')
+  if (filters.protocol === 'wireguard') return tr('WireGuard')
+  if (filters.protocol === 'openvpn') return tr('OpenVPN')
+  return tr('All Protocols')
 })
 
 const healthLabel = computed(() => {
-  if (!filters.health_status) return 'All Status'
-  const labels = { online: 'Online', degraded: 'Degraded', offline: 'Offline' }
+  if (!filters.health_status) return tr('All Status')
+  const labels = { online: tr('Online'), degraded: tr('Degraded'), offline: tr('Offline') }
   return labels[filters.health_status] || filters.health_status
 })
 
@@ -1458,14 +1458,14 @@ const getExitStatusIndicator = (exit) => {
   // server side; it showed as a green Online. Health decides first.
   if (exit.health_status === 'unhealthy' || exit.health_status === 'degraded') {
     return {
-      label: exit.health_status === 'degraded' ? 'Degraded' : 'Unhealthy',
+      label: exit.health_status === 'degraded' ? tr('Degraded') : tr('Unhealthy'),
       dotClass: 'bg-warning-500',
       textClass: 'text-warning-600 dark:text-warning-400'
     }
   }
   if (exit.is_connected) {
     return {
-      label: 'Online',
+      label: tr('Online'),
       dotClass: 'bg-success-500 animate-pulse',
       textClass: 'text-success-600 dark:text-success-400'
     }
@@ -1473,7 +1473,7 @@ const getExitStatusIndicator = (exit) => {
 
   if (exit.health_status === 'healthy') {
     return {
-      label: 'Healthy',
+      label: tr('Healthy'),
       dotClass: 'bg-success-500',
       textClass: 'text-success-600 dark:text-success-400'
     }
@@ -1481,7 +1481,7 @@ const getExitStatusIndicator = (exit) => {
 
   if (exit.health_status === 'unhealthy' || exit.health_status === 'degraded') {
     return {
-      label: exit.health_status === 'degraded' ? 'Degraded' : 'Unhealthy',
+      label: exit.health_status === 'degraded' ? tr('Degraded') : tr('Unhealthy'),
       dotClass: 'bg-warning-500',
       textClass: 'text-warning-600 dark:text-warning-400'
     }
@@ -1489,7 +1489,7 @@ const getExitStatusIndicator = (exit) => {
 
   // Default: Offline
   return {
-    label: 'Offline',
+    label: tr('Offline'),
     dotClass: 'bg-border-secondary',
     textClass: 'text-text-secondary'
   }
@@ -1515,17 +1515,17 @@ const getExitStatusBadge = (exit) => {
 // the provider published a status message for the server.
 const catalogStatus = ref({})
 const CATALOG_BADGES = {
-  endpoint_updated: { label: 'Address updated', cls: 'on' },
-  endpoint_changed: { label: 'Address changed', cls: 'warn' },
-  server_inactive: { label: 'Server deactivated', cls: 'warn' },
-  server_gone: { label: 'Server removed', cls: 'off' },
-  identity_mismatch: { label: 'Wrong exit server', cls: 'warn' },
-  exit_ip_listed: { label: 'Exit IP blocklisted', cls: 'warn' },
-  key_unregistered: { label: 'Key not in any account', cls: 'warn' },
-  address_mismatch: { label: 'Wrong tunnel address', cls: 'warn' },
-  address_updated: { label: 'Address corrected', cls: 'on' }
+  endpoint_updated: { label: tr('Address updated'), cls: 'on' },
+  endpoint_changed: { label: tr('Address changed'), cls: 'warn' },
+  server_inactive: { label: tr('Server deactivated'), cls: 'warn' },
+  server_gone: { label: tr('Server removed'), cls: 'off' },
+  identity_mismatch: { label: tr('Wrong exit server'), cls: 'warn' },
+  exit_ip_listed: { label: tr('Exit IP blocklisted'), cls: 'warn' },
+  key_unregistered: { label: tr('Key not in any account'), cls: 'warn' },
+  address_mismatch: { label: tr('Wrong tunnel address'), cls: 'warn' },
+  address_updated: { label: tr('Address corrected'), cls: 'on' }
 }
-const NOTICE_BADGE = { label: 'Provider notice', cls: 'warn' }
+const NOTICE_BADGE = { label: tr('Provider notice'), cls: 'warn' }
 const loadCatalogStatus = async () => {
   try {
     const res = await apiRequest('/api/v1/overlay/providers/catalog-status')
@@ -1557,13 +1557,13 @@ const getExitPillClass = (exit) => {
 const getProtocolDisplayName = (protocol) => {
   switch (protocol) {
     case 'wireguard':
-      return 'WireGuard'
+      return tr('WireGuard')
     case 'openvpn':
-      return 'OpenVPN'
+      return tr('OpenVPN')
     case 'ipsec':
-      return 'IPSec'
+      return tr('IPSec')
     default:
-      return protocol || 'Unknown'
+      return protocol || tr('Unknown')
   }
 }
 
@@ -1673,9 +1673,9 @@ const openIPSecEditTarget = (item) => {
   if (!connId && (typeof item.id === 'number' || typeof item.id === 'string')) {
     connId = item.id
   }
-  showToast('Opening IPSec connection in the IPSec page...', 'info')
+  showToast(tr('Opening IPSec connection in the IPSec page...'), 'info')
   router.push({
-    name: 'IPSecClients',
+    name: tr('IPSecClients'),
     params: { tab: 'exitpoints' },
     query: connId != null ? { highlight: String(connId) } : undefined
   })
@@ -1729,7 +1729,7 @@ const openWgEditModal = async (item) => {
     const peerId = extractNumericId(item, /(?:peer|wg)-(\d+)/)
     if (!peerId) {
       console.warn('[UnifiedExitPointsView] Could not determine peer ID for', item)
-      showToast('Failed to identify peer', 'error')
+      showToast(tr('Failed to identify peer'), 'error')
       return
     }
 
@@ -1741,7 +1741,7 @@ const openWgEditModal = async (item) => {
 
     if (!fullPeer || typeof fullPeer !== 'object' || !fullPeer.id) {
       console.warn('[UnifiedExitPointsView] Peer not found:', peerId)
-      showToast('Peer not found', 'error')
+      showToast(tr('Peer not found'), 'error')
       return
     }
 
@@ -1762,7 +1762,7 @@ const openWgEditModal = async (item) => {
     showWgEditModal.value = true
   } catch (err) {
     console.error('[UnifiedExitPointsView] Failed to open edit modal:', err)
-    showToast('Failed to load peer data', 'error')
+    showToast(tr('Failed to load peer data'), 'error')
   }
 }
 
@@ -1791,7 +1791,7 @@ const openOvpnEditModal = async (item) => {
     const exitId = extractNumericId(item, /ovpn-(\d+)/)
     if (!exitId) {
       console.error('[UnifiedExitPointsView] Could not determine exit ID for:', item)
-      showToast('Failed to identify exit point', 'error')
+      showToast(tr('Failed to identify exit point'), 'error')
       return
     }
 
@@ -1804,7 +1804,7 @@ const openOvpnEditModal = async (item) => {
     const exit = exitResponse?.exit ?? exitResponse
     if (!exit || !exit.id) {
       console.error('[UnifiedExitPointsView] Exit not found:', exitId)
-      showToast('Exit point not found', 'error')
+      showToast(tr('Exit point not found'), 'error')
       return
     }
 
@@ -1827,7 +1827,7 @@ const openOvpnEditModal = async (item) => {
     }
     if (!provider) {
       console.error('[UnifiedExitPointsView] Provider not found for exit:', exitId)
-      showToast('OpenVPN provider not found for this exit', 'error')
+      showToast(tr('OpenVPN provider not found for this exit'), 'error')
       return
     }
 
@@ -1836,7 +1836,7 @@ const openOvpnEditModal = async (item) => {
     showOvpnEditModal.value = true
   } catch (err) {
     console.error('[UnifiedExitPointsView] Failed to fetch exit:', err)
-    showToast('Failed to load exit point data', 'error')
+    showToast(tr('Failed to load exit point data'), 'error')
   }
 }
 
@@ -1845,7 +1845,7 @@ const handleOvpnExitUpdated = () => {
   showOvpnEditModal.value = false
   editingOvpnExit.value = null
   editingOvpnProvider.value = null
-  showToast('Exit point updated successfully', 'success')
+  showToast(tr('Exit point updated successfully'), 'success')
   fetchExitPoints()
 }
 
@@ -1899,7 +1899,7 @@ const fetchExitPoints = async () => {
     if (filters.health_status) {
       allExits = allExits.filter(exit => {
         const status = getExitStatusIndicator(exit)
-        return status.label.toLowerCase() === filters.health_status
+        return status.label === { online: tr('Online'), degraded: tr('Degraded'), offline: tr('Offline') }[filters.health_status]
       })
     }
 
@@ -1925,7 +1925,7 @@ const fetchExitPoints = async () => {
     }
   } catch (err) {
     console.error('Failed to fetch exit points:', err)
-    error.value = err.message || 'Failed to load exit points'
+    error.value = err.message || tr('Failed to load exit points')
   } finally {
     loading.value = false
   }
@@ -1980,15 +1980,15 @@ const selectedExits = computed(() => sortedExits.value.filter(isExitSelected))
 const deleteOneExit = async (exit) => {
   if (exit.protocol === 'wireguard') {
     const peerId = extractNumericId(exit, /(?:peer|wg)-(\d+)/)
-    if (!peerId) throw new Error('could not resolve WireGuard peer id')
+    if (!peerId) throw new Error(tr('could not resolve WireGuard peer id'))
     return overlayApi.deletePeer(peerId)
   }
   if (exit.protocol === 'openvpn') {
     const exitId = extractNumericId(exit, /ovpn-(\d+)/)
-    if (!exitId) throw new Error('could not resolve OpenVPN exit id')
+    if (!exitId) throw new Error(tr('could not resolve OpenVPN exit id'))
     return openvpnOverlayApi.deleteExit(exitId)
   }
-  throw new Error(`unknown protocol: ${exit.protocol}`)
+  throw new Error(tr('unknown protocol: {0}', [exit.protocol]))
 }
 
 const requestDeleteExits = (exitsToDelete) => {
@@ -2002,9 +2002,9 @@ const deleteConfirmMessage = computed(() => {
   const n = pendingDeleteExits.value.length
   if (n === 1) {
     const e = pendingDeleteExits.value[0]
-    return `Delete exit point "${e.exit_name || e.id}"? Its namespace and routing rules are torn down on the agent first; the record is removed only after the agent confirms. This cannot be undone.`
+    return tr('Delete exit point "{0}"? Its namespace and routing rules are torn down on the agent first; the record is removed only after the agent confirms. This cannot be undone.', [e.exit_name || e.id])
   }
-  return `Delete ${n} exit points? For each, the namespace and routing rules are torn down on the agent first; records are removed only after the agent confirms. This cannot be undone.`
+  return tr('Delete {0} exit points? For each, the namespace and routing rules are torn down on the agent first; records are removed only after the agent confirms. This cannot be undone.', [n])
 })
 
 // Delete sequentially so each agent teardown completes (and its DB row is gone)
@@ -2033,12 +2033,12 @@ const confirmDeleteExits = async () => {
   if (failed.length === 0) {
     // WireGuard exits are removed by the site in the background; the row
     // goes once the site has confirmed (it comes back if the site failed).
-    showToast(ok === 1 ? 'Exit point deletion started' : `Deletion of ${ok} exit points started`, 'success')
+    showToast(ok === 1 ? tr('Exit point deletion started') : tr('Deletion of {0} exit points started', [ok]), 'success')
     setTimeout(() => { fetchExitPoints() }, 5000)
   } else if (ok === 0) {
-    showToast(`Delete failed -- ${failed[0]}`, 'error')
+    showToast(tr('Delete failed -- {0}', [failed[0]]), 'error')
   } else {
-    showToast(`${ok} deleted, ${failed.length} failed (${failed[0]})`, 'warning')
+    showToast(tr('{0} deleted, {1} failed ({2})', [ok, failed.length, failed[0]]), 'warning')
   }
 
   await fetchExitPoints()
@@ -2078,7 +2078,7 @@ const loadHistory = async () => {
       historyStatsFromApi.value = response.stats
     }
   } catch (err) {
-    historyError.value = err.message || 'Failed to load history'
+    historyError.value = err.message || tr('Failed to load history')
     console.error('Failed to load history:', err)
   } finally {
     historyLoading.value = false
@@ -2172,12 +2172,8 @@ const formatHistoryDate = (timestamp) => {
 }
 
 const formatHistoryTime = (timestamp) => {
-  if (!timestamp) return 'Unknown'
-  try {
-    return formatDistanceToNow(parseISO(timestamp), { addSuffix: true })
-  } catch {
-    return timestamp
-  }
+  if (!timestamp) return tr('Unknown')
+  return showAgo(timestamp)
 }
 
 // Compact date + time for the "last latency update" line in the table.
@@ -2221,11 +2217,11 @@ const getHistoryEventBadgeClass = (type) => {
 
 const formatHistoryEventType = (type) => {
   switch (type) {
-    case 'health_change': return 'Health Change'
-    case 'client_assignment': return 'Client Assignment'
-    case 'client_reroute': return 'Client Reroute'
-    case 'activated': return 'Activated'
-    case 'deactivated': return 'Deactivated'
+    case 'health_change': return tr('Health Change')
+    case 'client_assignment': return tr('Client Assignment')
+    case 'client_reroute': return tr('Client Reroute')
+    case 'activated': return tr('Activated')
+    case 'deactivated': return tr('Deactivated')
     default: return type
   }
 }
@@ -2267,9 +2263,9 @@ const formatHealthChangeLabel = (entry) => {
   }
 
   const direction = getHealthChangeDirection(entry.old_status, entry.new_status)
-  if (direction === 'upgrade') return 'Upgrade'
-  if (direction === 'downgrade') return 'Downgrade'
-  return 'Health Change'
+  if (direction === 'upgrade') return tr('Upgrade')
+  if (direction === 'downgrade') return tr('Downgrade')
+  return tr('Health Change')
 }
 
 // Get badge class for health change based on direction (upgrade=green, downgrade=red)
@@ -2293,12 +2289,12 @@ const getHealthChangeBadgeClass = (entry) => {
 // Format trigger reason for display
 const formatTrigger = (trigger) => {
   const labels = {
-    'health_check': 'Health Check',
-    'health_check_stabilized': 'Health Check',
-    'direct_health_checker': 'Health Check',
-    'unhealthy_exit': 'Unhealthy Exit',
-    'round_robin_rotation': 'Round Robin',
-    'manual': 'Manual'
+    'health_check': tr('Health Check'),
+    'health_check_stabilized': tr('Health Check'),
+    'direct_health_checker': tr('Health Check'),
+    'unhealthy_exit': tr('Unhealthy Exit'),
+    'round_robin_rotation': tr('Round Robin'),
+    'manual': tr('Manual')
   }
   return labels[trigger] || trigger || '-'
 }

@@ -422,6 +422,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, onMounted } from 'vue'
 import {
   GlobeAltIcon,
@@ -559,12 +560,12 @@ const healthCheckProvider = async (provider) => {
 }
 
 const deleteProvider = async (provider) => {
-  const name = provider.name || provider.peer_name || 'this provider'
+  const name = provider.name || provider.peer_name || tr('this provider')
   const confirmed = await showConfirm({
-    title: 'Delete Provider',
-    message: `Are you sure you want to delete ${name}?`,
-    confirmText: 'Delete',
-    cancelText: 'Cancel',
+    title: tr('Delete Provider'),
+    message: tr('Are you sure you want to delete {0}?', [name]),
+    confirmText: tr('Delete'),
+    cancelText: tr('Cancel'),
     danger: true
   })
   if (!confirmed) return
@@ -578,7 +579,7 @@ const deleteProvider = async (provider) => {
     await loadProviders()
   } catch (err) {
     console.error('Failed to delete provider:', err)
-    showToast('Failed to delete provider', 'error')
+    showToast(tr('Failed to delete provider'), 'error')
   }
 }
 
@@ -627,18 +628,18 @@ const getHealthDotClass = (status) => {
 }
 
 const formatLastCheck = (timestamp) => {
-  if (!timestamp) return 'Never'
+  if (!timestamp) return tr('Never')
   const date = new Date(timestamp)
   const now = new Date()
   const diffMs = now - date
   const diffMins = Math.floor(diffMs / 60000)
 
-  if (diffMins < 1) return 'Just now'
-  if (diffMins < 60) return `${diffMins}m ago`
+  if (diffMins < 1) return tr('Just now')
+  if (diffMins < 60) return tr('{0}m ago', [diffMins])
   const diffHours = Math.floor(diffMins / 60)
-  if (diffHours < 24) return `${diffHours}h ago`
+  if (diffHours < 24) return tr('{0}h ago', [diffHours])
   const diffDays = Math.floor(diffHours / 24)
-  return `${diffDays}d ago`
+  return tr('{0}d ago', [diffDays])
 }
 
 const handleExitClick = (exit) => {

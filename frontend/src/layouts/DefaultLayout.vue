@@ -96,6 +96,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
@@ -131,8 +132,8 @@ const gatewayLatency = ref<number | null>(null)
 let statusTimer: ReturnType<typeof setInterval> | null = null
 const systemStatus = computed(() =>
   securityAlertsCount.value > 0
-    ? `${securityAlertsCount.value} active alert${securityAlertsCount.value === 1 ? '' : 's'}`
-    : 'all systems nominal'
+    ? tr('{0} active alert{1}', [securityAlertsCount.value, securityAlertsCount.value === 1 ? '' : 's'])
+    : tr('all systems nominal')
 )
 const loadGatewayStatus = async () => {
   if (!authStore.isAuthenticated) return

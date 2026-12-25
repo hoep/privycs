@@ -2,6 +2,7 @@
 // Handles communication with Gateway v1 endpoints that support adaptive table selection via ?adaptive=true
 // Automatically selects optimal table (raw, 1min, 5min, hourly) based on time range and retention config
 
+import { tr } from '@/i18n'
 import { apiRequest } from '@/config/api'
 
 /**
@@ -122,17 +123,17 @@ export function calculateQueryStrategy(startTime, endTime, availability) {
     availableTable,
     optimalTable,
     unavailable,
-    warning: unavailable ? 'Data unavailable - exceeds all retention periods' : null,
+    warning: unavailable ? tr('Data unavailable - exceeds all retention periods') : null,
     info: unavailable
       ? null
       : optimalTable !== 'raw'
-        ? `Using ${optimalTable} aggregated data for optimal performance`
-        : 'Using raw (unaggregated) data',
+        ? tr('Using {0} aggregated data for optimal performance', [optimalTable])
+        : tr('Using raw (unaggregated) data'),
     granularity: {
-      raw: 'Raw (unaggregated)',
-      '1min': '1-minute aggregation',
-      '5min': '5-minute aggregation',
-      hourly: 'Hourly aggregation'
+      raw: tr('Raw (unaggregated)'),
+      '1min': tr('1-minute aggregation'),
+      '5min': tr('5-minute aggregation'),
+      hourly: tr('Hourly aggregation')
     }[optimalTable]
   }
 }
@@ -147,17 +148,17 @@ export function formatTableMetadata(metadata) {
   if (!metadata) return null
 
   const granularityLabels = {
-    raw: 'Raw (unaggregated)',
-    '1min': '1-minute intervals',
-    '5min': '5-minute intervals',
-    hourly: 'Hourly intervals'
+    raw: tr('Raw (unaggregated)'),
+    '1min': tr('1-minute intervals'),
+    '5min': tr('5-minute intervals'),
+    hourly: tr('Hourly intervals')
   }
 
   const typeLabels = {
-    raw: 'Raw Data',
-    '1min': '1-Minute Aggregation',
-    '5min': '5-Minute Aggregation',
-    hourly: 'Hourly Aggregation'
+    raw: tr('Raw Data'),
+    '1min': tr('1-Minute Aggregation'),
+    '5min': tr('5-Minute Aggregation'),
+    hourly: tr('Hourly Aggregation')
   }
 
   return {

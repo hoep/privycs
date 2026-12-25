@@ -1037,6 +1037,7 @@
 </template>
 
 <script setup>
+import { tr, wordTitle } from '@/i18n'
 import { ref, computed, onMounted, onUnmounted, watch, toRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { useWebSocket } from '@/composables/useWebSocket.js'
@@ -1115,11 +1116,11 @@ const toggleTwinAutosync = async ({ protocol, cloneId, next }) => {
       method: 'POST',
       data: { protocol, clone_interface_id: cloneId, autosync: next }
     })
-    showToast(`Autosync ${next ? 'enabled' : 'disabled'} for this twin`, 'success')
+    showToast(tr('Autosync {0} for this twin', [next ? tr('enabled') : tr('disabled')]), 'success')
     await refreshTwinLinks()
     await fetchInterfaces()
   } catch (e) {
-    showToast(e?.message || 'Failed to change autosync', 'error')
+    showToast(e?.message || tr('Failed to change autosync'), 'error')
   }
 }
 
@@ -1139,11 +1140,11 @@ const executeUnlinkTwin = async () => {
       method: 'POST',
       data: { protocol: t.protocol, clone_interface_id: t.cloneId }
     })
-    showToast('Twin unlinked — clone released and kept intact', 'success')
+    showToast(tr('Twin unlinked — clone released and kept intact'), 'success')
     await refreshTwinLinks()
     await fetchInterfaces()
   } catch (e) {
-    showToast(e?.message || 'Failed to unlink twin', 'error')
+    showToast(e?.message || tr('Failed to unlink twin'), 'error')
   } finally {
     unlinkTwinTarget.value = null
   }
@@ -1241,7 +1242,7 @@ const pagination = ref({
 
 // Computed labels for filter buttons
 const protocolLabel = computed(() => {
-  if (!filters.value.protocol) return 'All Protocols'
+  if (!filters.value.protocol) return tr('All Protocols')
   return getProtocolDisplayName(filters.value.protocol)
 })
 
@@ -1250,13 +1251,13 @@ const protocolLabel = computed(() => {
 const getProtocolDisplayName = (protocol) => {
   switch (protocol) {
     case 'wireguard':
-      return 'WireGuard'
+      return tr('WireGuard')
     case 'openvpn':
-      return 'OpenVPN'
+      return tr('OpenVPN')
     case 'ipsec':
-      return 'IPSec'
+      return tr('IPSec')
     default:
-      return protocol || 'Unknown'
+      return protocol || tr('Unknown')
   }
 }
 
@@ -1286,12 +1287,12 @@ const getProtocolBadgeClass = (protocol) => {
 }
 
 const statusLabel = computed(() => {
-  if (!filters.value.status) return 'All Status'
-  return filters.value.status.charAt(0).toUpperCase() + filters.value.status.slice(1)
+  if (!filters.value.status) return tr('All Status')
+  return wordTitle(filters.value.status)
 })
 
 const roleLabel = computed(() => {
-  if (!filters.value.role) return 'All Roles'
+  if (!filters.value.role) return tr('All Roles')
   return formatRole(filters.value.role)
 })
 
@@ -1385,7 +1386,7 @@ const sortBy = (column) => {
 }
 
 const formatRole = (role) => {
-  if (!role) return 'Unknown'
+  if (!role) return tr('Unknown')
   return role.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
 }
 
@@ -1455,12 +1456,12 @@ const getRoleBadgeClass = (iface) => {
 const getRoleDisplay = (iface) => {
   const role = iface.interface_role || iface.interface_type || 'server'
   if (role.toLowerCase() === 'overlay_providers') {
-    return 'Overlay\nProviders'
+    return tr('Overlay\nProviders')
   }
   if (role.toLowerCase() === 'overlay_clients') {
-    return 'Overlay\nClients'
+    return tr('Overlay\nClients')
   }
-  return role.charAt(0).toUpperCase() + role.slice(1)
+  return wordTitle(role)
 }
 
 const fetchStats = async () => {
@@ -1500,7 +1501,7 @@ const fetchInterfaces = async () => {
     refreshTwinLinks()
   } catch (err) {
     console.error('Failed to fetch interfaces:', err)
-    error.value = err.message || 'Failed to load interfaces'
+    error.value = err.message || tr('Failed to load interfaces')
   } finally {
     loading.value = false
   }
@@ -1509,38 +1510,38 @@ const fetchInterfaces = async () => {
 const handleStart = async (iface) => {
   try {
     await startInterface(iface.protocol, iface.id)
-    showToast(`Interface "${iface.interface_name}" started`, 'success')
+    showToast(tr('Interface "{0}" started', [iface.interface_name]), 'success')
     await fetchInterfaces()
     await fetchStats()
   } catch (err) {
     console.error('Failed to start interface:', err)
-    const msg = err?.response?.data?.message || err?.message || 'Unknown error'
-    showToast(`Failed to start interface "${iface.interface_name}": ${msg}`, 'error')
+    const msg = err?.response?.data?.message || err?.message || tr('Unknown error')
+    showToast(tr('Failed to start interface "{0}": {1}', [iface.interface_name, msg]), 'error')
   }
 }
 
 const handleStop = async (iface) => {
   try {
     await stopInterface(iface.protocol, iface.id)
-    showToast(`Interface "${iface.interface_name}" stopped`, 'success')
+    showToast(tr('Interface "{0}" stopped', [iface.interface_name]), 'success')
     await fetchInterfaces()
     await fetchStats()
   } catch (err) {
     console.error('Failed to stop interface:', err)
-    const msg = err?.response?.data?.message || err?.message || 'Unknown error'
-    showToast(`Failed to stop interface "${iface.interface_name}": ${msg}`, 'error')
+    const msg = err?.response?.data?.message || err?.message || tr('Unknown error')
+    showToast(tr('Failed to stop interface "{0}": {1}', [iface.interface_name, msg]), 'error')
   }
 }
 
 const handleRestart = async (iface) => {
   try {
     await restartInterface(iface.protocol, iface.id)
-    showToast(`Interface "${iface.interface_name}" restarted`, 'success')
+    showToast(tr('Interface "{0}" restarted', [iface.interface_name]), 'success')
     await fetchInterfaces()
   } catch (err) {
     console.error('Failed to restart interface:', err)
-    const msg = err?.response?.data?.message || err?.message || 'Unknown error'
-    showToast(`Failed to restart interface "${iface.interface_name}": ${msg}`, 'error')
+    const msg = err?.response?.data?.message || err?.message || tr('Unknown error')
+    showToast(tr('Failed to restart interface "{0}": {1}', [iface.interface_name, msg]), 'error')
   }
 }
 
@@ -1575,7 +1576,7 @@ const handleEdit = async (iface) => {
       // No degraded WireGuard form: without the detail response the modal
       // would not know the AmneziaWG state and would save it as plain
       // WireGuard. Ask the user to retry instead.
-      showToast(`Could not load "${iface.interface_name}" for editing. Please try again.`, 'error')
+      showToast(tr('Could not load "{0}" for editing. Please try again.', [iface.interface_name]), 'error')
       editingInterface.value = null
     } else if (iface.protocol === 'ipsec') {
       showIPSecEditModal.value = true
@@ -1615,7 +1616,7 @@ const onMigrationComplete = async () => {
 const handleDelete = (iface) => {
   // Check if interface has connections - prevent deletion
   if (iface.connection_count > 0 || iface.connected_count > 0) {
-    showToast(`Cannot delete interface "${iface.interface_name}" - it has ${iface.connection_count} connection(s). Please remove all connections first.`, 'error')
+    showToast(tr('Cannot delete interface "{0}" - it has {1} connection(s). Please remove all connections first.', [iface.interface_name, iface.connection_count]), 'error')
     return
   }
   interfaceToDelete.value = iface
@@ -1638,11 +1639,11 @@ const deleteFromConsoleOnly = async (iface) => {
   if (!(await confirmConsoleOnly(iface.interface_name))) return
   try {
     await deleteInterface(iface.protocol, iface.id, { force: true })
-    showToast(`Interface "${iface.interface_name}" removed from the console. It still runs on its site.`, 'warning')
+    showToast(tr('Interface "{0}" removed from the console. It still runs on its site.', [iface.interface_name]), 'warning')
     await fetchInterfaces()
     await fetchStats()
   } catch (err) {
-    showToast(`Failed to delete interface "${iface.interface_name}": ${err.message}`, 'error')
+    showToast(tr('Failed to delete interface "{0}": {1}', [iface.interface_name, err.message]), 'error')
   }
 }
 
@@ -1658,7 +1659,7 @@ const executeDeleteInterface = async () => {
     // This triggers: agent stops interface -> agent deletes interface -> gateway deletes from DB
     await deleteInterface(iface.protocol, iface.id)
 
-    showToast(`Interface "${iface.interface_name}" deleted successfully`, 'success')
+    showToast(tr('Interface "{0}" deleted successfully', [iface.interface_name]), 'success')
     closeDeleteModal()
 
     // Wait for backend to process before refreshing
@@ -1672,7 +1673,7 @@ const executeDeleteInterface = async () => {
       return
     }
     console.error('Failed to delete interface:', err)
-    showToast(`Failed to delete interface "${iface.interface_name}": ${err.response?.data?.message || err.message}`, 'error')
+    showToast(tr('Failed to delete interface "{0}": {1}', [iface.interface_name, err.response?.data?.message || err.message]), 'error')
     deleteLoading.value = false
   }
 }
@@ -1739,15 +1740,15 @@ const handleWireGuardEditSubmit = async (config) => {
       body: JSON.stringify(payload)
     })
 
-    showToast(`Interface "${payload.interface_name}" updated successfully`, 'success')
+    showToast(tr('Interface "{0}" updated successfully', [payload.interface_name]), 'success')
 
     // Reload interfaces
     await fetchInterfaces()
     await fetchStats()
   } catch (err) {
     console.error('Failed to update WireGuard interface:', err)
-    const msg = err?.response?.data?.message || err?.message || 'Unknown error'
-    showToast(`Failed to update interface: ${msg}`, 'error')
+    const msg = err?.response?.data?.message || err?.message || tr('Unknown error')
+    showToast(tr('Failed to update interface: {0}', [msg]), 'error')
   } finally {
     editingInterface.value = null
     wireGuardEditData.value = {}
@@ -1760,11 +1761,11 @@ const toggleAutostart = async (iface) => {
   try {
     await setInterfaceAutostart(iface.protocol, iface.id, !iface.autostart)
     iface.autostart = !iface.autostart
-    showToast(`Autostart ${iface.autostart ? 'enabled' : 'disabled'} for "${iface.interface_name}"`, 'success')
+    showToast(tr('Autostart {0} for "{1}"', [iface.autostart ? tr('enabled') : tr('disabled'), iface.interface_name]), 'success')
   } catch (err) {
     console.error('Failed to toggle autostart:', err)
-    const msg = err?.response?.data?.message || err?.message || 'Unknown error'
-    showToast(`Failed to toggle autostart for "${iface.interface_name}": ${msg}`, 'error')
+    const msg = err?.response?.data?.message || err?.message || tr('Unknown error')
+    showToast(tr('Failed to toggle autostart for "{0}": {1}', [iface.interface_name, msg]), 'error')
   } finally {
     autostartLoading.value[key] = false
   }
@@ -1841,15 +1842,15 @@ const handleInterfaceCreated = async (result) => {
         // interface it had just created.
         if (result.data?.warning) {
           // Created, but not started or not enabled for boot.
-          showToast(`Interface "${ifaceName}": ${result.data.warning}`, 'warning')
+          showToast(tr('Interface "{0}": {1}', [ifaceName, result.data.warning]), 'warning')
           createWarned = true
         }
       }
-      if (!createWarned) showToast(`Interface "${ifaceName}" created successfully`, 'success')
+      if (!createWarned) showToast(tr('Interface "{0}" created successfully', [ifaceName]), 'success')
     } catch (err) {
       console.error('Failed to create interface:', err)
-      const msg = err?.response?.data?.message || err?.message || 'Unknown error'
-      showToast(`Failed to create interface "${ifaceName}": ${msg}`, 'error')
+      const msg = err?.response?.data?.message || err?.message || tr('Unknown error')
+      showToast(tr('Failed to create interface "{0}": {1}', [ifaceName, msg]), 'error')
     }
   }
 

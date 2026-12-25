@@ -407,6 +407,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, onMounted } from 'vue'
 import {
   listAgentGroups,
@@ -476,12 +477,12 @@ const avgAgentsPerGroup = computed(() => {
 })
 
 const getAgentsLabel = computed(() => {
-  if (formData.value.agent_ids.length === 0) return 'Select agents...'
+  if (formData.value.agent_ids.length === 0) return tr('Select agents...')
   if (formData.value.agent_ids.length === 1) {
     const agent = availableAgents.value.find(a => a.id === formData.value.agent_ids[0])
-    return agent?.name || 'Select agents...'
+    return agent?.name || tr('Select agents...')
   }
-  return `${formData.value.agent_ids.length} agents selected`
+  return tr('{0} agents selected', [formData.value.agent_ids.length])
 })
 
 async function loadGroups() {
@@ -490,7 +491,7 @@ async function loadGroups() {
     groups.value = await listAgentGroups()
   } catch (error) {
     console.error('Failed to load groups:', error)
-    showToast(`Failed to load groups: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to load groups: {0}', [apiErrorText(error)]), 'error')
   } finally {
     loading.value = false
   }
@@ -540,7 +541,7 @@ async function openEditModal(group: AgentGroupExtended) {
   } catch (error) {
     // Without the members, saving would keep the wrong ones.
     console.error('Failed to load group members:', error)
-    showToast(`Failed to load the members of the group: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to load the members of the group: {0}', [apiErrorText(error)]), 'error')
     return
   }
 
@@ -599,7 +600,7 @@ async function handleSubmit() {
     closeModal()
   } catch (error) {
     console.error('Failed to save group:', error)
-    showToast(`Failed to ${isEditMode.value ? 'update' : 'create'} group: ${apiErrorText(error)}`, 'error')
+    showToast(isEditMode.value ? tr('Failed to update group: {0}', [apiErrorText(error)]) : tr('Failed to create group: {0}', [apiErrorText(error)]), 'error')
   } finally {
     isSaving.value = false
   }
@@ -620,7 +621,7 @@ async function handleDelete() {
     groupToDelete.value = null
   } catch (error) {
     console.error('Failed to delete group:', error)
-    showToast(`Failed to delete group: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to delete group: {0}', [apiErrorText(error)]), 'error')
   }
 }
 

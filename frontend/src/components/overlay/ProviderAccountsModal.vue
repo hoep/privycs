@@ -126,6 +126,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDate, showDateTime } from '@/utils/dateTime'
 import { computed, ref, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
@@ -159,7 +160,7 @@ watch(() => props.isOpen, (open) => {
 }, { immediate: true })
 
 function providerLabel(name) {
-  return name === 'mullvad' ? 'Mullvad' : name
+  return name === 'mullvad' ? tr('Mullvad') : name
 }
 
 async function load() {
@@ -171,7 +172,7 @@ async function load() {
     providers.value = res?.providers || []
     if (providers.value.length && !providers.value.includes(form.value.provider)) form.value.provider = providers.value[0]
   } catch (e) {
-    error.value = e?.message || 'Failed to load provider accounts'
+    error.value = e?.message || tr('Failed to load provider accounts')
   } finally {
     loading.value = false
   }
@@ -188,7 +189,7 @@ async function addAccount() {
     form.value = { provider: form.value.provider, label: '', account_number: '' }
     await load()
   } catch (e) {
-    error.value = e?.message || 'Failed to add the account'
+    error.value = e?.message || tr('Failed to add the account')
   } finally {
     saving.value = false
   }
@@ -208,7 +209,7 @@ async function withAccount(a, fn, failText) {
 }
 
 function syncAccount(a) {
-  return withAccount(a, () => apiRequest(`${BASE}/${a.id}/sync`, { method: 'POST' }), 'Failed to schedule the read')
+  return withAccount(a, () => apiRequest(`${BASE}/${a.id}/sync`, { method: 'POST' }), tr('Failed to schedule the read'))
 }
 
 // Removing needs a second click on the same account.
@@ -218,7 +219,7 @@ function removeAccount(a) {
     return Promise.resolve()
   }
   confirmRemoveId.value = null
-  return withAccount(a, () => apiRequest(`${BASE}/${a.id}`, { method: 'DELETE' }), 'Failed to remove the account')
+  return withAccount(a, () => apiRequest(`${BASE}/${a.id}`, { method: 'DELETE' }), tr('Failed to remove the account'))
 }
 
 function exitLoadClass(n) {

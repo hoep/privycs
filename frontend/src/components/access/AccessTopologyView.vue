@@ -125,6 +125,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { showDate } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
@@ -218,13 +219,13 @@ const ACCESS_VALUES: Record<string, number> = {
 }
 
 const ACCESS_LABELS: Record<number, string> = {
-  5: 'Full Access',
-  4: 'SSH Only',
-  3: 'Web Only',
-  2: 'RDP Only',
-  1: 'Custom',
-  [-1]: 'Denied',
-  [-2]: 'Restricted'
+  5: tr('Full Access'),
+  4: tr('SSH Only'),
+  3: tr('Web Only'),
+  2: tr('RDP Only'),
+  1: tr('Custom'),
+  [-1]: tr('Denied'),
+  [-2]: tr('Restricted')
 }
 
 const ACCESS_COLORS: Record<number, string> = {
@@ -283,7 +284,7 @@ const matrixUsers = computed<MatrixUser[]>(() => {
   // EACH group -- they may carry different rights per group. Dedup only WITHIN a
   // group (so a user listed twice in one group still shows once for that group).
   for (const group of rawUserGroups.value) {
-    const groupName = group.group_name || group.name || 'Unnamed Group'
+    const groupName = group.group_name || group.name || tr('Unnamed Group')
     if (group.members && Array.isArray(group.members)) {
       const seenInGroup = new Set<string>()
       for (const member of group.members) {
@@ -329,7 +330,7 @@ const matrixNetworks = computed<MatrixNetwork[]>(() => {
 
   // Networks in groups
   for (const group of rawNetworkGroups.value) {
-    const groupName = group.group_name || group.name || 'Unnamed Group'
+    const groupName = group.group_name || group.name || tr('Unnamed Group')
     if (group.members && Array.isArray(group.members)) {
       for (const network of group.members) {
         if (seenIds.has(network.id)) continue
@@ -413,16 +414,16 @@ const matrixCells = computed<MatrixCell[]>(() => {
       // Only this group's rows get the grant.
       sourceRows = (userGroupMembers.get(grant.user_group_id) || [])
         .map(uid => ({ rowKey: `${grant.user_group_id}|${uid}`, uid }))
-      grantSourceLabel = `via group: ${grant.group_name || 'User Group'}`
+      grantSourceLabel = tr('via group: {0}', [grant.group_name || tr('User Group')])
     } else if (grant.grant_source === 'all_users') {
       sourceRows = allRows
-      grantSourceLabel = 'via: All Users'
+      grantSourceLabel = tr('via: All Users')
     } else {
       // Direct grant: applies to every row of that user (all their groups + ungrouped).
       sourceRows = grant.user_id
         ? (userRowKeys.get(grant.user_id) || []).map(rowKey => ({ rowKey, uid: grant.user_id }))
         : []
-      grantSourceLabel = 'direct grant'
+      grantSourceLabel = tr('direct grant')
     }
 
     // Resolve target network ids
@@ -430,13 +431,13 @@ const matrixCells = computed<MatrixCell[]>(() => {
     let grantTargetLabel: string
     if (grant.grant_target === 'network_group' && grant.network_group_id) {
       targetNetworkIds = networkGroupMembers.get(grant.network_group_id) || []
-      grantTargetLabel = `via group: ${grant.network_group || 'Network Group'}`
+      grantTargetLabel = tr('via group: {0}', [grant.network_group || tr('Network Group')])
     } else if (grant.grant_target === 'all_networks') {
       targetNetworkIds = allNetworkIds
-      grantTargetLabel = 'via: All Networks'
+      grantTargetLabel = tr('via: All Networks')
     } else {
       targetNetworkIds = grant.network_id ? [grant.network_id] : []
-      grantTargetLabel = 'direct grant'
+      grantTargetLabel = tr('direct grant')
     }
 
     // Cross-product: create a cell for every (row, network) pair.
@@ -513,11 +514,11 @@ function cellClass(rowKey: string, networkId: string): string {
 function cellTitle(user: MatrixUser, network: MatrixNetwork): string {
   const cell = cellLookup.value.get(`${user.rowKey}|${network.id}`)
   const base = `${user.label} → ${network.label}`
-  if (!cell) return `${base}: no access`
-  const accessLabel = ACCESS_LABELS[cell.value] || cell.accessType || 'Access'
+  if (!cell) return tr('{0}: no access', [base])
+  const accessLabel = ACCESS_LABELS[cell.value] || cell.accessType || tr('Access')
   let title = `${base}: ${accessLabel}`
   if (cell.grantSource) title += ` (${cell.grantSource})`
-  if (cell.expiresAt) title += ` · expires ${formatDate(cell.expiresAt)}`
+  if (cell.expiresAt) title += ` · ${tr('expires {0}', [formatDate(cell.expiresAt)])}`
   return title
 }
 
@@ -717,15 +718,15 @@ const chartOption = computed(() => {
         if (!user || !network) return ''
 
         const cell = cellLookup.get(`${user.id}|${network.id}`)
-        const label = ACCESS_LABELS[val] || 'Unknown'
+        const label = ACCESS_LABELS[val] || tr('Unknown')
         const color = ACCESS_COLORS[val] || '#6b7280'
         const dot = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};margin-right:6px;"></span>`
 
         let html = `<div style="margin-bottom:6px;">${dot}<strong>${label}</strong></div>`
-        html += `<div style="font-size:11px;opacity:0.85;margin-bottom:2px;">User: ${user.label}</div>`
-        html += `<div style="font-size:11px;opacity:0.85;margin-bottom:2px;">Network: ${network.label}</div>`
-        if (cell?.grantSource) html += `<div style="font-size:10px;opacity:0.6;margin-top:4px;">Source: ${cell.grantSource}</div>`
-        if (cell?.expiresAt) html += `<div style="font-size:10px;opacity:0.6;">Expires: ${formatDate(cell.expiresAt)}</div>`
+        html += `<div style="font-size:11px;opacity:0.85;margin-bottom:2px;">${tr('User:')} ${user.label}</div>`
+        html += `<div style="font-size:11px;opacity:0.85;margin-bottom:2px;">${tr('Network:')} ${network.label}</div>`
+        if (cell?.grantSource) html += `<div style="font-size:10px;opacity:0.6;margin-top:4px;">${tr('Source:')} ${cell.grantSource}</div>`
+        if (cell?.expiresAt) html += `<div style="font-size:10px;opacity:0.6;">${tr('Expires:')} ${formatDate(cell.expiresAt)}</div>`
         return html
       }
     },
@@ -777,13 +778,13 @@ const chartOption = computed(() => {
     visualMap: {
       type: 'piecewise',
       pieces: [
-        { value: 5, label: 'Full Access', color: getCssColor('--color-success-500', '#22c55e') },
-        { value: 4, label: 'SSH Only', color: getCssColor('--color-info-500', '#3b82f6') },
-        { value: 3, label: 'Web Only', color: getCssColor('--color-warning-500', '#f97316') },
-        { value: 2, label: 'RDP Only', color: getCssColor('--color-primary-500', '#00cdab') },
-        { value: 1, label: 'Custom', color: getCssColor('--color-warning-600', '#eab308') },
-        { value: -1, label: 'Denied', color: getCssColor('--color-error-500', '#ef4444') },
-        { value: -2, label: 'Restricted', color: getCssColor('--color-error-400', '#f59e0b') }
+        { value: 5, label: tr('Full Access'), color: getCssColor('--color-success-500', '#22c55e') },
+        { value: 4, label: tr('SSH Only'), color: getCssColor('--color-info-500', '#3b82f6') },
+        { value: 3, label: tr('Web Only'), color: getCssColor('--color-warning-500', '#f97316') },
+        { value: 2, label: tr('RDP Only'), color: getCssColor('--color-primary-500', '#00cdab') },
+        { value: 1, label: tr('Custom'), color: getCssColor('--color-warning-600', '#eab308') },
+        { value: -1, label: tr('Denied'), color: getCssColor('--color-error-500', '#ef4444') },
+        { value: -2, label: tr('Restricted'), color: getCssColor('--color-error-400', '#f59e0b') }
       ],
       orient: 'horizontal',
       left: 'center',
@@ -866,7 +867,7 @@ async function fetchData() {
     rawUserGroups.value = userGroupsList
     rawNetworkGroups.value = networkGroupsList
   } catch (err: any) {
-    error.value = err.message || 'Failed to load topology data'
+    error.value = err.message || tr('Failed to load topology data')
   } finally {
     loading.value = false
   }

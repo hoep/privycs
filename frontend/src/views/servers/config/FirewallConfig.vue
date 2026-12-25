@@ -333,6 +333,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, onMounted, watch } from 'vue'
 import { XMarkIcon, CheckCircleIcon, ArrowUpTrayIcon, ShieldCheckIcon } from '@heroicons/vue/24/outline'
@@ -345,27 +346,27 @@ import AppTooltip from '@/components/ui/AppTooltip.vue'
 // v0.9.0.16: shared dropdown options for chain/action/protocol selects
 // (both new-rule and edit-row forms use them).
 const chainOptions = [
-  { value: 'INPUT', label: 'INPUT' },
-  { value: 'FORWARD', label: 'FORWARD' },
-  { value: 'OUTPUT', label: 'OUTPUT' },
+  { value: 'INPUT', label: tr('INPUT') },
+  { value: 'FORWARD', label: tr('FORWARD') },
+  { value: 'OUTPUT', label: tr('OUTPUT') },
 ]
 const actionOptions = [
   { value: 'ACCEPT', label: 'ACCEPT' },
   { value: 'DROP', label: 'DROP' },
-  { value: 'REJECT', label: 'REJECT' },
+  { value: 'REJECT', label: tr('REJECT') },
 ]
 const protocolOptions = [
-  { value: '', label: 'All' },
-  { value: 'tcp', label: 'TCP' },
-  { value: 'udp', label: 'UDP' },
-  { value: 'icmp', label: 'ICMP' },
+  { value: '', label: tr('All') },
+  { value: 'tcp', label: tr('TCP') },
+  { value: 'udp', label: tr('UDP') },
+  { value: 'icmp', label: tr('ICMP') },
 ]
 // v0.9.0.16: IPv6 form uses icmpv6 instead of icmp.
 const protocolOptionsV6 = [
-  { value: '', label: 'All' },
-  { value: 'tcp', label: 'TCP' },
-  { value: 'udp', label: 'UDP' },
-  { value: 'icmpv6', label: 'ICMPv6' },
+  { value: '', label: tr('All') },
+  { value: 'tcp', label: tr('TCP') },
+  { value: 'udp', label: tr('UDP') },
+  { value: 'icmpv6', label: tr('ICMPv6') },
 ]
 
 const props = defineProps<{
@@ -458,7 +459,7 @@ const loadConfiguration = async () => {
 
   } catch (error) {
     console.error('Failed to load firewall configuration:', error)
-    showToast('Failed to load firewall configuration', 'error')
+    showToast(tr('Failed to load firewall configuration'), 'error')
   }
 
   // Load active rules from system (real-time)
@@ -569,12 +570,12 @@ const validateConfiguration = () => {
     )
 
     if (!hasSSHRule) {
-      showToast('WARNING: No SSH rule found - you may get locked out!', 'warning')
+      showToast(tr('WARNING: No SSH rule found - you may get locked out!'), 'warning')
     }
 
-    showToast('Firewall configuration is valid', 'success')
+    showToast(tr('Firewall configuration is valid'), 'success')
   } catch (error: any) {
-    showToast('Invalid configuration: ' + error.message, 'error')
+    showToast(tr('Invalid configuration: {0}', [error.message]), 'error')
   }
 }
 
@@ -591,13 +592,13 @@ const saveConfiguration = async () => {
       }
     })
 
-    showToast('Firewall configuration saved successfully', 'success')
+    showToast(tr('Firewall configuration saved successfully'), 'success')
 
     // Reload to show applied state
     setTimeout(() => loadConfiguration(), 2000)
   } catch (error: any) {
     console.error('Failed to save firewall configuration:', error)
-    showToast('Failed to save configuration: ' + (error.message || 'Unknown error'), 'error')
+    showToast(tr('Failed to save configuration: {0}', [(error.message || tr('Unknown error'))]), 'error')
   } finally {
     isSaving.value = false
   }
@@ -622,10 +623,10 @@ const adoptActiveRule = (rule: any, ipVersion: 'ipv4' | 'ipv6') => {
   // Add to appropriate rules array
   if (ipVersion === 'ipv4') {
     firewallConfigData.value.iptables.ipv4_rules.push(normalizedRule)
-    showToast('Rule adopted to IPv4 configuration. Save to apply.', 'success')
+    showToast(tr('Rule adopted to IPv4 configuration. Save to apply.'), 'success')
   } else {
     firewallConfigData.value.iptables.ipv6_rules.push(normalizedRule)
-    showToast('Rule adopted to IPv6 configuration. Save to apply.', 'success')
+    showToast(tr('Rule adopted to IPv6 configuration. Save to apply.'), 'success')
   }
 }
 
@@ -660,7 +661,7 @@ const confirmRemoveRule = async () => {
       activeRulesData.value.ipv6_rules.splice(index, 1)
     }
 
-    showToast(`Rule removed from ${ipVersion.toUpperCase()} firewall`, 'success')
+    showToast(tr('Rule removed from {0} firewall', [ipVersion.toUpperCase()]), 'success')
 
     // Reload active rules after a short delay to get fresh data from system
     setTimeout(async () => {
@@ -668,7 +669,7 @@ const confirmRemoveRule = async () => {
     }, 1000)
   } catch (error: any) {
     console.error('Failed to remove active rule:', error)
-    showToast('Failed to remove rule: ' + (error.message || 'Unknown error'), 'error')
+    showToast(tr('Failed to remove rule: {0}', [(error.message || tr('Unknown error'))]), 'error')
     // Reload on error to ensure UI is in sync
     await loadActiveRules()
   } finally {

@@ -209,7 +209,7 @@
         <!-- Status Filter -->
         <Menu as="div" class="relative inline-block">
           <MenuButton class="if-sel">
-            {{ clientStatusFilter !== 'all' ? clientStatusFilter.charAt(0).toUpperCase() + clientStatusFilter.slice(1) : 'All Status' }}
+            {{ clientStatusFilter !== 'all' ? wordTitle(clientStatusFilter) : 'All Status' }}
             <ChevronDownIcon aria-hidden="true" />
           </MenuButton>
           <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
@@ -712,7 +712,7 @@
           <!-- Status Filter -->
           <Menu as="div" class="relative inline-block">
             <MenuButton class="if-sel">
-              {{ exitPointStatusFilter !== 'all' ? exitPointStatusFilter.charAt(0).toUpperCase() + exitPointStatusFilter.slice(1) : 'All Status' }}
+              {{ exitPointStatusFilter !== 'all' ? wordTitle(exitPointStatusFilter) : 'All Status' }}
               <ChevronDownIcon aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
@@ -1681,6 +1681,7 @@
 </template>
 
 <script setup>
+import { tr, wordTitle } from '@/i18n'
 import { showDate, showTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -1988,9 +1989,9 @@ const historyTimeRanges = [
   { label: '30d', value: 720 }
 ]
 const historyEventTypeLabels = {
-  'health_change': 'Health Changes',
-  'client_assignment': 'Client Assignments',
-  'client_reroute': 'Client Reroutes'
+  'health_change': tr('Health Changes'),
+  'client_assignment': tr('Client Assignments'),
+  'client_reroute': tr('Client Reroutes')
 }
 
 // Computed: Filtered exit points (with search and status filter)
@@ -2149,10 +2150,10 @@ function toggleSelectAllClients() {
 
 async function bulkDeleteClients() {
   const confirmed = await showConfirm({
-    title: 'Delete OpenVPN Clients',
-    message: `Delete ${selectedClients.value.length} OpenVPN client(s)? This cannot be undone.`,
-    confirmText: 'Delete',
-    cancelText: 'Cancel',
+    title: tr('Delete OpenVPN Clients'),
+    message: tr('Delete {0} OpenVPN client(s)? This cannot be undone.', [selectedClients.value.length]),
+    confirmText: tr('Delete'),
+    cancelText: tr('Cancel'),
     danger: true
   })
   if (!confirmed) return
@@ -2168,13 +2169,13 @@ async function bulkDeleteClients() {
     selectedClients.value = []
     await loadClients()
     if (result?.failed) {
-      const reason = result.results?.find(r => !r.success)?.error || 'unknown error'
-      toast.error(`Deleted ${result.success ?? 0}, failed ${result.failed}: ${reason}`)
+      const reason = result.results?.find(r => !r.success)?.error || tr('unknown error')
+      toast.error(tr('Deleted {0}, failed {1}: {2}', [result.success ?? 0, result.failed, reason]))
     } else {
-      toast.success(`Deleted ${result?.success ?? 0} client(s)`)
+      toast.success(tr('Deleted {0} client(s)', [result?.success ?? 0]))
     }
   } catch (e) {
-    toast.error('Bulk delete failed: ' + (e.message || e))
+    toast.error(tr('Bulk delete failed: {0}', [(e.message || e)]))
   } finally {
     bulkDeleting.value = false
   }
@@ -2293,9 +2294,9 @@ const peerTypes = getAllPeerTypes()
 
 // Computed
 const selectedInterfaceLabel = computed(() => {
-  if (!formData.value.interface_id) return 'Select interface...'
+  if (!formData.value.interface_id) return tr('Select interface...')
   const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
-  return iface ? iface.interface_name : 'Select interface...'
+  return iface ? iface.interface_name : tr('Select interface...')
 })
 
 // Check if selected interface in create modal is overlay_clients
@@ -2314,15 +2315,15 @@ const isCreatingOverlayProvider = computed(() => {
 })
 
 const selectedUserLabel = computed(() => {
-  if (!formData.value.user_id) return 'No user assigned'
+  if (!formData.value.user_id) return tr('No user assigned')
   const user = users.value.find(u => u.id === formData.value.user_id)
-  return user ? (user.display_name || user.email) : 'No user assigned'
+  return user ? (user.display_name || user.email) : tr('No user assigned')
 })
 
 const editSelectedUserLabel = computed(() => {
-  if (!editFormData.value.user_id) return 'No user assigned'
+  if (!editFormData.value.user_id) return tr('No user assigned')
   const user = users.value.find(u => u.id === editFormData.value.user_id)
-  return user ? (user.display_name || user.email) : 'No user assigned'
+  return user ? (user.display_name || user.email) : tr('No user assigned')
 })
 
 // Check if editing client's interface is overlay_clients
@@ -2446,7 +2447,7 @@ const getClientTypeLabel = (type) => {
 
 const getInterfaceName = (interfaceId) => {
   const iface = interfaces.value.find(i => i.id === interfaceId)
-  return iface ? iface.interface_name : `Interface #${interfaceId}`
+  return iface ? iface.interface_name : tr('Interface #{0}', [interfaceId])
 }
 
 const getStatusBadge = (isConnected) => {
@@ -2554,12 +2555,12 @@ const showExitTooltip = (event, exit) => {
 // Helper to get country name from code
 const getCountryName = (code) => {
   const countries = {
-    'AT': 'Austria', 'AU': 'Australia', 'BE': 'Belgium', 'BR': 'Brazil', 'CA': 'Canada',
-    'CH': 'Switzerland', 'CZ': 'Czech Republic', 'DE': 'Germany', 'DK': 'Denmark', 'ES': 'Spain',
-    'FI': 'Finland', 'FR': 'France', 'GB': 'United Kingdom', 'HK': 'Hong Kong', 'HU': 'Hungary',
-    'IE': 'Ireland', 'IT': 'Italy', 'JP': 'Japan', 'KR': 'South Korea', 'LU': 'Luxembourg',
-    'NL': 'Netherlands', 'NO': 'Norway', 'NZ': 'New Zealand', 'PL': 'Poland', 'PT': 'Portugal',
-    'RO': 'Romania', 'SE': 'Sweden', 'SG': 'Singapore', 'US': 'United States', 'ZA': 'South Africa'
+    'AT': tr('Austria'), 'AU': tr('Australia'), 'BE': tr('Belgium'), 'BR': tr('Brazil'), 'CA': tr('Canada'),
+    'CH': tr('Switzerland'), 'CZ': tr('Czech Republic'), 'DE': tr('Germany'), 'DK': tr('Denmark'), 'ES': tr('Spain'),
+    'FI': tr('Finland'), 'FR': tr('France'), 'GB': tr('United Kingdom'), 'HK': tr('Hong Kong'), 'HU': tr('Hungary'),
+    'IE': tr('Ireland'), 'IT': tr('Italy'), 'JP': tr('Japan'), 'KR': tr('South Korea'), 'LU': tr('Luxembourg'),
+    'NL': tr('Netherlands'), 'NO': tr('Norway'), 'NZ': tr('New Zealand'), 'PL': tr('Poland'), 'PT': tr('Portugal'),
+    'RO': tr('Romania'), 'SE': tr('Sweden'), 'SG': tr('Singapore'), 'US': tr('United States'), 'ZA': tr('South Africa')
   }
   return countries[code?.toUpperCase()] || null
 }
@@ -2756,7 +2757,7 @@ const validateStaticIPv6 = () => {
 
   // Basic IPv6 validation
   if (!ip.includes(':')) {
-    staticIPv6Error.value = 'Invalid IPv6 format'
+    staticIPv6Error.value = tr('Invalid IPv6 format')
     return false
   }
 
@@ -2773,26 +2774,26 @@ const validateClientName = () => {
   }
 
   if (name.length < 3) {
-    clientNameError.value = 'Client name must be at least 3 characters'
+    clientNameError.value = tr('Client name must be at least 3 characters')
     return false
   }
 
   if (name.length > 64) {
-    clientNameError.value = 'Client name must be at most 64 characters'
+    clientNameError.value = tr('Client name must be at most 64 characters')
     return false
   }
 
   // Only allow alphanumeric, hyphens, and underscores (namespace-safe)
   const validPattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/
   if (!validPattern.test(name)) {
-    clientNameError.value = 'Client name can only contain letters, numbers, hyphens, and underscores. Must start with a letter or number.'
+    clientNameError.value = tr('Client name can only contain letters, numbers, hyphens, and underscores. Must start with a letter or number.')
     return false
   }
 
   // Detect placeholder patterns - client names are used for namespace naming
   const placeholderPattern = /^(insert|your|placeholder|example|xxx|replace|todo|fixme|change_me|edit_this|test|client|user|name)$/i
   if (placeholderPattern.test(name)) {
-    clientNameError.value = 'Please provide a meaningful client name (not a placeholder)'
+    clientNameError.value = tr('Please provide a meaningful client name (not a placeholder)')
     return false
   }
 
@@ -2812,7 +2813,7 @@ const validateStaticIP = () => {
   const match = ip.match(ipv4Pattern)
 
   if (!match) {
-    staticIPError.value = 'Invalid IPv4 address format (e.g., 10.8.0.10)'
+    staticIPError.value = tr('Invalid IPv4 address format (e.g., 10.8.0.10)')
     return false
   }
 
@@ -2820,7 +2821,7 @@ const validateStaticIP = () => {
   for (let i = 1; i <= 4; i++) {
     const octet = parseInt(match[i], 10)
     if (octet < 0 || octet > 255) {
-      staticIPError.value = 'Each IP octet must be between 0 and 255'
+      staticIPError.value = tr('Each IP octet must be between 0 and 255')
       return false
     }
   }
@@ -2840,14 +2841,14 @@ const validateEditStaticIP = () => {
   const match = ip.match(ipv4Pattern)
 
   if (!match) {
-    editStaticIPError.value = 'Invalid IPv4 address format (e.g., 10.8.0.10)'
+    editStaticIPError.value = tr('Invalid IPv4 address format (e.g., 10.8.0.10)')
     return false
   }
 
   for (let i = 1; i <= 4; i++) {
     const octet = parseInt(match[i], 10)
     if (octet < 0 || octet > 255) {
-      editStaticIPError.value = 'Each IP octet must be between 0 and 255'
+      editStaticIPError.value = tr('Each IP octet must be between 0 and 255')
       return false
     }
   }
@@ -3005,7 +3006,7 @@ const applyTemplate = (template) => {
     templateFirstMode.value = false
   }
 
-  toast.success(`Template "${template.template_name}" applied`)
+  toast.success(tr('Template "{0}" applied', [template.template_name]))
 }
 
 const clearTemplate = () => {
@@ -3088,7 +3089,7 @@ const handleProviderOvpnDrop = (event) => {
   if (file && file.name.endsWith('.ovpn')) {
     processProviderOvpnFile(file)
   } else {
-    toast.error('Please drop a valid .ovpn file')
+    toast.error(tr('Please drop a valid .ovpn file'))
   }
 }
 
@@ -3119,7 +3120,7 @@ const processProviderOvpnFile = (file) => {
 
 const submitCreate = async () => {
   if (!formData.value.interface_id) {
-    toast.error('Please select an interface')
+    toast.error(tr('Please select an interface'))
     return
   }
 
@@ -3130,7 +3131,7 @@ const submitCreate = async () => {
   }
 
   if (!formData.value.client_name || formData.value.client_name.length < 3) {
-    toast.error('Client name is required (minimum 3 characters)')
+    toast.error(tr('Client name is required (minimum 3 characters)'))
     return
   }
 
@@ -3219,10 +3220,10 @@ const submitCreate = async () => {
 
     await loadClients()
     closeCreateModal()
-    toast.success(`Client "${clientName}" created successfully`)
+    toast.success(tr('Client "{0}" created successfully', [clientName]))
   } catch (error) {
     console.error('Failed to create OpenVPN client:', error)
-    toast.error('Failed to create client: ' + (error.message || 'Unknown error'))
+    toast.error(tr('Failed to create client: {0}', [(error.message || tr('Unknown error'))]))
   } finally {
     creating.value = false
   }
@@ -3234,14 +3235,14 @@ const submitCreateOverlayExit = async () => {
   const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
 
   if (!iface?.agent_id) {
-    toast.error('Interface has no agent assigned')
+    toast.error(tr('Interface has no agent assigned'))
     creating.value = false
     return
   }
 
   // Validate .ovpn file is uploaded
   if (!providerOvpnContent.value) {
-    toast.error('Please upload a .ovpn configuration file')
+    toast.error(tr('Please upload a .ovpn configuration file'))
     creating.value = false
     return
   }
@@ -3251,7 +3252,7 @@ const submitCreateOverlayExit = async () => {
     const ovpnConfig = parseOvpnConfig(providerOvpnContent.value)
 
     if (!ovpnConfig.remote_host) {
-      toast.error('Could not extract remote host from .ovpn file')
+      toast.error(tr('Could not extract remote host from .ovpn file'))
       creating.value = false
       return
     }
@@ -3268,7 +3269,7 @@ const submitCreateOverlayExit = async () => {
     } else {
       // Create new provider with CA and auth from .ovpn
       const providerData = {
-        name: iface.interface_name + ' Provider',
+        name: `${iface.interface_name} Provider`,
         provider_type: 'commercial',
         auth_type: ovpnConfig.auth_type || 'userpass',
         ca_certificate: ovpnConfig.ca_certificate || '',
@@ -3294,7 +3295,7 @@ const submitCreateOverlayExit = async () => {
     }
 
     if (!providerId) {
-      toast.error('Failed to get or create provider')
+      toast.error(tr('Failed to get or create provider'))
       creating.value = false
       return
     }
@@ -3325,19 +3326,19 @@ const submitCreateOverlayExit = async () => {
     const exitId = exitResult?.data?.id || exitResult?.id
 
     if (!exitId) {
-      toast.error('Failed to create exit point')
+      toast.error(tr('Failed to create exit point'))
       creating.value = false
       return
     }
 
     // Step 3: Activate the exit (creates namespace, starts OpenVPN)
-    toast.info(`Activating exit point "${exitName}"...`)
+    toast.info(tr('Activating exit point "{0}"...', [exitName]))
     try {
       await openvpnOverlayApi.activateExit(exitId)
-      toast.success(`Exit point "${exitName}" created and activated!`)
+      toast.success(tr('Exit point "{0}" created and activated!', [exitName]))
     } catch (activateError) {
       console.error('Activation failed:', activateError)
-      toast.warning(`Exit "${exitName}" created but activation failed. You can activate it manually.`)
+      toast.warning(tr('Exit "{0}" created but activation failed. You can activate it manually.', [exitName]))
     }
 
     // Refresh both clients and exit points to show the new exit
@@ -3346,7 +3347,7 @@ const submitCreateOverlayExit = async () => {
     closeCreateModal()
   } catch (error) {
     console.error('Failed to create overlay exit:', error)
-    toast.error('Failed to create exit: ' + (error.message || 'Unknown error'))
+    toast.error(tr('Failed to create exit: {0}', [(error.message || tr('Unknown error'))]))
   } finally {
     creating.value = false
   }
@@ -3547,10 +3548,10 @@ const submitEdit = async () => {
 
     await loadClients()
     closeEditModal()
-    toast.success(`Client "${clientName}" updated successfully`)
+    toast.success(tr('Client "{0}" updated successfully', [clientName]))
   } catch (error) {
     console.error('Failed to update OpenVPN client:', error)
-    toast.error('Failed to update client: ' + (error.message || 'Unknown error'))
+    toast.error(tr('Failed to update client: {0}', [(error.message || tr('Unknown error'))]))
   } finally {
     saving.value = false
   }
@@ -3576,11 +3577,11 @@ const confirmDelete = async () => {
     await deleteOpenVPNClient(clientToDelete.value.id)
     await loadClients()
     closeDeleteModal()
-    toast.success(`Client "${clientName}" deleted successfully`)
+    toast.success(tr('Client "{0}" deleted successfully', [clientName]))
   } catch (error) {
     console.error('Failed to delete OpenVPN client:', error)
     closeDeleteModal()
-    toast.error('Failed to delete client: ' + (error.message || 'Unknown error'))
+    toast.error(tr('Failed to delete client: {0}', [(error.message || tr('Unknown error'))]))
   } finally {
     deleting.value = false
   }
@@ -3620,7 +3621,7 @@ const closeRoutingConfig = () => {
 
 const handleRoutingConfigSaved = (data) => {
   closeRoutingConfig()
-  toast.success('VPN Exit Routing updated successfully')
+  toast.success(tr('VPN Exit Routing updated successfully'))
   // Reload clients to reflect any changes
   loadClients()
 }
@@ -3640,10 +3641,10 @@ const downloadConfig = async (client) => {
     a.click()
     document.body.removeChild(a)
     window.URL.revokeObjectURL(url)
-    toast.success(`Configuration downloaded: ${client.client_name}.ovpn`)
+    toast.success(tr('Configuration downloaded: {0}.ovpn', [client.client_name]))
   } catch (error) {
     console.error('Failed to download config:', error)
-    toast.error('Failed to download config: ' + (error.message || 'Unknown error'))
+    toast.error(tr('Failed to download config: {0}', [(error.message || tr('Unknown error'))]))
   }
 }
 
@@ -3659,7 +3660,7 @@ const viewConfig = async (client) => {
     configViewContent.value = config
   } catch (error) {
     console.error('Failed to load config:', error)
-    configViewContent.value = 'Error loading configuration: ' + (error.message || 'Unknown error')
+    configViewContent.value = tr('Error loading configuration: {0}', [error.message || tr('Unknown error')])
   }
 }
 
@@ -3689,13 +3690,13 @@ const copyConfigToClipboard = async () => {
       textArea.remove()
     }
     configCopied.value = true
-    toast.success('Configuration copied to clipboard')
+    toast.success(tr('Configuration copied to clipboard'))
     setTimeout(() => {
       configCopied.value = false
     }, 2000)
   } catch (error) {
     console.error('Failed to copy to clipboard:', error)
-    toast.error('Failed to copy to clipboard')
+    toast.error(tr('Failed to copy to clipboard'))
   }
 }
 
@@ -3703,16 +3704,16 @@ const copyConfigToClipboard = async () => {
 const regenerateCertificate = async (client) => {
   try {
     regeneratingCert.value = true
-    toast.info(`Generating certificate for ${client.client_name}...`)
+    toast.info(tr('Generating certificate for {0}...', [client.client_name]))
 
     const updated = await regenerateOpenVPNClientCert(client.id)
     if (updated?.warning) toast.warning(updated.warning)
     await loadClients()
 
-    toast.success(`Certificate generated for ${client.client_name}`)
+    toast.success(tr('Certificate generated for {0}', [client.client_name]))
   } catch (error) {
     console.error('Failed to regenerate certificate:', error)
-    toast.error('Failed to generate certificate: ' + (error.message || 'Unknown error'))
+    toast.error(tr('Failed to generate certificate: {0}', [(error.message || tr('Unknown error'))]))
   } finally {
     regeneratingCert.value = false
   }
@@ -3783,7 +3784,7 @@ const loadExitPoints = async () => {
     }
   } catch (error) {
     console.error('Failed to load exit points:', error)
-    toast.error('Failed to load exit points')
+    toast.error(tr('Failed to load exit points'))
   } finally {
     loadingExitPoints.value = false
   }
@@ -3904,13 +3905,13 @@ const getHealthChangeDirection = (oldStatus, newStatus) => {
 // Format health change label
 const formatHealthChangeLabel = (entry) => {
   if (entry.event_type !== 'health_change') {
-    const labels = { 'client_assignment': 'Assignment', 'client_reroute': 'Reroute' }
+    const labels = { 'client_assignment': tr('Assignment'), 'client_reroute': tr('Reroute') }
     return labels[entry.event_type] || entry.event_type
   }
   const direction = getHealthChangeDirection(entry.old_status, entry.new_status)
-  if (direction === 'upgrade') return 'Upgrade'
-  if (direction === 'downgrade') return 'Downgrade'
-  return 'Health Change'
+  if (direction === 'upgrade') return tr('Upgrade')
+  if (direction === 'downgrade') return tr('Downgrade')
+  return tr('Health Change')
 }
 
 // Get health change badge class
@@ -3937,11 +3938,11 @@ const getHealthChangeBadgeClass = (entry) => {
 // Format trigger reason
 const formatTrigger = (trigger) => {
   const labels = {
-    'health_check': 'Health Check',
-    'health_check_stabilized': 'Health Check',
-    'unhealthy_exit': 'Unhealthy Exit',
-    'round_robin_rotation': 'Round Robin',
-    'manual': 'Manual'
+    'health_check': tr('Health Check'),
+    'health_check_stabilized': tr('Health Check'),
+    'unhealthy_exit': tr('Unhealthy Exit'),
+    'round_robin_rotation': tr('Round Robin'),
+    'manual': tr('Manual')
   }
   return labels[trigger || ''] || trigger || '-'
 }
@@ -3961,15 +3962,15 @@ const getTriggerBadgeClass = (trigger) => {
 // Format event summary fallback
 const formatEventSummary = (entry) => {
   if (entry.event_type === 'health_change') {
-    return `${entry.peer_name || 'Exit'}: ${entry.old_status || '?'} → ${entry.new_status || '?'}`
+    return `${entry.peer_name || tr('Exit')}: ${entry.old_status || '?'} → ${entry.new_status || '?'}`
   }
   if (entry.event_type === 'client_assignment') {
-    return `${entry.peer_name || 'Client'} → ${entry.exit_peer_name || '?'}`
+    return `${entry.peer_name || tr('Client')} → ${entry.exit_peer_name || '?'}`
   }
   if (entry.event_type === 'client_reroute') {
-    return `${entry.peer_name || 'Client'} rerouted → ${entry.exit_peer_name || '?'}`
+    return tr('{0} rerouted → {1}', [entry.peer_name || tr('Client'), entry.exit_peer_name || '?'])
   }
-  return entry.event_type || 'Unknown event'
+  return entry.event_type || tr('Unknown event')
 }
 
 // Get latency color class
@@ -4038,33 +4039,33 @@ const editExitPoint = (exit) => {
 // Get provider for the editing exit
 const editingExitProvider = computed(() => {
   if (!editingExit.value) return null
-  return exitProviders.value.find(p => p.id === editingExit.value.provider_id) || { id: editingExit.value.provider_id, name: editingExit.value.provider_name || 'Unknown' }
+  return exitProviders.value.find(p => p.id === editingExit.value.provider_id) || { id: editingExit.value.provider_id, name: editingExit.value.provider_name || tr('Unknown') }
 })
 
 const handleExitUpdated = async () => {
   showEditExitModal.value = false
   editingExit.value = null
-  toast.success('Exit point updated successfully')
+  toast.success(tr('Exit point updated successfully'))
   await loadExitPoints()
 }
 
 const deleteExitPoint = async (exit) => {
   const confirmed = await showConfirm({
-    title: 'Delete Exit Point',
-    message: `Delete exit point "${exit.exit_name}"?`,
-    confirmText: 'Delete',
-    cancelText: 'Cancel',
+    title: tr('Delete Exit Point'),
+    message: tr('Delete exit point "{0}"?', [exit.exit_name]),
+    confirmText: tr('Delete'),
+    cancelText: tr('Cancel'),
     danger: true
   })
   if (!confirmed) return
 
   try {
     await openvpnOverlayApi.deleteExit(exit.provider_id, exit.id)
-    toast.success(`Exit point "${exit.exit_name}" deleted`)
+    toast.success(tr('Exit point "{0}" deleted', [exit.exit_name]))
     await loadExitPoints()
   } catch (error) {
     console.error('Failed to delete exit point:', error)
-    toast.error('Failed to delete exit point: ' + (error.message || 'Unknown error'))
+    toast.error(tr('Failed to delete exit point: {0}', [(error.message || tr('Unknown error'))]))
   }
 }
 
@@ -4112,9 +4113,9 @@ const executeBulkDeleteExitPoints = async () => {
     const failureCount = response.summary?.failed ?? 0
 
     if (failureCount > 0) {
-      toast.warning(`Deleted ${successCount} exit points, ${failureCount} failed`)
+      toast.warning(tr('Deleted {0} exit points, {1} failed', [successCount, failureCount]))
     } else {
-      toast.success(`Successfully deleted ${successCount} exit points`)
+      toast.success(tr('Successfully deleted {0} exit points', [successCount]))
     }
 
     // Clear selection and refresh
@@ -4123,7 +4124,7 @@ const executeBulkDeleteExitPoints = async () => {
 
   } catch (error) {
     console.error('Bulk delete failed:', error)
-    toast.error('Bulk delete failed: ' + (error.message || 'Unknown error'))
+    toast.error(tr('Bulk delete failed: {0}', [(error.message || tr('Unknown error'))]))
     massDeleteStore.reset()
   } finally {
     processingBulkDelete.value = false
@@ -4152,26 +4153,26 @@ const exitPillClass = (exit) => {
 // Activate exit point (start OpenVPN tunnel)
 const activateExitPoint = async (exit) => {
   try {
-    toast.info(`Activating exit point "${exit.exit_name}"...`)
+    toast.info(tr('Activating exit point "{0}"...', [exit.exit_name]))
     await openvpnOverlayApi.activateExit(exit.provider_id, exit.id)
-    toast.success(`Exit point "${exit.exit_name}" activated`)
+    toast.success(tr('Exit point "{0}" activated', [exit.exit_name]))
     await loadExitPoints()
   } catch (error) {
     console.error('Failed to activate exit point:', error)
-    toast.error('Failed to activate exit point: ' + (error.message || 'Unknown error'))
+    toast.error(tr('Failed to activate exit point: {0}', [(error.message || tr('Unknown error'))]))
   }
 }
 
 // Deactivate exit point (stop OpenVPN tunnel)
 const deactivateExitPoint = async (exit) => {
   try {
-    toast.info(`Deactivating exit point "${exit.exit_name}"...`)
+    toast.info(tr('Deactivating exit point "{0}"...', [exit.exit_name]))
     await openvpnOverlayApi.deactivateExit(exit.provider_id, exit.id)
-    toast.success(`Exit point "${exit.exit_name}" deactivated`)
+    toast.success(tr('Exit point "{0}" deactivated', [exit.exit_name]))
     await loadExitPoints()
   } catch (error) {
     console.error('Failed to deactivate exit point:', error)
-    toast.error('Failed to deactivate exit point: ' + (error.message || 'Unknown error'))
+    toast.error(tr('Failed to deactivate exit point: {0}', [(error.message || tr('Unknown error'))]))
   }
 }
 

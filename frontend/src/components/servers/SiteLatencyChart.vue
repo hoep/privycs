@@ -11,6 +11,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDateTime, showTime } from '@/utils/dateTime'
 import { ref, computed } from 'vue'
 import { use } from 'echarts/core'
@@ -146,7 +147,7 @@ const chartOption = computed(() => {
 
         params.forEach(param => {
           const value = Array.isArray(param.value) ? param.value[1] : param.value
-          const unit = param.seriesName.includes('Packet Loss') ? '%' : 'ms'
+          const unit = param.seriesName.includes(tr('Packet Loss')) ? '%' : 'ms'
           const color = param.color
 
           tooltip += `<div style="display: flex; align-items: center; margin-top: 6px; gap: 8px;">
@@ -164,7 +165,7 @@ const chartOption = computed(() => {
       }
     },
     legend: {
-      data: ['Latency', 'Packet Loss', 'Average Latency'],
+      data: [tr('Latency'), tr('Packet Loss'), tr('Average Latency')],
       top: 0,
       textStyle: {
         color: colors.text
@@ -195,7 +196,7 @@ const chartOption = computed(() => {
     yAxis: [
       {
         type: 'value',
-        name: 'Latency (ms)',
+        name: tr('Latency (ms)'),
         position: 'left',
         axisLine: {
           lineStyle: {
@@ -204,7 +205,7 @@ const chartOption = computed(() => {
         },
         axisLabel: {
           color: colors.text,
-          formatter: '{value} ms'
+          formatter: tr('{value} ms')
         },
         splitLine: {
           lineStyle: {
@@ -214,7 +215,7 @@ const chartOption = computed(() => {
       },
       {
         type: 'value',
-        name: 'Packet Loss (%)',
+        name: tr('Packet Loss (%)'),
         position: 'right',
         max: 100,
         axisLine: {
@@ -258,7 +259,7 @@ const chartOption = computed(() => {
     ],
     series: [
       {
-        name: 'Latency',
+        name: tr('Latency'),
         type: 'line',
         smooth: true,
         symbol: 'circle',
@@ -279,14 +280,14 @@ const chartOption = computed(() => {
           data: [
             {
               type: 'max',
-              name: 'Max',
+              name: tr('Max'),
               label: {
                 formatter: '{c} ms'
               }
             },
             {
               type: 'min',
-              name: 'Min',
+              name: tr('Min'),
               label: {
                 formatter: '{c} ms'
               }
@@ -304,7 +305,7 @@ const chartOption = computed(() => {
             {
               yAxis: avgLatency.value,
               label: {
-                formatter: `Avg: ${avgLatency.value.toFixed(2)} ms`,
+                formatter: tr('Avg: {0} ms', [avgLatency.value.toFixed(2)]),
                 color: colors.text
               }
             }
@@ -312,7 +313,7 @@ const chartOption = computed(() => {
         }
       },
       {
-        name: 'Packet Loss',
+        name: tr('Packet Loss'),
         type: 'line',
         smooth: true,
         symbol: 'diamond',

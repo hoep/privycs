@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 // Scores the security of the sites from what they and the database report.
 
 const names = (sites) => sites.map(site => site.id).join(', ')
@@ -35,8 +36,8 @@ export function scoreSecurity ({ sites, alerts, bans, attackers, banned }) {
   if (withoutDetection.length || !sites.length) {
     check('failed', {
       type: 'error',
-      title: 'Suricata Not Running',
-      description: withoutDetection.length ? `No intrusion detection on: ${names(withoutDetection)}` : 'No site is monitored',
+      title: tr('Suricata Not Running'),
+      description: withoutDetection.length ? tr('No intrusion detection on: {0}', [names(withoutDetection)]) : tr('No site is monitored'),
       priority: 'critical'
     })
   } else {
@@ -48,8 +49,8 @@ export function scoreSecurity ({ sites, alerts, bans, attackers, banned }) {
   } else {
     check('warnings', {
       type: 'info',
-      title: 'No Alerts Detected',
-      description: 'No alerts in 7 days - either no threats or Suricata does not see the traffic',
+      title: tr('No Alerts Detected'),
+      description: tr('No alerts in 7 days - either no threats or Suricata does not see the traffic'),
       priority: 'low'
     })
   }
@@ -58,8 +59,8 @@ export function scoreSecurity ({ sites, alerts, bans, attackers, banned }) {
   if (lowCoverage) {
     check('warnings', {
       type: 'warning',
-      title: 'Low Ban Coverage',
-      description: `Only ${coverage}% of the attacking addresses were banned - consider stricter auto-ban rules`,
+      title: tr('Low Ban Coverage'),
+      description: tr('Only {0}% of the attacking addresses were banned - consider stricter auto-ban rules', [coverage]),
       priority: 'medium'
     })
   } else {
@@ -68,16 +69,16 @@ export function scoreSecurity ({ sites, alerts, bans, attackers, banned }) {
   if (alerts.critical > 0) {
     findings.push({
       type: 'error',
-      title: 'Critical Alerts Require Attention',
-      description: `${alerts.critical.toLocaleString()} critical severity alerts in 7 days - review and respond`,
+      title: tr('Critical Alerts Require Attention'),
+      description: tr('{0} critical severity alerts in 7 days - review and respond', [alerts.critical.toLocaleString()]),
       priority: 'critical'
     })
   }
   if (alerts.high > 100) {
     findings.push({
       type: 'warning',
-      title: 'High Volume of Threats',
-      description: `${alerts.high.toLocaleString()} high severity alerts - consider additional protection`,
+      title: tr('High Volume of Threats'),
+      description: tr('{0} high severity alerts - consider additional protection', [alerts.high.toLocaleString()]),
       priority: 'high'
     })
   }
@@ -88,8 +89,8 @@ export function scoreSecurity ({ sites, alerts, bans, attackers, banned }) {
     prevention -= 25
     check('failed', {
       type: 'error',
-      title: 'Suricata Auto-Ban Not Active',
-      description: 'Alerts detected but no automatic bans from Suricata - check the auto-ban settings',
+      title: tr('Suricata Auto-Ban Not Active'),
+      description: tr('Alerts detected but no automatic bans from Suricata - check the auto-ban settings'),
       priority: 'high'
     })
   } else {
@@ -103,17 +104,17 @@ export function scoreSecurity ({ sites, alerts, bans, attackers, banned }) {
     correlation -= 30
     check('failed', {
       type: 'error',
-      title: 'No Security Decisions Active',
-      description: 'Neither CrowdSec nor Suricata have active bans - check service status',
+      title: tr('No Security Decisions Active'),
+      description: tr('Neither CrowdSec nor Suricata have active bans - check service status'),
       priority: 'critical'
     })
   } else if (!crowdsecBans || !suricataBans) {
-    const missing = crowdsecBans ? 'Suricata' : 'CrowdSec'
+    const missing = crowdsecBans ? tr('Suricata') : tr('CrowdSec')
     correlation -= 15
     check('warnings', {
       type: 'warning',
-      title: `${missing} Not Contributing`,
-      description: `No active bans from ${missing} - verify the service is running`,
+      title: tr('{0} Not Contributing', [missing]),
+      description: tr('No active bans from {0} - verify the service is running', [missing]),
       priority: 'medium'
     })
   } else {
@@ -127,8 +128,8 @@ export function scoreSecurity ({ sites, alerts, bans, attackers, banned }) {
   if (withoutCrowdSec.length) {
     check('failed', {
       type: 'error',
-      title: 'CrowdSec Not Running',
-      description: `Attackers are not banned on: ${names(withoutCrowdSec)}`,
+      title: tr('CrowdSec Not Running'),
+      description: tr('Attackers are not banned on: {0}', [names(withoutCrowdSec)]),
       priority: 'critical'
     })
   } else {
@@ -138,8 +139,8 @@ export function scoreSecurity ({ sites, alerts, bans, attackers, banned }) {
   if (unknown.length) {
     check('warnings', {
       type: 'warning',
-      title: 'Status Unknown',
-      description: `The state of the services could not be determined for: ${names(unknown)}`,
+      title: tr('Status Unknown'),
+      description: tr('The state of the services could not be determined for: {0}', [names(unknown)]),
       priority: 'high'
     })
   }

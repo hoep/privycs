@@ -256,6 +256,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { showTime } from '@/utils/dateTime'
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -423,7 +424,7 @@ const handleStatCardClick = (stat: any, index: number) => {
     router.push('/sites')
   }
   // VPN Status card -> navigate to /interfaces
-  else if (stat.name === 'VPN Status') {
+  else if (stat.name === tr('VPN Status')) {
     router.push('/interfaces')
   }
 }
@@ -515,7 +516,7 @@ const gaugeMetricsFlow = computed(() => {
 // Reactive stats - connected to real metrics
 const stats = ref([
   {
-    name: 'Sites',
+    name: tr('Sites'),
     value: computed(() => {
       // Sites shows healthy/total servers
       return `${healthyServers.value}/${siteServers.value.length}`
@@ -525,7 +526,7 @@ const stats = ref([
     icon: ServerIcon
   },
   {
-    name: 'VPN Status',
+    name: tr('VPN Status'),
     // Show both VPN Endpoints and Connected Users (using agentSummary)
     vpnEndpoints: computed(() => {
       // Prioritize Agent database data for accurate endpoint count
@@ -647,7 +648,7 @@ const stats = ref([
     icon: UserGroupIcon
   },
   {
-    name: 'System Health',
+    name: tr('System Health'),
     value: computed(() => {
       // Use hybrid system health that combines Gateway + Agent data
       if (systemHealth.value?.score !== undefined) {
@@ -708,15 +709,15 @@ const stats = ref([
       }
       return 0
     }),
-    progressLabel: 'System Status',
+    progressLabel: tr('System Status'),
     healthDetails: computed(() => {
       if (!currentMetrics.value?.system) {
         return [
-          { name: 'CPU Usage', status: 'unknown', value: 'N/A' },
-          { name: 'Memory Usage', status: 'unknown', value: 'N/A' },
-          { name: 'SSL Certificate', status: 'unknown', value: 'N/A' },
-          { name: 'VPN Service', status: 'unknown', value: 'N/A' },
-          { name: 'Metrics Flow', status: 'unknown', value: 'N/A' }
+          { name: tr('CPU Usage'), status: 'unknown', value: 'N/A' },
+          { name: tr('Memory Usage'), status: 'unknown', value: 'N/A' },
+          { name: tr('SSL Certificate'), status: 'unknown', value: 'N/A' },
+          { name: tr('VPN Service'), status: 'unknown', value: 'N/A' },
+          { name: tr('Metrics Flow'), status: 'unknown', value: 'N/A' }
         ]
       }
 
@@ -745,14 +746,14 @@ const stats = ref([
 
       // CPU Health
       details.push({
-        name: 'CPU Usage',
+        name: tr('CPU Usage'),
         status: awaitingSample ? 'unknown' : cpu <= 60 ? 'good' : cpu <= 75 ? 'warning' : cpu <= 90 ? 'critical' : 'error',
         value: awaitingSample ? '—' : `${cpu.toFixed(1)}%`
       })
 
       // Memory Health
       details.push({
-        name: 'Memory Usage',
+        name: tr('Memory Usage'),
         status: awaitingSample ? 'unknown' : memory <= 75 ? 'good' : memory <= 85 ? 'warning' : memory <= 95 ? 'critical' : 'error',
         value: awaitingSample ? '—' : `${memory.toFixed(1)}%`
       })
@@ -763,10 +764,10 @@ const stats = ref([
       const days = sslDaysRemaining.value
 
       if (sslStatus === 'invalid') {
-        sslStatusText = 'Invalid'
+        sslStatusText = tr('Invalid')
         sslHealthStatus = 'error'
       } else if (sslStatus === 'no_certificate') {
-        sslStatusText = 'No Cert'
+        sslStatusText = tr('No Cert')
         sslHealthStatus = 'error'
       } else if (days !== null) {
         // Show days remaining with appropriate color
@@ -781,7 +782,7 @@ const stats = ref([
       }
 
       details.push({
-        name: 'SSL Certificate',
+        name: tr('SSL Certificate'),
         status: sslHealthStatus,
         value: sslStatusText
       })
@@ -796,17 +797,17 @@ const stats = ref([
 
       if (connectedAgents === 0) {
         vpnStatus = 'critical'
-        vpnValue = 'Inactive'
+        vpnValue = tr('Inactive')
       } else if (totalInterfaces === 0) {
         vpnStatus = 'warning'
-        vpnValue = 'Inactive'
+        vpnValue = tr('Inactive')
       } else {
         vpnStatus = 'good'
-        vpnValue = 'Active'
+        vpnValue = tr('Active')
       }
 
       details.push({
-        name: 'VPN Service',
+        name: tr('VPN Service'),
         status: vpnStatus,
         value: vpnValue
       })
@@ -836,14 +837,14 @@ const stats = ref([
 
         if (isHealthy && secondsSince <= 30) {
           metricsFlowStatus = 'good'
-          metricsFlowValue = `${secondsSince}s ago`
+          metricsFlowValue = tr('{0}s ago', [secondsSince])
         } else if (secondsSince > 30 && secondsSince <= 120) {
           // Recently disconnected but may be recovering
           metricsFlowStatus = 'warning'
-          metricsFlowValue = `${secondsSince}s ago`
+          metricsFlowValue = tr('{0}s ago', [secondsSince])
         } else {
           metricsFlowStatus = 'error'
-          metricsFlowValue = 'Disconnected'
+          metricsFlowValue = tr('Disconnected')
         }
       } else if (isConnecting.value) {
         // Still loading initial data after restart
@@ -852,11 +853,11 @@ const stats = ref([
       } else if (!vpnAggregated) {
         // No data yet but not loading - waiting for first metrics
         metricsFlowStatus = 'warning'
-        metricsFlowValue = 'Waiting for data...'
+        metricsFlowValue = tr('Waiting for data...')
       }
 
       details.push({
-        name: 'Metrics Flow',
+        name: tr('Metrics Flow'),
         status: metricsFlowStatus,
         value: metricsFlowValue
       })
@@ -868,7 +869,7 @@ const stats = ref([
     icon: GlobeAltIcon
   },
   {
-    name: 'Network Stats',
+    name: tr('Network Stats'),
     change: null,
     changeType: 'increase',
     icon: GlobeAltIcon,
@@ -889,9 +890,9 @@ const stats = ref([
       return { rx: '0 B', tx: '0 B' }
     }),
     latencyProviders: [
-      { name: 'Microsoft', icon: 'microsoft', latency: '0ms', loading: true },
-      { name: 'Google', icon: 'google', latency: '0ms', loading: true },
-      { name: 'Cloudflare', icon: 'cloudflare', latency: '0ms', loading: true }
+      { name: tr('Microsoft'), icon: 'microsoft', latency: '0ms', loading: true },
+      { name: tr('Google'), icon: 'google', latency: '0ms', loading: true },
+      { name: tr('Cloudflare'), icon: 'cloudflare', latency: '0ms', loading: true }
     ]
   }
 ])
@@ -923,7 +924,7 @@ const updateLatencyData = async () => {
               provider.latency = `${Math.round(result.latency_ms)}ms`
               provider.loading = false
             } else {
-              provider.latency = result?.error ? 'Timeout' : 'Error'
+              provider.latency = result?.error ? tr('Timeout') : tr('Error')
               provider.loading = false
             }
           })
@@ -932,7 +933,7 @@ const updateLatencyData = async () => {
         // Handle no_data status or other errors
         if (stats.value[3].latencyProviders) {
           stats.value[3].latencyProviders.forEach(provider => {
-            provider.latency = data.status === 'no_data' ? 'Pending' : 'Error'
+            provider.latency = data.status === 'no_data' ? tr('Pending') : tr('Error')
             provider.loading = false
           })
         }
@@ -942,7 +943,7 @@ const updateLatencyData = async () => {
     // Set error state for all providers
     if (stats.value[3].latencyProviders) {
       stats.value[3].latencyProviders.forEach(provider => {
-        provider.latency = 'Error'
+        provider.latency = tr('Error')
         provider.loading = false
       })
     }
@@ -1109,7 +1110,7 @@ const updateNetworkActivityFallback = () => {
       newActivity.push({
         id: Date.now(),
         type: 'connection',
-        message: `${currentMetrics.value.system.vpn.active_connections} active VPN connections`,
+        message: tr('{0} active VPN connections', [currentMetrics.value.system.vpn.active_connections]),
         time: timestamp
       })
     }
@@ -1118,7 +1119,7 @@ const updateNetworkActivityFallback = () => {
       newActivity.push({
         id: Date.now() + 1,
         type: 'alert',
-        message: `High CPU usage: ${currentMetrics.value.system.cpu.usage.toFixed(1)}%`,
+        message: tr('High CPU usage: {0}%', [currentMetrics.value.system.cpu.usage.toFixed(1)]),
         time: timestamp
       })
     }
@@ -1127,7 +1128,7 @@ const updateNetworkActivityFallback = () => {
       newActivity.push({
         id: Date.now() + 2,
         type: 'alert',
-        message: `High memory usage: ${currentMetrics.value.system.memory.used_percent.toFixed(1)}%`,
+        message: tr('High memory usage: {0}%', [currentMetrics.value.system.memory.used_percent.toFixed(1)]),
         time: timestamp
       })
     }
@@ -1321,7 +1322,7 @@ const loadServersData = async () => {
         return {
           id: agent.id,
           name: agent.id,
-          location: agent.location || 'Unknown Location',
+          location: agent.location || tr('Unknown Location'),
           status: agent.authenticated ? 'online' : 'offline',
           users: vpnConnections,
           load: Math.round(currentMetrics.value?.system?.cpu_usage || 0),
@@ -1347,8 +1348,8 @@ const loadServersData = async () => {
 
       recentServers.value = [{
         id: 'system-agent',
-        name: 'System Agent',
-        location: 'Local',
+        name: tr('System Agent'),
+        location: tr('Local'),
         status: 'online',
         users: vpnConnections,
         load: Math.round(currentMetrics.value.system.cpu_usage || 0),

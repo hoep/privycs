@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 /**
  * CIDR Validation Utility
  * Supports IPv4 and IPv6 CIDR notation with multiple CIDR support
@@ -130,12 +131,12 @@ export function formatCIDRValidationError(validation) {
   if (validation.valid) return ''
 
   if (validation.invalidCIDRs.length === 0) {
-    return 'Please enter at least one valid CIDR notation'
+    return tr('Please enter at least one valid CIDR notation')
   }
 
   if (validation.invalidCIDRs.length === 1) {
-    return `Invalid CIDR: ${validation.invalidCIDRs[0]}`
+    return tr('Invalid CIDR: {0}', [validation.invalidCIDRs[0]])
   }
 
-  return `Invalid CIDRs: ${validation.invalidCIDRs.join(', ')}`
+  return tr('Invalid CIDRs: {0}', [validation.invalidCIDRs.join(', ')])
 }

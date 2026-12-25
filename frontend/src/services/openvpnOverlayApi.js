@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { apiRequest } from '../config/api'
 
 /**
@@ -55,7 +56,7 @@ export const getProvider = async (providerId) => {
  */
 export const createProvider = async (agentId, data) => {
   if (!agentId) {
-    throw new Error('agent_id is required')
+    throw new Error(tr('agent_id is required'))
   }
   // Include agent_id in the request body
   return await apiRequest('/api/v1/openvpn-overlay/providers', {
@@ -262,7 +263,7 @@ export const renameExit = async (exitId, newExitName) => {
  */
 export const getUnifiedExits = async (agentId) => {
   if (!agentId) {
-    throw new Error('agent_id is required')
+    throw new Error(tr('agent_id is required'))
   }
   return await apiRequest(`/api/v1/unified-routing/agents/${agentId}/exits`, {
     method: 'GET'
@@ -279,7 +280,7 @@ export const getUnifiedExits = async (agentId) => {
  */
 export const getUnifiedExitsForUI = async (agentId) => {
   if (!agentId) {
-    throw new Error('agent_id is required')
+    throw new Error(tr('agent_id is required'))
   }
   return await apiRequest(`/api/v1/unified-routing/agents/${agentId}/exits-ui`, {
     method: 'GET'
@@ -294,7 +295,7 @@ export const getUnifiedExitsForUI = async (agentId) => {
  */
 export const getExitsByProtocol = async (agentId, protocol) => {
   if (!agentId) {
-    throw new Error('agent_id is required')
+    throw new Error(tr('agent_id is required'))
   }
   return await apiRequest(`/api/v1/unified-routing/agents/${agentId}/exits/${protocol}`, {
     method: 'GET'
@@ -308,7 +309,7 @@ export const getExitsByProtocol = async (agentId, protocol) => {
  */
 export const getExitSummary = async (agentId) => {
   if (!agentId) {
-    throw new Error('agent_id is required')
+    throw new Error(tr('agent_id is required'))
   }
   return await apiRequest(`/api/v1/unified-routing/agents/${agentId}/summary`, {
     method: 'GET'
@@ -326,7 +327,7 @@ export const getExitSummary = async (agentId) => {
  */
 export const selectExit = async (data) => {
   if (!data.agent_id) {
-    throw new Error('agent_id is required')
+    throw new Error(tr('agent_id is required'))
   }
   return await apiRequest('/api/v1/unified-routing/select', {
     method: 'POST',

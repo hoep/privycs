@@ -1036,6 +1036,7 @@ cdn.trusted.net"
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { showTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -1089,10 +1090,10 @@ const route = useRoute()
 const activeTab = ref('forwarding')
 
 const dnsTabs = [
-  { id: 'forwarding', name: 'Forwarding',      icon: GlobeAltIcon    },
-  { id: 'stack',      name: 'DNS Stack',        icon: ServerStackIcon },
-  { id: 'sync',       name: 'Custom DNS Sync',  icon: ArrowPathIcon   },
-  { id: 'blocklist',  name: 'Content Filter',   icon: ShieldCheckIcon }
+  { id: 'forwarding', name: tr('Forwarding'),      icon: GlobeAltIcon    },
+  { id: 'stack',      name: tr('DNS Stack'),        icon: ServerStackIcon },
+  { id: 'sync',       name: tr('Custom DNS Sync'),  icon: ArrowPathIcon   },
+  { id: 'blocklist',  name: tr('Content Filter'),   icon: ShieldCheckIcon }
 ]
 
 // ============================================================================
@@ -1111,11 +1112,11 @@ const isSavingBlocklist  = ref(false)
 
 // Curated sources offered in the UI (keys must match the agent/gateway maps).
 const blocklistSources = [
-  { key: 'hagezi-light',  name: 'Hagezi Light',  desc: 'Ads, trackers & telemetry only (~44k). Lowest false-positives and RAM — the safe starting point, breaks almost nothing.' },
-  { key: 'hagezi-normal', name: 'Hagezi Normal', desc: 'Balanced (~150k): ads, trackers, telemetry plus broader badware. Recommended daily driver — more coverage than Light, still low false-positives.' },
-  { key: 'oisd-small',    name: 'OISD Small',    desc: 'Curated & conservative (~60k): ads + trackers, very low false-positives. A leaner alternative to Hagezi Normal.' },
-  { key: 'oisd-big',      name: 'OISD Big',      desc: 'Comprehensive: ads + trackers + malware + phishing. Broad protection at higher RAM.' },
-  { key: 'hagezi-pro',    name: 'Hagezi Pro',    desc: 'Aggressive (~236k): everything in Normal plus aggressive ad/tracking/telemetry domains. Maximum coverage, highest RAM, slightly higher chance of breaking a site.' }
+  { key: 'hagezi-light',  name: tr('Hagezi Light'),  desc: tr('Ads, trackers & telemetry only (~44k). Lowest false-positives and RAM — the safe starting point, breaks almost nothing.') },
+  { key: 'hagezi-normal', name: tr('Hagezi Normal'), desc: tr('Balanced (~150k): ads, trackers, telemetry plus broader badware. Recommended daily driver — more coverage than Light, still low false-positives.') },
+  { key: 'oisd-small',    name: tr('OISD Small'),    desc: tr('Curated & conservative (~60k): ads + trackers, very low false-positives. A leaner alternative to Hagezi Normal.') },
+  { key: 'oisd-big',      name: tr('OISD Big'),      desc: tr('Comprehensive: ads + trackers + malware + phishing. Broad protection at higher RAM.') },
+  { key: 'hagezi-pro',    name: tr('Hagezi Pro'),    desc: tr('Aggressive (~236k): everything in Normal plus aggressive ad/tracking/telemetry domains. Maximum coverage, highest RAM, slightly higher chance of breaking a site.') }
 ]
 
 // Selected source keys as an array, backed by the comma-separated string.
@@ -1156,7 +1157,7 @@ async function loadBlocklist() {
 
 async function saveBlocklist() {
   if (blocklist.value.enabled && selectedBlocklistSources.value.length === 0) {
-    showToast('Select at least one blocklist source', 'warning')
+    showToast(tr('Select at least one blocklist source'), 'warning')
     return
   }
   isSavingBlocklist.value = true
@@ -1172,10 +1173,10 @@ async function saveBlocklist() {
         allowlist_domains: blocklist.value.allowlist_domains
       })
     })
-    showToast('Content filter saved', 'success')
+    showToast(tr('Content filter saved'), 'success')
     await loadBlocklist()
   } catch (error: any) {
-    showToast(error?.message || 'Failed to save content filter', 'error')
+    showToast(error?.message || tr('Failed to save content filter'), 'error')
   } finally {
     isSavingBlocklist.value = false
   }
@@ -1269,18 +1270,18 @@ interface ModeOption {
 const enforcementModeOptions: ModeOption[] = [
   {
     value: 'off',
-    label: 'Off',
-    description: 'No enforcement — clients are free to use any DNS server, including public DoH/DoT resolvers.'
+    label: tr('Off'),
+    description: tr('No enforcement — clients are free to use any DNS server, including public DoH/DoT resolvers.')
   },
   {
     value: 'block_bypass',
-    label: 'Block bypass',
-    description: 'Drop DoT (TCP/UDP 853) and DoH (TCP/UDP 443 to known public-DNS resolver IPs) from forwarded VPN-client traffic. Clients can still use any plain-DNS server they configure; only the encrypted-DNS escape paths are closed.'
+    label: tr('Block bypass'),
+    description: tr('Drop DoT (TCP/UDP 853) and DoH (TCP/UDP 443 to known public-DNS resolver IPs) from forwarded VPN-client traffic. Clients can still use any plain-DNS server they configure; only the encrypted-DNS escape paths are closed.')
   },
   {
     value: 'force_via_redirect',
-    label: 'Force via redirect',
-    description: 'Same as Block bypass plus DNAT — every UDP/TCP 53 from VPN-client subnets is redirected to the agent\'s pushed DNS server, regardless of what the client thinks it\'s talking to. (Currently behaves identically to Block bypass; broad DNAT path is shipped piecewise — see changelog.)'
+    label: tr('Force via redirect'),
+    description: tr('Same as Block bypass plus DNAT — every UDP/TCP 53 from VPN-client subnets is redirected to the agent\'s pushed DNS server, regardless of what the client thinks it\'s talking to. (Currently behaves identically to Block bypass; broad DNAT path is shipped piecewise — see changelog.)')
   }
 ]
 
@@ -1404,8 +1405,8 @@ const showDeleteSourceModal = ref(false)
 const pendingDeleteSource   = ref<SyncSource | null>(null)
 
 const sourceTypeOptions = [
-  { value: 'adguard', label: 'AdGuard Home' },
-  { value: 'pihole',  label: 'Pi-hole'       }
+  { value: 'adguard', label: tr('AdGuard Home') },
+  { value: 'pihole',  label: tr('Pi-hole')       }
 ]
 
 // ============================================================================
@@ -1415,9 +1416,9 @@ const sourceTypeOptions = [
 // sites run; it was missing here, so the page showed no bind mode for them
 // and could not switch back to it.
 const bindModeOptions = [
-  { value: 'internal',  label: 'Internal Addresses', description: 'Loopback and private (RFC 1918) addresses only, not public interfaces' },
-  { value: 'all',       label: 'All Interfaces',   description: 'Required for namespace DNS' },
-  { value: 'localhost', label: 'Localhost Only',    description: '127.0.0.1' },
+  { value: 'internal',  label: tr('Internal Addresses'), description: tr('Loopback and private (RFC 1918) addresses only, not public interfaces') },
+  { value: 'all',       label: tr('All Interfaces'),   description: tr('Required for namespace DNS') },
+  { value: 'localhost', label: tr('Localhost Only'),    description: '127.0.0.1' },
 ]
 
 const bindModeListboxOptions = computed(() =>
@@ -1470,12 +1471,12 @@ async function runDeployStack() {
     const status = await deployDnsStack(serverId, { installCoredns: includeCoredns })
     applyStackStatus(status)
     showToast(
-      includeCoredns ? 'CoreDNS installed and DNS stack deployed' : 'DNS stack deployed',
+      includeCoredns ? tr('CoreDNS installed and DNS stack deployed') : tr('DNS stack deployed'),
       'success'
     )
     await Promise.all([loadAgentStatus(), loadConfig()])
   } catch (e: any) {
-    showToast(e?.message || 'Failed to deploy DNS stack', 'error')
+    showToast(e?.message || tr('Failed to deploy DNS stack'), 'error')
     console.error('runDeployStack:', e)
   } finally {
     isDeployingStack.value = false
@@ -1543,10 +1544,10 @@ async function saveConfig() {
     // The DNS server just saved is also the enforcement target; reload it so
     // a later enforcement save does not write the old address back.
     await loadDnsEnforcement()
-    showToast('DNS configuration saved', 'success')
+    showToast(tr('DNS configuration saved'), 'success')
   } catch (error) {
     console.error('Failed to save DNS config:', error)
-    showToast(error?.message || 'Failed to save DNS configuration', 'error')
+    showToast(error?.message || tr('Failed to save DNS configuration'), 'error')
   } finally {
     isSaving.value = false
   }
@@ -1564,7 +1565,7 @@ async function runDNSTest() {
     dnsTestResult.value = result
   } catch (error) {
     console.error('DNS test failed:', error)
-    dnsTestResult.value = { success: false, latency_ms: 0, result: '', error: 'Request failed' }
+    dnsTestResult.value = { success: false, latency_ms: 0, result: '', error: tr('Request failed') }
   } finally {
     isTesting.value = false
   }
@@ -1572,11 +1573,11 @@ async function runDNSTest() {
 
 function getSyncStatusLabel(status: string): string {
   switch (status) {
-    case 'synced':  return 'Synced'
+    case 'synced':  return tr('Synced')
     case 'syncing': return 'Syncing...'
-    case 'pending': return 'Pending Sync'
-    case 'failed':  return 'Sync Failed'
-    default:        return 'Unknown'
+    case 'pending': return tr('Pending Sync')
+    case 'failed':  return tr('Sync Failed')
+    default:        return tr('Unknown')
   }
 }
 
@@ -1647,7 +1648,7 @@ async function saveDnsEnforcement() {
     enforcementAgentConnected.value = !!res?.agent_connected
     enforcementSavedAt.value = showTime(new Date())
   } catch (e: any) {
-    enforcementError.value = e?.message || 'Failed to apply enforcement'
+    enforcementError.value = e?.message || tr('Failed to apply enforcement')
     console.error('saveDnsEnforcement:', e)
   } finally {
     isSavingEnforcement.value = false
@@ -1716,13 +1717,13 @@ function closeSourceModal() {
 function validateSourceForm(): boolean {
   sourceFormErrors.value = {}
   if (!sourceForm.value.url) {
-    sourceFormErrors.value.url = 'URL is required'
+    sourceFormErrors.value.url = tr('URL is required')
     return false
   }
   try {
     new URL(sourceForm.value.url)
   } catch {
-    sourceFormErrors.value.url = 'Must be a valid URL (e.g. http://192.168.1.1)'
+    sourceFormErrors.value.url = tr('Must be a valid URL (e.g. http://192.168.1.1)')
     return false
   }
   return true
@@ -1748,15 +1749,15 @@ async function saveSource() {
 
     if (isEditingSource.value && editingSourceId.value != null) {
       await updateSyncSource(id, editingSourceId.value, payload)
-      showToast('Sync source updated', 'success')
+      showToast(tr('Sync source updated'), 'success')
     } else {
       await createSyncSource(id, payload)
-      showToast('Sync source added', 'success')
+      showToast(tr('Sync source added'), 'success')
     }
     closeSourceModal()
     await loadSyncSources()
   } catch (e: any) {
-    showToast(e?.message || 'Failed to save sync source', 'error')
+    showToast(e?.message || tr('Failed to save sync source'), 'error')
     console.error('saveSource:', e)
   } finally {
     isSavingSource.value = false
@@ -1769,13 +1770,13 @@ async function triggerSyncNow(src: SyncSource) {
   try {
     const res = await syncSourceNow(id, src.id)
     if (res?.error) {
-      showToast(`Sync failed: ${res.error}`, 'error')
+      showToast(tr('Sync failed: {0}', [res.error]), 'error')
     } else {
-      showToast(`Sync complete — ${res?.fetched ?? 0} records fetched`, 'success')
+      showToast(tr('Sync complete — {0} records fetched', [res?.fetched ?? 0]), 'success')
     }
     await Promise.all([loadSyncSources(), loadSyncedRecords()])
   } catch (e: any) {
-    showToast(e?.message || 'Sync failed', 'error')
+    showToast(e?.message || tr('Sync failed'), 'error')
     console.error('triggerSyncNow:', e)
   } finally {
     syncingSourceId.value = null
@@ -1795,10 +1796,10 @@ async function runDeleteSource() {
   pendingDeleteSource.value = null
   try {
     await deleteSyncSource(id, src.id)
-    showToast('Sync source removed', 'success')
+    showToast(tr('Sync source removed'), 'success')
     await Promise.all([loadSyncSources(), loadSyncedRecords()])
   } catch (e: any) {
-    showToast(e?.message || 'Failed to remove sync source', 'error')
+    showToast(e?.message || tr('Failed to remove sync source'), 'error')
     console.error('runDeleteSource:', e)
   }
 }
@@ -1806,7 +1807,7 @@ async function runDeleteSource() {
 // Map source_id back to a human-readable URL for the records table
 function sourceLabel(sourceId: number): string {
   const src = syncSources.value.find(s => s.id === sourceId)
-  if (!src) return `source #${sourceId}`
+  if (!src) return tr('source #{0}', [sourceId])
   try {
     const u = new URL(src.url)
     return u.hostname
@@ -1831,10 +1832,10 @@ function formatRelativeTime(iso: string): string {
   if (!iso) return ''
   const diff = Date.now() - new Date(iso).getTime()
   const s = Math.floor(diff / 1000)
-  if (s < 60)   return 'just now'
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`
-  return `${Math.floor(s / 86400)}d ago`
+  if (s < 60)   return tr('just now')
+  if (s < 3600) return tr('{0}m ago', [Math.floor(s / 60)])
+  if (s < 86400) return tr('{0}h ago', [Math.floor(s / 3600)])
+  return tr('{0}d ago', [Math.floor(s / 86400)])
 }
 
 // ============================================================================

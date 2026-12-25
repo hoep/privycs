@@ -221,6 +221,7 @@
 </template>
 
 <script>
+import { tr } from '@/i18n'
 import { ref, computed } from 'vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import {
@@ -274,11 +275,11 @@ export default {
 
     // Available network interfaces (common options)
     const availableInterfaces = ref([
-      { name: 'eth0', label: 'eth0 (Ethernet)', icon: 'GlobeAltIcon', description: 'Primary Ethernet' },
-      { name: 'wg0', label: 'wg0 (WireGuard)', icon: 'ServerIcon', description: 'WireGuard VPN' },
-      { name: 'ens3', label: 'ens3 (Ethernet)', icon: 'GlobeAltIcon', description: 'Cloud Instance' },
-      { name: 'enp0s3', label: 'enp0s3 (Ethernet)', icon: 'GlobeAltIcon', description: 'VirtualBox' },
-      { name: 'custom', label: 'Custom Interface...', icon: 'ServerIcon', description: 'Enter manually' }
+      { name: 'eth0', label: tr('eth0 (Ethernet)'), icon: 'GlobeAltIcon', description: tr('Primary Ethernet') },
+      { name: 'wg0', label: tr('wg0 (WireGuard)'), icon: 'ServerIcon', description: tr('WireGuard VPN') },
+      { name: 'ens3', label: tr('ens3 (Ethernet)'), icon: 'GlobeAltIcon', description: tr('Cloud Instance') },
+      { name: 'enp0s3', label: tr('enp0s3 (Ethernet)'), icon: 'GlobeAltIcon', description: 'VirtualBox' },
+      { name: 'custom', label: tr('Custom Interface...'), icon: 'ServerIcon', description: tr('Enter manually') }
     ])
 
     const config = ref({
@@ -303,12 +304,12 @@ export default {
     const exampleCIDRs = getExampleCIDRs()
 
     const installationSteps = ref([
-      { id: 'check', title: 'System Requirements Check', status: 'pending', message: '' },
-      { id: 'packages', title: 'Package Installation', status: 'pending', message: '' },
-      { id: 'config', title: 'Configuration Setup', status: 'pending', message: '' },
-      { id: 'rules', title: 'Rule Download', status: 'pending', message: '' },
-      { id: 'service', title: 'Service Configuration', status: 'pending', message: '' },
-      { id: 'verify', title: 'Installation Verification', status: 'pending', message: '' }
+      { id: 'check', title: tr('System Requirements Check'), status: 'pending', message: '' },
+      { id: 'packages', title: tr('Package Installation'), status: 'pending', message: '' },
+      { id: 'config', title: tr('Configuration Setup'), status: 'pending', message: '' },
+      { id: 'rules', title: tr('Rule Download'), status: 'pending', message: '' },
+      { id: 'service', title: tr('Service Configuration'), status: 'pending', message: '' },
+      { id: 'verify', title: tr('Installation Verification'), status: 'pending', message: '' }
     ])
 
     // Helper function to select interface
@@ -334,7 +335,7 @@ export default {
     // Validate CIDR input
     const validateCIDR = () => {
       if (!config.value.home_net) {
-        cidrValidationError.value = 'Please enter at least one CIDR notation'
+        cidrValidationError.value = tr('Please enter at least one CIDR notation')
         return false
       }
 
@@ -376,7 +377,7 @@ export default {
 
       // Validate interface
       if (!finalInterface) {
-        validationError.value = 'Please select or enter a network interface'
+        validationError.value = tr('Please select or enter a network interface')
         return
       }
 
@@ -431,7 +432,7 @@ export default {
             // Handle error
             if (data.status === 'error') {
               installStatus.value = 'error'
-              errorMessage.value = data.error || 'Unknown error'
+              errorMessage.value = data.error || tr('Unknown error')
               isCompleted.value = true
               ws.close()
             }
@@ -439,7 +440,7 @@ export default {
 
           ws.onerror = () => {
             installStatus.value = 'error'
-            errorMessage.value = 'WebSocket connection failed'
+            errorMessage.value = tr('WebSocket connection failed')
             isCompleted.value = true
           }
         }
@@ -447,7 +448,7 @@ export default {
         installStatus.value = 'error'
         errorMessage.value = error.message
         isCompleted.value = true
-        showToast('Installation failed', 'error')
+        showToast(tr('Installation failed'), 'error')
       }
     }
 
@@ -468,10 +469,10 @@ export default {
     const handleClose = async () => {
       if (isInstalling.value && !isCompleted.value) {
         const confirmed = await showConfirm({
-          title: 'Close Installation',
-          message: 'Installation is in progress. Are you sure you want to close?',
-          confirmText: 'Close',
-          cancelText: 'Cancel',
+          title: tr('Close Installation'),
+          message: tr('Installation is in progress. Are you sure you want to close?'),
+          confirmText: tr('Close'),
+          cancelText: tr('Cancel'),
           danger: true
         })
         if (!confirmed) return

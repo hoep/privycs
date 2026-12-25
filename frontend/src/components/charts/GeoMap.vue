@@ -136,6 +136,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import * as echarts from 'echarts'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
@@ -208,8 +209,8 @@ const geoBanData = ref<GeoBanData[]>([])
 const agentLocations = ref<Map<string, [number, number]>>(new Map())
 const showAttackVectors = ref(true) // Default: visible (aggressor -> agent)
 const dataTypes = [
-  { label: 'Bans', value: 'bans' },
-  { label: 'Alerts', value: 'alerts' }
+  { label: tr('Bans'), value: 'bans' },
+  { label: tr('Alerts'), value: 'alerts' }
 ]
 
 const timeRanges = [
@@ -385,7 +386,7 @@ const createChart = () => {
       bottom: 24,
       dimension: 2,
       seriesIndex: 0,
-      text: ['High', 'Low'],
+      text: [tr('High'), tr('Low')],
       inRange: {
         color: ['#f5d44a', '#f5942f', '#e0524d']
       },
@@ -419,7 +420,7 @@ const createChart = () => {
     series: [
       // Glowing, value-coloured points (zlevel 2 = above the vectors)
       {
-        name: 'Regional',
+        name: tr('Regional'),
         type: 'effectScatter',
         coordinateSystem: 'geo',
         zlevel: 2,
@@ -434,7 +435,7 @@ const createChart = () => {
       // Attack vectors: animated red arrows fanning from the top aggressor
       // (zlevel 1 = beneath the glowing points)
       ...(showAttackVectors.value && fanVectors.length > 0 ? [{
-        name: 'Attack Vectors',
+        name: tr('Attack Vectors'),
         type: 'lines' as const,
         coordinateSystem: 'geo',
         zlevel: 1,
@@ -500,7 +501,7 @@ onMounted(async () => {
   try {
     const response = await fetch('/world.json')
     if (!response.ok) {
-      throw new Error(`Failed to fetch world map: ${response.status}`)
+      throw new Error(tr('Failed to fetch world map: {0}', [response.status]))
     }
     echarts.registerMap('world', await response.json())
     mapReady = true

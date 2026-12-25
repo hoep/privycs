@@ -207,7 +207,7 @@
           <!-- Status Filter -->
           <Menu as="div" class="relative inline-block">
             <MenuButton class="if-sel">
-              {{ filters.status !== 'all' ? filters.status.charAt(0).toUpperCase() + filters.status.slice(1) : 'All Status' }}
+              {{ filters.status !== 'all' ? wordTitle(filters.status) : 'All Status' }}
               <ChevronDownIcon aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
@@ -748,6 +748,7 @@
 </template>
 
 <script setup>
+import { tr, wordTitle } from '@/i18n'
 import { showDate } from '@/utils/dateTime'
 import { ref, computed, onMounted, onUnmounted, watch, toRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -875,12 +876,12 @@ async function confirmBulkDelete() {
     const failed = (response?.results || []).filter(r => !r.success)
     if (failed.length > 0) {
       const names = failed.map(r => connections.value.find(c => c.id === r.id)?.connection_name || `#${r.id}`)
-      toast.error(`${failed.length} client(s) not deleted: ${names.join(', ')} (${failed[0].error || 'unknown reason'})`)
+      toast.error(tr('{0} client(s) not deleted: {1} ({2})', [failed.length, names.join(', '), failed[0].error || tr('unknown reason')]))
     }
     selectedClients.value = failed.map(r => r.id)
     await fetchConnections()
   } catch (e) {
-    toast.error('Bulk delete failed: ' + (e.message || e))
+    toast.error(tr('Bulk delete failed: {0}', [(e.message || e)]))
   } finally {
     bulkDeleting.value = false
   }
@@ -1106,9 +1107,9 @@ function formatDate(dateStr) {
   const now = new Date()
   const diffMs = now - date
   const diffMins = Math.floor(diffMs / 60000)
-  if (diffMins < 1) return 'Just now'
-  if (diffMins < 60) return `${diffMins}m ago`
-  if (diffMins < 1440) return `${Math.floor(diffMins / 60)}h ago`
+  if (diffMins < 1) return tr('Just now')
+  if (diffMins < 60) return tr('{0}m ago', [diffMins])
+  if (diffMins < 1440) return tr('{0}h ago', [Math.floor(diffMins / 60)])
   return showDate(date)
 }
 
@@ -1169,7 +1170,7 @@ function closeRoutingConfig() {
 }
 
 function handleRoutingSaved() {
-  toast.success('Routing configuration saved')
+  toast.success(tr('Routing configuration saved'))
   closeRoutingConfig()
 }
 
@@ -1198,7 +1199,7 @@ async function fetchConnections() {
     }
   } catch (error) {
     console.error('Failed to fetch connections:', error)
-    toast.error('Failed to load IPSec clients')
+    toast.error(tr('Failed to load IPSec clients'))
   } finally {
     loading.value = false
   }
@@ -1232,11 +1233,11 @@ async function confirmTerminate() {
 
   try {
     await terminateIPSecConnection(conn.id)
-    toast.success(`Connection ${conn.connection_name} terminated`)
+    toast.success(tr('Connection {0} terminated', [conn.connection_name]))
     fetchConnections()
   } catch (error) {
     console.error('Failed to terminate connection:', error)
-    toast.error(`Failed to terminate connection: ${error.message}`)
+    toast.error(tr('Failed to terminate connection: {0}', [error.message]))
   } finally {
     connectionToTerminate.value = null
   }

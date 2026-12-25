@@ -501,6 +501,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import { useDialog } from '@/composables/useDialog'
@@ -645,7 +646,7 @@ const loadNetworkGroups = async () => {
     networkGroups.value = data.data || []
   } catch (error) {
     console.error('Failed to load network groups:', error)
-    showToast(`Failed to load network groups: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to load network groups: {0}', [apiErrorText(error)]), 'error')
   } finally {
     loading.value = false
   }
@@ -702,7 +703,7 @@ const createGroup = async () => {
     await loadNetworkGroups()
   } catch (error) {
     console.error('Failed to save network group:', error)
-    showToast(`Failed to save network group: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to save network group: {0}', [apiErrorText(error)]), 'error')
   }
 }
 
@@ -716,7 +717,7 @@ const openManageModal = async (group) => {
     assignedNetworks.value = data.data || []
   } catch (error) {
     console.error('Failed to load group members:', error)
-    showToast(`Failed to load the networks of the group: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to load the networks of the group: {0}', [apiErrorText(error)]), 'error')
     assignedNetworks.value = []
   } finally {
     loadingMembers.value = false
@@ -734,16 +735,16 @@ const addNetworkToGroup = async (network) => {
     await loadNetworkGroups()
   } catch (error) {
     console.error('Failed to add network to group:', error)
-    showToast(`Failed to add network to group: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to add network to group: {0}', [apiErrorText(error)]), 'error')
   }
 }
 
 const removeNetworkFromGroup = async (network) => {
   const confirmed = await showConfirm({
-    title: 'Remove Network from Group',
-    message: `Remove "${networkLabel(network)}" from "${selectedGroup.value.group_name}"? The access rules of the group no longer cover this network: users lose access they had through the group, and a deny rule of the group no longer blocks it.`,
-    confirmText: 'Remove',
-    cancelText: 'Cancel',
+    title: tr('Remove Network from Group'),
+    message: tr('Remove "{0}" from "{1}"? The access rules of the group no longer cover this network: users lose access they had through the group, and a deny rule of the group no longer blocks it.', [networkLabel(network), selectedGroup.value.group_name]),
+    confirmText: tr('Remove'),
+    cancelText: tr('Cancel'),
     danger: true
   })
   if (!confirmed) return
@@ -755,16 +756,16 @@ const removeNetworkFromGroup = async (network) => {
     await loadNetworkGroups()
   } catch (error) {
     console.error('Failed to remove network from group:', error)
-    showToast(`Failed to remove network from group: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to remove network from group: {0}', [apiErrorText(error)]), 'error')
   }
 }
 
 const deleteGroup = async (group) => {
   const confirmed = await showConfirm({
-    title: 'Delete Network Group',
-    message: `Are you sure you want to delete network group "${group.group_name}"? This action cannot be undone.`,
-    confirmText: 'Delete',
-    cancelText: 'Cancel',
+    title: tr('Delete Network Group'),
+    message: tr('Are you sure you want to delete network group "{0}"? This action cannot be undone.', [group.group_name]),
+    confirmText: tr('Delete'),
+    cancelText: tr('Cancel'),
     danger: true
   })
   if (!confirmed) return
@@ -775,7 +776,7 @@ const deleteGroup = async (group) => {
     await loadNetworkGroups()
   } catch (error) {
     console.error('Failed to delete network group:', error)
-    showToast(`Failed to delete network group: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to delete network group: {0}', [apiErrorText(error)]), 'error')
   }
 }
 
@@ -793,13 +794,13 @@ const getIconComponent = (iconName) => {
 
 const getIconLabel = (iconName) => {
   const labelMap = {
-    'CloudIcon': 'Cloud',
-    'ServerIcon': 'Server',
-    'GlobeAltIcon': 'Globe',
-    'ShieldCheckIcon': 'Shield',
-    'BuildingOfficeIcon': 'Office'
+    'CloudIcon': tr('Cloud'),
+    'ServerIcon': tr('Server'),
+    'GlobeAltIcon': tr('Globe'),
+    'ShieldCheckIcon': tr('Shield'),
+    'BuildingOfficeIcon': tr('Office')
   }
-  return labelMap[iconName] || 'Server'
+  return labelMap[iconName] || tr('Server')
 }
 
 onMounted(async () => {

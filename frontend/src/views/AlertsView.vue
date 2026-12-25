@@ -16,7 +16,7 @@
               :key="sev"
               :class="[sev === 'critical' ? 'crit' : sev === 'medium' ? 'med' : sev, { off: !activeSeverities.includes(sev) }]"
               @click="toggleSeverity(sev)"
-            >{{ sev.charAt(0).toUpperCase() + sev.slice(1) }}</i>
+            >{{ wordTitle(sev) }}</i>
           </span>
 
           <!-- Time range -->
@@ -181,6 +181,7 @@
 </template>
 
 <script setup>
+import { tr, wordTitle } from '@/i18n'
 import { showDate } from '@/utils/dateTime'
 import { ref, shallowRef, computed, onMounted, onUnmounted } from 'vue'
 import { usePersistedRef } from '@/composables/usePersistedRef'
@@ -270,7 +271,7 @@ const pageText = computed(() => {
   if (!alerts.value.length) return '0'
   const start = (currentPage.value - 1) * PAGE_SIZE + 1
   const range = `${start.toLocaleString()}-${(start + alerts.value.length - 1).toLocaleString()}`
-  return filteredCount.value === null ? range : `${range} of ${filteredCount.value.toLocaleString()}`
+  return filteredCount.value === null ? range : tr('{0} of {1}', [range, filteredCount.value.toLocaleString()])
 })
 
 const feedUrl = (extra) => {
@@ -445,10 +446,10 @@ const formatDate = (dateString) => {
   const hours = Math.floor(diff / 3600000)
   const days = Math.floor(diff / 86400000)
 
-  if (minutes < 1) return 'Just now'
-  if (minutes < 60) return `${minutes}m ago`
-  if (hours < 24) return `${hours}h ago`
-  if (days < 7) return `${days}d ago`
+  if (minutes < 1) return tr('Just now')
+  if (minutes < 60) return tr('{0}m ago', [minutes])
+  if (hours < 24) return tr('{0}h ago', [hours])
+  if (days < 7) return tr('{0}d ago', [days])
   return showDate(date)
 }
 </script>

@@ -452,6 +452,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, watch, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { ChevronDownIcon, ExclamationCircleIcon, XMarkIcon, UserPlusIcon } from '@heroicons/vue/24/outline'
@@ -519,12 +520,12 @@ const allPeerTypes = getAllPeerTypes()
 
 // Access duration options
 const durationOptions = [
-  { value: 1, label: '1 hour' },
-  { value: 4, label: '4 hours' },
-  { value: 8, label: '8 hours' },
-  { value: 24, label: '24 hours' },
-  { value: 168, label: '7 days' },
-  { value: 720, label: '30 days' },
+  { value: 1, label: tr('1 hour') },
+  { value: 4, label: tr('4 hours') },
+  { value: 8, label: tr('8 hours') },
+  { value: 24, label: tr('24 hours') },
+  { value: 168, label: tr('7 days') },
+  { value: 720, label: tr('30 days') },
 ]
 
 // Form state
@@ -545,9 +546,9 @@ const formData = ref({
 })
 
 const selectedDurationLabel = computed(() => {
-  if (!formData.value.expires_in_hours) return 'Permanent (no expiry)'
+  if (!formData.value.expires_in_hours) return tr('Permanent (no expiry)')
   const opt = durationOptions.find(o => o.value === formData.value.expires_in_hours)
-  return opt ? opt.label : `${formData.value.expires_in_hours} hours`
+  return opt ? opt.label : tr('{0} hours', [formData.value.expires_in_hours])
 })
 
 const saving = ref(false)
@@ -571,7 +572,7 @@ const clientTypes = computed(() => allPeerTypes)
 
 const getClientTypeLabel = (type: string) => {
   const found = allPeerTypes.find(t => t.value === type)
-  return found ? found.label : 'Other'
+  return found ? found.label : tr('Other')
 }
 
 // Computed
@@ -855,14 +856,14 @@ const saveClient = async () => {
         if (bypass.length) await replacePeerBypassNetworks(created.id, 'openvpn', bypass)
         if (excluded.length) await replacePeerExcludedNetworks(created.id, 'openvpn', excluded)
       } catch (err: any) {
-        showToast(`${payload.client_name} was created, but its bypass or excluded networks were not saved: ${err.message}. Edit the client to set them.`, 'error', 15000)
+        showToast(tr('{0} was created, but its bypass or excluded networks were not saved: {1}. Edit the client to set them.', [payload.client_name, err.message]), 'error', 15000)
       }
     }
 
     emit('created')
   } catch (error: any) {
     console.error('Save client failed:', error)
-    formError.value = error.message || 'Failed to create client'
+    formError.value = error.message || tr('Failed to create client')
   } finally {
     saving.value = false
   }

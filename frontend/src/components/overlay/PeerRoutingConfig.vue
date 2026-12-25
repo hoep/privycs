@@ -238,7 +238,7 @@
                         style="color:var(--teal)"
                       >
                         <PlusIcon class="h-4 w-4" />
-                        <span>{{ showNetworkPicker ? 'Hide' : 'Add' }} Networks</span>
+                        <span>{{ showNetworkPicker ? 'Hide Networks' : 'Add Networks' }}</span>
                       </button>
                     </div>
 
@@ -330,6 +330,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, watch, computed } from 'vue'
 import {
   Dialog,
@@ -468,26 +469,26 @@ const sortedAvailableNetworksToAdd = computed(() =>
 const policies = [
   {
     value: 'manual',
-    name: 'Manual',
-    description: 'Select specific exit',
+    name: tr('Manual'),
+    description: tr('Select specific exit'),
     icon: HandRaisedIcon
   },
   {
     value: 'geo_nearest',
-    name: 'Geographic',
-    description: 'Closest to client',
+    name: tr('Geographic'),
+    description: tr('Closest to client'),
     icon: MapPinIcon
   },
   {
     value: 'lowest_latency',
-    name: 'Lowest Latency',
-    description: 'Best performance',
+    name: tr('Lowest Latency'),
+    description: tr('Best performance'),
     icon: BoltIcon
   },
   {
     value: 'round_robin',
-    name: 'Round Robin',
-    description: 'Rotate exits',
+    name: tr('Round Robin'),
+    description: tr('Rotate exits'),
     icon: ArrowPathIcon
   }
 ]
@@ -519,7 +520,7 @@ const loadData = async () => {
   // Check if we have either peer.id OR peer.peer_id
   if (!props.peer?.id && !props.peer?.peer_id) {
     console.error('PeerRoutingConfig: No peer ID provided in peer object:', props.peer)
-    error.value = 'No peer selected'
+    error.value = tr('No peer selected')
     loading.value = false
     return
   }
@@ -601,7 +602,7 @@ const loadData = async () => {
     }
   } catch (err) {
     console.error('PeerRoutingConfig loadData error:', err)
-    error.value = err.message || 'Failed to load routing data'
+    error.value = err.message || tr('Failed to load routing data')
   } finally {
     loading.value = false
   }
@@ -616,7 +617,7 @@ const addBypassNetwork = async () => {
     bypassNetworks.value.push(newBypassNetwork.value)
     newBypassNetwork.value = ''
   } catch (err) {
-    error.value = err.message || 'Failed to add bypass network'
+    error.value = err.message || tr('Failed to add bypass network')
   }
 }
 
@@ -628,7 +629,7 @@ const removeBypassNetwork = async (network) => {
     // Filter out the removed network (compare CIDR strings, not object references)
     bypassNetworks.value = bypassNetworks.value.filter(n => getNetworkCidr(n) !== network)
   } catch (err) {
-    error.value = err.message || 'Failed to remove bypass network'
+    error.value = err.message || tr('Failed to remove bypass network')
   }
 }
 
@@ -639,7 +640,7 @@ const addBypassNetworkFromPicker = async (network) => {
     await addPeerBypassNetwork(peerId.value, props.clientProtocol, network.network_cidr)
     bypassNetworks.value.push(network.network_cidr)
   } catch (err) {
-    error.value = err.message || 'Failed to add bypass network'
+    error.value = err.message || tr('Failed to add bypass network')
   }
 }
 
@@ -652,7 +653,7 @@ const saveRouting = async () => {
   try {
     if (selectedPolicy.value === 'manual') {
       if (!selectedExit.value) {
-        error.value = 'Please select a VPN exit'
+        error.value = tr('Please select a VPN exit')
         return
       }
       await setPeerExit(peerId.value, selectedExit.value.exit_peer_id, props.serverInterfaceId, props.clientProtocol)
@@ -662,7 +663,7 @@ const saveRouting = async () => {
       // For geo and lowest_latency, trigger exit selection and store policy
       const provId = props.providerInterfaceId || resolvedProviderInterfaceId.value
       if (!provId) {
-        error.value = 'Provider interface not found. Cannot save routing policy.'
+        error.value = tr('Provider interface not found. Cannot save routing policy.')
         return
       }
       await selectExit(peerId.value, selectedPolicy.value, provId, props.serverInterfaceId, props.clientProtocol)
@@ -674,7 +675,7 @@ const saveRouting = async () => {
     })
     close()
   } catch (err) {
-    error.value = err.message || 'Failed to save routing configuration'
+    error.value = err.message || tr('Failed to save routing configuration')
   } finally {
     saving.value = false
   }

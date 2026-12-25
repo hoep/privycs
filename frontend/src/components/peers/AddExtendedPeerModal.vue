@@ -602,6 +602,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, watch, onMounted } from 'vue'
 import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
@@ -883,18 +884,18 @@ onMounted(async () => {
 
 // Access duration options
 const durationOptions = [
-  { value: 1, label: '1 hour' },
-  { value: 4, label: '4 hours' },
-  { value: 8, label: '8 hours' },
-  { value: 24, label: '24 hours' },
-  { value: 168, label: '7 days' },
-  { value: 720, label: '30 days' },
+  { value: 1, label: tr('1 hour') },
+  { value: 4, label: tr('4 hours') },
+  { value: 8, label: tr('8 hours') },
+  { value: 24, label: tr('24 hours') },
+  { value: 168, label: tr('7 days') },
+  { value: 720, label: tr('30 days') },
 ]
 
 const selectedDurationLabel = computed(() => {
-  if (!formData.value.expires_in_hours) return 'Permanent (no expiry)'
+  if (!formData.value.expires_in_hours) return tr('Permanent (no expiry)')
   const opt = durationOptions.find(o => o.value === formData.value.expires_in_hours)
-  return opt ? opt.label : `${formData.value.expires_in_hours} hours`
+  return opt ? opt.label : tr('{0} hours', [formData.value.expires_in_hours])
 })
 
 // Methods
@@ -990,11 +991,11 @@ const generateKeyPair = async () => {
       formData.value.public_key = response.public_key
       generatedPrivateKey.value = response.private_key
     } else {
-      formError.value = 'Failed to generate key pair'
+      formError.value = tr('Failed to generate key pair')
     }
   } catch (error) {
     console.error('Key generation failed:', error)
-    formError.value = 'Failed to generate key pair'
+    formError.value = tr('Failed to generate key pair')
   }
 }
 
@@ -1004,11 +1005,11 @@ const generatePresharedKey = async () => {
     if (response.preshared_key) {
       formData.value.preshared_key = response.preshared_key
     } else {
-      formError.value = 'Failed to generate preshared key'
+      formError.value = tr('Failed to generate preshared key')
     }
   } catch (error) {
     console.error('PSK generation failed:', error)
-    formError.value = 'Failed to generate preshared key'
+    formError.value = tr('Failed to generate preshared key')
   }
 }
 
@@ -1067,7 +1068,7 @@ const savePeer = async () => {
       clientNetworks(formData.value.allowed_ips, [formData.value.wg_interface_ip, formData.value.wg_interface_ipv6]) ||
       (split && formData.value.server_networks) // from a template
     if (split && !networks && !formData.value.peer_networks) {
-      formError.value = 'Split tunnel needs at least one network'
+      formError.value = tr('Split tunnel needs at least one network')
       return
     }
 
@@ -1148,11 +1149,11 @@ const savePeer = async () => {
       warnIfPeerNotApplied(response)
       emit('created')
     } else {
-      formError.value = response?.error || response?.message || 'Failed to create peer'
+      formError.value = response?.error || response?.message || tr('Failed to create peer')
     }
   } catch (error) {
     console.error('Save peer failed:', error)
-    formError.value = error instanceof Error && error.message ? error.message : 'Failed to create peer'
+    formError.value = error instanceof Error && error.message ? error.message : tr('Failed to create peer')
   } finally {
     saving.value = false
   }

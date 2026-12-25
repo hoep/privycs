@@ -590,6 +590,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { fromInputValue, showDate, showTime } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import { Menu, MenuButton, MenuItems, MenuItem, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
@@ -663,25 +664,25 @@ const stats = computed(() => ({
 }))
 
 const accessTypes = [
-  { value: 'full', label: 'Full Access' },
-  { value: 'deny', label: 'Deny Access' },
-  { value: 'ssh_only', label: 'SSH Only' },
-  { value: 'web_only', label: 'Web Only' },
-  { value: 'rdp_only', label: 'RDP Only' },
-  { value: 'custom', label: 'Custom' }
+  { value: 'full', label: tr('Full Access') },
+  { value: 'deny', label: tr('Deny Access') },
+  { value: 'ssh_only', label: tr('SSH Only') },
+  { value: 'web_only', label: tr('Web Only') },
+  { value: 'rdp_only', label: tr('RDP Only') },
+  { value: 'custom', label: tr('Custom') }
 ]
 // The grant form has no port or protocol fields, and the API refuses a custom
 // grant without them; the filter menu keeps Custom for existing grants.
 const grantAccessTypes = accessTypes.filter(t => t.value !== 'custom')
 
 const grantTypes = [
-  { value: 'user', label: 'Individual User' },
-  { value: 'group', label: 'User Group' }
+  { value: 'user', label: tr('Individual User') },
+  { value: 'group', label: tr('User Group') }
 ]
 
 const networkTargetTypes = [
-  { value: 'network', label: 'Individual Network' },
-  { value: 'network_group', label: 'Network Group' }
+  { value: 'network', label: tr('Individual Network') },
+  { value: 'network_group', label: tr('Network Group') }
 ]
 
 const sortedUsers = computed(() =>
@@ -720,9 +721,9 @@ const selectedNetworkName = computed(() => {
 
 // Grant Modal computed labels
 const selectedGrantUserLabel = computed(() => {
-  if (!grantForm.value.user_id) return 'Select a user'
+  if (!grantForm.value.user_id) return tr('Select a user')
   const user = users.value.find(u => u.id === grantForm.value.user_id)
-  if (!user) return 'Select a user'
+  if (!user) return tr('Select a user')
   if (user.first_name && user.last_name) {
     return `${user.email} - ${user.first_name} ${user.last_name}`
   }
@@ -730,38 +731,38 @@ const selectedGrantUserLabel = computed(() => {
 })
 
 const selectedGrantGroupLabel = computed(() => {
-  if (!grantForm.value.group_id) return 'Select a group'
+  if (!grantForm.value.group_id) return tr('Select a group')
   const group = userGroups.value.find(g => g.id === grantForm.value.group_id)
-  return group ? (group.group_name || group.name) : 'Select a group'
+  return group ? (group.group_name || group.name) : tr('Select a group')
 })
 
 const selectedGrantNetworkLabel = computed(() => {
-  if (!grantForm.value.network_id) return 'Select a network'
-  if (grantForm.value.network_id === 'all') return 'All Networks'
+  if (!grantForm.value.network_id) return tr('Select a network')
+  if (grantForm.value.network_id === 'all') return tr('All Networks')
   const network = networks.value.find(n => n.id === grantForm.value.network_id)
-  if (!network) return 'Select a network'
+  if (!network) return tr('Select a network')
   return network.type ? `${network.name} (${network.type})` : network.name
 })
 
 const selectedGrantNetworkGroupLabel = computed(() => {
-  if (!grantForm.value.network_group_id) return 'Select a network group'
+  if (!grantForm.value.network_group_id) return tr('Select a network group')
   const group = networkGroups.value.find(g => g.id === grantForm.value.network_group_id)
-  return group ? group.group_name : 'Select a network group'
+  return group ? group.group_name : tr('Select a network group')
 })
 
 const selectedNetworkTargetTypeLabel = computed(() => {
   const type = networkTargetTypes.find(t => t.value === grantForm.value.network_target_type)
-  return type ? type.label : 'Select target type'
+  return type ? type.label : tr('Select target type')
 })
 
 const selectedGrantAccessTypeLabel = computed(() => {
   const type = accessTypes.find(t => t.value === grantForm.value.access_type)
-  return type ? type.label : 'Select access type'
+  return type ? type.label : tr('Select access type')
 })
 
 const selectedGrantTypeLabel = computed(() => {
   const type = grantTypes.find(t => t.value === grantForm.value.grant_type)
-  return type ? type.label : 'Select grant type'
+  return type ? type.label : tr('Select grant type')
 })
 
 const filteredGrants = computed(() => {
@@ -830,11 +831,11 @@ const sortBy = (column: string) => {
 
 const formatAccessType = (type: string) => {
   const types = {
-    'full': 'Full Access',
-    'ssh_only': 'SSH Only',
-    'web_only': 'Web Only',
-    'rdp_only': 'RDP Only',
-    'custom': 'Custom'
+    'full': tr('Full Access'),
+    'ssh_only': tr('SSH Only'),
+    'web_only': tr('Web Only'),
+    'rdp_only': tr('RDP Only'),
+    'custom': tr('Custom')
   }
   return types[type] || type
 }
@@ -875,7 +876,7 @@ const fetchData = async () => {
     userGroups.value = groupsData.data || []
     networkGroups.value = networkGroupsData.data || []
   } catch (err: any) {
-    error.value = err.message || 'Failed to load access grants'
+    error.value = err.message || tr('Failed to load access grants')
   } finally {
     loading.value = false
   }
@@ -932,7 +933,7 @@ const saveGrant = async () => {
   } catch (err) {
     console.error('Failed to grant access:', err)
     const reason = err instanceof Error && err.message ? `: ${err.message}` : ''
-    showToast(`Failed to grant access${reason}`, 'error')
+    showToast(tr('Failed to grant access{0}', [reason]), 'error')
   }
 }
 
@@ -940,10 +941,10 @@ const revokeAccess = async (grant: any) => {
   const targetName = grant.grant_target === 'network_group' ? grant.network_group : grant.network_name
   const sourceName = grant.grant_source === 'user_group' ? grant.group_name : grant.user_email
   const confirmed = await showConfirm({
-    title: 'Revoke Access',
-    message: `Are you sure you want to revoke access for ${sourceName} to ${targetName}?`,
-    confirmText: 'Revoke',
-    cancelText: 'Cancel',
+    title: tr('Revoke Access'),
+    message: tr('Are you sure you want to revoke access for {0} to {1}?', [sourceName, targetName]),
+    confirmText: tr('Revoke'),
+    cancelText: tr('Cancel'),
     danger: true
   })
   if (!confirmed) return
@@ -954,8 +955,8 @@ const revokeAccess = async (grant: any) => {
     })
     await fetchData()
   } catch (err: any) {
-    error.value = err.message || 'Failed to revoke access'
-    showToast('Failed to revoke access', 'error')
+    error.value = err.message || tr('Failed to revoke access')
+    showToast(tr('Failed to revoke access'), 'error')
   }
 }
 

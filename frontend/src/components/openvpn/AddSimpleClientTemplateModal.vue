@@ -207,6 +207,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, watch, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { ChevronDownIcon, ExclamationCircleIcon, XMarkIcon, DocumentDuplicateIcon } from '@heroicons/vue/24/outline'
@@ -265,8 +266,8 @@ const sortedInterfaces = computed(() =>
 const keepaliveDescription = computed(() => {
   const ping = formData.value.keepalive_ping
   const timeout = formData.value.keepalive_timeout
-  if (ping === 0 && timeout === 0) return 'Keepalive disabled'
-  return `Ping every ${ping}s, timeout after ${timeout}s of inactivity`
+  if (ping === 0 && timeout === 0) return tr('Keepalive disabled')
+  return tr('Ping every {0}s, timeout after {1}s of inactivity', [ping, timeout])
 })
 
 const isFormValid = computed(() => {
@@ -312,7 +313,7 @@ const loadInterfaces = async () => {
     interfaces.value = interfaceList.filter(i => i.interface_role !== 'overlay_providers')
   } catch (error) {
     console.error('Failed to load OpenVPN interfaces:', error)
-    toast.error('Failed to load OpenVPN interfaces')
+    toast.error(tr('Failed to load OpenVPN interfaces'))
   }
 }
 
@@ -349,14 +350,14 @@ const saveTemplate = async () => {
     const result = await createClientTemplate(templateData)
 
     if (result.success || result.id) {
-      toast.success('OpenVPN template created successfully')
+      toast.success(tr('OpenVPN template created successfully'))
       emit('created')
     } else {
-      formError.value = result.error || 'Failed to create template'
+      formError.value = result.error || tr('Failed to create template')
     }
   } catch (error: any) {
     console.error('Save template failed:', error)
-    formError.value = error.message || 'Failed to create template'
+    formError.value = error.message || tr('Failed to create template')
   } finally {
     saving.value = false
   }

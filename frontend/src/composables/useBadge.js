@@ -9,6 +9,7 @@
  *   <span :class="getBadgeClasses('success')">Active</span>
  */
 
+import { tr } from '@/i18n'
 import { computed } from 'vue'
 import { useChartTheme } from '@/composables/useChartTheme'
 
@@ -90,67 +91,67 @@ export function useBadge() {
       connected: {
         classes: getBadgeClasses('success'),
         dotClasses: getStatusDotClasses('success', true),
-        label: 'Connected'
+        label: tr('Connected')
       },
       active: {
         classes: getBadgeClasses('success'),
         dotClasses: getStatusDotClasses('success', true),
-        label: 'Active'
+        label: tr('Active')
       },
       online: {
         classes: getBadgeClasses('success'),
         dotClasses: getStatusDotClasses('success', true),
-        label: 'Online'
+        label: tr('Online')
       },
       disconnected: {
         classes: getBadgeClasses('neutral'),
         dotClasses: getStatusDotClasses('secondary', false),
-        label: 'Disconnected'
+        label: tr('Disconnected')
       },
       offline: {
         classes: getBadgeClasses('neutral'),
         dotClasses: getStatusDotClasses('secondary', false),
-        label: 'Offline'
+        label: tr('Offline')
       },
       inactive: {
         classes: getBadgeClasses('neutral'),
         dotClasses: getStatusDotClasses('secondary', false),
-        label: 'Inactive'
+        label: tr('Inactive')
       },
       pending: {
         classes: getBadgeClasses('warning'),
         dotClasses: getStatusDotClasses('warning', true),
-        label: 'Pending'
+        label: tr('Pending')
       },
       error: {
         classes: getBadgeClasses('error'),
         dotClasses: getStatusDotClasses('error', false),
-        label: 'Error'
+        label: tr('Error')
       },
       failed: {
         classes: getBadgeClasses('error'),
         dotClasses: getStatusDotClasses('error', false),
-        label: 'Failed'
+        label: tr('Failed')
       },
       revoked: {
         classes: getBadgeClasses('error'),
         dotClasses: getStatusDotClasses('error', false),
-        label: 'Revoked'
+        label: tr('Revoked')
       },
       healthy: {
         classes: getBadgeClasses('success'),
         dotClasses: getStatusDotClasses('success', false),
-        label: 'Healthy'
+        label: tr('Healthy')
       },
       degraded: {
         classes: getBadgeClasses('warning'),
         dotClasses: getStatusDotClasses('warning', false),
-        label: 'Degraded'
+        label: tr('Degraded')
       },
       unhealthy: {
         classes: getBadgeClasses('error'),
         dotClasses: getStatusDotClasses('error', false),
-        label: 'Unhealthy'
+        label: tr('Unhealthy')
       }
     }
 

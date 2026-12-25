@@ -147,7 +147,7 @@
 
         <Menu as="div" class="relative inline-block">
           <MenuButton class="dx-rolesel">
-            {{ roleFilter ? roleFilter.charAt(0).toUpperCase() + roleFilter.slice(1) : 'All Roles' }}
+            {{ roleFilter ? wordTitle(roleFilter) : 'All Roles' }}
             <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
           </MenuButton>
           <Teleport to="body"><transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
@@ -269,7 +269,7 @@
                         :disabled="user.id === currentUserId"
                       >
                         <component :is="getRoleIcon(user.role)" class="ri" />
-                        {{ user.role === 'api' ? 'Api' : user.role.charAt(0).toUpperCase() + user.role.slice(1) }}
+                        {{ user.role === 'api' ? 'Api' : wordTitle(user.role) }}
                         <ChevronDownIcon class="cv" aria-hidden="true" />
                       </MenuButton>
                       <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
@@ -408,7 +408,7 @@
                 <div class="relative inline-block">
                   <ListboxButton class="rolepill" :class="user.role === 'admin' ? 'admin' : ''" style="min-width:0;padding:4px 9px">
                     <component :is="getRoleIcon(user.role)" class="ri" />
-                    {{ user.role === 'api' ? 'Api' : user.role.charAt(0).toUpperCase() + user.role.slice(1) }}
+                    {{ user.role === 'api' ? 'Api' : wordTitle(user.role) }}
                     <ChevronUpDownIcon class="cv" />
                   </ListboxButton>
                   <transition leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
@@ -916,7 +916,7 @@
 
           <Menu as="div" class="relative inline-block">
             <MenuButton class="dx-rolesel">
-              {{ deviceStatusFilter ? deviceStatusFilter.charAt(0).toUpperCase() + deviceStatusFilter.slice(1) : 'All Statuses' }}
+              {{ deviceStatusFilter ? wordTitle(deviceStatusFilter) : 'All Statuses' }}
               <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
@@ -2000,6 +2000,7 @@
 </style>
 
 <script setup lang="ts">
+import { tr, wordTitle } from '@/i18n'
 import { showDate } from '@/utils/dateTime'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -2191,9 +2192,9 @@ const addForm = ref({
 
 // Role options for dropdown
 const roleOptions = ref([
-  { value: 'admin', label: 'Admin', icon: ShieldCheckIcon },
-  { value: 'user', label: 'User', icon: UsersIcon },
-  { value: 'api', label: 'API', icon: CommandLineIcon }
+  { value: 'admin', label: tr('Admin'), icon: ShieldCheckIcon },
+  { value: 'user', label: tr('User'), icon: UsersIcon },
+  { value: 'api', label: tr('API'), icon: CommandLineIcon }
 ])
 
 // User Groups
@@ -2344,7 +2345,7 @@ const deleteGroup = async () => {
     await fetchUserGroups()
   } catch (error) {
     console.error('Failed to delete group:', error)
-    showToast('Failed to delete group', 'error')
+    showToast(tr('Failed to delete group'), 'error')
   }
 }
 
@@ -2367,7 +2368,7 @@ const saveGroup = async () => {
       (g: any) => g.group_name?.toLowerCase() === groupForm.value.name?.toLowerCase()
     )
     if (duplicate) {
-      showToast('A user group with this name already exists', 'error')
+      showToast(tr('A user group with this name already exists'), 'error')
       return
     }
   }
@@ -2401,9 +2402,9 @@ const saveGroup = async () => {
   } catch (error: any) {
     const msg = error?.message || ''
     if (msg.includes('409') || msg.includes('already exists')) {
-      showToast('A user group with this name already exists', 'error')
+      showToast(tr('A user group with this name already exists'), 'error')
     } else {
-      showToast('Failed to save group', 'error')
+      showToast(tr('Failed to save group'), 'error')
     }
   }
 }
@@ -2446,7 +2447,7 @@ const addUserToGroup = async (user: User) => {
     await triggerNetworkAccessSync()
   } catch (error) {
     console.error('Failed to add user to group:', error)
-    showToast('Failed to add user to group', 'error')
+    showToast(tr('Failed to add user to group'), 'error')
   }
 }
 
@@ -2460,7 +2461,7 @@ const removeUserFromGroup = async (user: any) => {
     await triggerNetworkAccessSync()
   } catch (error) {
     console.error('Failed to remove user from group:', error)
-    showToast('Failed to remove user from group', 'error')
+    showToast(tr('Failed to remove user from group'), 'error')
   }
 }
 
@@ -2572,7 +2573,7 @@ const updateUserRole = async (userId: string, newRole: string) => {
     await fetchStats()
   } catch (error) {
     console.error('Failed to update user role:', error)
-    showToast(`Failed to change the role: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to change the role: {0}', [apiErrorText(error)]), 'error')
   }
 }
 
@@ -2587,17 +2588,17 @@ const toggleUserActive = async (userId: string) => {
     await fetchStats()
   } catch (error) {
     console.error('Failed to toggle user status:', error)
-    showToast(`Failed to change the user status: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to change the user status: {0}', [apiErrorText(error)]), 'error')
   }
 }
 
 // Delete user
 const deleteUser = async (userId: string) => {
   const confirmed = await showConfirm({
-    title: 'Delete User',
-    message: 'Are you sure you want to delete this user? This action cannot be undone.',
-    confirmText: 'Delete',
-    cancelText: 'Cancel',
+    title: tr('Delete User'),
+    message: tr('Are you sure you want to delete this user? This action cannot be undone.'),
+    confirmText: tr('Delete'),
+    cancelText: tr('Cancel'),
     danger: true
   })
   if (!confirmed) return
@@ -2611,7 +2612,7 @@ const deleteUser = async (userId: string) => {
     await fetchStats()
   } catch (error) {
     console.error('Failed to delete user:', error)
-    showToast('Failed to delete user', 'error')
+    showToast(tr('Failed to delete user'), 'error')
   }
 }
 
@@ -2721,7 +2722,7 @@ const saveUserEdit = async () => {
     await fetchUserGroups() // Refresh groups to update member_count
   } catch (error) {
     console.error('Failed to update user:', error)
-    showToast(`Failed to save the user: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to save the user: {0}', [apiErrorText(error)]), 'error')
   }
 }
 
@@ -2730,12 +2731,12 @@ const saveAddUser = async () => {
   try {
     // Validate passwords match and meet requirements
     if (!passwordsMatch.value) {
-      showToast('Passwords do not match', 'error')
+      showToast(tr('Passwords do not match'), 'error')
       return
     }
 
     if (!passwordValidation.value.isValid) {
-      showToast('Password does not meet requirements', 'error')
+      showToast(tr('Password does not meet requirements'), 'error')
       return
     }
 
@@ -2766,7 +2767,7 @@ const saveAddUser = async () => {
     await fetchStats() // Refresh stats to show new user count
   } catch (error) {
     console.error('Failed to create user:', error)
-    showToast(`Failed to create user: ${apiErrorText(error) || 'network error'}`, 'error')
+    showToast(tr('Failed to create user: {0}', [apiErrorText(error) || tr('network error')]), 'error')
   }
 }
 
@@ -2826,11 +2827,11 @@ const submitPassword = async () => {
     // Cleared immediately rather than left in reactive state after the dialog
     // closes -- there is no reason for the plaintext to outlive the request.
     passwordForm.value = { userId: '', userName: '', password: '', passwordConfirm: '' }
-    showToast('Password updated. The user has been signed out of existing sessions.', 'success')
+    showToast(tr('Password updated. The user has been signed out of existing sessions.'), 'success')
   } catch (error: any) {
     // The server names the requirement that failed; surfacing it beats a
     // generic failure the operator cannot act on.
-    passwordError.value = error?.message || 'Failed to set the password'
+    passwordError.value = error?.message || tr('Failed to set the password')
   } finally {
     passwordSaving.value = false
   }
@@ -2838,19 +2839,19 @@ const submitPassword = async () => {
 
 // Helper functions
 const formatDate = (dateString: string | null) => {
-  if (!dateString) return 'Never'
+  if (!dateString) return tr('Never')
   const date = new Date(dateString)
   const now = new Date()
   const diffMs = now.getTime() - date.getTime()
   const diffHours = Math.floor(diffMs / (1000 * 60 * 60))
   const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24))
 
-  if (diffHours < 1) return 'Just now'
-  if (diffHours < 24) return `${diffHours} hours ago`
-  if (diffDays === 1) return 'Yesterday'
-  if (diffDays < 7) return `${diffDays} days ago`
-  if (diffDays < 30) return `${Math.floor(diffDays / 7)} weeks ago`
-  if (diffDays < 365) return `${Math.floor(diffDays / 30)} months ago`
+  if (diffHours < 1) return tr('Just now')
+  if (diffHours < 24) return tr('{0} hours ago', [diffHours])
+  if (diffDays === 1) return tr('Yesterday')
+  if (diffDays < 7) return tr('{0} days ago', [diffDays])
+  if (diffDays < 30) return tr('{0} weeks ago', [Math.floor(diffDays / 7)])
+  if (diffDays < 365) return tr('{0} months ago', [Math.floor(diffDays / 30)])
   return showDate(date)
 }
 
@@ -3133,12 +3134,12 @@ const reassignDevice = async (device: Device, newUserId: string) => {
     const userName = newUserId
       ? users.value.find(u => u.id === newUserId)?.email || newUserId
       : 'unassigned'
-    showToast(`Device "${device.connection_name}" reassigned to ${userName}`, 'success')
+    showToast(tr('Device "{0}" reassigned to {1}', [device.connection_name, userName]), 'success')
 
     // Trigger network access policy sync
     await triggerNetworkAccessSync()
   } catch (error) {
-    showToast('Failed to reassign device', 'error')
+    showToast(tr('Failed to reassign device'), 'error')
     // Revert by re-fetching
     await fetchDevices()
   }
@@ -3165,12 +3166,12 @@ const getOAuthProviderBadgeClass = (providerType: string) => {
 const getOAuthProviderDisplayName = (providerType: string) => {
   const names = {
     'github': 'GitHub',
-    'google': 'Google',
-    'microsoft': 'Microsoft',
-    'authentik': 'Authentik',
-    'custom': 'OAuth'
+    'google': tr('Google'),
+    'microsoft': tr('Microsoft'),
+    'authentik': tr('Authentik'),
+    'custom': tr('OAuth')
   }
-  return names[providerType] || 'OAuth'
+  return names[providerType] || tr('OAuth')
 }
 
 // ============================================================================
@@ -3231,19 +3232,19 @@ const paginatedLdapUsers = computed(() => {
 })
 
 const formatRelativeTime = (dateStr: string | null) => {
-  if (!dateStr) return 'Never'
+  if (!dateStr) return tr('Never')
   try {
     const d = new Date(dateStr)
     const now = new Date()
     const diff = now.getTime() - d.getTime()
     const seconds = Math.floor(diff / 1000)
-    if (seconds < 60) return 'Just now'
+    if (seconds < 60) return tr('Just now')
     const minutes = Math.floor(seconds / 60)
-    if (minutes < 60) return `${minutes}m ago`
+    if (minutes < 60) return tr('{0}m ago', [minutes])
     const hours = Math.floor(minutes / 60)
-    if (hours < 24) return `${hours}h ago`
+    if (hours < 24) return tr('{0}h ago', [hours])
     const days = Math.floor(hours / 24)
-    if (days < 30) return `${days}d ago`
+    if (days < 30) return tr('{0}d ago', [days])
     return showDate(d)
   } catch {
     return dateStr

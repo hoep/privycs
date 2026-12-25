@@ -967,6 +967,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, reactive, onMounted, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import {
@@ -1103,7 +1104,7 @@ const providerForm = reactive({
 const availableProviderTypes = [
   {
     value: 'google',
-    label: 'Google',
+    label: tr('Google'),
     auth_url: 'https://accounts.google.com/o/oauth2/auth',
     token_url: 'https://oauth2.googleapis.com/token',
     user_info_url: 'https://www.googleapis.com/oauth2/v2/userinfo',
@@ -1147,7 +1148,7 @@ const availableProviderTypes = [
   },
   {
     value: 'discord',
-    label: 'Discord',
+    label: tr('Discord'),
     auth_url: 'https://discord.com/api/oauth2/authorize',
     token_url: 'https://discord.com/api/oauth2/token',
     user_info_url: 'https://discord.com/api/users/@me',
@@ -1161,7 +1162,7 @@ const availableProviderTypes = [
   },
   {
     value: 'apple',
-    label: 'Apple',
+    label: tr('Apple'),
     auth_url: 'https://appleid.apple.com/auth/authorize',
     token_url: 'https://appleid.apple.com/auth/token',
     user_info_url: 'https://appleid.apple.com/.well-known/openid-configuration',
@@ -1173,7 +1174,7 @@ const availableProviderTypes = [
       text: '#FFFFFF'
     }
   },
-  { value: 'custom', label: 'Custom OAuth Provider', auth_url: '', token_url: '', user_info_url: '', default_scopes: [] }
+  { value: 'custom', label: tr('Custom OAuth Provider'), auth_url: '', token_url: '', user_info_url: '', default_scopes: [] }
 ]
 
 const newScope = ref('')
@@ -1181,22 +1182,22 @@ const newScope = ref('')
 const settingsTabs = [
   {
     id: 'ssl',
-    name: 'SSL Configuration',
+    name: tr('SSL Configuration'),
     icon: LockClosedIcon
   },
   {
     id: 'system',
-    name: 'System Configuration',
+    name: tr('System Configuration'),
     icon: Cog6ToothIcon
   },
   {
     id: 'oauth',
-    name: 'OAuth Settings',
+    name: tr('OAuth Settings'),
     icon: ShieldCheckIcon
   },
   {
     id: 'notifications',
-    name: 'Notifications',
+    name: tr('Notifications'),
     icon: BellIcon
   }
 ]
@@ -1205,16 +1206,16 @@ const settingsTabs = [
 const tabOptions = computed(() => settingsTabs.map(tab => ({ value: tab.id, label: tab.name })))
 
 const sslModeOptions = [
-  { value: 'disable', label: 'Disable' },
-  { value: 'require', label: 'Require' },
-  { value: 'verify-ca', label: 'Verify CA' },
-  { value: 'verify-full', label: 'Verify Full' }
+  { value: 'disable', label: tr('Disable') },
+  { value: 'require', label: tr('Require') },
+  { value: 'verify-ca', label: tr('Verify CA') },
+  { value: 'verify-full', label: tr('Verify Full') }
 ]
 
 const encryptionOptions = [
-  { value: 'TLS', label: 'TLS' },
-  { value: 'SSL', label: 'SSL' },
-  { value: 'NONE', label: 'None' }
+  { value: 'TLS', label: tr('TLS') },
+  { value: 'SSL', label: tr('SSL') },
+  { value: 'NONE', label: tr('None') }
 ]
 
 // Load SMTP configuration
@@ -1239,13 +1240,13 @@ const saveSmtpConfiguration = async () => {
       body: JSON.stringify(smtpConfig)
     })
     if (data.success) {
-      smtpMessage.value = 'SMTP configuration saved successfully'
+      smtpMessage.value = tr('SMTP configuration saved successfully')
       smtpMessageType.value = 'success'
     } else {
-      throw new Error(data.message || 'Failed to save configuration')
+      throw new Error(data.message || tr('Failed to save configuration'))
     }
   } catch (error) {
-    smtpMessage.value = error.message || 'Failed to save SMTP configuration'
+    smtpMessage.value = error.message || tr('Failed to save SMTP configuration')
     smtpMessageType.value = 'error'
   } finally {
     smtpLoading.value = false
@@ -1266,16 +1267,16 @@ const testSmtpConfiguration = async () => {
     })
 
     if (data.success) {
-      smtpMessage.value = 'Test email sent successfully! Check your inbox.'
+      smtpMessage.value = tr('Test email sent successfully! Check your inbox.')
       smtpMessageType.value = 'success'
     } else {
       // Extract the actual error message from the backend response
-      const errorMessage = data.error || data.message || 'SMTP test failed'
+      const errorMessage = data.error || data.message || tr('SMTP test failed')
       smtpMessage.value = errorMessage
       smtpMessageType.value = 'error'
     }
   } catch (error) {
-    smtpMessage.value = error.message || 'SMTP test failed'
+    smtpMessage.value = error.message || tr('SMTP test failed')
     smtpMessageType.value = 'error'
   } finally {
     smtpTestLoading.value = false
@@ -1317,9 +1318,9 @@ const saveSystemSettings = async () => {
   const domain = (systemConfig.value.system_config.domain || '').trim().toLowerCase()
   if (domain !== savedNetwork.value.domain) {
     const confirmed = await showConfirm({
-      title: 'Change the domain',
-      message: `After the next gateway restart the console runs under ${domain || '(none)'}: every passkey registered for ${savedNetwork.value.domain || 'the old domain'} stops working and everyone has to sign in again. Continue?`,
-      confirmText: 'Change domain',
+      title: tr('Change the domain'),
+      message: tr('After the next gateway restart the console runs under {0}: every passkey registered for {1} stops working and everyone has to sign in again. Continue?', [domain || tr('(none)'), savedNetwork.value.domain || tr('the old domain')]),
+      confirmText: tr('Change domain'),
       danger: true
     })
     if (!confirmed) return
@@ -1333,13 +1334,13 @@ const saveSystemSettings = async () => {
     if (data.success) {
       systemConfig.value.system_config.domain = domain
       rememberSavedNetwork()
-      showToast('System settings saved', 'Applies after the gateway restarts.', 'success')
+      showToast(tr('System settings saved'), tr('Applies after the gateway restarts.'), 'success')
     } else {
-      showToast('Save failed', data.message || data.error || 'Failed to save system settings', 'error')
+      showToast(tr('Save failed'), data.message || data.error || tr('Failed to save system settings'), 'error')
     }
   } catch (error) {
     console.error('System settings save error:', error)
-    showToast('Save failed', error?.message || 'Could not save system settings', 'error')
+    showToast(tr('Save failed'), error?.message || tr('Could not save system settings'), 'error')
   } finally {
     isSaving.value = false
   }
@@ -1350,7 +1351,7 @@ const saveSystemSettings = async () => {
 // details are saved only if they connect.
 const saveDatabaseSettings = async () => {
   if (systemConfig.value.database.password &&
-      !window.confirm('Change the database password now? The gateway changes the PostgreSQL role password, switches its connections and updates its configuration. If any step fails, the old password stays in place.')) {
+      !window.confirm(tr('Change the database password now? The gateway changes the PostgreSQL role password, switches its connections and updates its configuration. If any step fails, the old password stays in place.'))) {
     return
   }
   isSaving.value = true
@@ -1362,18 +1363,18 @@ const saveDatabaseSettings = async () => {
       })
     })
     if (data.success) {
-      showToast('Database settings saved', 'Database configuration has been saved successfully', 'success')
+      showToast(tr('Database settings saved'), tr('Database configuration has been saved successfully'), 'success')
       // The password is write-only; clear the field after a rotation.
       if (systemConfig.value.database.password) {
         systemConfig.value.database.password = ''
         systemConfig.value.database.password_set = true
       }
     } else {
-      showToast('Save failed', data.message || data.error || 'Failed to save database settings', 'error')
+      showToast(tr('Save failed'), data.message || data.error || tr('Failed to save database settings'), 'error')
     }
   } catch (error) {
     console.error('Database settings save error:', error)
-    showToast('Save failed', error?.message || 'Could not save database settings', 'error')
+    showToast(tr('Save failed'), error?.message || tr('Could not save database settings'), 'error')
   } finally {
     isSaving.value = false
   }
@@ -1384,8 +1385,8 @@ const saveDatabaseSettings = async () => {
 const rotatingJwt = ref(false)
 const rotateJwtSecret = async () => {
   const confirmed = await showConfirm({
-    title: 'Rotate session signing key',
-    message: 'All signed-in users, you included, are signed out immediately and must sign in again. Continue?',
+    title: tr('Rotate session signing key'),
+    message: tr('All signed-in users, you included, are signed out immediately and must sign in again. Continue?'),
     danger: true
   })
   if (!confirmed) return
@@ -1396,14 +1397,14 @@ const rotateJwtSecret = async () => {
       body: JSON.stringify({ generate: true })
     })
     if (data.success) {
-      showToast('Signing key rotated', data.message || 'Signing you out…', 'success')
+      showToast(tr('Signing key rotated'), data.message || tr('Signing you out…'), 'success')
       setTimeout(() => authStore.logout(), 1500)
     } else {
-      showToast('Rotation failed', data.message || data.error || 'Failed to rotate the signing key', 'error')
+      showToast(tr('Rotation failed'), data.message || data.error || tr('Failed to rotate the signing key'), 'error')
     }
   } catch (error) {
     console.error('JWT secret rotation error:', error)
-    showToast('Rotation failed', error?.message || 'Could not rotate the signing key', 'error')
+    showToast(tr('Rotation failed'), error?.message || tr('Could not rotate the signing key'), 'error')
   } finally {
     rotatingJwt.value = false
   }
@@ -1418,17 +1419,17 @@ const saveNetworkSettings = async () => {
   const listenChanged = host !== savedNetwork.value.gatewayHost || port !== savedNetwork.value.gatewayPort
   if (listenChanged) {
     const confirmed = await showConfirm({
-      title: 'Change the gateway listen address',
-      message: `After the next restart the gateway listens on ${host}:${port}. nginx forwards the console and the agents to ${savedNetwork.value.gatewayHost}:${savedNetwork.value.gatewayPort}; unless nginx is changed to match, the console and every agent lose the gateway. Continue?`,
-      confirmText: 'Change listen address',
+      title: tr('Change the gateway listen address'),
+      message: tr('After the next restart the gateway listens on {0}:{1}. nginx forwards the console and the agents to {2}:{3}; unless nginx is changed to match, the console and every agent lose the gateway. Continue?', [host, port, savedNetwork.value.gatewayHost, savedNetwork.value.gatewayPort]),
+      confirmText: tr('Change listen address'),
       danger: true
     })
     if (!confirmed) return
   } else if (apiBaseUrl !== savedNetwork.value.apiBaseUrl) {
     const confirmed = await showConfirm({
-      title: 'Change the API base URL',
-      message: 'Browsers on the old URL are no longer allowed, email links and the OAuth redirect use the new one. Parts apply after the gateway restarts. Continue?',
-      confirmText: 'Change URL',
+      title: tr('Change the API base URL'),
+      message: tr('Browsers on the old URL are no longer allowed, email links and the OAuth redirect use the new one. Parts apply after the gateway restarts. Continue?'),
+      confirmText: tr('Change URL'),
       danger: true
     })
     if (!confirmed) return
@@ -1444,13 +1445,13 @@ const saveNetworkSettings = async () => {
     })
     if (data.success) {
       rememberSavedNetwork()
-      showToast('Network settings saved', 'Applies after the gateway restarts.', 'success')
+      showToast(tr('Network settings saved'), tr('Applies after the gateway restarts.'), 'success')
     } else {
-      showToast('Save failed', data.message || data.error || 'Failed to save network settings', 'error')
+      showToast(tr('Save failed'), data.message || data.error || tr('Failed to save network settings'), 'error')
     }
   } catch (error) {
     console.error('Network settings save error:', error)
-    showToast('Save failed', error?.message || 'Could not save network settings', 'error')
+    showToast(tr('Save failed'), error?.message || tr('Could not save network settings'), 'error')
   } finally {
     isSaving.value = false
   }
@@ -1486,10 +1487,10 @@ const generatePassword = async () => {
     const password = chars.join('')
 
     systemConfig.value.database.password = password
-    showToast('Password generated', 'A secure password has been generated', 'success')
+    showToast(tr('Password generated'), tr('A secure password has been generated'), 'success')
   } catch (error) {
     console.error('Password generation error:', error)
-    showToast('Generation failed', 'Could not generate password', 'error')
+    showToast(tr('Generation failed'), tr('Could not generate password'), 'error')
   } finally {
     generatingPassword.value = false
   }
@@ -1505,7 +1506,7 @@ const loadOAuthProviders = async () => {
     }
   } catch (error) {
     console.error('Failed to load OAuth providers:', error)
-    showToast('Load failed', 'Could not load OAuth providers', 'error')
+    showToast(tr('Load failed'), tr('Could not load OAuth providers'), 'error')
   } finally {
     oauthLoading.value = false
   }
@@ -1610,7 +1611,7 @@ const saveProvider = async () => {
   try {
     // Validate required fields
     if (!providerForm.name || !providerForm.client_id || !providerForm.auth_url || !providerForm.token_url) {
-      showToast('Validation error', 'Please fill in all required fields', 'error')
+      showToast(tr('Validation error'), tr('Please fill in all required fields'), 'error')
       return
     }
 
@@ -1627,18 +1628,18 @@ const saveProvider = async () => {
 
     if (data.success) {
       showToast(
-        isEditing ? 'Provider updated' : 'Provider created',
-        data.message || 'OAuth provider has been saved successfully',
+        isEditing ? tr('Provider updated') : tr('Provider created'),
+        data.message || tr('OAuth provider has been saved successfully'),
         'success'
       )
       showProviderModal.value = false
       loadOAuthProviders()
     } else {
-      showToast('Save failed', data.message || 'Failed to save OAuth provider', 'error')
+      showToast(tr('Save failed'), data.message || tr('Failed to save OAuth provider'), 'error')
     }
   } catch (error) {
     console.error('Provider save error:', error)
-    showToast('Save failed', 'Could not save OAuth provider', 'error')
+    showToast(tr('Save failed'), tr('Could not save OAuth provider'), 'error')
   }
 }
 
@@ -1651,17 +1652,17 @@ const toggleProvider = async (providerId, enabled) => {
 
     if (data.success) {
       showToast(
-        enabled ? 'Provider enabled' : 'Provider disabled',
-        `OAuth provider has been ${enabled ? 'enabled' : 'disabled'}`,
+        enabled ? tr('Provider enabled') : tr('Provider disabled'),
+        tr('OAuth provider has been {0}', [enabled ? tr('enabled') : tr('disabled')]),
         'success'
       )
       loadOAuthProviders()
     } else {
-      showToast('Update failed', data.message || 'Failed to update provider status', 'error')
+      showToast(tr('Update failed'), data.message || tr('Failed to update provider status'), 'error')
     }
   } catch (error) {
     console.error('Provider toggle error:', error)
-    showToast('Update failed', 'Could not update provider status', 'error')
+    showToast(tr('Update failed'), tr('Could not update provider status'), 'error')
   }
 }
 
@@ -1675,15 +1676,15 @@ const testProvider = async (providerId) => {
     })
 
     if (data.success) {
-      oauthMessage.value = 'Provider configuration test passed successfully'
+      oauthMessage.value = tr('Provider configuration test passed successfully')
       oauthMessageType.value = 'success'
     } else {
-      oauthMessage.value = data.error || 'Provider test failed'
+      oauthMessage.value = data.error || tr('Provider test failed')
       oauthMessageType.value = 'error'
     }
   } catch (error) {
     console.error('Provider test error:', error)
-    oauthMessage.value = 'Could not test provider configuration'
+    oauthMessage.value = tr('Could not test provider configuration')
     oauthMessageType.value = 'error'
   } finally {
     testingProvider.value = null
@@ -1695,8 +1696,8 @@ const testProvider = async (providerId) => {
 
 const deleteProvider = async (providerId, providerName) => {
   const confirmed = await showConfirm({
-    title: 'Delete OAuth Provider',
-    message: `Are you sure you want to delete the OAuth provider "${providerName}"? This action cannot be undone.`,
+    title: tr('Delete OAuth Provider'),
+    message: tr('Are you sure you want to delete the OAuth provider "{0}"? This action cannot be undone.', [providerName]),
     danger: true
   })
   if (!confirmed) return
@@ -1707,14 +1708,14 @@ const deleteProvider = async (providerId, providerName) => {
     })
 
     if (data.success) {
-      showToast('Provider deleted', 'OAuth provider has been deleted successfully', 'success')
+      showToast(tr('Provider deleted'), tr('OAuth provider has been deleted successfully'), 'success')
       loadOAuthProviders()
     } else {
-      showToast('Delete failed', data.message || 'Failed to delete OAuth provider', 'error')
+      showToast(tr('Delete failed'), data.message || tr('Failed to delete OAuth provider'), 'error')
     }
   } catch (error) {
     console.error('Provider delete error:', error)
-    showToast('Delete failed', 'Could not delete OAuth provider', 'error')
+    showToast(tr('Delete failed'), tr('Could not delete OAuth provider'), 'error')
   }
 }
 
@@ -1725,13 +1726,13 @@ const handleIconUpload = (event) => {
 
   // Validate file type
   if (!file.type.startsWith('image/')) {
-    showToast('Invalid file', 'Please select an image file', 'error')
+    showToast(tr('Invalid file'), tr('Please select an image file'), 'error')
     return
   }
 
   // Validate file size (max 2MB)
   if (file.size > 2 * 1024 * 1024) {
-    showToast('File too large', 'Please select an image smaller than 2MB', 'error')
+    showToast(tr('File too large'), tr('Please select an image smaller than 2MB'), 'error')
     return
   }
 
@@ -1739,10 +1740,10 @@ const handleIconUpload = (event) => {
   const reader = new FileReader()
   reader.onload = (e) => {
     providerForm.icon_url = e.target.result
-    showToast('Icon uploaded', 'Provider icon has been updated', 'success')
+    showToast(tr('Icon uploaded'), tr('Provider icon has been updated'), 'success')
   }
   reader.onerror = () => {
-    showToast('Upload failed', 'Could not read the selected file', 'error')
+    showToast(tr('Upload failed'), tr('Could not read the selected file'), 'error')
   }
   reader.readAsDataURL(file)
 }

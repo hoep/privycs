@@ -3,6 +3,7 @@
  * Handles all API calls for CrowdSec whitelist management
  */
 
+import { tr } from '@/i18n'
 import { apiRequest } from '@/config/api'
 
 const API_BASE = '/api/v1/admin'
@@ -77,7 +78,7 @@ export async function deleteWhitelistEntry(agentId, entryId) {
  */
 export function validateIPOrCIDR(input) {
   if (!input || typeof input !== 'string') {
-    return { valid: false, type: null, message: 'Input cannot be empty' }
+    return { valid: false, type: null, message: tr('Input cannot be empty') }
   }
 
   const trimmed = input.trim()
@@ -115,17 +116,17 @@ function validateIP(ip) {
     for (const octet of octets) {
       const num = parseInt(octet, 10)
       if (num < 0 || num > 255) {
-        return { valid: false, type: null, message: 'Invalid IPv4 octet (must be 0-255)' }
+        return { valid: false, type: null, message: tr('Invalid IPv4 octet (must be 0-255)') }
       }
     }
-    return { valid: true, type: 'ip', message: 'Valid IPv4 address' }
+    return { valid: true, type: 'ip', message: tr('Valid IPv4 address') }
   }
 
   if (ipv6Pattern.test(ip)) {
-    return { valid: true, type: 'ip', message: 'Valid IPv6 address' }
+    return { valid: true, type: 'ip', message: tr('Valid IPv6 address') }
   }
 
-  return { valid: false, type: null, message: 'Invalid IP address format' }
+  return { valid: false, type: null, message: tr('Invalid IP address format') }
 }
 
 /**
@@ -136,7 +137,7 @@ function validateIP(ip) {
 function validateCIDR(cidr) {
   const parts = cidr.split('/')
   if (parts.length !== 2) {
-    return { valid: false, type: null, message: 'Invalid CIDR format (must be IP/prefix)' }
+    return { valid: false, type: null, message: tr('Invalid CIDR format (must be IP/prefix)') }
   }
 
   const [ip, prefix] = parts
@@ -144,13 +145,13 @@ function validateCIDR(cidr) {
   // Validate IP part
   const ipValidation = validateIP(ip)
   if (!ipValidation.valid) {
-    return { valid: false, type: null, message: `Invalid CIDR IP part: ${ipValidation.message}` }
+    return { valid: false, type: null, message: tr('Invalid CIDR IP part: {0}', [ipValidation.message]) }
   }
 
   // Validate prefix
   const prefixNum = parseInt(prefix, 10)
   if (isNaN(prefixNum)) {
-    return { valid: false, type: null, message: 'Invalid CIDR prefix (must be a number)' }
+    return { valid: false, type: null, message: tr('Invalid CIDR prefix (must be a number)') }
   }
 
   // Check prefix range based on IP type.
@@ -169,9 +170,9 @@ function validateCIDR(cidr) {
     return {
       valid: false,
       type: null,
-      message: `Invalid ${isIPv4 ? 'IPv4' : 'IPv6'} CIDR prefix (must be 0-${maxPrefix})`
+      message: tr('Invalid {0} CIDR prefix (must be 0-{1})', [isIPv4 ? 'IPv4' : 'IPv6', maxPrefix])
     }
   }
 
-  return { valid: true, type: 'cidr', message: 'Valid CIDR notation' }
+  return { valid: true, type: 'cidr', message: tr('Valid CIDR notation') }
 }

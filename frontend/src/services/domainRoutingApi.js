@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { apiRequest } from '../config/api'
 
 /**
@@ -20,7 +21,7 @@ import { apiRequest } from '../config/api'
  */
 export const listGroups = async (agentId) => {
   if (!agentId) {
-    throw new Error('agent_id is required')
+    throw new Error(tr('agent_id is required'))
   }
   return await apiRequest(`/api/v1/domain-routing/agents/${agentId}/groups`, {
     method: 'GET'
@@ -61,7 +62,7 @@ export const getGroup = async (groupId) => {
  */
 export const createGroup = async (agentId, data) => {
   if (!agentId) {
-    throw new Error('agent_id is required')
+    throw new Error(tr('agent_id is required'))
   }
   return await apiRequest(`/api/v1/domain-routing/agents/${agentId}/groups`, {
     method: 'POST',
@@ -203,7 +204,7 @@ export const getPresets = async () => {
  */
 export const createFromPreset = async (agentId, data) => {
   if (!agentId) {
-    throw new Error('agent_id is required')
+    throw new Error(tr('agent_id is required'))
   }
   return await apiRequest(`/api/v1/domain-routing/agents/${agentId}/from-preset`, {
     method: 'POST',

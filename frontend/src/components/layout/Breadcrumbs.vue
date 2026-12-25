@@ -44,6 +44,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { ChevronRightIcon } from '@heroicons/vue/20/solid'
@@ -58,7 +59,7 @@ const route = useRoute()
 // Generate breadcrumbs from route
 const breadcrumbs = computed<Breadcrumb[]>(() => {
   const crumbs: Breadcrumb[] = [
-    { label: 'Home', to: '/dashboard' }
+    { label: tr('Home'), to: '/dashboard' }
   ]
 
   // Parse route path to generate breadcrumbs
@@ -78,7 +79,7 @@ const breadcrumbs = computed<Breadcrumb[]>(() => {
       .join(' ')
 
     crumbs.push({
-      label,
+      label: tr(label),
       to: currentPath,
     })
   })

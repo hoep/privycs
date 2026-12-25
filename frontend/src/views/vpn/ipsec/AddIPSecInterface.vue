@@ -691,6 +691,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useToast } from '@/composables/useToast'
@@ -723,43 +724,43 @@ import HelpTooltip from '@/components/ui/HelpTooltip.vue'
 // Help text definitions for all form fields (English)
 const helpTexts = {
   // Basic Configuration
-  agent: 'The Privycs agent that will manage this IPSec connection. Each agent runs on a server and handles VPN tunnel establishment and traffic routing.',
-  interfaceName: 'A unique identifier for this connection used in strongSwan swanctl configuration. Use lowercase letters, numbers, and hyphens only.',
-  interfaceType: 'Road Warrior: for mobile clients connecting from various locations. Site-to-Site: for permanent connections between two fixed networks. Overlay Exit: for routing traffic through external VPN providers.',
-  ikeVersion: 'IKEv2 offers better security, MOBIKE support for seamless network switching, and faster reconnection. Use IKEv1 only for legacy device compatibility.',
+  agent: tr('The Privycs agent that will manage this IPSec connection. Each agent runs on a server and handles VPN tunnel establishment and traffic routing.'),
+  interfaceName: tr('A unique identifier for this connection used in strongSwan swanctl configuration. Use lowercase letters, numbers, and hyphens only.'),
+  interfaceType: tr('Road Warrior: for mobile clients connecting from various locations. Site-to-Site: for permanent connections between two fixed networks. Overlay Exit: for routing traffic through external VPN providers.'),
+  ikeVersion: tr('IKEv2 offers better security, MOBIKE support for seamless network switching, and faster reconnection. Use IKEv1 only for legacy device compatibility.'),
 
   // Network Configuration
-  serverAddress: 'The server\'s VPN address in CIDR notation (e.g., 10.100.125.254/24). This defines both the gateway IP (10.100.125.254) that clients route through, and the network range (10.100.125.0/24) for the virtual IP pool. Similar to WireGuard and OpenVPN address configuration.',
-  localAddrs: 'Local IP address(es) for the VPN endpoint. Use %any (default) to listen on all interfaces, or specify explicit IPs for multi-homed setups.',
-  remoteAddrs: 'Remote VPN gateway hostname or IP address. Can be comma-separated for multiple addresses (failover). Use %any for Road Warrior servers.',
-  localPort: 'Local UDP port for IKE negotiation. Default is 500, or 4500 when NAT-T is used. Only change if you have specific port requirements.',
-  remotePort: 'Remote UDP port for IKE negotiation. Default is 500. Some providers use non-standard ports for obfuscation.',
-  localTs: 'Traffic selector defining which local networks to route through the tunnel. CIDR format (e.g., 10.0.0.0/24). Use 0.0.0.0/0 for all traffic.',
-  remoteTs: 'Traffic selector for remote networks accessible via tunnel. Use 0.0.0.0/0 to route all traffic, or specific subnets for split tunneling.',
-  encap: 'Force UDP encapsulation (NAT-T) on port 4500 even without NAT detection. Enable if ESP protocol is blocked by your ISP or firewall.',
+  serverAddress: tr('The server\'s VPN address in CIDR notation (e.g., 10.100.125.254/24). This defines both the gateway IP (10.100.125.254) that clients route through, and the network range (10.100.125.0/24) for the virtual IP pool. Similar to WireGuard and OpenVPN address configuration.'),
+  localAddrs: tr('Local IP address(es) for the VPN endpoint. Use %any (default) to listen on all interfaces, or specify explicit IPs for multi-homed setups.'),
+  remoteAddrs: tr('Remote VPN gateway hostname or IP address. Can be comma-separated for multiple addresses (failover). Use %any for Road Warrior servers.'),
+  localPort: tr('Local UDP port for IKE negotiation. Default is 500, or 4500 when NAT-T is used. Only change if you have specific port requirements.'),
+  remotePort: tr('Remote UDP port for IKE negotiation. Default is 500. Some providers use non-standard ports for obfuscation.'),
+  localTs: tr('Traffic selector defining which local networks to route through the tunnel. CIDR format (e.g., 10.0.0.0/24). Use 0.0.0.0/0 for all traffic.'),
+  remoteTs: tr('Traffic selector for remote networks accessible via tunnel. Use 0.0.0.0/0 to route all traffic, or specific subnets for split tunneling.'),
+  encap: tr('Force UDP encapsulation (NAT-T) on port 4500 even without NAT detection. Enable if ESP protocol is blocked by your ISP or firewall.'),
 
   // Authentication
-  authMethod: 'PSK: shared secret (simple but less scalable). Certificate: X.509 for strongest security. EAP-MSCHAPv2: username/password via EAP. EAP-TLS: certificate via EAP.',
-  localId: 'This endpoint\'s identity during IKE negotiation. Formats: email (user@example.com), FQDN (@hostname), Distinguished Name (CN=...), or IP address.',
-  remoteId: 'Expected identity of the remote endpoint. Leave empty or %any to accept any identity. Required for strict identity matching.',
-  psk: 'Shared secret string known by both endpoints. Should be at least 32 random characters. Avoid dictionary words or predictable patterns.',
-  localCert: 'Your X.509 certificate for this endpoint. Must include the private key. Used to prove your identity to the remote peer.',
-  caCert: 'Certificate Authority used to verify remote certificates. All valid client/peer certificates must be signed by this CA or its intermediates.',
-  eapUsername: 'Username for EAP authentication. Typically provided by your VPN provider or from Active Directory/LDAP.',
-  eapPassword: 'Password for EAP authentication. Will be encrypted before storage in the database.',
+  authMethod: tr('PSK: shared secret (simple but less scalable). Certificate: X.509 for strongest security. EAP-MSCHAPv2: username/password via EAP. EAP-TLS: certificate via EAP.'),
+  localId: tr('This endpoint\'s identity during IKE negotiation. Formats: email (user@example.com), FQDN (@hostname), Distinguished Name (CN=...), or IP address.'),
+  remoteId: tr('Expected identity of the remote endpoint. Leave empty or %any to accept any identity. Required for strict identity matching.'),
+  psk: tr('Shared secret string known by both endpoints. Should be at least 32 random characters. Avoid dictionary words or predictable patterns.'),
+  localCert: tr('Your X.509 certificate for this endpoint. Must include the private key. Used to prove your identity to the remote peer.'),
+  caCert: tr('Certificate Authority used to verify remote certificates. All valid client/peer certificates must be signed by this CA or its intermediates.'),
+  eapUsername: tr('Username for EAP authentication. Typically provided by your VPN provider or from Active Directory/LDAP.'),
+  eapPassword: tr('Password for EAP authentication. Will be encrypted before storage in the database.'),
 
   // Advanced Settings
-  ikeProposals: 'Cryptographic algorithms for IKE SA negotiation. Format: encryption-integrity-dhgroup (e.g., aes256gcm16-sha384-ecp384). Leave empty for strongSwan defaults.',
-  espProposals: 'Cryptographic algorithms for ESP (data encryption). Format: encryption-integrity (e.g., aes256gcm16-sha384). Leave empty for strongSwan defaults.',
-  ikeLifetime: 'How long the IKE SA remains valid before rekeying. Format: number with suffix (s/m/h/d). Default: 4h. Shorter = more secure but more overhead.',
-  espLifetime: 'How long the ESP SA (child SA) remains valid. Format: number with suffix. Default: 1h. Should be shorter than IKE lifetime.',
-  dpdDelay: 'Dead Peer Detection interval - how often to check if the peer is alive. Format: number with suffix (e.g., 30s). Default: 30s.',
-  dpdTimeout: 'Time to wait for DPD response before declaring peer dead. Format: number with suffix (e.g., 120s). Should be > dpdDelay.',
-  dpdAction: 'Action when peer is declared dead. Restart: reconnect immediately. Clear: remove SA. Trap: install trap policy. None: do nothing.',
-  startAction: 'Action on strongSwan startup. None: passive wait. Trap: on-demand connection. Start: initiate connection immediately.',
-  closeAction: 'Action when SA is closed by peer. None: do nothing. Trap: install trap for on-demand. Restart: reconnect immediately.',
-  mobike: 'MOBIKE (RFC 4555) enables seamless IP address changes without re-authentication. Essential for mobile clients switching between WiFi and cellular.',
-  autostart: 'Automatically initiate this connection when the Privycs agent starts. Useful for always-on VPN tunnels.'
+  ikeProposals: tr('Cryptographic algorithms for IKE SA negotiation. Format: encryption-integrity-dhgroup (e.g., aes256gcm16-sha384-ecp384). Leave empty for strongSwan defaults.'),
+  espProposals: tr('Cryptographic algorithms for ESP (data encryption). Format: encryption-integrity (e.g., aes256gcm16-sha384). Leave empty for strongSwan defaults.'),
+  ikeLifetime: tr('How long the IKE SA remains valid before rekeying. Format: number with suffix (s/m/h/d). Default: 4h. Shorter = more secure but more overhead.'),
+  espLifetime: tr('How long the ESP SA (child SA) remains valid. Format: number with suffix. Default: 1h. Should be shorter than IKE lifetime.'),
+  dpdDelay: tr('Dead Peer Detection interval - how often to check if the peer is alive. Format: number with suffix (e.g., 30s). Default: 30s.'),
+  dpdTimeout: tr('Time to wait for DPD response before declaring peer dead. Format: number with suffix (e.g., 120s). Should be > dpdDelay.'),
+  dpdAction: tr('Action when peer is declared dead. Restart: reconnect immediately. Clear: remove SA. Trap: install trap policy. None: do nothing.'),
+  startAction: tr('Action on strongSwan startup. None: passive wait. Trap: on-demand connection. Start: initiate connection immediately.'),
+  closeAction: tr('Action when SA is closed by peer. None: do nothing. Trap: install trap for on-demand. Restart: reconnect immediately.'),
+  mobike: tr('MOBIKE (RFC 4555) enables seamless IP address changes without re-authentication. Essential for mobile clients switching between WiFi and cellular.'),
+  autostart: tr('Automatically initiate this connection when the Privycs agent starts. Useful for always-on VPN tunnels.')
 }
 
 const router = useRouter()
@@ -768,11 +769,11 @@ const toast = useToast()
 
 // Steps
 const steps = [
-  { id: 'basic', name: 'Basic' },
-  { id: 'network', name: 'Network' },
-  { id: 'auth', name: 'Authentication' },
-  { id: 'advanced', name: 'Advanced' },
-  { id: 'review', name: 'Review' }
+  { id: 'basic', name: tr('Basic') },
+  { id: 'network', name: tr('Network') },
+  { id: 'auth', name: tr('Authentication') },
+  { id: 'advanced', name: tr('Advanced') },
+  { id: 'review', name: tr('Review') }
 ]
 
 const currentStep = ref(0)
@@ -829,26 +830,26 @@ const formData = ref({
 const interfaceTypes = [
   {
     value: 'roadwarrior',
-    label: 'Road Warrior',
-    description: 'Remote access VPN for mobile users',
+    label: tr('Road Warrior'),
+    description: tr('Remote access VPN for mobile users'),
     icon: UserGroupIcon
   },
   {
     value: 'site_to_site',
-    label: 'Site-to-Site',
-    description: 'Connect two networks securely',
+    label: tr('Site-to-Site'),
+    description: tr('Connect two networks securely'),
     icon: BuildingOfficeIcon
   },
   {
     value: 'overlay_providers',
-    label: 'Overlay Provider',
-    description: 'Connect to external VPN provider',
+    label: tr('Overlay Provider'),
+    description: tr('Connect to external VPN provider'),
     icon: GlobeAltIcon
   },
   {
     value: 'overlay_clients',
-    label: 'Overlay Client',
-    description: 'Accept clients, route through overlay',
+    label: tr('Overlay Client'),
+    description: tr('Accept clients, route through overlay'),
     icon: ShieldCheckIcon
   }
 ]
@@ -857,26 +858,26 @@ const interfaceTypes = [
 const authMethods = [
   {
     value: 'psk',
-    label: 'Pre-Shared Key',
-    description: 'Simple shared secret',
+    label: tr('Pre-Shared Key'),
+    description: tr('Simple shared secret'),
     icon: LockClosedIcon
   },
   {
     value: 'pubkey',
-    label: 'Certificate',
-    description: 'X.509 certificate authentication',
+    label: tr('Certificate'),
+    description: tr('X.509 certificate authentication'),
     icon: ShieldCheckIcon
   },
   {
     value: 'eap-mschapv2',
-    label: 'EAP-MSCHAPv2',
-    description: 'Username/password with EAP',
+    label: tr('EAP-MSCHAPv2'),
+    description: tr('Username/password with EAP'),
     icon: UserIcon
   },
   {
     value: 'eap-tls',
-    label: 'EAP-TLS',
-    description: 'Certificate with EAP',
+    label: tr('EAP-TLS'),
+    description: tr('Certificate with EAP'),
     icon: IdentificationIcon
   }
 ]
@@ -1008,11 +1009,11 @@ async function createInterface() {
     data.pq_safe = formData.value.pq_safe
 
     await createIPSecInterface(data)
-    toast.success('IPSec interface created successfully')
+    toast.success(tr('IPSec interface created successfully'))
     router.push('/vpn/ipsec/interfaces')
   } catch (error) {
     console.error('Failed to create interface:', error)
-    toast.error(`Failed to create interface: ${error.message}`)
+    toast.error(tr('Failed to create interface: {0}', [error.message]))
   } finally {
     creating.value = false
   }
@@ -1021,21 +1022,21 @@ async function createInterface() {
 // Helper functions
 function getTypeLabel(type) {
   const labels = {
-    roadwarrior: 'Road Warrior',
-    site_to_site: 'Site-to-Site',
-    overlay_providers: 'Overlay Provider',
-    overlay_clients: 'Overlay Client'
+    roadwarrior: tr('Road Warrior'),
+    site_to_site: tr('Site-to-Site'),
+    overlay_providers: tr('Overlay Provider'),
+    overlay_clients: tr('Overlay Client')
   }
   return labels[type] || type
 }
 
 function getAuthLabel(method) {
   const labels = {
-    psk: 'Pre-Shared Key (PSK)',
-    pubkey: 'X.509 Certificate',
-    'eap-mschapv2': 'EAP-MSCHAPv2',
-    'eap-tls': 'EAP-TLS',
-    'eap-radius': 'EAP-RADIUS'
+    psk: tr('Pre-Shared Key (PSK)'),
+    pubkey: tr('X.509 Certificate'),
+    'eap-mschapv2': tr('EAP-MSCHAPv2'),
+    'eap-tls': tr('EAP-TLS'),
+    'eap-radius': tr('EAP-RADIUS')
   }
   return labels[method] || method
 }

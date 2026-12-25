@@ -267,6 +267,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { showDate } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
@@ -293,7 +294,7 @@ import { useDialog } from '@/composables/useDialog'
 
 const { showToast } = useToast()
 const { showConfirm } = useDialog()
-const errText = (e: any) => e?.message || 'Unknown error'
+const errText = (e: any) => e?.message || tr('Unknown error')
 
 const domains = ref<WebAccessDomain[]>([])
 const loading = ref(true)
@@ -365,7 +366,7 @@ const loadDomains = async () => {
     })
   } catch (error) {
     console.error('Failed to load domains:', error)
-    showToast('Failed to load domains', errText(error), 'error')
+    showToast(tr('Failed to load domains'), errText(error), 'error')
   } finally {
     loading.value = false
   }
@@ -380,7 +381,7 @@ const handleCreateDomain = async () => {
     await loadDomains()
   } catch (error) {
     console.error('Failed to create domain:', error)
-    showToast('Failed to add domain', errText(error), 'error')
+    showToast(tr('Failed to add domain'), errText(error), 'error')
   } finally {
     saving.value = false
   }
@@ -392,11 +393,11 @@ const handleCreateDomain = async () => {
 const toggleAutoRenew = async (domain: WebAccessDomain) => {
   const enable = !domain.auto_renew
   if (!enable && domain.wildcard_cert_path) {
-    const until = domain.cert_expiry ? formatDate(domain.cert_expiry) : 'its expiry'
+    const until = domain.cert_expiry ? formatDate(domain.cert_expiry) : tr('its expiry')
     const confirmed = await showConfirm({
-      title: 'Stop certificate renewal',
-      message: `certbot will no longer renew the certificate of ${domain.base_domain}. Every service using it stops working after ${until}. Continue?`,
-      confirmText: 'Stop renewal',
+      title: tr('Stop certificate renewal'),
+      message: tr('certbot will no longer renew the certificate of {0}. Every service using it stops working after {1}. Continue?', [domain.base_domain, until]),
+      confirmText: tr('Stop renewal'),
       danger: true
     })
     if (!confirmed) return
@@ -407,7 +408,7 @@ const toggleAutoRenew = async (domain: WebAccessDomain) => {
     domain.auto_renew = typeof updated?.auto_renew === 'boolean' ? updated.auto_renew : enable
   } catch (error) {
     console.error('Failed to toggle auto-renew:', error)
-    showToast('Failed to change renewal', errText(error), 'error')
+    showToast(tr('Failed to change renewal'), errText(error), 'error')
   }
 }
 
@@ -417,10 +418,10 @@ const handleSetupDNS = async (domain: WebAccessDomain) => {
     await setupDNS(domain.id)
     const result = await checkDNSStatus(domain.id)
     dnsStatus.value[domain.id] = result.dns_status
-    showToast('DNS records created', `*.${domain.base_domain}`, 'success')
+    showToast(tr('DNS records created'), `*.${domain.base_domain}`, 'success')
   } catch (error) {
     console.error('Failed to setup DNS:', error)
-    showToast('DNS setup failed', errText(error), 'error')
+    showToast(tr('DNS setup failed'), errText(error), 'error')
   } finally {
     settingUpDNS.value = null
   }
@@ -431,14 +432,14 @@ const handleGenerateCert = async (domain: WebAccessDomain) => {
   try {
     const result = await generateCert(domain.id)
     if (result.warning) {
-      showToast('Certificate issued with a problem', result.warning, 'warning')
+      showToast(tr('Certificate issued with a problem'), result.warning, 'warning')
     } else {
-      showToast('Certificate issued', `*.${domain.base_domain}`, 'success')
+      showToast(tr('Certificate issued'), `*.${domain.base_domain}`, 'success')
     }
     await loadDomains()
   } catch (error) {
     console.error('Failed to generate certificate:', error)
-    showToast('Certificate generation failed', errText(error), 'error')
+    showToast(tr('Certificate generation failed'), errText(error), 'error')
   } finally {
     generatingCert.value = null
   }
@@ -454,14 +455,14 @@ const handleDeleteDomain = async () => {
   try {
     const result = await deleteDomain(domainToDelete.value.id)
     if (result.warning) {
-      showToast('Domain deleted with a problem', result.warning, 'warning')
+      showToast(tr('Domain deleted with a problem'), result.warning, 'warning')
     }
     showDeleteConfirm.value = false
     domainToDelete.value = null
     await loadDomains()
   } catch (error) {
     console.error('Failed to delete domain:', error)
-    showToast('Failed to delete domain', errText(error), 'error')
+    showToast(tr('Failed to delete domain'), errText(error), 'error')
   }
 }
 

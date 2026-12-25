@@ -6,6 +6,7 @@
  * Supports both light and dark mode presets with custom overrides.
  */
 
+import { applyLanguage, tr } from '@/i18n'
 import { defineStore } from 'pinia'
 import { ref, computed, watch } from 'vue'
 import { applyDateTimeSettings } from '@/utils/dateTime'
@@ -29,7 +30,7 @@ export const UI_THEMES = {
     id: 'privycs-dark',
     name: 'Privycs Dark',
     mode: 'dark',
-    description: 'Default dark theme -- teal command-console CI',
+    description: tr('Default dark theme -- teal command-console CI'),
     colors: {
       sidebar: '#0A1117',       // Console spec
       sidebarHover: '#121C24',  // --surface-2
@@ -62,7 +63,7 @@ export const UI_THEMES = {
     id: 'tailwind-dark',
     name: 'Techy Dark',
     mode: 'dark',
-    description: 'Balanced gray tones (formerly the default)',
+    description: tr('Balanced gray tones (formerly the default)'),
     colors: {
       sidebar: '#1f2937',      // gray-800
       sidebarHover: '#374151', // gray-700
@@ -93,7 +94,7 @@ export const UI_THEMES = {
     id: 'dark-slate',
     name: 'Slate Dark',
     mode: 'dark',
-    description: 'Blue-gray tones for a cooler look',
+    description: tr('Blue-gray tones for a cooler look'),
     colors: {
       sidebar: '#1e293b',
       sidebarHover: '#334155',
@@ -124,7 +125,7 @@ export const UI_THEMES = {
     id: 'dark-charcoal',
     name: 'Charcoal Dark',
     mode: 'dark',
-    description: 'Deep charcoal tones for reduced eye strain',
+    description: tr('Deep charcoal tones for reduced eye strain'),
     colors: {
       sidebar: '#18181b',
       sidebarHover: '#27272a',
@@ -155,7 +156,7 @@ export const UI_THEMES = {
     id: 'dark-navy',
     name: 'Navy Dark',
     mode: 'dark',
-    description: 'Deep navy blue accents',
+    description: tr('Deep navy blue accents'),
     colors: {
       sidebar: '#1e1b4b',
       sidebarHover: '#312e81',
@@ -186,7 +187,7 @@ export const UI_THEMES = {
     id: 'dark-forest',
     name: 'Forest Dark',
     mode: 'dark',
-    description: 'Deep green forest tones',
+    description: tr('Deep green forest tones'),
     colors: {
       sidebar: '#14532d',
       sidebarHover: '#166534',
@@ -217,7 +218,7 @@ export const UI_THEMES = {
     id: 'dark-midnight',
     name: 'Midnight',
     mode: 'dark',
-    description: 'Deep blue with purple accents',
+    description: tr('Deep blue with purple accents'),
     colors: {
       sidebar: '#1e1b4b',
       sidebarHover: '#2e2a5a',
@@ -248,7 +249,7 @@ export const UI_THEMES = {
     id: 'dark-obsidian',
     name: 'Obsidian',
     mode: 'dark',
-    description: 'Pure black with subtle highlights',
+    description: tr('Pure black with subtle highlights'),
     colors: {
       sidebar: '#0a0a0a',
       sidebarHover: '#171717',
@@ -279,7 +280,7 @@ export const UI_THEMES = {
     id: 'dark-aurora',
     name: 'Aurora',
     mode: 'dark',
-    description: 'Dark with teal/cyan accents',
+    description: tr('Dark with teal/cyan accents'),
     colors: {
       sidebar: '#0f2027',
       sidebarHover: '#1a3a44',
@@ -310,7 +311,7 @@ export const UI_THEMES = {
     id: 'dark-mocha',
     name: 'Mocha',
     mode: 'dark',
-    description: 'Warm coffee and chocolate tones',
+    description: tr('Warm coffee and chocolate tones'),
     colors: {
       sidebar: '#1c1410',
       sidebarHover: '#2d221a',
@@ -341,7 +342,7 @@ export const UI_THEMES = {
     id: 'dark-dracula',
     name: 'Dracula',
     mode: 'dark',
-    description: 'Popular purple-tinted dark theme',
+    description: tr('Popular purple-tinted dark theme'),
     colors: {
       sidebar: '#282a36',
       sidebarHover: '#343746',
@@ -372,7 +373,7 @@ export const UI_THEMES = {
     id: 'dark-nord',
     name: 'Nord',
     mode: 'dark',
-    description: 'Arctic inspired blue-gray palette',
+    description: tr('Arctic inspired blue-gray palette'),
     colors: {
       sidebar: '#2e3440',
       sidebarHover: '#3b4252',
@@ -409,7 +410,7 @@ export const UI_THEMES = {
     id: 'privycs-light',
     name: 'Privycs Light',
     mode: 'light',
-    description: 'Default light theme -- clean white/teal CI',
+    description: tr('Default light theme -- clean white/teal CI'),
     colors: {
       sidebar: '#f2f7f6',       // --surface-2
       sidebarHover: '#e7eeed',  // --surface-3
@@ -441,7 +442,7 @@ export const UI_THEMES = {
     id: 'tailwind-light',
     name: 'Techy Light',
     mode: 'light',
-    description: 'Clean white/gray tones (formerly the default)',
+    description: tr('Clean white/gray tones (formerly the default)'),
     colors: {
       sidebar: '#f3f4f6',      // gray-100
       sidebarHover: '#e5e7eb', // gray-200
@@ -472,7 +473,7 @@ export const UI_THEMES = {
     id: 'light-warm',
     name: 'Warm Light',
     mode: 'light',
-    description: 'Creamy warm white tones',
+    description: tr('Creamy warm white tones'),
     colors: {
       sidebar: '#fef3c7',
       sidebarHover: '#fde68a',
@@ -503,7 +504,7 @@ export const UI_THEMES = {
     id: 'light-cool',
     name: 'Cool Light',
     mode: 'light',
-    description: 'Cool blue-tinted whites',
+    description: tr('Cool blue-tinted whites'),
     colors: {
       sidebar: '#e0f2fe',
       sidebarHover: '#bae6fd',
@@ -534,7 +535,7 @@ export const UI_THEMES = {
     id: 'light-clean',
     name: 'Clean Light',
     mode: 'light',
-    description: 'Pure white, high contrast',
+    description: tr('Pure white, high contrast'),
     colors: {
       sidebar: '#ffffff',
       sidebarHover: '#f9fafb',
@@ -565,7 +566,7 @@ export const UI_THEMES = {
     id: 'light-mint',
     name: 'Mint Light',
     mode: 'light',
-    description: 'Fresh mint green tones',
+    description: tr('Fresh mint green tones'),
     colors: {
       sidebar: '#d1fae5',
       sidebarHover: '#a7f3d0',
@@ -596,7 +597,7 @@ export const UI_THEMES = {
     id: 'light-pearl',
     name: 'Pearl',
     mode: 'light',
-    description: 'Elegant off-white with soft grays',
+    description: tr('Elegant off-white with soft grays'),
     colors: {
       sidebar: '#fafafa',
       sidebarHover: '#f0f0f0',
@@ -627,7 +628,7 @@ export const UI_THEMES = {
     id: 'light-rose',
     name: 'Rose',
     mode: 'light',
-    description: 'Soft pink and rose tones',
+    description: tr('Soft pink and rose tones'),
     colors: {
       sidebar: '#fce7f3',
       sidebarHover: '#fbcfe8',
@@ -658,7 +659,7 @@ export const UI_THEMES = {
     id: 'light-lavender',
     name: 'Lavender',
     mode: 'light',
-    description: 'Soft purple and violet tones',
+    description: tr('Soft purple and violet tones'),
     colors: {
       sidebar: '#ede9fe',
       sidebarHover: '#ddd6fe',
@@ -689,7 +690,7 @@ export const UI_THEMES = {
     id: 'light-sand',
     name: 'Sand',
     mode: 'light',
-    description: 'Warm beige and sand tones',
+    description: tr('Warm beige and sand tones'),
     colors: {
       sidebar: '#fef3e2',
       sidebarHover: '#fde6c4',
@@ -720,7 +721,7 @@ export const UI_THEMES = {
     id: 'light-arctic',
     name: 'Arctic',
     mode: 'light',
-    description: 'Cool icy blue-white palette',
+    description: tr('Cool icy blue-white palette'),
     colors: {
       sidebar: '#e0f2fe',
       sidebarHover: '#bae6fd',
@@ -751,7 +752,7 @@ export const UI_THEMES = {
     id: 'light-paper',
     name: 'Paper',
     mode: 'light',
-    description: 'Classic paper-like warm white',
+    description: tr('Classic paper-like warm white'),
     colors: {
       sidebar: '#fafaf9',
       sidebarHover: '#f5f5f4',
@@ -791,26 +792,26 @@ const FONT_MONO_KEY = 'privycs-font-mono'
 // Available font families
 export const FONT_OPTIONS = {
   sans: [
-    { id: 'inter', name: 'Inter', value: "'Inter', system-ui, sans-serif", description: 'Modern, clean sans-serif (Default)' },
-    { id: 'system', name: 'System UI', value: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif", description: 'Native system font' },
-    { id: 'roboto', name: 'Roboto', value: "'Roboto', 'Helvetica Neue', Arial, sans-serif", description: 'Google Material Design font' },
-    { id: 'opensans', name: 'Open Sans', value: "'Open Sans', 'Helvetica Neue', Arial, sans-serif", description: 'Friendly and readable' },
-    { id: 'lato', name: 'Lato', value: "'Lato', 'Helvetica Neue', Arial, sans-serif", description: 'Elegant humanist font' },
-    { id: 'poppins', name: 'Poppins', value: "'Poppins', system-ui, sans-serif", description: 'Geometric sans-serif' },
-    { id: 'nunito', name: 'Nunito', value: "'Nunito', system-ui, sans-serif", description: 'Rounded sans-serif' },
-    { id: 'sourcesans', name: 'Source Sans Pro', value: "'Source Sans Pro', 'Helvetica Neue', sans-serif", description: 'Adobe open source font' },
-    { id: 'ubuntu', name: 'Ubuntu', value: "'Ubuntu', system-ui, sans-serif", description: 'Ubuntu Linux font' },
-    { id: 'montserrat', name: 'Montserrat', value: "'Montserrat', system-ui, sans-serif", description: 'Urban typography style' }
+    { id: 'inter', name: 'Inter', value: "'Inter', system-ui, sans-serif", description: tr('Modern, clean sans-serif (Default)') },
+    { id: 'system', name: 'System UI', value: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif", description: tr('Native system font') },
+    { id: 'roboto', name: 'Roboto', value: "'Roboto', 'Helvetica Neue', Arial, sans-serif", description: tr('Google Material Design font') },
+    { id: 'opensans', name: 'Open Sans', value: "'Open Sans', 'Helvetica Neue', Arial, sans-serif", description: tr('Friendly and readable') },
+    { id: 'lato', name: 'Lato', value: "'Lato', 'Helvetica Neue', Arial, sans-serif", description: tr('Elegant humanist font') },
+    { id: 'poppins', name: 'Poppins', value: "'Poppins', system-ui, sans-serif", description: tr('Geometric sans-serif') },
+    { id: 'nunito', name: 'Nunito', value: "'Nunito', system-ui, sans-serif", description: tr('Rounded sans-serif') },
+    { id: 'sourcesans', name: 'Source Sans Pro', value: "'Source Sans Pro', 'Helvetica Neue', sans-serif", description: tr('Adobe open source font') },
+    { id: 'ubuntu', name: 'Ubuntu', value: "'Ubuntu', system-ui, sans-serif", description: tr('Ubuntu Linux font') },
+    { id: 'montserrat', name: 'Montserrat', value: "'Montserrat', system-ui, sans-serif", description: tr('Urban typography style') }
   ],
   mono: [
-    { id: 'firacode', name: 'Fira Code', value: "'Fira Code', 'Cascadia Code', Consolas, monospace", description: 'Ligatures support (Default)' },
-    { id: 'jetbrains', name: 'JetBrains Mono', value: "'JetBrains Mono', 'Fira Code', Consolas, monospace", description: 'Designed for developers' },
-    { id: 'cascadia', name: 'Cascadia Code', value: "'Cascadia Code', 'Fira Code', Consolas, monospace", description: 'Microsoft Terminal font' },
-    { id: 'sourcecodepro', name: 'Source Code Pro', value: "'Source Code Pro', Consolas, Monaco, monospace", description: 'Adobe monospace font' },
-    { id: 'robomono', name: 'Roboto Mono', value: "'Roboto Mono', 'Courier New', monospace", description: 'Google monospace font' },
-    { id: 'ubuntumono', name: 'Ubuntu Mono', value: "'Ubuntu Mono', 'Courier New', monospace", description: 'Ubuntu terminal font' },
-    { id: 'consolas', name: 'Consolas', value: "Consolas, 'Courier New', monospace", description: 'Windows developer font' },
-    { id: 'monaco', name: 'Monaco', value: "Monaco, 'Courier New', monospace", description: 'macOS developer font' }
+    { id: 'firacode', name: 'Fira Code', value: "'Fira Code', 'Cascadia Code', Consolas, monospace", description: tr('Ligatures support (Default)') },
+    { id: 'jetbrains', name: 'JetBrains Mono', value: "'JetBrains Mono', 'Fira Code', Consolas, monospace", description: tr('Designed for developers') },
+    { id: 'cascadia', name: 'Cascadia Code', value: "'Cascadia Code', 'Fira Code', Consolas, monospace", description: tr('Microsoft Terminal font') },
+    { id: 'sourcecodepro', name: 'Source Code Pro', value: "'Source Code Pro', Consolas, Monaco, monospace", description: tr('Adobe monospace font') },
+    { id: 'robomono', name: 'Roboto Mono', value: "'Roboto Mono', 'Courier New', monospace", description: tr('Google monospace font') },
+    { id: 'ubuntumono', name: 'Ubuntu Mono', value: "'Ubuntu Mono', 'Courier New', monospace", description: tr('Ubuntu terminal font') },
+    { id: 'consolas', name: 'Consolas', value: "Consolas, 'Courier New', monospace", description: tr('Windows developer font') },
+    { id: 'monaco', name: 'Monaco', value: "Monaco, 'Courier New', monospace", description: tr('macOS developer font') }
   ]
 }
 
@@ -864,6 +865,7 @@ async function loadUIThemeFromServer() {
     const data = await apiRequest('/api/v1/user/settings')
     if (data.success && data.settings) {
       applyDateTimeSettings(data.settings)
+      applyLanguage(data.settings.language)
       return {
         darkTheme: data.settings.ui_theme_dark || null,
         lightTheme: data.settings.ui_theme_light || null,
@@ -1238,7 +1240,7 @@ export const useUIThemeStore = defineStore('uiTheme', () => {
       id,
       name,
       mode,
-      description: description || `Custom UI theme: ${name}`,
+      description: description || tr('Custom UI theme: {0}', [name]),
       colors: { ...UI_THEMES[mode === 'dark' ? 'tailwind-dark' : 'tailwind-light'].colors, ...colors },
       isUserCreated: true
     }

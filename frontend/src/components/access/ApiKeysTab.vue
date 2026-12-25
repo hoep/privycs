@@ -253,6 +253,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { showDate } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import { apiRequest } from '@/config/api'
@@ -295,21 +296,21 @@ const totalRequests = computed(() => apiKeys.value.reduce((sum: number, k: any) 
 const uniqueUsers = computed(() => new Set(apiKeys.value.filter(k => !k.revoked_at).map((k: any) => k.user_id)).size)
 
 const expiryOptions = [
-  { value: 0, label: 'Never expires' },
-  { value: 30, label: '30 days' },
-  { value: 90, label: '90 days' },
-  { value: 180, label: '180 days' },
-  { value: 365, label: '1 year' },
-  { value: 730, label: '2 years' },
+  { value: 0, label: tr('Never expires') },
+  { value: 30, label: tr('30 days') },
+  { value: 90, label: tr('90 days') },
+  { value: 180, label: tr('180 days') },
+  { value: 365, label: tr('1 year') },
+  { value: 730, label: tr('2 years') },
 ]
 
 const expiryLabel = computed(() => {
   const opt = expiryOptions.find(o => o.value === form.value.expiryDays)
-  return opt ? opt.label : 'Never expires'
+  return opt ? opt.label : tr('Never expires')
 })
 
 const selectedUserLabel = computed(() => {
-  if (!form.value.userId) return 'Select a user...'
+  if (!form.value.userId) return tr('Select a user...')
   const u = allUsers.value.find((u: any) => u.id === form.value.userId)
   return u ? u.email : form.value.userId
 })
@@ -323,17 +324,17 @@ function formatRelative(dateStr: string) {
     if (seconds < 0) {
       // Future date (expiry)
       const days = Math.ceil(Math.abs(seconds) / 86400)
-      if (days <= 1) return 'tomorrow'
-      if (days <= 30) return `in ${days}d`
+      if (days <= 1) return tr('tomorrow')
+      if (days <= 30) return tr('in {0}d', [days])
       return showDate(d)
     }
-    if (seconds < 60) return 'just now'
+    if (seconds < 60) return tr('just now')
     const minutes = Math.floor(seconds / 60)
-    if (minutes < 60) return `${minutes}m ago`
+    if (minutes < 60) return tr('{0}m ago', [minutes])
     const hours = Math.floor(minutes / 60)
-    if (hours < 24) return `${hours}h ago`
+    if (hours < 24) return tr('{0}h ago', [hours])
     const days = Math.floor(hours / 24)
-    if (days < 30) return `${days}d ago`
+    if (days < 30) return tr('{0}d ago', [days])
     return showDate(d)
   } catch {
     return dateStr
@@ -388,7 +389,7 @@ async function createKey() {
     }
   } catch (e: any) {
     console.error('Failed to create API key:', e)
-    showToast(`Failed to create the API key: ${apiErrorText(e)}`, 'error')
+    showToast(tr('Failed to create the API key: {0}', [apiErrorText(e)]), 'error')
   } finally {
     creating.value = false
   }
@@ -411,7 +412,7 @@ async function executeRevokeKey() {
     newlyCreatedKey.value = ''
   } catch (e: any) {
     console.error('Failed to revoke API key:', e)
-    showToast(`Failed to revoke the API key: ${apiErrorText(e)}`, 'error')
+    showToast(tr('Failed to revoke the API key: {0}', [apiErrorText(e)]), 'error')
   } finally {
     revokeTarget.value = null
   }

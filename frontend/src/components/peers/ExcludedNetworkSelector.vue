@@ -39,7 +39,7 @@
           class="text-sm text-[var(--teal)] hover:opacity-80 flex items-center gap-1"
         >
           <PlusIcon class="h-4 w-4" />
-          <span>{{ showSelector ? 'Hide' : 'Add' }} Excluded Networks</span>
+          <span>{{ showSelector ? 'Hide Excluded Networks' : 'Add Excluded Networks' }}</span>
         </button>
       </div>
 
@@ -76,6 +76,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, watch, onMounted } from 'vue'
 import { ArrowUturnLeftIcon, PlusIcon, PlusCircleIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api.js'
@@ -87,11 +88,11 @@ const props = defineProps({
   },
   label: {
     type: String,
-    default: 'Excluded Networks'
+    default: tr('Excluded Networks')
   },
   helpText: {
     type: String,
-    default: 'Networks routed via the client\'s local gateway, bypassing the VPN tunnel entirely. Traffic flow: Client -> local eth0 (never enters VPN). Required after push-reset in split-tunnel setups.'
+    default: tr('Networks routed via the client\'s local gateway, bypassing the VPN tunnel entirely. Traffic flow: Client -> local eth0 (never enters VPN). Required after push-reset in split-tunnel setups.')
   },
   required: {
     type: Boolean,

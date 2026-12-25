@@ -9,6 +9,7 @@
  * symmetric y-axis (equal magnitude up and down) so RX/TX read as a balanced
  * mirror around zero. RX = teal, TX = amber (matches the design pack).
  */
+import { tr } from '@/i18n'
 import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import * as echarts from 'echarts'
 
@@ -56,8 +57,8 @@ function buildOption() {
         const r = rx[i] ?? 0
         const t = tx[i] ?? 0
         return `<div style="font-family:monospace;font-size:11px">`
-          + `<span style="color:${TEAL}">● RX</span> ${fmt(r)}<br>`
-          + `<span style="color:${AMBER}">● TX</span> ${fmt(t)}</div>`
+          + `<span style="color:${TEAL}">${tr('● RX')}</span> ${fmt(r)}<br>`
+          + `<span style="color:${AMBER}">${tr('● TX')}</span> ${fmt(t)}</div>`
       },
     },
     xAxis: { type: 'category', data: xs, show: false, boundaryGap: false },
@@ -77,7 +78,7 @@ function buildOption() {
     },
     series: [
       {
-        name: 'RX', type: 'line', smooth: 0.45, showSymbol: false,
+        name: tr('RX'), type: 'line', smooth: 0.45, showSymbol: false,
         data: rx, lineStyle: { width: 2, color: TEAL },
         areaStyle: {
           color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
@@ -87,7 +88,7 @@ function buildOption() {
         },
       },
       {
-        name: 'TX', type: 'line', smooth: 0.45, showSymbol: false,
+        name: tr('TX'), type: 'line', smooth: 0.45, showSymbol: false,
         data: txNeg, lineStyle: { width: 2, color: AMBER },
         areaStyle: {
           color: new echarts.graphic.LinearGradient(0, 1, 0, 0, [

@@ -3,6 +3,7 @@
  * Unified VPN Connection Detail View
  * Protocol-agnostic connection detail that shows WireGuard peer or OpenVPN client details
  */
+import { tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -103,7 +104,7 @@ const loadDetails = async (conn) => {
     }
   } catch (err) {
     console.error('Failed to load connection details:', err)
-    showToast(`Not all details could be loaded: ${reasonOf(err, 'unknown reason')}`, 'warning')
+    showToast(tr('Not all details could be loaded: {0}', [reasonOf(err, 'unknown reason')]), 'warning')
   }
 }
 
@@ -116,7 +117,7 @@ const fetchConnection = async () => {
     await loadDetails(connection.value)
   } catch (err) {
     console.error('Failed to fetch connection:', err)
-    error.value = reasonOf(err, 'Failed to load connection details')
+    error.value = reasonOf(err, tr('Failed to load connection details'))
   } finally {
     loading.value = false
   }
@@ -130,7 +131,7 @@ const handleDisconnect = async () => {
     await fetchConnection()
   } catch (err) {
     console.error('Failed to disconnect:', err)
-    showToast(reasonOf(err, 'Failed to disconnect client'), 'error')
+    showToast(reasonOf(err, tr('Failed to disconnect client')), 'error')
   } finally {
     actionLoading.value = false
   }
@@ -155,7 +156,7 @@ const handleDownloadConfig = async () => {
     document.body.removeChild(a)
   } catch (err) {
     console.error('Failed to download config:', err)
-    showToast(reasonOf(err, 'Failed to download configuration'), 'error')
+    showToast(reasonOf(err, tr('Failed to download configuration')), 'error')
   } finally {
     actionLoading.value = false
   }
@@ -172,7 +173,7 @@ const viewInterface = () => {
 }
 
 const formatDate = (dateStr) => {
-  if (!dateStr) return 'Never'
+  if (!dateStr) return tr('Never')
   return showDateTime(dateStr)
 }
 

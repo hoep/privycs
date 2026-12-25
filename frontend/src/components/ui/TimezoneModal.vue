@@ -105,6 +105,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { GlobeAltIcon, XMarkIcon } from '@heroicons/vue/24/outline'
@@ -147,82 +148,82 @@ const geographicAreas = [
 // Timezone data (comprehensive list)
 const timezoneData = {
   Africa: [
-    { value: 'Africa/Abidjan', label: 'Abidjan' },
-    { value: 'Africa/Accra', label: 'Accra' },
-    { value: 'Africa/Addis_Ababa', label: 'Addis Ababa' },
-    { value: 'Africa/Algiers', label: 'Algiers' },
-    { value: 'Africa/Cairo', label: 'Cairo' },
-    { value: 'Africa/Casablanca', label: 'Casablanca' },
-    { value: 'Africa/Johannesburg', label: 'Johannesburg' },
-    { value: 'Africa/Lagos', label: 'Lagos' },
-    { value: 'Africa/Nairobi', label: 'Nairobi' },
-    { value: 'Africa/Tunis', label: 'Tunis' }
+    { value: 'Africa/Abidjan', label: tr('Abidjan') },
+    { value: 'Africa/Accra', label: tr('Accra') },
+    { value: 'Africa/Addis_Ababa', label: tr('Addis Ababa') },
+    { value: 'Africa/Algiers', label: tr('Algiers') },
+    { value: 'Africa/Cairo', label: tr('Cairo') },
+    { value: 'Africa/Casablanca', label: tr('Casablanca') },
+    { value: 'Africa/Johannesburg', label: tr('Johannesburg') },
+    { value: 'Africa/Lagos', label: tr('Lagos') },
+    { value: 'Africa/Nairobi', label: tr('Nairobi') },
+    { value: 'Africa/Tunis', label: tr('Tunis') }
   ],
   America: [
-    { value: 'America/New_York', label: 'New York (Eastern)' },
-    { value: 'America/Chicago', label: 'Chicago (Central)' },
-    { value: 'America/Denver', label: 'Denver (Mountain)' },
-    { value: 'America/Los_Angeles', label: 'Los Angeles (Pacific)' },
-    { value: 'America/Anchorage', label: 'Anchorage (Alaska)' },
-    { value: 'America/Toronto', label: 'Toronto' },
-    { value: 'America/Vancouver', label: 'Vancouver' },
-    { value: 'America/Mexico_City', label: 'Mexico City' },
-    { value: 'America/Sao_Paulo', label: 'São Paulo' },
-    { value: 'America/Buenos_Aires', label: 'Buenos Aires' },
-    { value: 'America/Lima', label: 'Lima' },
-    { value: 'America/Bogota', label: 'Bogotá' }
+    { value: 'America/New_York', label: tr('New York (Eastern)') },
+    { value: 'America/Chicago', label: tr('Chicago (Central)') },
+    { value: 'America/Denver', label: tr('Denver (Mountain)') },
+    { value: 'America/Los_Angeles', label: tr('Los Angeles (Pacific)') },
+    { value: 'America/Anchorage', label: tr('Anchorage (Alaska)') },
+    { value: 'America/Toronto', label: tr('Toronto') },
+    { value: 'America/Vancouver', label: tr('Vancouver') },
+    { value: 'America/Mexico_City', label: tr('Mexico City') },
+    { value: 'America/Sao_Paulo', label: tr('São Paulo') },
+    { value: 'America/Buenos_Aires', label: tr('Buenos Aires') },
+    { value: 'America/Lima', label: tr('Lima') },
+    { value: 'America/Bogota', label: tr('Bogotá') }
   ],
   Asia: [
-    { value: 'Asia/Tokyo', label: 'Tokyo' },
-    { value: 'Asia/Seoul', label: 'Seoul' },
-    { value: 'Asia/Shanghai', label: 'Shanghai' },
-    { value: 'Asia/Hong_Kong', label: 'Hong Kong' },
-    { value: 'Asia/Singapore', label: 'Singapore' },
-    { value: 'Asia/Bangkok', label: 'Bangkok' },
-    { value: 'Asia/Jakarta', label: 'Jakarta' },
-    { value: 'Asia/Manila', label: 'Manila' },
-    { value: 'Asia/Kolkata', label: 'Kolkata (India)' },
-    { value: 'Asia/Dubai', label: 'Dubai' },
-    { value: 'Asia/Riyadh', label: 'Riyadh' },
-    { value: 'Asia/Tehran', label: 'Tehran' },
-    { value: 'Asia/Istanbul', label: 'Istanbul' }
+    { value: 'Asia/Tokyo', label: tr('Tokyo') },
+    { value: 'Asia/Seoul', label: tr('Seoul') },
+    { value: 'Asia/Shanghai', label: tr('Shanghai') },
+    { value: 'Asia/Hong_Kong', label: tr('Hong Kong') },
+    { value: 'Asia/Singapore', label: tr('Singapore') },
+    { value: 'Asia/Bangkok', label: tr('Bangkok') },
+    { value: 'Asia/Jakarta', label: tr('Jakarta') },
+    { value: 'Asia/Manila', label: tr('Manila') },
+    { value: 'Asia/Kolkata', label: tr('Kolkata (India)') },
+    { value: 'Asia/Dubai', label: tr('Dubai') },
+    { value: 'Asia/Riyadh', label: tr('Riyadh') },
+    { value: 'Asia/Tehran', label: tr('Tehran') },
+    { value: 'Asia/Istanbul', label: tr('Istanbul') }
   ],
   Australia: [
-    { value: 'Australia/Sydney', label: 'Sydney (Eastern)' },
-    { value: 'Australia/Melbourne', label: 'Melbourne (Eastern)' },
-    { value: 'Australia/Brisbane', label: 'Brisbane (Eastern)' },
-    { value: 'Australia/Adelaide', label: 'Adelaide (Central)' },
-    { value: 'Australia/Perth', label: 'Perth (Western)' },
-    { value: 'Australia/Darwin', label: 'Darwin (Central)' }
+    { value: 'Australia/Sydney', label: tr('Sydney (Eastern)') },
+    { value: 'Australia/Melbourne', label: tr('Melbourne (Eastern)') },
+    { value: 'Australia/Brisbane', label: tr('Brisbane (Eastern)') },
+    { value: 'Australia/Adelaide', label: tr('Adelaide (Central)') },
+    { value: 'Australia/Perth', label: tr('Perth (Western)') },
+    { value: 'Australia/Darwin', label: tr('Darwin (Central)') }
   ],
   Europe: [
-    { value: 'Europe/London', label: 'London (GMT/BST)' },
-    { value: 'Europe/Dublin', label: 'Dublin' },
-    { value: 'Europe/Paris', label: 'Paris (CET/CEST)' },
-    { value: 'Europe/Berlin', label: 'Berlin (CET/CEST)' },
-    { value: 'Europe/Amsterdam', label: 'Amsterdam' },
-    { value: 'Europe/Brussels', label: 'Brussels' },
-    { value: 'Europe/Zurich', label: 'Zurich' },
-    { value: 'Europe/Vienna', label: 'Vienna' },
-    { value: 'Europe/Rome', label: 'Rome' },
-    { value: 'Europe/Madrid', label: 'Madrid' },
-    { value: 'Europe/Stockholm', label: 'Stockholm' },
-    { value: 'Europe/Helsinki', label: 'Helsinki' },
-    { value: 'Europe/Warsaw', label: 'Warsaw' },
-    { value: 'Europe/Prague', label: 'Prague' },
-    { value: 'Europe/Budapest', label: 'Budapest' },
-    { value: 'Europe/Athens', label: 'Athens' },
-    { value: 'Europe/Istanbul', label: 'Istanbul' },
-    { value: 'Europe/Moscow', label: 'Moscow' }
+    { value: 'Europe/London', label: tr('London (GMT/BST)') },
+    { value: 'Europe/Dublin', label: tr('Dublin') },
+    { value: 'Europe/Paris', label: tr('Paris (CET/CEST)') },
+    { value: 'Europe/Berlin', label: tr('Berlin (CET/CEST)') },
+    { value: 'Europe/Amsterdam', label: tr('Amsterdam') },
+    { value: 'Europe/Brussels', label: tr('Brussels') },
+    { value: 'Europe/Zurich', label: tr('Zurich') },
+    { value: 'Europe/Vienna', label: tr('Vienna') },
+    { value: 'Europe/Rome', label: tr('Rome') },
+    { value: 'Europe/Madrid', label: tr('Madrid') },
+    { value: 'Europe/Stockholm', label: tr('Stockholm') },
+    { value: 'Europe/Helsinki', label: tr('Helsinki') },
+    { value: 'Europe/Warsaw', label: tr('Warsaw') },
+    { value: 'Europe/Prague', label: tr('Prague') },
+    { value: 'Europe/Budapest', label: tr('Budapest') },
+    { value: 'Europe/Athens', label: tr('Athens') },
+    { value: 'Europe/Istanbul', label: tr('Istanbul') },
+    { value: 'Europe/Moscow', label: tr('Moscow') }
   ],
   Pacific: [
-    { value: 'Pacific/Honolulu', label: 'Honolulu' },
-    { value: 'Pacific/Auckland', label: 'Auckland' },
-    { value: 'Pacific/Fiji', label: 'Fiji' },
-    { value: 'Pacific/Guam', label: 'Guam' }
+    { value: 'Pacific/Honolulu', label: tr('Honolulu') },
+    { value: 'Pacific/Auckland', label: tr('Auckland') },
+    { value: 'Pacific/Fiji', label: tr('Fiji') },
+    { value: 'Pacific/Guam', label: tr('Guam') }
   ],
   UTC: [
-    { value: 'UTC', label: 'Coordinated Universal Time (UTC)' }
+    { value: 'UTC', label: tr('Coordinated Universal Time (UTC)') }
   ]
 }
 
@@ -268,7 +269,7 @@ const currentTimeInTimezone = computed(() => {
     })
     return formatter.format(now)
   } catch (error) {
-    return 'Invalid timezone'
+    return tr('Invalid timezone')
   }
 })
 

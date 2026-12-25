@@ -710,6 +710,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, watch } from 'vue'
 import {
   Menu, MenuButton, MenuItem, MenuItems,
@@ -850,7 +851,7 @@ const topology = computed((): Topology => {
     const parts = (link.link_name || '').split(/[-_ /→]+/).filter(Boolean)
     const drop = new Set((agentHost || '').toLowerCase().split(/[-_ ]+/).filter(Boolean))
     const kept = parts.filter(p => !drop.has(p.toLowerCase()))
-    return kept.join('-') || link.link_name || 'Router'
+    return kept.join('-') || link.link_name || tr('Router')
   }
 
   // ── 1. Distinct nodes + per-link endpoint pairs ──────────────────────────────
@@ -964,7 +965,7 @@ const downloadLinkConfig = async (link: SiteToSiteLink) => {
     a.click()
     URL.revokeObjectURL(url)
   } catch (e: any) {
-    toastError(e?.message || 'Download failed')
+    toastError(e?.message || tr('Download failed'))
   }
 }
 
@@ -1049,11 +1050,11 @@ const editTunnelAddressError = computed((): string => {
   if (!a || !b) return ''
   const pa = parseCIDR(a)
   const pb = parseCIDR(b)
-  if (!pa) return 'Site A tunnel address is not a valid CIDR (e.g. 10.100.50.254/24).'
-  if (!pb) return 'Site B tunnel address is not a valid CIDR (e.g. 10.100.50.253/24).'
-  if (pa.prefix !== pb.prefix) return `Prefix lengths differ (/${pa.prefix} vs /${pb.prefix}). Both sides must use the same tunnel network.`
-  if (pa.networkAddr !== pb.networkAddr) return `Network addresses differ (${pa.networkAddr}/${pa.prefix} vs ${pb.networkAddr}/${pb.prefix}). Both tunnel addresses must be in the same network.`
-  if (pa.hostIp === pb.hostIp) return 'Both sites have the same host IP. Each gateway needs a distinct IP within the tunnel network.'
+  if (!pa) return tr('Site A tunnel address is not a valid CIDR (e.g. 10.100.50.254/24).')
+  if (!pb) return tr('Site B tunnel address is not a valid CIDR (e.g. 10.100.50.253/24).')
+  if (pa.prefix !== pb.prefix) return tr('Prefix lengths differ (/{0} vs /{1}). Both sides must use the same tunnel network.', [pa.prefix, pb.prefix])
+  if (pa.networkAddr !== pb.networkAddr) return tr('Network addresses differ ({0}/{1} vs {2}/{3}). Both tunnel addresses must be in the same network.', [pa.networkAddr, pa.prefix, pb.networkAddr, pb.prefix])
+  if (pa.hostIp === pb.hostIp) return tr('Both sites have the same host IP. Each gateway needs a distinct IP within the tunnel network.')
   return ''
 })
 
@@ -1102,8 +1103,8 @@ const chooseLink = (l: SiteToSiteLink) => {
 const nodeTitle = (node: TopoNode): string => {
   const ls = linksForNode(node)
   if (ls.length === 0) return ''
-  if (ls.length === 1) return `Edit ${ls[0].link_name}`
-  return `${ls.length} connections — click to choose`
+  if (ls.length === 1) return tr('Edit {0}', [ls[0].link_name])
+  return tr('{0} connections — click to choose', [ls.length])
 }
 
 const openEdit = (link: SiteToSiteLink) => {
@@ -1157,12 +1158,12 @@ const saveEdit = async () => {
       ...(editForm.value.persistent_keepalive !== null && { persistent_keepalive: editForm.value.persistent_keepalive }),
       ...(editForm.value.mtu !== null && { mtu: editForm.value.mtu })
     })
-    toastSuccess('Link updated successfully')
+    toastSuccess(tr('Link updated successfully'))
     showEditModal.value = false
     editTarget.value = null
     await fetchLinks()
   } catch (err: any) {
-    const msg = err?.message || 'Failed to save changes'
+    const msg = err?.message || tr('Failed to save changes')
     editError.value = msg
     toastError(msg)
   } finally {

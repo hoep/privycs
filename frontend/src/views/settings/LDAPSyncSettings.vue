@@ -203,6 +203,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, reactive, onMounted, onUnmounted } from 'vue'
 import { apiRequest } from '@/config/api'
@@ -264,11 +265,11 @@ const emailAttrs = ['mail', 'email', 'userPrincipalName']
 const firstnameAttrs = ['givenName', 'cn', 'displayName']
 const lastnameAttrs = ['sn', 'surname']
 const syncIntervals = [1, 3, 6, 12, 24]
-const syncIntervalOptions = syncIntervals.map(h => ({ value: h, label: `Every ${h} ${h === 1 ? 'hour' : 'hours'}` }))
+const syncIntervalOptions = syncIntervals.map(h => ({ value: h, label: h === 1 ? tr('Every hour') : tr('Every {0} hours', [h]) }))
 const roles = ['user', 'admin']
 
 function formatDate(dateStr) {
-  if (!dateStr) return 'Never'
+  if (!dateStr) return tr('Never')
   try {
     const d = new Date(dateStr)
     return showDateTime(d)
@@ -303,7 +304,7 @@ async function loadConfig() {
       if (!config.auto_sync_enabled) config.sync_interval_hours = 6
     }
   } catch (error) {
-    showMessage(error.message || 'Failed to load settings', 'error')
+    showMessage(error.message || tr('Failed to load settings'), 'error')
   } finally {
     loading.value = false
   }
@@ -341,16 +342,16 @@ async function saveConfig() {
       data: payload
     })
     if (response.success) {
-      showMessage('LDAP settings saved successfully')
+      showMessage(tr('LDAP settings saved successfully'))
       // Clear password field after save
       config.bind_password = ''
       config.has_password = true
       saved = true
     } else {
-      showMessage(response.message || 'Failed to save settings', 'error')
+      showMessage(response.message || tr('Failed to save settings'), 'error')
     }
   } catch (error) {
-    showMessage(error.message || 'Failed to save settings', 'error')
+    showMessage(error.message || tr('Failed to save settings'), 'error')
   } finally {
     saving.value = false
   }
@@ -369,12 +370,12 @@ async function testConnection() {
     })
     testResult.value = {
       success: response.success,
-      message: response.message || (response.success ? 'Connection successful' : 'Connection failed')
+      message: response.message || (response.success ? tr('Connection successful') : tr('Connection failed'))
     }
   } catch (error) {
     testResult.value = {
       success: false,
-      message: error.message || 'Connection test failed'
+      message: error.message || tr('Connection test failed')
     }
   } finally {
     testingConnection.value = false
@@ -388,14 +389,14 @@ async function triggerSync() {
       method: 'POST'
     })
     if (response.success) {
-      showMessage('LDAP sync triggered successfully')
+      showMessage(tr('LDAP sync triggered successfully'))
       // Reload status after a short delay
       setTimeout(() => loadStatus(), 2000)
     } else {
-      showMessage(response.message || 'Failed to trigger sync', 'error')
+      showMessage(response.message || tr('Failed to trigger sync'), 'error')
     }
   } catch (error) {
-    showMessage(error.message || 'Failed to trigger sync', 'error')
+    showMessage(error.message || tr('Failed to trigger sync'), 'error')
   } finally {
     syncing.value = false
   }

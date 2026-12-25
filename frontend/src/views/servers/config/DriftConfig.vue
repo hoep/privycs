@@ -101,6 +101,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, onMounted } from 'vue'
 import { apiRequest } from '@/config/api'
@@ -128,7 +129,7 @@ const loadDriftItems = async () => {
     lastChecked.value = showDateTime(new Date())
   } catch (error: any) {
     console.error('Failed to load drift items:', error)
-    showToast('Failed to load drift detection data: ' + (error.message || 'Unknown error'), 'error')
+    showToast(tr('Failed to load drift detection data: {0}', [(error.message || tr('Unknown error'))]), 'error')
   } finally {
     isLoading.value = false
   }
@@ -137,7 +138,7 @@ const loadDriftItems = async () => {
 // Refresh drift items
 const refreshDriftItems = async () => {
   await loadDriftItems()
-  showToast('Drift detection refreshed', 'info')
+  showToast(tr('Drift detection refreshed'), 'info')
 }
 
 // Resolve drift item
@@ -153,18 +154,18 @@ const resolveDrift = async (driftId: number, resolution: string) => {
     })
 
     const resolutionLabels: Record<string, string> = {
-      'reverted': 'reverted to desired state',
-      'accepted_update_desired': 'accepted and desired state updated',
+      'reverted': tr('reverted to desired state'),
+      'accepted_update_desired': tr('accepted and desired state updated'),
       'ignored': 'ignored'
     }
 
-    showToast(`Drift ${resolutionLabels[resolution] || 'resolved'}`, 'success')
+    showToast(tr('Drift {0}', [resolutionLabels[resolution] || tr('resolved')]), 'success')
 
     // Reload drift items after resolution
     await loadDriftItems()
   } catch (error: any) {
     console.error('Failed to resolve drift:', error)
-    showToast('Failed to resolve drift: ' + (error.message || 'Unknown error'), 'error')
+    showToast(tr('Failed to resolve drift: {0}', [(error.message || tr('Unknown error'))]), 'error')
   } finally {
     isResolving.value = null
   }
@@ -199,7 +200,7 @@ const driftTagStyle = (driftType: string): string => {
 
 // Format date for display
 const formatDate = (dateString: string): string => {
-  if (!dateString) return 'Unknown'
+  if (!dateString) return tr('Unknown')
   const date = new Date(dateString)
   return showDateTime(date)
 }

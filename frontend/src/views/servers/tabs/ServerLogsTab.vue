@@ -147,6 +147,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
@@ -190,15 +191,15 @@ const timeRanges = [
 // Level filter options (using semantic theme colors)
 // Note: Database stores 'WARNING' not 'WARN'
 const levelOptions = [
-  { value: 'DEBUG', label: 'Debug', colorClass: 'bg-text-tertiary' },
-  { value: 'INFO', label: 'Info', colorClass: 'bg-info-500' },
-  { value: 'WARNING', label: 'Warning', colorClass: 'bg-warning-500' },
-  { value: 'ERROR', label: 'Error', colorClass: 'bg-error-500' }
+  { value: 'DEBUG', label: tr('Debug'), colorClass: 'bg-text-tertiary' },
+  { value: 'INFO', label: tr('Info'), colorClass: 'bg-info-500' },
+  { value: 'WARNING', label: tr('Warning'), colorClass: 'bg-warning-500' },
+  { value: 'ERROR', label: tr('Error'), colorClass: 'bg-error-500' }
 ]
 
 // Level filter options for the AppListbox (includes "All Levels")
 const levelFilterOptions = [
-  { value: '', label: 'All Levels' },
+  { value: '', label: tr('All Levels') },
   ...levelOptions.map(o => ({ value: o.value, label: o.label }))
 ]
 
@@ -265,11 +266,11 @@ const filteredLogs = computed(() => logs.value)
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize.value)))
 
 const rangeLabel = computed(() => {
-  if (logs.value.length === 0) return 'Showing 0 logs'
+  if (logs.value.length === 0) return tr('Showing 0 logs')
   const first = (currentPage.value - 1) * pageSize.value + 1
   const last = first + logs.value.length - 1
-  const of = totalCapped.value ? `more than ${windowSize.toLocaleString()}` : total.value.toLocaleString()
-  return `Showing ${first}-${last} of ${of} logs`
+  const of = totalCapped.value ? tr('more than {0}', [windowSize.toLocaleString()]) : total.value.toLocaleString()
+  return tr('Showing {0}-{1} of {2} logs', [first, last, of])
 })
 
 // Pagination range for display (with ellipsis)

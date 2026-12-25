@@ -4,7 +4,7 @@
  *
  * Logic under test (read from source):
  *   - onMounted loadSettings()/loadProfile() merge API data into settings/profileForm
- *   - currentLanguageLabel resolves the option label; date and time settings take effect
+ *   - language, date and time settings take effect
  *   - passwordsMatch / canChangePassword gate the password-change form
  *   - formatRelativeTime() buckets a timestamp into s/m/h/d-ago
  *   - formatKeyDate() returns '' for empty and a date string otherwise
@@ -95,12 +95,14 @@ describe('UserSettingsView.vue', () => {
     expect(wrapper.vm.profileForm.email).toBe('ada@x.com')
   })
 
-  it('currentLanguageLabel resolves to the selected language option', async () => {
+  it('saves a new language and starts the app anew with it', async () => {
     const wrapper = await mountView()
-    expect(wrapper.vm.currentLanguageLabel).toContain('Deutsch')
-    wrapper.vm.settings.language = 'en'
-    await flushPromises()
-    expect(wrapper.vm.currentLanguageLabel).toContain('English')
+    localStorage.removeItem('privycs:language')
+    await wrapper.vm.setLanguage('de')
+    const [, options] = apiRequest.mock.calls.find(([, o]) => o?.method === 'PATCH')
+    expect(JSON.parse(options.body)).toEqual({ language: 'de' })
+    expect(localStorage.getItem('privycs:language')).toBe('de')
+    localStorage.removeItem('privycs:language')
   })
 
   it('uses a new date format at once, but not one that could not be saved', async () => {

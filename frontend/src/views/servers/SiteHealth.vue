@@ -132,6 +132,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import {
@@ -190,11 +191,11 @@ const adaptiveMetadata = computed(() => {
   if (!latencyTableUsed.value) return null
 
   const tableTypeMap = {
-    'site_gateway_latency': { type: 'raw', granularity: 'Real-time data' },
-    'site_gateway_latency_1min': { type: '1min', granularity: '1-minute intervals' },
-    'site_gateway_latency_5min': { type: '5min', granularity: '5-minute intervals' },
-    'site_gateway_latency_hourly': { type: 'hourly', granularity: 'Hourly intervals' },
-    'site_gateway_latency_daily': { type: 'daily', granularity: 'Daily intervals' }
+    'site_gateway_latency': { type: 'raw', granularity: tr('Real-time data') },
+    'site_gateway_latency_1min': { type: '1min', granularity: tr('1-minute intervals') },
+    'site_gateway_latency_5min': { type: '5min', granularity: tr('5-minute intervals') },
+    'site_gateway_latency_hourly': { type: 'hourly', granularity: tr('Hourly intervals') },
+    'site_gateway_latency_daily': { type: 'daily', granularity: tr('Daily intervals') }
   }
 
   const config = tableTypeMap[latencyTableUsed.value]
@@ -204,7 +205,7 @@ const adaptiveMetadata = computed(() => {
     table_type: config.type,
     table_name: latencyTableUsed.value,
     granularity: config.granularity,
-    reason: `Optimized for ${timeRange.value} time range`
+    reason: tr('Optimized for {0} time range', [timeRange.value])
   }
 })
 

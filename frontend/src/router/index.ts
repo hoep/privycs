@@ -1,6 +1,7 @@
 // Router Configuration - Privycs
 // Structured routing with authentication guards
 
+import { tr } from '@/i18n'
 import { createRouter, createWebHistory, RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
@@ -14,7 +15,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       layout: 'auth',
       requiresAuth: false,
-      title: 'Login'
+      title: tr('Login')
     }
   },
   {
@@ -24,7 +25,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       layout: 'auth',
       requiresAuth: false,
-      title: 'Register'
+      title: tr('Register')
     }
   },
   {
@@ -34,7 +35,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       layout: 'auth',
       requiresAuth: false,
-      title: 'Forgot Password'
+      title: tr('Forgot Password')
     }
   },
   {
@@ -44,7 +45,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       layout: 'auth',
       requiresAuth: false,
-      title: 'Reset Password'
+      title: tr('Reset Password')
     }
   },
   {
@@ -54,7 +55,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       layout: 'auth',
       requiresAuth: false,
-      title: 'OAuth Login'
+      title: tr('OAuth Login')
     }
   },
 
@@ -69,7 +70,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/DashboardView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Dashboard'
+      title: tr('Dashboard')
     }
   },
 
@@ -84,7 +85,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/ServersView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Sites'
+      title: tr('Sites')
     }
   },
   {
@@ -104,7 +105,7 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/servers/tabs/ServerOverviewTab.vue'),
         meta: {
           requiresAuth: true,
-          title: 'Server Overview'
+          title: tr('Server Overview')
         }
       },
       {
@@ -113,7 +114,7 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/servers/config/ServerConfigLayout.vue'),
         meta: {
           requiresAuth: true,
-          title: 'Server Configuration'
+          title: tr('Server Configuration')
         },
         children: [
           {
@@ -124,97 +125,97 @@ const routes: RouteRecordRaw[] = [
             path: 'endpoints',
             name: 'server-config-endpoints',
             component: () => import('@/views/servers/config/EndpointsConfig.vue'),
-            meta: { requiresAuth: true, title: 'Endpoints Configuration' }
+            meta: { requiresAuth: true, title: tr('Endpoints Configuration') }
           },
           {
             path: 'system',
             name: 'server-config-system',
             component: () => import('@/views/servers/config/SystemConfig.vue'),
-            meta: { requiresAuth: true, title: 'System Configuration' }
+            meta: { requiresAuth: true, title: tr('System Configuration') }
           },
           {
             path: 'port-forwards',
             name: 'server-config-port-forwards',
             component: () => import('@/views/servers/tabs/ServerPortForwardsTab.vue'),
-            meta: { requiresAuth: true, title: 'Published Services' }
+            meta: { requiresAuth: true, title: tr('Published Services') }
           },
           {
             path: 'vpn-software',
             name: 'server-config-vpn-software',
             component: () => import('@/views/servers/config/VpnSoftwareConfig.vue'),
-            meta: { requiresAuth: true, title: 'VPN Software' }
+            meta: { requiresAuth: true, title: tr('VPN Software') }
           },
           {
             path: 'monitoring',
             name: 'server-config-monitoring',
             component: () => import('@/views/servers/config/MonitoringConfig.vue'),
-            meta: { requiresAuth: true, title: 'Monitoring Intervals' }
+            meta: { requiresAuth: true, title: tr('Monitoring Intervals') }
           },
           {
             path: 'vpn',
             name: 'server-config-vpn',
             component: () => import('@/views/servers/config/VPNConfig.vue'),
-            meta: { requiresAuth: true, title: 'VPN Configuration' }
+            meta: { requiresAuth: true, title: tr('VPN Configuration') }
           },
           {
             path: 'firewall',
             name: 'server-config-firewall',
             component: () => import('@/views/servers/config/FirewallConfig.vue'),
-            meta: { requiresAuth: true, title: 'Firewall Configuration' }
+            meta: { requiresAuth: true, title: tr('Firewall Configuration') }
           },
           {
             path: 'security',
             name: 'server-config-security',
             component: () => import('@/views/servers/config/SecurityConfig.vue'),
-            meta: { requiresAuth: true, title: 'Security Configuration' }
+            meta: { requiresAuth: true, title: tr('Security Configuration') }
           },
           {
             path: 'routing',
             name: 'server-config-routing',
             component: () => import('@/views/servers/config/RoutingConfig.vue'),
-            meta: { requiresAuth: true, title: 'Routing Configuration' }
+            meta: { requiresAuth: true, title: tr('Routing Configuration') }
           },
           {
             path: 'drift',
             name: 'server-config-drift',
             component: () => import('@/views/servers/config/DriftConfig.vue'),
-            meta: { requiresAuth: true, title: 'Drift Detection' }
+            meta: { requiresAuth: true, title: tr('Drift Detection') }
           },
           {
             path: 'history',
             name: 'server-config-history',
             component: () => import('@/views/servers/config/HistoryConfig.vue'),
-            meta: { requiresAuth: true, title: 'Configuration History' }
+            meta: { requiresAuth: true, title: tr('Configuration History') }
           },
           {
             path: 'overlay',
             name: 'server-config-overlay',
             component: () => import('@/views/servers/config/OverlayConfig.vue'),
-            meta: { requiresAuth: true, title: 'Overlay Configuration' }
+            meta: { requiresAuth: true, title: tr('Overlay Configuration') }
           },
           {
             path: 'dns',
             name: 'server-config-dns',
             component: () => import('@/views/servers/config/DnsConfig.vue'),
-            meta: { requiresAuth: true, title: 'DNS Configuration' }
+            meta: { requiresAuth: true, title: tr('DNS Configuration') }
           },
           {
             path: 'nat-traversal',
             name: 'server-config-nat-traversal',
             component: () => import('@/views/servers/config/NatTraversalConfig.vue'),
-            meta: { requiresAuth: true, title: 'NAT Traversal' }
+            meta: { requiresAuth: true, title: tr('NAT Traversal') }
           },
           {
             path: 'log-rotation',
             name: 'server-config-log-rotation',
             component: () => import('@/views/servers/config/security/LogRotationConfig.vue'),
-            meta: { requiresAuth: true, title: 'Log Rotation' }
+            meta: { requiresAuth: true, title: tr('Log Rotation') }
           },
           {
             path: 'logging',
             name: 'server-config-logging',
             component: () => import('@/views/servers/config/LoggingConfig.vue'),
-            meta: { requiresAuth: true, title: 'Logging & Debug' }
+            meta: { requiresAuth: true, title: tr('Logging & Debug') }
           }
         ]
       },
@@ -224,7 +225,7 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/servers/tabs/ServerRoutingTab.vue'),
         meta: {
           requiresAuth: true,
-          title: 'Server Routing'
+          title: tr('Server Routing')
         }
       },
       {
@@ -233,7 +234,7 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/servers/tabs/ServerMonitoringTab.vue'),
         meta: {
           requiresAuth: true,
-          title: 'Server Monitoring'
+          title: tr('Server Monitoring')
         }
       },
       {
@@ -242,7 +243,7 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/servers/tabs/SiteUpdatesTab.vue'),
         meta: {
           requiresAuth: true,
-          title: 'Server Updates'
+          title: tr('Server Updates')
         }
       },
       {
@@ -251,7 +252,7 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/servers/tabs/ServerLogsTab.vue'),
         meta: {
           requiresAuth: true,
-          title: 'Server Logs'
+          title: tr('Server Logs')
         }
       }
     ]
@@ -268,7 +269,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/vpn/VPNOverview.vue'),
     meta: {
       requiresAuth: true,
-      title: 'VPN Overview'
+      title: tr('VPN Overview')
     }
   },
   {
@@ -277,7 +278,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/vpn/ActiveShields.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Active Shields'
+      title: tr('Active Shields')
     }
   },
 
@@ -305,7 +306,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/InterfacesView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'WireGuard Interfaces'
+      title: tr('WireGuard Interfaces')
     }
   },
   {
@@ -318,7 +319,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/PeersView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'WireGuard Peers'
+      title: tr('WireGuard Peers')
     }
   },
   {
@@ -343,7 +344,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/vpn/openvpn/OpenVPNInterfaces.vue'),
     meta: {
       requiresAuth: true,
-      title: 'OpenVPN Interfaces'
+      title: tr('OpenVPN Interfaces')
     }
   },
   {
@@ -352,7 +353,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/vpn/openvpn/AddOpenVPNInterface.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Add OpenVPN Interface'
+      title: tr('Add OpenVPN Interface')
     }
   },
   {
@@ -372,7 +373,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/vpn/openvpn/OpenVPNClients.vue'),
     meta: {
       requiresAuth: true,
-      title: 'OpenVPN Clients'
+      title: tr('OpenVPN Clients')
     }
   },
   {
@@ -381,7 +382,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/vpn/openvpn/OpenVPNClientDetail.vue'),
     meta: {
       requiresAuth: true,
-      title: 'OpenVPN Client Detail'
+      title: tr('OpenVPN Client Detail')
     }
   },
   {
@@ -390,7 +391,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/vpn/openvpn/OpenVPNPKI.vue'),
     meta: {
       requiresAuth: true,
-      title: 'OpenVPN PKI Management'
+      title: tr('OpenVPN PKI Management')
     }
   },
   {
@@ -399,7 +400,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/vpn/openvpn/OpenVPNCADetail.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Certificate Authority Detail'
+      title: tr('Certificate Authority Detail')
     }
   },
   {
@@ -422,7 +423,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/vpn/certificates/UnifiedCertificatesView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'VPN Certificates'
+      title: tr('VPN Certificates')
     }
   },
 
@@ -440,7 +441,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/vpn/ipsec/IPSecInterfaces.vue'),
     meta: {
       requiresAuth: true,
-      title: 'IPSec Interfaces'
+      title: tr('IPSec Interfaces')
     }
   },
   {
@@ -449,7 +450,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/vpn/ipsec/AddIPSecInterface.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Add IPSec Interface'
+      title: tr('Add IPSec Interface')
     }
   },
   {
@@ -478,7 +479,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/vpn/ipsec/IPSecClients.vue'),
     meta: {
       requiresAuth: true,
-      title: 'IPSec Clients'
+      title: tr('IPSec Clients')
     }
   },
   {
@@ -491,7 +492,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/vpn/unified/UnifiedConnectionDetail.vue'),
     meta: {
       requiresAuth: true,
-      title: 'IPSec Client Detail'
+      title: tr('IPSec Client Detail')
     }
   },
   // ============================================================================
@@ -514,7 +515,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/vpn/unified/UnifiedInterfacesView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'VPN Interfaces'
+      title: tr('VPN Interfaces')
     }
   },
 
@@ -525,7 +526,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/vpn/unified/UnifiedInterfaceDetail.vue'),
     meta: {
       requiresAuth: true,
-      title: 'VPN Interface Detail'
+      title: tr('VPN Interface Detail')
     }
   },
 
@@ -540,7 +541,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/vpn/unified/UnifiedConnectionsView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'VPN Connections'
+      title: tr('VPN Connections')
     }
   },
 
@@ -551,7 +552,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/vpn/unified/UnifiedConnectionDetail.vue'),
     meta: {
       requiresAuth: true,
-      title: 'VPN Connection Detail'
+      title: tr('VPN Connection Detail')
     }
   },
 
@@ -562,7 +563,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/vpn/unified/UnifiedExitPointsView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'VPN Exit Points'
+      title: tr('VPN Exit Points')
     }
   },
 
@@ -607,7 +608,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/WebAccessView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Web Access'
+      title: tr('Web Access')
     }
   },
 
@@ -622,7 +623,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/UsersView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Users'
+      title: tr('Users')
     }
   },
   // Access Control
@@ -636,7 +637,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/AccessControlView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Access Control'
+      title: tr('Access Control')
     }
   },
   // Security Center
@@ -650,7 +651,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/SecurityView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Security'
+      title: tr('Security')
     }
   },
   // Audit Log
@@ -660,7 +661,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/AuditLogView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Audit Log'
+      title: tr('Audit Log')
     }
   },
   // Security Alerts
@@ -670,7 +671,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/AlertsView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Security Alerts'
+      title: tr('Security Alerts')
     }
   },
   // Stored alerts and what was sent to whom
@@ -680,7 +681,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/NotificationsView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Notifications'
+      title: tr('Notifications')
     }
   },
   // Analytics Center
@@ -694,7 +695,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/AnalyticsView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Analytics'
+      title: tr('Analytics')
     }
   },
   // Site Health - redirect to /sites/site-health child route
@@ -716,7 +717,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/connectivity/NetworksView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Networks'
+      title: tr('Networks')
     }
   },
   {
@@ -725,7 +726,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/connectivity/RouteTemplatesView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Route Templates'
+      title: tr('Route Templates')
     }
   },
   {
@@ -734,7 +735,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/connectivity/AgentGroupsView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Agent Groups'
+      title: tr('Agent Groups')
     }
   },
   {
@@ -743,7 +744,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/connectivity/NetworkGroupsView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Network Groups'
+      title: tr('Network Groups')
     }
   },
   {
@@ -752,7 +753,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/connectivity/RouteAssignmentsView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Route Assignments'
+      title: tr('Route Assignments')
     }
   },
   {
@@ -761,7 +762,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/connectivity/DomainRoutingView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Domain Routing'
+      title: tr('Domain Routing')
     }
   },
   {
@@ -770,7 +771,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/connectivity/ServiceDiscoveryView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Service Discovery'
+      title: tr('Service Discovery')
     }
   },
   {
@@ -779,7 +780,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/connectivity/SiteToSiteView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Site-to-Site'
+      title: tr('Site-to-Site')
     }
   },
   // Legacy redirect - access control moved to /access-control
@@ -794,7 +795,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/DocumentationView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Documentation'
+      title: tr('Documentation')
     }
   },
   // Maintenance (System & Worker Management)
@@ -808,7 +809,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/maintenance/MaintenanceView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Maintenance'
+      title: tr('Maintenance')
     }
   },
   // Tools
@@ -822,7 +823,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/tools/ToolsView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Tools'
+      title: tr('Tools')
     }
   },
   // Settings (Unified Settings)
@@ -832,7 +833,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/SettingsViewNew.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Settings'
+      title: tr('Settings')
     },
     children: [
       {
@@ -847,109 +848,109 @@ const routes: RouteRecordRaw[] = [
             path: 'ssl',
             name: 'settings-ssl',
             component: () => import('@/views/settings/SSLConfiguration.vue'),
-            meta: { requiresAuth: true, title: 'SSL Configuration' }
+            meta: { requiresAuth: true, title: tr('SSL Configuration') }
           },
           {
             path: 'system',
             name: 'settings-system',
             component: () => import('@/views/UnifiedSettingsView.vue'),
-            meta: { requiresAuth: true, title: 'System Configuration', defaultTab: 'system' }
+            meta: { requiresAuth: true, title: tr('System Configuration'), defaultTab: 'system' }
           },
           {
             path: 'oauth',
             name: 'settings-oauth',
             component: () => import('@/views/settings/OAuthProviders.vue'),
-            meta: { requiresAuth: true, title: 'OAuth Providers' }
+            meta: { requiresAuth: true, title: tr('OAuth Providers') }
           },
           {
             path: 'email',
             name: 'settings-email',
             component: () => import('@/views/settings/EmailSettings.vue'),
-            meta: { requiresAuth: true, title: 'Email & SMTP Configuration' }
+            meta: { requiresAuth: true, title: tr('Email & SMTP Configuration') }
           },
           {
             path: 'tools',
             name: 'settings-tools',
             component: () => import('@/views/settings/ToolsSettings.vue'),
-            meta: { requiresAuth: true, title: 'Tools' }
+            meta: { requiresAuth: true, title: tr('Tools') }
           },
           {
             path: 'data-retention',
             name: 'settings-data-retention',
             component: () => import('@/views/settings/DataRetention.vue'),
-            meta: { requiresAuth: true, title: 'Data Retention' }
+            meta: { requiresAuth: true, title: tr('Data Retention') }
           },
           {
             path: 'dns',
             name: 'settings-dns',
             component: () => import('@/views/settings/DnsSettingsView.vue'),
-            meta: { requiresAuth: true, title: 'DNS Configuration' }
+            meta: { requiresAuth: true, title: tr('DNS Configuration') }
           },
           {
             path: 'threat-intel',
             name: 'settings-threat-intel',
             component: () => import('@/views/settings/ThreatIntelSettings.vue'),
-            meta: { requiresAuth: true, title: 'Threat Intelligence' }
+            meta: { requiresAuth: true, title: tr('Threat Intelligence') }
           },
           {
             path: 'disk-cleanup',
             name: 'settings-disk-cleanup',
             component: () => import('@/views/settings/DiskCleanupSettings.vue'),
-            meta: { requiresAuth: true, title: 'Disk Cleanup' }
+            meta: { requiresAuth: true, title: tr('Disk Cleanup') }
           },
           {
             path: 'maintenance',
             name: 'settings-maintenance',
             component: () => import('@/views/settings/DatabaseMaintenance.vue'),
-            meta: { requiresAuth: true, title: 'Database Maintenance' }
+            meta: { requiresAuth: true, title: tr('Database Maintenance') }
           },
           {
             path: 'encryption',
             name: 'settings-encryption',
             component: () => import('@/views/settings/EncryptionSettings.vue'),
-            meta: { requiresAuth: true, title: 'Encryption' }
+            meta: { requiresAuth: true, title: tr('Encryption') }
           },
           {
             path: 'updates',
             name: 'settings-updates',
             component: () => import('@/views/settings/SystemUpdates.vue'),
-            meta: { requiresAuth: true, title: 'System Updates' }
+            meta: { requiresAuth: true, title: tr('System Updates') }
           },
           {
             path: 'nat-traversal',
             name: 'settings-nat-traversal',
             component: () => import('@/views/settings/NATTraversalSettings.vue'),
-            meta: { requiresAuth: true, title: 'NAT Traversal' }
+            meta: { requiresAuth: true, title: tr('NAT Traversal') }
           },
           {
             path: 'web-access',
             name: 'settings-web-access',
             component: () => import('@/views/settings/WebAccessSettings.vue'),
-            meta: { requiresAuth: true, title: 'Web Access' }
+            meta: { requiresAuth: true, title: tr('Web Access') }
           },
           {
             path: 'branding',
             name: 'settings-branding',
             component: () => import('@/views/settings/Custom404Settings.vue'),
-            meta: { requiresAuth: true, title: 'Custom 404' }
+            meta: { requiresAuth: true, title: tr('Custom 404') }
           },
           {
             path: 'log-rotation',
             name: 'settings-log-rotation',
             component: () => import('@/views/settings/LogRotationSettings.vue'),
-            meta: { requiresAuth: true, title: 'Log Rotation' }
+            meta: { requiresAuth: true, title: tr('Log Rotation') }
           },
           {
             path: 'digital-twin',
             name: 'settings-digital-twin',
             component: () => import('@/views/settings/DigitalTwinSettings.vue'),
-            meta: { requiresAuth: true, title: 'Digital Twin Autosync' }
+            meta: { requiresAuth: true, title: tr('Digital Twin Autosync') }
           },
           {
             path: 'compliance',
             name: 'settings-compliance',
             component: () => import('@/views/settings/ComplianceReporting.vue'),
-            meta: { requiresAuth: true, title: 'Compliance Reporting' }
+            meta: { requiresAuth: true, title: tr('Compliance Reporting') }
           }
         ]
       }
@@ -968,7 +969,7 @@ const routes: RouteRecordRaw[] = [
     props: true,
     meta: {
       requiresAuth: true,
-      title: 'User Settings'
+      title: tr('User Settings')
     }
   },
 
@@ -984,7 +985,7 @@ const routes: RouteRecordRaw[] = [
       hideSidebar: true,
       // Console "auth" chrome (animated mesh + card), matching the login redesign.
       layout: 'auth',
-      title: 'Link a TV'
+      title: tr('Link a TV')
     }
   },
 
@@ -998,7 +999,7 @@ const routes: RouteRecordRaw[] = [
       portalRoute: true,
       hideSidebar: true,
       layout: 'blank',
-      title: 'My Dashboard'
+      title: tr('My Dashboard')
     }
   },
   {
@@ -1010,7 +1011,7 @@ const routes: RouteRecordRaw[] = [
       portalRoute: true,
       hideSidebar: true,
       layout: 'blank',
-      title: 'My Devices'
+      title: tr('My Devices')
     }
   },
   {
@@ -1022,7 +1023,7 @@ const routes: RouteRecordRaw[] = [
       portalRoute: true,
       hideSidebar: true,
       layout: 'blank',
-      title: 'Security Settings'
+      title: tr('Security Settings')
     }
   },
   // API-only user landing page (no sidebar, auth layout)
@@ -1033,7 +1034,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       hideSidebar: true,
-      title: 'API Access'
+      title: tr('API Access')
     }
   },
 
@@ -1043,7 +1044,7 @@ const routes: RouteRecordRaw[] = [
     name: 'Forbidden',
     component: () => import('@/views/errors/ForbiddenView.vue'),
     meta: {
-      title: 'Access Denied'
+      title: tr('Access Denied')
     }
   },
   {
@@ -1051,7 +1052,7 @@ const routes: RouteRecordRaw[] = [
     name: 'NotFound',
     component: () => import('@/views/errors/NotFoundView.vue'),
     meta: {
-      title: 'Page Not Found'
+      title: tr('Page Not Found')
     }
   },
   {

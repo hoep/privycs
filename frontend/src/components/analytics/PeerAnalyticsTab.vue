@@ -248,6 +248,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, watch, onMounted } from 'vue'
 import { usePersistedRef } from '@/composables/usePersistedRef'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
@@ -419,11 +420,11 @@ function formatDuration(seconds) {
 
 // Format timestamp
 function formatTimestamp(timestamp) {
-  if (!timestamp) return 'Never'
+  if (!timestamp) return tr('Never')
   const date = new Date(timestamp)
   const now = new Date()
   const diffSeconds = Math.floor((now - date) / 1000)
-  return formatDuration(diffSeconds) + ' ago'
+  return tr('{0} ago', [formatDuration(diffSeconds)])
 }
 
 // Sort function (3-state: asc -> desc -> null)
@@ -566,16 +567,16 @@ async function loadMetrics() {
     if (response?.data_source) {
       const ds = response.data_source
       const granularityMap = {
-        'raw': '1 minute',
-        'hourly': '1 hour',
-        'daily': '1 day'
+        'raw': tr('1 minute'),
+        'hourly': tr('1 hour'),
+        'daily': tr('1 day')
       }
       adaptiveMetadata.value = {
         table_name: ds.table_name,
         table_type: ds.type,
         granularity: granularityMap[ds.type] || ds.type,
         rows_returned: ds.data_points,
-        reason: `${ds.data_points.toLocaleString()} data points`
+        reason: tr('{0} data points', [ds.data_points.toLocaleString()])
       }
     }
   } catch (error) {

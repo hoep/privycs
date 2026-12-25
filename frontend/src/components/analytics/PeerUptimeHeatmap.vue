@@ -42,6 +42,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showTime } from '@/utils/dateTime'
 import { computed } from 'vue'
 
@@ -107,7 +108,7 @@ const matrix = computed(() => {
     cells: timestamps.map(t => {
       const v = lookup.get(`${t}_${id}`)
       const cls = v === 1 ? 'up' : v === 0 ? 'down' : ''
-      const state = v === 1 ? 'Connected' : v === 0 ? 'Disconnected' : 'No data'
+      const state = v === 1 ? tr('Connected') : v === 0 ? tr('Disconnected') : tr('No data')
       return { cls, title: `${peerMap.get(id)} — ${fmtTime(t)}: ${state}` }
     })
   }))

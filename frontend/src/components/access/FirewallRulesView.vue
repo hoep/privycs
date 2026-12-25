@@ -240,6 +240,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { showDate, showTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, watch } from 'vue'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
@@ -388,12 +389,12 @@ const sortBy = (column: string) => {
 
 const getUserName = (userId: string): string => {
   const user = users.value.find(u => u.id === userId)
-  if (!user) return userId?.substring(0, 8) || 'Unknown'
+  if (!user) return userId?.substring(0, 8) || tr('Unknown')
   return `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email || userId
 }
 
 const formatDate = (dateString: string) => {
-  if (!dateString) return 'Never'
+  if (!dateString) return tr('Never')
   const date = new Date(dateString)
   return showDate(date) + ' ' + showTime(date)
 }
@@ -411,7 +412,7 @@ const fetchData = async () => {
     rules.value = rulesData.data || rulesData.rules || []
     users.value = usersData.data || usersData.users || usersData || []
   } catch (err: any) {
-    error.value = err.message || 'Failed to load firewall rules'
+    error.value = err.message || tr('Failed to load firewall rules')
   } finally {
     loading.value = false
   }
@@ -424,7 +425,7 @@ const syncAllFirewalls = async () => {
     await apiRequest(buildApiUrl('/api/v1/network-access/sync'), { method: 'POST' })
     await fetchData()
   } catch (err: any) {
-    error.value = err.message || 'Failed to sync firewalls'
+    error.value = err.message || tr('Failed to sync firewalls')
   } finally {
     syncing.value = false
   }

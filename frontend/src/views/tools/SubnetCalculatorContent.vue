@@ -333,6 +333,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showTime } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import {
@@ -418,54 +419,54 @@ const cloudProviders = [
   {
     id: 'microsoft',
     name: 'Microsoft 365',
-    description: 'Exchange, Teams, SharePoint, OneDrive',
+    description: tr('Exchange, Teams, SharePoint, OneDrive'),
     icon: CloudIcon,
     color: 'text-info-500',
     endpoint: '/api/v1/tools/m365-endpoints',
     services: [
-      { value: 'all', label: 'All Services' },
-      { value: 'optimize', label: 'Optimize Category (Critical)' },
-      { value: 'allow', label: 'Allow Category (Important)' },
-      { value: 'exchange', label: 'Exchange Online' },
-      { value: 'sharepoint', label: 'SharePoint Online' },
-      { value: 'teams', label: 'Microsoft Teams' },
-      { value: 'common', label: 'Common Services' }
+      { value: 'all', label: tr('All Services') },
+      { value: 'optimize', label: tr('Optimize Category (Critical)') },
+      { value: 'allow', label: tr('Allow Category (Important)') },
+      { value: 'exchange', label: tr('Exchange Online') },
+      { value: 'sharepoint', label: tr('SharePoint Online') },
+      { value: 'teams', label: tr('Microsoft Teams') },
+      { value: 'common', label: tr('Common Services') }
     ]
   },
   {
     id: 'aws',
     name: 'Amazon AWS',
-    description: 'EC2, S3, CloudFront, Lambda',
+    description: tr('EC2, S3, CloudFront, Lambda'),
     icon: ServerStackIcon,
     color: 'text-proto-openvpn-500',
     endpoint: '/api/v1/tools/cloud-ips/aws',
     services: [
-      { value: 'all', label: 'All AWS Services' },
-      { value: 'EC2', label: 'EC2 (Compute)' },
-      { value: 'S3', label: 'S3 (Storage)' },
-      { value: 'CLOUDFRONT', label: 'CloudFront (CDN)' },
-      { value: 'AMAZON', label: 'Amazon Services' },
-      { value: 'ROUTE53', label: 'Route 53 (DNS)' },
-      { value: 'DYNAMODB', label: 'DynamoDB' },
-      { value: 'GLOBALACCELERATOR', label: 'Global Accelerator' }
+      { value: 'all', label: tr('All AWS Services') },
+      { value: 'EC2', label: tr('EC2 (Compute)') },
+      { value: 'S3', label: tr('S3 (Storage)') },
+      { value: 'CLOUDFRONT', label: tr('CloudFront (CDN)') },
+      { value: 'AMAZON', label: tr('Amazon Services') },
+      { value: 'ROUTE53', label: tr('Route 53 (DNS)') },
+      { value: 'DYNAMODB', label: tr('DynamoDB') },
+      { value: 'GLOBALACCELERATOR', label: tr('Global Accelerator') }
     ]
   },
   {
     id: 'google',
     name: 'Google',
-    description: 'GCP, YouTube, Google Services',
+    description: tr('GCP, YouTube, Google Services'),
     icon: GlobeAltIcon,
     color: 'text-error-500',
     endpoint: '/api/v1/tools/cloud-ips/google',
     services: [
-      { value: 'all', label: 'All Google Services (YouTube, etc.)' },
-      { value: 'cloud', label: 'Google Cloud Platform Only' }
+      { value: 'all', label: tr('All Google Services (YouTube, etc.)') },
+      { value: 'cloud', label: tr('Google Cloud Platform Only') }
     ]
   },
   {
     id: 'cloudflare',
     name: 'Cloudflare',
-    description: 'CDN, DNS, DDoS Protection',
+    description: tr('CDN, DNS, DDoS Protection'),
     icon: CloudIcon,
     color: 'text-proto-openvpn-400',
     endpoint: '/api/v1/tools/cloud-ips/cloudflare',
@@ -474,7 +475,7 @@ const cloudProviders = [
   {
     id: 'github',
     name: 'GitHub',
-    description: 'Git, Actions, Pages, Copilot',
+    description: tr('Git, Actions, Pages, Copilot'),
     icon: ServerStackIcon,
     color: 'text-text-tertiary',
     endpoint: '/api/v1/tools/cloud-ips/github',
@@ -483,7 +484,7 @@ const cloudProviders = [
   {
     id: 'zoom',
     name: 'Zoom',
-    description: 'Video Conferencing',
+    description: tr('Video Conferencing'),
     icon: CloudIcon,
     color: 'text-info-400',
     endpoint: '/api/v1/tools/cloud-ips/zoom',
@@ -492,7 +493,7 @@ const cloudProviders = [
   {
     id: 'netflix',
     name: 'Netflix',
-    description: 'Streaming (Open Connect CDN)',
+    description: tr('Streaming (Open Connect CDN)'),
     icon: CloudIcon,
     color: 'text-error-600',
     endpoint: '/api/v1/tools/cloud-ips/netflix',
@@ -501,7 +502,7 @@ const cloudProviders = [
   {
     id: 'fastly',
     name: 'Fastly CDN',
-    description: 'CDN for streaming services',
+    description: tr('CDN for streaming services'),
     icon: ServerStackIcon,
     color: 'text-error-400',
     endpoint: '/api/v1/tools/cloud-ips/fastly',
@@ -510,7 +511,7 @@ const cloudProviders = [
   {
     id: 'akamai',
     name: 'Akamai CDN',
-    description: 'CDN for Disney+, HBO, etc.',
+    description: tr('CDN for Disney+, HBO, etc.'),
     icon: ServerStackIcon,
     color: 'text-info-500',
     endpoint: '/api/v1/tools/cloud-ips/akamai',
@@ -519,7 +520,7 @@ const cloudProviders = [
   {
     id: 'apple',
     name: 'Apple',
-    description: 'Apple TV+, iCloud, App Store',
+    description: tr('Apple TV+, iCloud, App Store'),
     icon: CloudIcon,
     color: 'text-text-tertiary',
     endpoint: '/api/v1/tools/cloud-ips/apple',
@@ -792,43 +793,43 @@ function prefixToMask(prefix) {
 
 // Presets for allowed IPs
 const allowedPresets = [
-  { key: 'fullTunnel', label: 'Full Tunnel (Dual-Stack)', value: DEFAULT_ALLOWED.fullTunnel },
-  { key: 'ipv4Only', label: 'Full Tunnel (IPv4 Only)', value: DEFAULT_ALLOWED.fullTunnelIPv4Only },
-  { key: 'ipv6Only', label: 'Full Tunnel (IPv6 Only)', value: DEFAULT_ALLOWED.fullTunnelIPv6Only }
+  { key: 'fullTunnel', label: tr('Full Tunnel (Dual-Stack)'), value: DEFAULT_ALLOWED.fullTunnel },
+  { key: 'ipv4Only', label: tr('Full Tunnel (IPv4 Only)'), value: DEFAULT_ALLOWED.fullTunnelIPv4Only },
+  { key: 'ipv6Only', label: tr('Full Tunnel (IPv6 Only)'), value: DEFAULT_ALLOWED.fullTunnelIPv6Only }
 ]
 
 // Presets for excluded IPs - IPv4 only
 const excludedPresetsIPv4 = [
-  { key: 'privateIPv4', label: 'Private Networks (RFC1918)', value: COMMON_EXCLUSIONS.privateNetworksIPv4 },
-  { key: 'allLocalIPv4', label: 'All Local Networks', value: COMMON_EXCLUSIONS.allLocalIPv4 },
-  { key: 'comprehensiveIPv4', label: 'All Special-Use (IANA)', value: COMMON_EXCLUSIONS.comprehensiveIPv4 }
+  { key: 'privateIPv4', label: tr('Private Networks (RFC1918)'), value: COMMON_EXCLUSIONS.privateNetworksIPv4 },
+  { key: 'allLocalIPv4', label: tr('All Local Networks'), value: COMMON_EXCLUSIONS.allLocalIPv4 },
+  { key: 'comprehensiveIPv4', label: tr('All Special-Use (IANA)'), value: COMMON_EXCLUSIONS.comprehensiveIPv4 }
 ]
 
 // Presets for excluded IPs - IPv6 only
 const excludedPresetsIPv6 = [
-  { key: 'privateIPv6', label: 'ULA (fc00::/7)', value: COMMON_EXCLUSIONS.privateNetworksIPv6 },
-  { key: 'allLocalIPv6', label: 'All Local Networks', value: COMMON_EXCLUSIONS.allLocalIPv6 },
-  { key: 'comprehensiveIPv6', label: 'All Special-Use (IANA)', value: COMMON_EXCLUSIONS.comprehensiveIPv6 }
+  { key: 'privateIPv6', label: tr('ULA (fc00::/7)'), value: COMMON_EXCLUSIONS.privateNetworksIPv6 },
+  { key: 'allLocalIPv6', label: tr('All Local Networks'), value: COMMON_EXCLUSIONS.allLocalIPv6 },
+  { key: 'comprehensiveIPv6', label: tr('All Special-Use (IANA)'), value: COMMON_EXCLUSIONS.comprehensiveIPv6 }
 ]
 
 // Presets for excluded IPs - Dual-Stack
 const excludedPresetsDualStack = [
-  { key: 'privateDual', label: 'Private Networks', value: COMMON_EXCLUSIONS.privateNetworks },
-  { key: 'loopback', label: 'Loopback', value: COMMON_EXCLUSIONS.loopback },
-  { key: 'linkLocal', label: 'Link-Local', value: COMMON_EXCLUSIONS.linkLocal },
-  { key: 'multicast', label: 'Multicast', value: COMMON_EXCLUSIONS.multicast },
-  { key: 'allLocal', label: 'All Local Networks', value: COMMON_EXCLUSIONS.allLocal },
-  { key: 'comprehensive', label: 'All Special-Use (IANA)', value: COMMON_EXCLUSIONS.comprehensive }
+  { key: 'privateDual', label: tr('Private Networks'), value: COMMON_EXCLUSIONS.privateNetworks },
+  { key: 'loopback', label: tr('Loopback'), value: COMMON_EXCLUSIONS.loopback },
+  { key: 'linkLocal', label: tr('Link-Local'), value: COMMON_EXCLUSIONS.linkLocal },
+  { key: 'multicast', label: tr('Multicast'), value: COMMON_EXCLUSIONS.multicast },
+  { key: 'allLocal', label: tr('All Local Networks'), value: COMMON_EXCLUSIONS.allLocal },
+  { key: 'comprehensive', label: tr('All Special-Use (IANA)'), value: COMMON_EXCLUSIONS.comprehensive }
 ]
 
 // Presets for Microsoft 365 / Office 365
 const excludedPresetsM365 = [
-  { key: 'm365Auth', label: 'Authentication Only', value: COMMON_EXCLUSIONS.m365Auth, desc: 'Azure AD / Entra ID Login' },
-  { key: 'm365Core', label: 'Core Services', value: COMMON_EXCLUSIONS.m365Core, desc: 'Exchange, SharePoint, Teams' },
-  { key: 'm365Full', label: 'Full M365', value: COMMON_EXCLUSIONS.m365Full, desc: 'All Optimize + Allow endpoints' },
-  { key: 'm365TeamsMedia', label: 'Teams Media', value: COMMON_EXCLUSIONS.m365TeamsMedia, desc: 'Voice/Video (UDP 3478-3481)' },
-  { key: 'm365Exchange', label: 'Exchange Online', value: COMMON_EXCLUSIONS.m365Exchange, desc: 'Mail, Calendar, Contacts' },
-  { key: 'm365SharePoint', label: 'SharePoint Online', value: COMMON_EXCLUSIONS.m365SharePoint, desc: 'Files, OneDrive' }
+  { key: 'm365Auth', label: tr('Authentication Only'), value: COMMON_EXCLUSIONS.m365Auth, desc: tr('Azure AD / Entra ID Login') },
+  { key: 'm365Core', label: tr('Core Services'), value: COMMON_EXCLUSIONS.m365Core, desc: tr('Exchange, SharePoint, Teams') },
+  { key: 'm365Full', label: tr('Full M365'), value: COMMON_EXCLUSIONS.m365Full, desc: tr('All Optimize + Allow endpoints') },
+  { key: 'm365TeamsMedia', label: tr('Teams Media'), value: COMMON_EXCLUSIONS.m365TeamsMedia, desc: tr('Voice/Video (UDP 3478-3481)') },
+  { key: 'm365Exchange', label: tr('Exchange Online'), value: COMMON_EXCLUSIONS.m365Exchange, desc: tr('Mail, Calendar, Contacts') },
+  { key: 'm365SharePoint', label: tr('SharePoint Online'), value: COMMON_EXCLUSIONS.m365SharePoint, desc: tr('Files, OneDrive') }
 ]
 
 // Set allowed preset
@@ -901,10 +902,10 @@ async function fetchCloudIPs() {
         cloudFetchCount.value = 0
       }, 5000)
     } else {
-      cloudFetchError.value = response.error || `Failed to fetch ${provider.name} IPs`
+      cloudFetchError.value = response.error || tr('Failed to fetch {0} IPs', [provider.name])
     }
   } catch (err) {
-    cloudFetchError.value = err.message || `Failed to fetch IPs`
+    cloudFetchError.value = err.message || tr('Failed to fetch IPs')
   } finally {
     cloudFetchLoading.value = false
   }
@@ -1196,14 +1197,14 @@ details.how .howb{padding:0 22px 22px;font-size:13.5px;line-height:1.7;color:var
 
 /* results */
 .resv2{border:1px solid var(--line-teal);border-radius:18px;background:var(--card);overflow:hidden}
-.resv2 .sumbar{display:flex;border-bottom:1px solid var(--line)}
+.resv2 .sumbar{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--line)}
 .resv2 .sumbar .si{flex:1;padding:16px 20px;border-right:1px solid var(--line)}
 .resv2 .sumbar .si:last-child{border-right:0}
 .resv2 .sumbar .si .k{font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-4)}
 .resv2 .sumbar .si .v{font-size:23px;font-weight:700;letter-spacing:-.02em;margin-top:5px}
 .resv2 .sumbar .si .v.teal{color:var(--teal)}
-.resv2 .rctrl{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line)}
-.fmt-tabs{display:flex;gap:8px}
+.resv2 .rctrl{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line)}
+.fmt-tabs{display:flex;flex-wrap:wrap;gap:8px}
 .fmt-tabs .ft{display:inline-flex;align-items:center;gap:7px;font-family:var(--sans);font-size:13px;font-weight:600;color:var(--fg-3);background:transparent;border:1px solid var(--line-2);border-radius:10px;padding:8px 14px;cursor:pointer;transition:.15s}
 .fmt-tabs .ft:hover{border-color:var(--line-teal)}
 .fmt-tabs .ft.on{color:var(--teal);background:rgba(0,205,171,.1);border-color:var(--line-teal)}

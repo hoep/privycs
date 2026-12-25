@@ -325,6 +325,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { EyeIcon, EyeSlashIcon } from '@heroicons/vue/24/outline'
@@ -390,7 +391,7 @@ const validatePassword = () => {
   requirements.special = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)
 
   if (password && !isFormValid.value && form.confirmPassword) {
-    passwordError.value = 'Password does not meet requirements'
+    passwordError.value = tr('Password does not meet requirements')
   } else {
     passwordError.value = ''
   }
@@ -400,7 +401,7 @@ const validatePassword = () => {
 
 const validateConfirmPassword = () => {
   if (form.confirmPassword && form.password !== form.confirmPassword) {
-    confirmPasswordError.value = 'Passwords do not match'
+    confirmPasswordError.value = tr('Passwords do not match')
   } else {
     confirmPasswordError.value = ''
   }
@@ -408,7 +409,7 @@ const validateConfirmPassword = () => {
 
 const handleSubmit = async () => {
   if (!isFormValid.value) {
-    error.value = 'Please fix the errors before submitting'
+    error.value = tr('Please fix the errors before submitting')
     return
   }
 
@@ -434,11 +435,11 @@ const handleSubmit = async () => {
     if (response.ok) {
       registrationSuccess.value = true
     } else {
-      error.value = data.message || 'Registration failed. Please try again.'
+      error.value = data.message || tr('Registration failed. Please try again.')
     }
   } catch (err) {
     console.error('Registration error:', err)
-    error.value = 'Registration failed. Please try again.'
+    error.value = tr('Registration failed. Please try again.')
   } finally {
     loading.value = false
   }

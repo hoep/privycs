@@ -180,7 +180,7 @@
           <!-- Role Filter -->
           <Menu as="div" class="relative inline-block">
             <MenuButton class="if-sel">
-              {{ filters.role !== 'all' ? (filters.role.charAt(0).toUpperCase() + filters.role.slice(1)) : 'All Roles' }}
+              {{ filters.role !== 'all' ? (wordTitle(filters.role)) : 'All Roles' }}
               <ChevronDownIcon aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
@@ -218,7 +218,7 @@
           <!-- Status Filter -->
           <Menu as="div" class="relative inline-block">
             <MenuButton class="if-sel">
-              {{ filters.status !== 'all' ? filters.status.charAt(0).toUpperCase() + filters.status.slice(1) : 'All Status' }}
+              {{ filters.status !== 'all' ? wordTitle(filters.status) : 'All Status' }}
               <ChevronDownIcon aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
@@ -1077,6 +1077,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr, wordTitle } from '@/i18n'
 import { ref, computed, toRef, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { apiRequest } from '@/config/api.js'
@@ -1156,9 +1157,9 @@ interface WireGuardInterface {
 
 // Interface type configuration (can be modified later)
 const interfaceTypes = [
-  { value: 'server', label: 'Server', icon: ServerIcon, color: 'blue' },
-  { value: 'client', label: 'Client', icon: ComputerDesktopIcon, color: 'green' },
-  { value: 'routing', label: 'Routing', icon: ArrowPathIcon, color: 'purple' }
+  { value: 'server', label: tr('Server'), icon: ServerIcon, color: 'blue' },
+  { value: 'client', label: tr('Client'), icon: ComputerDesktopIcon, color: 'green' },
+  { value: 'routing', label: tr('Routing'), icon: ArrowPathIcon, color: 'purple' }
 ]
 
 const router = useRouter()
@@ -1180,10 +1181,10 @@ const toggleTwinAutosync = async ({ protocol, cloneId, next }: any) => {
       method: 'POST',
       data: { protocol, clone_interface_id: cloneId, autosync: next }
     })
-    showToast(`Autosync ${next ? 'enabled' : 'disabled'} for this twin`, 'success')
+    showToast(tr('Autosync {0} for this twin', [next ? tr('enabled') : tr('disabled')]), 'success')
     await refreshTwinLinks()
   } catch (e: any) {
-    showToast(e?.message || 'Failed to change autosync', 'error')
+    showToast(e?.message || tr('Failed to change autosync'), 'error')
   }
 }
 // v0.9.0.15 Headless-UI sweep: unlinkTwin opens ConfirmationModal,
@@ -1204,10 +1205,10 @@ const executeUnlinkTwin = async () => {
       method: 'POST',
       data: { protocol: t.protocol, clone_interface_id: t.cloneId }
     })
-    showToast('Twin unlinked — clone released and kept intact', 'success')
+    showToast(tr('Twin unlinked — clone released and kept intact'), 'success')
     await refreshTwinLinks()
   } catch (e: any) {
-    showToast(e?.message || 'Failed to unlink twin', 'error')
+    showToast(e?.message || tr('Failed to unlink twin'), 'error')
   } finally {
     unlinkTwinTarget.value = null
   }
@@ -1423,9 +1424,9 @@ const validationErrors = ref({
 
 // Validation functions
 const validateInterfaceName = (name: string): string => {
-  if (!name.trim()) return 'Interface name is required'
-  if (!/^[a-zA-Z0-9_-]+$/.test(name)) return 'Only alphanumeric characters, hyphens and underscores allowed'
-  if (name.length > 15) return 'Interface name must be 15 characters or less'
+  if (!name.trim()) return tr('Interface name is required')
+  if (!/^[a-zA-Z0-9_-]+$/.test(name)) return tr('Only alphanumeric characters, hyphens and underscores allowed')
+  if (name.length > 15) return tr('Interface name must be 15 characters or less')
   return ''
 }
 
@@ -1433,7 +1434,7 @@ const validateIPv4 = (ip: string): string => {
   if (!ip.trim()) return '' // Optional field
   // IPv4 with CIDR notation: xxx.xxx.xxx.xxx/xx
   const ipv4Regex = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\/(?:[0-9]|[1-2][0-9]|3[0-2])$/
-  if (!ipv4Regex.test(ip.trim())) return 'Invalid IPv4 address with CIDR (e.g., 10.8.0.1/24)'
+  if (!ipv4Regex.test(ip.trim())) return tr('Invalid IPv4 address with CIDR (e.g., 10.8.0.1/24)')
   return ''
 }
 
@@ -1441,18 +1442,18 @@ const validateIPv6 = (ip: string): string => {
   if (!ip.trim()) return '' // Optional field
   // Basic IPv6 with CIDR notation validation
   const ipv6Regex = /^([0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4}\/(?:[0-9]|[1-9][0-9]|1[0-1][0-9]|12[0-8])$/
-  if (!ipv6Regex.test(ip.trim())) return 'Invalid IPv6 address with CIDR (e.g., fd00::1/64)'
+  if (!ipv6Regex.test(ip.trim())) return tr('Invalid IPv6 address with CIDR (e.g., fd00::1/64)')
   return ''
 }
 
 const validatePort = (port: number | null): string => {
   if (port === null || port === undefined) return '' // Optional field
-  if (port < 1 || port > 65535) return 'Port must be between 1 and 65535'
+  if (port < 1 || port > 65535) return tr('Port must be between 1 and 65535')
   return ''
 }
 
 const validateMTU = (mtu: number): string => {
-  if (mtu < 1280 || mtu > 9000) return 'MTU must be between 1280 and 9000'
+  if (mtu < 1280 || mtu > 9000) return tr('MTU must be between 1280 and 9000')
   return ''
 }
 
@@ -1464,7 +1465,7 @@ const validateDNS = (dns: string): string => {
 
   for (const server of dnsServers) {
     if (!ipv4Regex.test(server) && !ipv6Regex.test(server)) {
-      return `Invalid DNS server: ${server}`
+      return tr('Invalid DNS server: {0}', [server])
     }
   }
   return ''
@@ -1482,8 +1483,8 @@ const validateForm = (): boolean => {
 
   // Check if at least one IP address is provided
   if (!editForm.value.ipv4Address.trim() && !editForm.value.ipv6Address.trim()) {
-    validationErrors.value.ipv4Address = 'At least one IP address (IPv4 or IPv6) is required'
-    validationErrors.value.ipv6Address = 'At least one IP address (IPv4 or IPv6) is required'
+    validationErrors.value.ipv4Address = tr('At least one IP address (IPv4 or IPv6) is required')
+    validationErrors.value.ipv6Address = tr('At least one IP address (IPv4 or IPv6) is required')
   }
 
   return !Object.values(validationErrors.value).some(error => error !== '')
@@ -1529,7 +1530,7 @@ const openEditModal = async (iface: WireGuardInterface) => {
   } catch (err) {
     console.error('Failed to load interface for editing:', err)
     editingInterface.value = null
-    showToast(`Could not load "${iface.interface_name}" for editing. Please try again.`, 'error')
+    showToast(tr('Could not load "{0}" for editing. Please try again.', [iface.interface_name]), 'error')
   }
 }
 
@@ -1584,13 +1585,13 @@ const handleWizardComplete = async (config: any) => {
     await createInterface(config)
 
     // Show success toast
-    showToast('Interface created successfully', 'success')
+    showToast(tr('Interface created successfully'), 'success')
 
     // Reload interfaces
     await loadInterfaces()
   } catch (err: any) {
     console.error('Failed to create interface:', err)
-    showToast(`Failed to create interface: ${err.message || 'Unknown error'}`, 'error')
+    showToast(tr('Failed to create interface: {0}', [err.message || tr('Unknown error')]), 'error')
   }
 }
 
@@ -1608,12 +1609,12 @@ const handleExpertModeSubmit = async (config: any) => {
       // A changed name is a rename on the site first; the update keeps names.
       await renameInterfaceIfChanged(editingInterface.value.id, editingInterface.value.interface_name, config.interface_name)
       await updateInterface(editingInterface.value.id, config)
-      showToast('Interface updated successfully', 'success')
+      showToast(tr('Interface updated successfully'), 'success')
       editingInterface.value = null
     } else {
       // Create new interface
       await createInterface(config)
-      showToast('Interface created successfully', 'success')
+      showToast(tr('Interface created successfully'), 'success')
     }
 
     // Reset initial data
@@ -1623,7 +1624,7 @@ const handleExpertModeSubmit = async (config: any) => {
     await loadInterfaces()
   } catch (err: any) {
     console.error('Failed to save interface:', err)
-    showToast(`Failed to save interface: ${err.message || 'Unknown error'}`, 'error')
+    showToast(tr('Failed to save interface: {0}', [err.message || tr('Unknown error')]), 'error')
   }
 }
 
@@ -1684,7 +1685,9 @@ const saveInterface = async () => {
     closeModal()
   } catch (err: any) {
     console.error(`Failed to ${modalMode.value} interface:`, err)
-    showToast(`Failed to ${modalMode.value} interface: ${err.message || 'Unknown error'}`, 'error')
+    showToast(modalMode.value === 'add'
+      ? tr('Failed to add interface: {0}', [err.message || tr('Unknown error')])
+      : tr('Failed to edit interface: {0}', [err.message || tr('Unknown error')]), 'error')
   } finally {
     saving.value = false
   }
@@ -1699,10 +1702,10 @@ const startInterface = async (iface: WireGuardInterface) => {
       method: 'POST'
     })
     await loadInterfaces()
-    showToast(`Interface ${iface.interface_name} started successfully`, 'success')
+    showToast(tr('Interface {0} started successfully', [iface.interface_name]), 'success')
   } catch (err: any) {
     console.error('Failed to start interface:', err)
-    showToast(`Failed to start ${iface.interface_name}: ${err.message || 'Unknown error'}`, 'error')
+    showToast(tr('Failed to start {0}: {1}', [iface.interface_name, err.message || tr('Unknown error')]), 'error')
   }
 }
 
@@ -1714,10 +1717,10 @@ const stopInterface = async (iface: WireGuardInterface) => {
       method: 'POST'
     })
     await loadInterfaces()
-    showToast(`Interface ${iface.interface_name} stopped successfully`, 'success')
+    showToast(tr('Interface {0} stopped successfully', [iface.interface_name]), 'success')
   } catch (err: any) {
     console.error('Failed to stop interface:', err)
-    showToast(`Failed to stop ${iface.interface_name}: ${err.message || 'Unknown error'}`, 'error')
+    showToast(tr('Failed to stop {0}: {1}', [iface.interface_name, err.message || tr('Unknown error')]), 'error')
   }
 }
 
@@ -1727,10 +1730,10 @@ const restartInterface = async (iface: WireGuardInterface) => {
       method: 'POST'
     })
     await loadInterfaces()
-    showToast(`Interface ${iface.interface_name} restarted successfully`, 'success')
+    showToast(tr('Interface {0} restarted successfully', [iface.interface_name]), 'success')
   } catch (err: any) {
     console.error('Failed to restart interface:', err)
-    showToast(`Failed to restart ${iface.interface_name}: ${err.message || 'Unknown error'}`, 'error')
+    showToast(tr('Failed to restart {0}: {1}', [iface.interface_name, err.message || tr('Unknown error')]), 'error')
   }
 }
 
@@ -1765,14 +1768,14 @@ const toggleAutostart = async (iface: WireGuardInterface) => {
     // Update local state
     iface.autostart = newAutostart
 
-    const roleText = iface.interface_role === 'overlay_providers' ? 'namespace peers' : 'interface'
+    const roleText = iface.interface_role === 'overlay_providers' ? tr('namespace peers') : tr('interface')
     showToast(
-      `Autostart ${newAutostart ? 'enabled' : 'disabled'} for ${iface.interface_name} ${roleText}`,
+      tr('Autostart {0} for {1} {2}', [newAutostart ? tr('enabled') : tr('disabled'), iface.interface_name, roleText]),
       'success'
     )
   } catch (err: any) {
     console.error('Failed to toggle autostart:', err)
-    showToast(`Failed to toggle autostart: ${err.message || 'Unknown error'}`, 'error')
+    showToast(tr('Failed to toggle autostart: {0}', [err.message || tr('Unknown error')]), 'error')
   } finally {
     autostartLoading.value[iface.id] = false
   }
@@ -1826,19 +1829,19 @@ const deleteInterface = async (force: boolean = false) => {
       method: 'DELETE'
     })
     await loadInterfaces()
-    showToast(`Interface ${interfaceToDelete.value.interface_name} deleted successfully`, 'success')
+    showToast(tr('Interface {0} deleted successfully', [interfaceToDelete.value.interface_name]), 'success')
     deleteConfirmOpen.value = false
     interfaceToDelete.value = null
     forceDeleteMode.value = false
   } catch (err: any) {
     console.error('Failed to delete interface:', err)
-    const errorMsg = err.message || 'Unknown error'
+    const errorMsg = err.message || tr('Unknown error')
     deleteErrorMessage.value = errorMsg
     // If error suggests using force, enable force mode
     if (isSiteOffline(err) || errorMsg.includes('force=true') || errorMsg.includes('Agent not found') || errorMsg.includes('not connected')) {
       forceDeleteMode.value = true
     } else {
-      showToast(`Failed to delete interface: ${errorMsg}`, 'error')
+      showToast(tr('Failed to delete interface: {0}', [errorMsg]), 'error')
     }
   } finally {
     deleting.value = false
@@ -1846,7 +1849,7 @@ const deleteInterface = async (force: boolean = false) => {
 }
 
 const handleWhitelistUpdated = () => {
-  showToast('Whitelist/blacklist updated successfully', 'success')
+  showToast(tr('Whitelist/blacklist updated successfully'), 'success')
 }
 
 // Load interfaces from API
@@ -1860,7 +1863,7 @@ const loadInterfaces = async () => {
     interfaces.value = Array.isArray(data) ? data : (data.interfaces || [])
     refreshTwinLinks()
   } catch (err: any) {
-    error.value = err.message || 'Failed to load interfaces'
+    error.value = err.message || tr('Failed to load interfaces')
     console.error('Failed to load interfaces:', err)
   } finally {
     loading.value = false
@@ -1933,23 +1936,23 @@ const getInterfaceTypeBadge = (type: string) => {
 const getRoleModeExplanation = (role: string, mode: string): string => {
   const combinations: Record<string, Record<string, string>> = {
     server: {
-      server: 'VPN Server listening for client connections. NAT enabled for internet routing.',
-      client: 'VPN Client connecting to remote server. NAT enabled for internet access.',
-      hybrid: 'VPN Server accepting connections and connecting to peers. NAT enabled for internet routing.'
+      server: tr('VPN Server listening for client connections. NAT enabled for internet routing.'),
+      client: tr('VPN Client connecting to remote server. NAT enabled for internet access.'),
+      hybrid: tr('VPN Server accepting connections and connecting to peers. NAT enabled for internet routing.')
     },
     routing: {
-      server: 'Site-to-site router listening for connections. No NAT - preserves source IPs.',
-      client: 'Site-to-site router connecting to remote site. No NAT - transparent routing.',
-      hybrid: 'Site-to-site router with bidirectional connectivity. No NAT - network bridging.'
+      server: tr('Site-to-site router listening for connections. No NAT - preserves source IPs.'),
+      client: tr('Site-to-site router connecting to remote site. No NAT - transparent routing.'),
+      hybrid: tr('Site-to-site router with bidirectional connectivity. No NAT - network bridging.')
     },
     overlay: {
-      server: 'Mesh node listening for peer connections. No NAT - pure peer forwarding.',
-      client: 'Mesh exit node connecting to peers. NAT enabled as internet gateway.',
-      hybrid: 'Mesh node with full connectivity. No NAT - equal peer in network.'
+      server: tr('Mesh node listening for peer connections. No NAT - pure peer forwarding.'),
+      client: tr('Mesh exit node connecting to peers. NAT enabled as internet gateway.'),
+      hybrid: tr('Mesh node with full connectivity. No NAT - equal peer in network.')
     }
   }
 
-  return combinations[role]?.[mode] || 'Select role and mode combination for description'
+  return combinations[role]?.[mode] || tr('Select role and mode combination for description')
 }
 
 // Helper functions for table display
@@ -2010,12 +2013,12 @@ const getRoleBadgeClass = (iface: WireGuardInterface) => {
 const getRoleDisplay = (iface: WireGuardInterface) => {
   const role = iface.interface_role || iface.interface_type || 'server'
   if (role.toLowerCase() === 'overlay_providers') {
-    return 'Overlay\nProviders'
+    return tr('Overlay\nProviders')
   }
   if (role.toLowerCase() === 'overlay_clients') {
-    return 'Overlay\nClients'
+    return tr('Overlay\nClients')
   }
-  return role.charAt(0).toUpperCase() + role.slice(1)
+  return wordTitle(role)
 }
 
 const getModeBadgeClass = (iface: WireGuardInterface) => {
@@ -2034,7 +2037,7 @@ const getModeBadgeClass = (iface: WireGuardInterface) => {
 
 const getModeDisplay = (iface: WireGuardInterface) => {
   const mode = iface.interface_mode || 'server'
-  return mode.charAt(0).toUpperCase() + mode.slice(1)
+  return wordTitle(mode)
 }
 
 // Lifecycle hooks

@@ -149,6 +149,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { apiRequest } from '@/config/api'
@@ -181,7 +182,7 @@ const form = reactive({
 // v0.9.0.16: canary options for AppListbox -- includes the empty
 // "no canary" sentinel so the operator can clear the selection.
 const canaryOptions = computed(() => [
-  { value: '', label: 'No canary -- push all in parallel (subject to stagger)' },
+  { value: '', label: tr('No canary -- push all in parallel (subject to stagger)') },
   ...connectedAgents.value.map(a => ({
     value: a.agent_id,
     label: `${a.agent_id} (${a.agent_version})`,
@@ -210,7 +211,7 @@ async function loadConfig() {
     form.stop_on_failure = data.stop_on_failure !== false
     form.interval_seconds = data.interval_seconds || 300
   } catch (err) {
-    showError('Failed to load auto-update config: ' + (err.message || err))
+    showError(tr('Failed to load auto-update config: {0}', [(err.message || err)]))
   } finally {
     loading.value = false
   }
@@ -236,14 +237,14 @@ async function saveConfig() {
       body: JSON.stringify({ ...form }),
     })
     config.value = data
-    showSuccess('Auto-update settings saved')
+    showSuccess(tr('Auto-update settings saved'))
     if (form.enabled) {
       // Backend triggers a sweep automatically on OFF -> ON flip. Surface
       // that to the operator so they know to watch the rollout panel.
-      showSuccess('Auto-update enabled -- gateway is now sweeping connected agents. Watch the panel for telemetry.')
+      showSuccess(tr('Auto-update enabled -- gateway is now sweeping connected agents. Watch the panel for telemetry.'))
     }
   } catch (err) {
-    showError('Failed to save: ' + (err.message || err))
+    showError(tr('Failed to save: {0}', [(err.message || err)]))
   } finally {
     saving.value = false
   }
@@ -259,9 +260,9 @@ async function executeTriggerRollout() {
   triggering.value = true
   try {
     await apiRequest('/api/v1/admin/auto-update/trigger', { method: 'POST' })
-    showSuccess('Rollout triggered. Watch the gateway log for [AutoUpdate] events; refresh in ~60 s for telemetry.')
+    showSuccess(tr('Rollout triggered. Watch the gateway log for [AutoUpdate] events; refresh in ~60 s for telemetry.'))
   } catch (err) {
-    showError('Failed to trigger: ' + (err.message || err))
+    showError(tr('Failed to trigger: {0}', [(err.message || err)]))
   } finally {
     triggering.value = false
   }

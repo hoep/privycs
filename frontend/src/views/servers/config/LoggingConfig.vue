@@ -58,6 +58,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, onMounted } from 'vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
@@ -91,10 +92,10 @@ onMounted(async () => {
 })
 
 const logLevels = [
-  { value: 'debug', label: 'Debug', desc: 'All messages including verbose diagnostics', dot: 'bg-text-tertiary' },
-  { value: 'info', label: 'Info', desc: 'Normal operations and status changes', dot: 'bg-info-500' },
-  { value: 'warning', label: 'Warning', desc: 'Potential issues that need attention', dot: 'bg-warning-500' },
-  { value: 'error', label: 'Error', desc: 'Failures and critical errors only', dot: 'bg-error-500' },
+  { value: 'debug', label: tr('Debug'), desc: tr('All messages including verbose diagnostics'), dot: 'bg-text-tertiary' },
+  { value: 'info', label: tr('Info'), desc: tr('Normal operations and status changes'), dot: 'bg-info-500' },
+  { value: 'warning', label: tr('Warning'), desc: tr('Potential issues that need attention'), dot: 'bg-warning-500' },
+  { value: 'error', label: tr('Error'), desc: tr('Failures and critical errors only'), dot: 'bg-error-500' },
 ]
 
 const logLevelOptions = computed(() =>
@@ -103,7 +104,7 @@ const logLevelOptions = computed(() =>
 
 const selectedLevelLabel = computed(() => {
   const opt = logLevels.find(l => l.value === config.value.level)
-  return opt ? opt.label : 'Debug'
+  return opt ? opt.label : tr('Debug')
 })
 
 const levelDotClass = computed(() => {
@@ -129,7 +130,7 @@ async function save() {
   } catch (e) {
     console.error('Failed to apply log config:', e)
     // Show why (site offline, save failed) instead of failing silently.
-    saveError.value = String(e?.message || 'Failed to apply log configuration').replace(/^HTTP \d+:\s*/, '')
+    saveError.value = String(e?.message || tr('Failed to apply log configuration')).replace(/^HTTP \d+:\s*/, '')
   } finally {
     saving.value = false
   }

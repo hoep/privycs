@@ -293,6 +293,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import {
   CpuChipIcon,
@@ -619,10 +620,10 @@ const statusIndicatorClass = computed(() => {
 })
 
 const connectionStatusText = computed(() => {
-  if (isConnected.value) return 'Connected'
+  if (isConnected.value) return tr('Connected')
   if (isConnecting.value) return 'Connecting...'
-  if (connectionError.value) return 'Connection Error'
-  return 'Disconnected'
+  if (connectionError.value) return tr('Connection Error')
+  return tr('Disconnected')
 })
 
 // Health score styling
@@ -936,16 +937,16 @@ onMounted(() => {
 })
 
 const timeAgo = (date: Date) => {
-  if (!date) return 'never'
+  if (!date) return tr('never')
 
   const now = currentTime.value
   const diffMs = now.getTime() - date.getTime()
   const diffSecs = Math.floor(diffMs / 1000)
 
-  if (diffSecs < 0) return 'now'
-  if (diffSecs < 60) return `${diffSecs}s ago`
-  if (diffSecs < 3600) return `${Math.floor(diffSecs / 60)}m ago`
-  return `${Math.floor(diffSecs / 3600)}h ago`
+  if (diffSecs < 0) return tr('now')
+  if (diffSecs < 60) return tr('{0}s ago', [diffSecs])
+  if (diffSecs < 3600) return tr('{0}m ago', [Math.floor(diffSecs / 60)])
+  return tr('{0}h ago', [Math.floor(diffSecs / 3600)])
 }
 
 // Byte formatter
@@ -960,14 +961,14 @@ const formatBytes = (bytes: number) => {
 // Error monitoring
 watch(connectionError, (error) => {
   if (error) {
-    showToast(`WebSocket connection error: ${error}`, 'error')
+    showToast(tr('WebSocket connection error: {0}', [error]), 'error')
   }
 })
 
 // Success notification on first connect
 watch(isConnected, (connected) => {
   if (connected) {
-    showToast('Real-time metrics connected', 'success')
+    showToast(tr('Real-time metrics connected'), 'success')
   }
 })
 
@@ -1016,7 +1017,7 @@ async function fetchUpdatesSummary(forceRefresh = false) {
 }
 
 function formatAgentName(sys: any): string {
-  if (sys.agent_id === 'gateway') return 'Gateway'
+  if (sys.agent_id === 'gateway') return tr('Gateway')
   // Use display name from backend if available
   if (sys.agent_name && sys.agent_name !== sys.agent_id) return sys.agent_name
   return sys.agent_id.replace('agent-', '').replace('privycs-', '')
@@ -1033,20 +1034,20 @@ function hasSecurityUpdates(sys: any): boolean {
 
 function getSecurityTooltip(sys: any): string {
   const parts: string[] = []
-  if (sys.crowdsec_update) parts.push('CrowdSec update')
-  if (sys.suricata_update) parts.push('Suricata update')
-  if (sys.ruleset_stale) parts.push('Ruleset stale (>24h)')
+  if (sys.crowdsec_update) parts.push(tr('CrowdSec update'))
+  if (sys.suricata_update) parts.push(tr('Suricata update'))
+  if (sys.ruleset_stale) parts.push(tr('Ruleset stale (>24h)'))
   return parts.join(', ')
 }
 
 function getUpdateTooltip(sys: any): string {
   const parts: string[] = []
-  if (sys.agent_update_available) parts.push(`Agent: ${sys.agent_version} → ${sys.latest_agent_version}`)
-  if (sys.system_updates > 0) parts.push(`${sys.system_updates} package updates`)
-  if (sys.crowdsec_update) parts.push('CrowdSec update')
-  if (sys.suricata_update) parts.push('Suricata update')
-  if (sys.ruleset_stale) parts.push('Ruleset stale')
-  if (parts.length === 0) parts.push('Up to date')
+  if (sys.agent_update_available) parts.push(tr('Agent: {0} → {1}', [sys.agent_version, sys.latest_agent_version]))
+  if (sys.system_updates > 0) parts.push(tr('{0} package updates', [sys.system_updates]))
+  if (sys.crowdsec_update) parts.push(tr('CrowdSec update'))
+  if (sys.suricata_update) parts.push(tr('Suricata update'))
+  if (sys.ruleset_stale) parts.push(tr('Ruleset stale'))
+  if (parts.length === 0) parts.push(tr('Up to date'))
   return parts.join(' | ')
 }
 

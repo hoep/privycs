@@ -10,6 +10,7 @@
  * - Gateway-only database access (Agent via WebSocket)
  */
 
+import { tr } from '@/i18n'
 import { apiRequest } from '@/config/api'
 
 const API_BASE = '/api/v1/openvpn'
@@ -50,7 +51,7 @@ export async function getOpenVPNInterfaces(params = {}) {
  */
 export async function getOpenVPNInterface(id) {
   if (!id) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${id}`, {
@@ -89,24 +90,24 @@ export async function getOpenVPNInterface(id) {
  */
 export async function createOpenVPNInterface(data) {
   if (!data.agent_id) {
-    throw new Error('Agent ID is required')
+    throw new Error(tr('Agent ID is required'))
   }
 
   if (!data.interface_name) {
-    throw new Error('Interface name is required')
+    throw new Error(tr('Interface name is required'))
   }
 
   // Listen port is only required for server and hybrid modes
   const isClientMode = data.interface_mode === 'client'
   if (!isClientMode && !data.listen_port) {
-    throw new Error('Listen port is required for server and hybrid modes')
+    throw new Error(tr('Listen port is required for server and hybrid modes'))
   }
 
   // Validate listen_port range if provided
   if (data.listen_port) {
     const port = parseInt(data.listen_port, 10)
     if (port < 1 || port > 65535) {
-      throw new Error('Listen port must be between 1 and 65535')
+      throw new Error(tr('Listen port must be between 1 and 65535'))
     }
   }
 
@@ -124,7 +125,7 @@ export async function createOpenVPNInterface(data) {
  */
 export async function updateOpenVPNInterface(id, data) {
   if (!id) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${id}`, {
@@ -140,7 +141,7 @@ export async function updateOpenVPNInterface(id, data) {
  */
 export async function deleteOpenVPNInterface(id, { force = false } = {}) {
   if (!id) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${id}${force ? '?force=true' : ''}`, {
@@ -159,7 +160,7 @@ export async function deleteOpenVPNInterface(id, { force = false } = {}) {
  */
 export async function startOpenVPNInterface(id) {
   if (!id) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${id}/start`, {
@@ -174,7 +175,7 @@ export async function startOpenVPNInterface(id) {
  */
 export async function stopOpenVPNInterface(id) {
   if (!id) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${id}/stop`, {
@@ -189,7 +190,7 @@ export async function stopOpenVPNInterface(id) {
  */
 export async function restartOpenVPNInterface(id) {
   if (!id) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${id}/restart`, {
@@ -204,7 +205,7 @@ export async function restartOpenVPNInterface(id) {
  */
 export async function reloadOpenVPNInterface(id) {
   if (!id) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${id}/reload`, {
@@ -219,7 +220,7 @@ export async function reloadOpenVPNInterface(id) {
  */
 export async function getOpenVPNInterfaceStatus(id) {
   if (!id) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${id}/status`, {
@@ -235,11 +236,11 @@ export async function getOpenVPNInterfaceStatus(id) {
  */
 export async function setOpenVPNAutostart(id, autostart) {
   if (!id) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   if (typeof autostart !== 'boolean') {
-    throw new Error('Autostart must be a boolean value')
+    throw new Error(tr('Autostart must be a boolean value'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${id}/autostart`, {
@@ -276,7 +277,7 @@ export async function getOpenVPNClients(params = {}) {
  */
 export async function getOpenVPNClient(id) {
   if (!id) {
-    throw new Error('Client ID is required')
+    throw new Error(tr('Client ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/clients/${id}`, {
@@ -299,16 +300,16 @@ export async function getOpenVPNClient(id) {
  */
 export async function createOpenVPNClient(interfaceId, data) {
   if (!interfaceId) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   if (!data.client_name) {
-    throw new Error('Client name is required')
+    throw new Error(tr('Client name is required'))
   }
 
   // Validate client_name (no special characters except dash, underscore, dot)
   if (!/^[a-zA-Z0-9._-]+$/.test(data.client_name)) {
-    throw new Error('Client name can only contain letters, numbers, dots, dashes, and underscores')
+    throw new Error(tr('Client name can only contain letters, numbers, dots, dashes, and underscores'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${interfaceId}/clients`, {
@@ -329,7 +330,7 @@ export async function createOpenVPNClient(interfaceId, data) {
  */
 export async function updateOpenVPNClient(id, data) {
   if (!id) {
-    throw new Error('Client ID is required')
+    throw new Error(tr('Client ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/clients/${id}`, {
@@ -345,7 +346,7 @@ export async function updateOpenVPNClient(id, data) {
  */
 export async function deleteOpenVPNClient(id) {
   if (!id) {
-    throw new Error('Client ID is required')
+    throw new Error(tr('Client ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/clients/${id}`, {
@@ -360,7 +361,7 @@ export async function deleteOpenVPNClient(id) {
  */
 export async function disconnectOpenVPNClient(id) {
   if (!id) {
-    throw new Error('Client ID is required')
+    throw new Error(tr('Client ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/clients/${id}/disconnect`, {
@@ -375,7 +376,7 @@ export async function disconnectOpenVPNClient(id) {
  */
 export async function regenerateOpenVPNClientCert(id) {
   if (!id) {
-    throw new Error('Client ID is required')
+    throw new Error(tr('Client ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/clients/${id}/regenerate-cert`, {
@@ -390,7 +391,7 @@ export async function regenerateOpenVPNClientCert(id) {
  */
 export async function revokeOpenVPNClientCert(id) {
   if (!id) {
-    throw new Error('Client ID is required')
+    throw new Error(tr('Client ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/clients/${id}/revoke`, {
@@ -409,7 +410,7 @@ export async function revokeOpenVPNClientCert(id) {
  */
 export async function downloadOpenVPNClientConfig(id) {
   if (!id) {
-    throw new Error('Client ID is required')
+    throw new Error(tr('Client ID is required'))
   }
 
   // Config endpoint returns raw .ovpn text (not JSON). Fetch as a blob so
@@ -432,7 +433,7 @@ export async function downloadOpenVPNClientConfig(id) {
  */
 export async function getOpenVPNClientQRCode(id) {
   if (!id) {
-    throw new Error('Client ID is required')
+    throw new Error(tr('Client ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/clients/${id}/qrcode`, {
@@ -447,7 +448,7 @@ export async function getOpenVPNClientQRCode(id) {
  */
 export async function getUserOpenVPNConfigs(userId) {
   if (!userId) {
-    throw new Error('User ID is required')
+    throw new Error(tr('User ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/users/${userId}/configs`, {
@@ -479,7 +480,7 @@ export async function getOpenVPNCAs(params = {}) {
  */
 export async function getOpenVPNCA(id) {
   if (!id) {
-    throw new Error('CA ID is required')
+    throw new Error(tr('CA ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/cas/${id}`, {
@@ -503,16 +504,16 @@ export async function getOpenVPNCA(id) {
  */
 export async function createOpenVPNCA(data) {
   if (!data.name) {
-    throw new Error('CA name is required')
+    throw new Error(tr('CA name is required'))
   }
 
   if (!data.agent_id) {
-    throw new Error('Agent ID is required')
+    throw new Error(tr('Agent ID is required'))
   }
 
   // Validate key_size if provided
   if (data.key_size && ![2048, 4096].includes(data.key_size)) {
-    throw new Error('Key size must be 2048 or 4096')
+    throw new Error(tr('Key size must be 2048 or 4096'))
   }
 
   return await apiRequest(`${API_BASE}/cas`, {
@@ -528,7 +529,7 @@ export async function createOpenVPNCA(data) {
  */
 export async function deleteOpenVPNCA(id) {
   if (!id) {
-    throw new Error('CA ID is required')
+    throw new Error(tr('CA ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/cas/${id}`, {
@@ -544,10 +545,10 @@ export async function deleteOpenVPNCA(id) {
  */
 export async function renameOpenVPNCA(id, newName) {
   if (!id) {
-    throw new Error('CA ID is required')
+    throw new Error(tr('CA ID is required'))
   }
   if (!newName || newName.trim() === '') {
-    throw new Error('New name is required')
+    throw new Error(tr('New name is required'))
   }
 
   return await apiRequest(`${API_BASE}/cas/${id}/rename`, {
@@ -564,7 +565,7 @@ export async function renameOpenVPNCA(id, newName) {
  */
 export async function getOpenVPNCRL(id, format = null) {
   if (!id) {
-    throw new Error('CA ID is required')
+    throw new Error(tr('CA ID is required'))
   }
 
   const options = { method: 'GET' }
@@ -583,11 +584,11 @@ export async function getOpenVPNCRL(id, format = null) {
  */
 export async function generateOpenVPNDH(caId, keySize = 2048) {
   if (!caId) {
-    throw new Error('CA ID is required')
+    throw new Error(tr('CA ID is required'))
   }
 
   if (![2048, 4096].includes(keySize)) {
-    throw new Error('Key size must be 2048 or 4096')
+    throw new Error(tr('Key size must be 2048 or 4096'))
   }
 
   return await apiRequest(`${API_BASE}/cas/${caId}/generate-dh`, {
@@ -603,7 +604,7 @@ export async function generateOpenVPNDH(caId, keySize = 2048) {
  */
 export async function generateOpenVPNTLSAuth(caId) {
   if (!caId) {
-    throw new Error('CA ID is required')
+    throw new Error(tr('CA ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/cas/${caId}/generate-tls-auth`, {
@@ -618,7 +619,7 @@ export async function generateOpenVPNTLSAuth(caId) {
  */
 export async function updateOpenVPNCRL(id) {
   if (!id) {
-    throw new Error('CA ID is required')
+    throw new Error(tr('CA ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/cas/${id}/update-crl`, {
@@ -651,7 +652,7 @@ export async function getOpenVPNMetrics(params = {}) {
  */
 export async function getOpenVPNClientStats(id) {
   if (!id) {
-    throw new Error('Client ID is required')
+    throw new Error(tr('Client ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/clients/${id}/stats`, {
@@ -666,7 +667,7 @@ export async function getOpenVPNClientStats(id) {
  */
 export async function getOpenVPNInterfaceStats(id) {
   if (!id) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${id}/stats`, {
@@ -682,11 +683,11 @@ export async function getOpenVPNInterfaceStats(id) {
  */
 export async function getOpenVPNTopClients(id, limit = 10) {
   if (!id) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   if (limit < 1 || limit > 100) {
-    throw new Error('Limit must be between 1 and 100')
+    throw new Error(tr('Limit must be between 1 and 100'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${id}/top-clients`, {
@@ -703,11 +704,11 @@ export async function getOpenVPNTopClients(id, limit = 10) {
  */
 export async function getOpenVPNConnectionHistory(id, hours = 24) {
   if (!id) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   if (hours < 1 || hours > 720) {
-    throw new Error('Hours must be between 1 and 720')
+    throw new Error(tr('Hours must be between 1 and 720'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${id}/connection-history`, {
@@ -727,7 +728,7 @@ export async function getOpenVPNConnectionHistory(id, hours = 24) {
  */
 export async function getOpenVPNHooks(interfaceId) {
   if (!interfaceId) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${interfaceId}/hooks`, {
@@ -746,16 +747,16 @@ export async function getOpenVPNHooks(interfaceId) {
  */
 export async function updateOpenVPNHook(interfaceId, hookType, config) {
   if (!interfaceId) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   if (!hookType) {
-    throw new Error('Hook type is required')
+    throw new Error(tr('Hook type is required'))
   }
 
   const validHookTypes = ['client-connect', 'client-disconnect', 'auth']
   if (!validHookTypes.includes(hookType)) {
-    throw new Error('Hook type must be one of: client-connect, client-disconnect, auth')
+    throw new Error(tr('Hook type must be one of: client-connect, client-disconnect, auth'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${interfaceId}/hooks/${hookType}`, {

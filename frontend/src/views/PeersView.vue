@@ -267,7 +267,7 @@
         <!-- Status Filter -->
         <Menu as="div" class="relative inline-block">
           <MenuButton class="if-sel">
-            {{ filters.status !== 'all' ? filters.status.charAt(0).toUpperCase() + filters.status.slice(1) : 'All Status' }}
+            {{ filters.status !== 'all' ? wordTitle(filters.status) : 'All Status' }}
             <ChevronDownIcon aria-hidden="true" />
           </MenuButton>
           <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
@@ -780,7 +780,7 @@
           <!-- Status Filter -->
           <Menu as="div" class="relative inline-block">
             <MenuButton class="if-sel">
-              {{ exitPointsFilters.status !== 'all' ? exitPointsFilters.status.charAt(0).toUpperCase() + exitPointsFilters.status.slice(1) : 'All Status' }}
+              {{ exitPointsFilters.status !== 'all' ? wordTitle(exitPointsFilters.status) : 'All Status' }}
               <ChevronDownIcon aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
@@ -1679,6 +1679,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr, wordTitle } from '@/i18n'
 import { showDate, showTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, onUnmounted, toRef, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
@@ -2013,9 +2014,9 @@ const historyTimeRanges = [
 
 // History event type labels for dropdown
 const historyEventTypeLabels: Record<string, string> = {
-  'health_change': 'Health Changes',
-  'client_assignment': 'Client Assignments',
-  'client_reroute': 'Client Reroutes'
+  'health_change': tr('Health Changes'),
+  'client_assignment': tr('Client Assignments'),
+  'client_reroute': tr('Client Reroutes')
 }
 
 // Form data
@@ -2073,12 +2074,12 @@ const peerNameValidation = computed(() => {
   // STRICT VALIDATION for overlay_providers interfaces (namespace creation)
   // Check for forbidden characters
   if (PEER_NAME_FORBIDDEN_CHARS.test(name)) {
-    return { valid: false, error: 'Name cannot contain / (slash), spaces or special characters' }
+    return { valid: false, error: tr('Name cannot contain / (slash), spaces or special characters') }
   }
 
   // Check for starting with digit (can cause issues with some tools)
   if (PEER_NAME_FORBIDDEN_START.test(name)) {
-    return { valid: false, error: 'Name should not start with a number' }
+    return { valid: false, error: tr('Name should not start with a number') }
   }
 
   // Check byte length (UTF-8 characters like ü take 2 bytes)
@@ -2086,7 +2087,7 @@ const peerNameValidation = computed(() => {
   if (byteLength > PEER_NAME_MAX_BYTES) {
     return {
       valid: false,
-      error: `Name too long: ${byteLength}/${PEER_NAME_MAX_BYTES} bytes (max 15 bytes for Linux interface names)`
+      error: tr('Name too long: {0}/{1} bytes (max 15 bytes for Linux interface names)', [byteLength, PEER_NAME_MAX_BYTES])
     }
   }
 
@@ -2637,7 +2638,7 @@ const formatNetworksSummary = (networks: string) => {
   const networkList = networks.split(',').map(n => n.trim()).filter(n => n)
   if (networkList.length === 0) return '-'
   if (networkList.length === 1) return networkList[0]
-  return `${networkList[0]} +${networkList.length - 1} more`
+  return tr('{0} +{1} more', [networkList[0], networkList.length - 1])
 }
 
 // Health status helper functions
@@ -2656,10 +2657,10 @@ const getHealthStatusClass = (healthStatus?: string) => {
 }
 
 const getHealthStatusTooltip = (healthStatus?: string) => {
-  if (!healthStatus || healthStatus === 'unknown') return 'Health status unknown'
-  if (healthStatus === 'healthy') return 'Healthy - Internet connectivity working'
-  if (healthStatus === 'unhealthy') return 'Unhealthy - No internet connectivity'
-  return 'Health status unknown'
+  if (!healthStatus || healthStatus === 'unknown') return tr('Health status unknown')
+  if (healthStatus === 'healthy') return tr('Healthy - Internet connectivity working')
+  if (healthStatus === 'unhealthy') return tr('Unhealthy - No internet connectivity')
+  return tr('Health status unknown')
 }
 
 // Latency helper functions
@@ -2690,11 +2691,11 @@ const generateKeyPair = async () => {
       formData.value.public_key = response.public_key
     } else {
       console.error('Invalid response from key generation API')
-      showToast('Failed to generate key pair: Invalid response', 'error')
+      showToast(tr('Failed to generate key pair: Invalid response'), 'error')
     }
   } catch (err: any) {
     console.error('Failed to generate key pair:', err)
-    showToast('Failed to generate key pair: ' + (err.message || 'Unknown error'), 'error')
+    showToast(tr('Failed to generate key pair: {0}', [(err.message || tr('Unknown error'))]), 'error')
   }
 }
 
@@ -2703,10 +2704,10 @@ const copyPrivateKey = async () => {
 
   try {
     await navigator.clipboard.writeText(generatedPrivateKey.value)
-    showToast('Private key copied to clipboard', 'success')
+    showToast(tr('Private key copied to clipboard'), 'success')
   } catch (err) {
     console.error('Failed to copy private key:', err)
-    showToast('Failed to copy to clipboard', 'error')
+    showToast(tr('Failed to copy to clipboard'), 'error')
   }
 }
 
@@ -2721,11 +2722,11 @@ const generatePresharedKey = async () => {
       formData.value.preshared_key = response.preshared_key
     } else {
       console.error('Invalid response from preshared key generation API')
-      showToast('Failed to generate preshared key: Invalid response', 'error')
+      showToast(tr('Failed to generate preshared key: Invalid response'), 'error')
     }
   } catch (err: any) {
     console.error('Failed to generate preshared key:', err)
-    showToast('Failed to generate preshared key: ' + (err.message || 'Unknown error'), 'error')
+    showToast(tr('Failed to generate preshared key: {0}', [(err.message || tr('Unknown error'))]), 'error')
   }
 }
 
@@ -2753,7 +2754,7 @@ const loadEndpointHistory = async () => {
       historyStatsFromApi.value = response.stats
     }
   } catch (err: any) {
-    historyError.value = err.message || 'Failed to load history'
+    historyError.value = err.message || tr('Failed to load history')
   } finally {
     historyLoading.value = false
   }
@@ -2823,9 +2824,9 @@ const getCountryFlag = (countryCode: string | undefined) => {
 
 const formatEventType = (eventType: string) => {
   const labels: Record<string, string> = {
-    'health_change': 'Health Change',
-    'client_assignment': 'Assignment',
-    'client_reroute': 'Reroute'
+    'health_change': tr('Health Change'),
+    'client_assignment': tr('Assignment'),
+    'client_reroute': tr('Reroute')
   }
   return labels[eventType] || eventType
 }
@@ -2855,9 +2856,9 @@ const formatHealthChangeLabel = (entry: EndpointHistoryEntry): string => {
   }
 
   const direction = getHealthChangeDirection(entry.old_status, entry.new_status)
-  if (direction === 'upgrade') return 'Upgrade'
-  if (direction === 'downgrade') return 'Downgrade'
-  return 'Health Change'
+  if (direction === 'upgrade') return tr('Upgrade')
+  if (direction === 'downgrade') return tr('Downgrade')
+  return tr('Health Change')
 }
 
 // Get badge class for health change based on direction
@@ -2880,11 +2881,11 @@ const getHealthChangeBadgeClass = (entry: EndpointHistoryEntry): string => {
 
 const formatTrigger = (trigger: string | undefined) => {
   const labels: Record<string, string> = {
-    'health_check': 'Health Check',
-    'health_check_stabilized': 'Health Check',
-    'unhealthy_exit': 'Unhealthy Exit',
-    'round_robin_rotation': 'Round Robin',
-    'manual': 'Manual'
+    'health_check': tr('Health Check'),
+    'health_check_stabilized': tr('Health Check'),
+    'unhealthy_exit': tr('Unhealthy Exit'),
+    'round_robin_rotation': tr('Round Robin'),
+    'manual': tr('Manual')
   }
   return labels[trigger || ''] || trigger || '-'
 }
@@ -2999,7 +3000,7 @@ const loadPeers = async () => {
     await loadGeolocationData()
   } catch (err: any) {
     console.error('Error loading peers:', err)
-    error.value = err.message || 'Failed to load peers'
+    error.value = err.message || tr('Failed to load peers')
   } finally {
     loading.value = false
   }
@@ -3680,19 +3681,19 @@ const savePeer = async () => {
     // Validate wg_interface_ip (not required for VPN provider peers)
     if (!isProviderInterface.value) {
       if (!formData.value.wg_interface_ip || formData.value.wg_interface_ip.trim() === '') {
-        formError.value = 'WireGuard Interface IP is required'
+        formError.value = tr('WireGuard Interface IP is required')
         saving.value = false
         return
       }
     } else {
       // For provider peers, endpoint and public_key are required
       if (!formData.value.endpoint || formData.value.endpoint.trim() === '') {
-        formError.value = 'Endpoint is required for VPN provider peers'
+        formError.value = tr('Endpoint is required for VPN provider peers')
         saving.value = false
         return
       }
       if (!formData.value.public_key || formData.value.public_key.trim() === '') {
-        formError.value = 'Public Key is required for VPN provider peers'
+        formError.value = tr('Public Key is required for VPN provider peers')
         saving.value = false
         return
       }
@@ -3705,14 +3706,14 @@ const savePeer = async () => {
       // For overlay_providers: no network fields needed
       if (isRoutingInterface.value) {
         if (!formData.value.peer_networks && !formData.value.server_networks) {
-          formError.value = 'For Split Tunnel on routing interfaces, at least one network must be configured'
+          formError.value = tr('For Split Tunnel on routing interfaces, at least one network must be configured')
           saving.value = false
           return
         }
       } else if (!isProviderInterface.value) {
         // Server/standard/overlay_clients need allowed_ips
         if (!formData.value.allowed_ips) {
-          formError.value = 'For Split Tunnel, Allowed IPs must be configured'
+          formError.value = tr('For Split Tunnel, Allowed IPs must be configured')
           saving.value = false
           return
         }
@@ -3881,7 +3882,7 @@ const savePeer = async () => {
     closeModal()
   } catch (err: any) {
     console.error('Error saving peer:', err)
-    formError.value = err.message || 'Failed to save peer'
+    formError.value = err.message || tr('Failed to save peer')
   } finally {
     saving.value = false
   }
@@ -3914,7 +3915,7 @@ const confirmDeletePeer = async () => {
     await loadPeers()
   } catch (err: any) {
     console.error('Error deleting peer:', err)
-    formError.value = 'Failed to delete peer: ' + (err.message || 'Unknown error')
+    formError.value = tr('Failed to delete peer: {0}', [(err.message || tr('Unknown error'))])
   } finally {
     deleting.value = false
   }

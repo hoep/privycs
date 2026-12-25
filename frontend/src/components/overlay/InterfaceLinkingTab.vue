@@ -90,6 +90,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, onMounted } from 'vue'
 import {
   ServerIcon,
@@ -140,10 +141,10 @@ const openLinkModal = (iface) => {
 
 const unlinkProvider = async (iface) => {
   const confirmed = await showConfirm({
-    title: 'Unlink Provider',
-    message: 'Are you sure you want to unlink this provider?',
-    confirmText: 'Unlink',
-    cancelText: 'Cancel',
+    title: tr('Unlink Provider'),
+    message: tr('Are you sure you want to unlink this provider?'),
+    confirmText: tr('Unlink'),
+    cancelText: tr('Cancel'),
     danger: true
   })
   if (!confirmed) return
@@ -152,7 +153,7 @@ const unlinkProvider = async (iface) => {
     await loadInterfaces()
   } catch (err) {
     console.error('Failed to unlink provider:', err)
-    showToast('Failed to unlink provider', 'error')
+    showToast(tr('Failed to unlink provider'), 'error')
   }
 }
 

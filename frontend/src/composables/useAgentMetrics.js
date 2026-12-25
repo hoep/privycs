@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { apiRequest } from '@/config/api.js'
 
@@ -335,36 +336,36 @@ export function useAgentMetrics(options = {}) {
     const knownAgents = statusData?.agents?.length || 0
     if (knownAgents > 0 && (statusData.online_count || 0) / knownAgents < 0.9) {
       healthScore -= 20
-      issues.push('Low agent connectivity')
+      issues.push(tr('Low agent connectivity'))
     }
 
     // Interface availability health (VPN Service health based on interfaces)
     if (summaryData?.total_interfaces === 0) {
       healthScore -= 15
-      issues.push('No VPN interfaces active')
+      issues.push(tr('No VPN interfaces active'))
     }
 
     // Critical agents
     if (statusData?.critical_count > 0) {
       healthScore -= 30
-      issues.push(`${statusData.critical_count} critical agents`)
+      issues.push(tr('{0} critical agents', [statusData.critical_count]))
     }
 
     // Warning agents
     if (statusData?.warning_count > 0) {
       healthScore -= 10
-      issues.push(`${statusData.warning_count} agents with warnings`)
+      issues.push(tr('{0} agents with warnings', [statusData.warning_count]))
     }
 
     // VPN performance issues
     if (vpnData?.average_latency > 100) {
       healthScore -= 10
-      issues.push('High average latency')
+      issues.push(tr('High average latency'))
     }
 
     if (vpnData?.total_packet_loss > 5) {
       healthScore -= 15
-      issues.push('High packet loss')
+      issues.push(tr('High packet loss'))
     }
 
     // availability_percentage is only "bandwidth > 0 ? 100 : 0", so an idle but
@@ -374,7 +375,7 @@ export function useAgentMetrics(options = {}) {
     // Metrics Flow health - subtract 50% if disconnected (>30s old)
     if (vpnData?.metrics_flow && !vpnData.metrics_flow.healthy) {
       healthScore -= 50
-      issues.push('Metrics flow disconnected')
+      issues.push(tr('Metrics flow disconnected'))
     }
 
     return {
@@ -443,12 +444,12 @@ export function useAgentMetrics(options = {}) {
   }
 
   function formatMetricsFlowStatus(metricsFlow) {
-    if (!metricsFlow) return 'Disconnected'
+    if (!metricsFlow) return tr('Disconnected')
 
     if (metricsFlow.healthy) {
       return `${metricsFlow.seconds_since_update}s`
     } else {
-      return 'Disconnected'
+      return tr('Disconnected')
     }
   }
 

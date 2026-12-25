@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 // smallSubnetWarning returns a human-readable warning when an interface address
 // uses a very small IPv4 subnet (/30, /31 or /32), or '' when the subnet is fine.
 //
@@ -20,5 +21,5 @@ export function smallSubnetWarning(cidr) {
   if (isNaN(prefix) || prefix < 30 || prefix > 32) return ''
 
   const total = Math.pow(2, 32 - prefix) // /32 -> 1, /31 -> 2, /30 -> 4
-  return `Small subnet: a /${prefix} has only ${total} address${total > 1 ? 'es' : ''}, so only a handful of clients fit. Use a larger range (e.g. /24) for more clients.`
+  return tr('Small subnet: a /{0} has only {1} address{2}, so only a handful of clients fit. Use a larger range (e.g. /24) for more clients.', [prefix, total, total > 1 ? 'es' : ''])
 }

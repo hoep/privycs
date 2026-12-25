@@ -151,6 +151,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ChartBarIcon, ArrowPathIcon, ShieldCheckIcon, GlobeAltIcon, LockClosedIcon, UserGroupIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
@@ -191,27 +192,27 @@ const selectedAgent = ref(null)
 const analyticsTabs = [
   {
     id: 'security',
-    name: 'Security Analytics',
+    name: tr('Security Analytics'),
     icon: ShieldCheckIcon
   },
   {
     id: 'network',
-    name: 'Network Analytics',
+    name: tr('Network Analytics'),
     icon: GlobeAltIcon
   },
   {
     id: 'vpn',
-    name: 'VPN Analytics',
+    name: tr('VPN Analytics'),
     icon: LockClosedIcon
   },
   {
     id: 'peers',
-    name: 'Peer Analytics',
+    name: tr('Peer Analytics'),
     icon: UserGroupIcon
   },
   {
     id: 'fragmentation',
-    name: 'Fragmentation',
+    name: tr('Fragmentation'),
     icon: ExclamationTriangleIcon
   }
 ]

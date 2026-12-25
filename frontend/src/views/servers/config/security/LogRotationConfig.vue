@@ -236,6 +236,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, reactive, computed, onMounted, markRaw } from 'vue'
 import { apiRequest } from '@/config/api.js'
 import {
@@ -271,36 +272,36 @@ const originalConfig = ref(null)
 // Postrotate presets: the only commands the gateway and the agent accept
 // (pkg/logrotatecheck).
 const postrotateOptions = [
-  { value: '', label: 'None' },
-  { value: 'systemctl reload crowdsec 2>/dev/null || true', label: 'Reload CrowdSec' },
-  { value: 'suricatasc -c reopen-log-files 2>/dev/null || systemctl reload suricata 2>/dev/null || true', label: 'Reopen Suricata log files' }
+  { value: '', label: tr('None') },
+  { value: 'systemctl reload crowdsec 2>/dev/null || true', label: tr('Reload CrowdSec') },
+  { value: 'suricatasc -c reopen-log-files 2>/dev/null || systemctl reload suricata 2>/dev/null || true', label: tr('Reopen Suricata log files') }
 ]
 
 // Select options
 const frequencyOptions = [
-  { value: 'daily', label: 'Daily' },
-  { value: 'weekly', label: 'Weekly' },
-  { value: 'monthly', label: 'Monthly' }
+  { value: 'daily', label: tr('Daily') },
+  { value: 'weekly', label: tr('Weekly') },
+  { value: 'monthly', label: tr('Monthly') }
 ]
 
 // Log rotation targets (icon + copy per service)
 const targets = [
   {
     key: 'crowdsec',
-    title: 'CrowdSec Logs',
-    description: 'Rotate CrowdSec security daemon logs',
+    title: tr('CrowdSec Logs'),
+    description: tr('Rotate CrowdSec security daemon logs'),
     icon: markRaw(ShieldCheckIcon)
   },
   {
     key: 'suricata',
-    title: 'Suricata Logs',
-    description: 'Rotate Suricata IDS/IPS logs including EVE JSON',
+    title: tr('Suricata Logs'),
+    description: tr('Rotate Suricata IDS/IPS logs including EVE JSON'),
     icon: markRaw(EyeIcon)
   },
   {
     key: 'privycs',
-    title: 'Privycs Agent Logs',
-    description: 'Rotate the Privycs agent log file (agent.log)',
+    title: tr('Privycs Agent Logs'),
+    description: tr('Rotate the Privycs agent log file (agent.log)'),
     icon: markRaw(CommandLineIcon)
   }
 ]
@@ -364,9 +365,9 @@ const hasChanges = computed(() => {
 
 const syncStatusLabel = computed(() => {
   switch (syncStatus.value) {
-    case 'synced': return 'Synced'
-    case 'pending': return 'Pending'
-    case 'failed': return 'Failed'
+    case 'synced': return tr('Synced')
+    case 'pending': return tr('Pending')
+    case 'failed': return tr('Failed')
     default: return ''
   }
 })
@@ -409,7 +410,7 @@ const loadConfig = async () => {
   } catch (error) {
     if (error.status !== 404) {
       console.error('Failed to load log rotation config:', error)
-      errorMessage.value = 'Failed to load configuration'
+      errorMessage.value = tr('Failed to load configuration')
     }
     // Use defaults on 404
     originalConfig.value = JSON.parse(JSON.stringify(config))
@@ -434,7 +435,7 @@ const saveConfig = async () => {
     })
 
     if (response.success) {
-      successMessage.value = 'Configuration saved and synced to agent'
+      successMessage.value = tr('Configuration saved and synced to agent')
       syncStatus.value = 'pending'
       originalConfig.value = JSON.parse(JSON.stringify(config))
 
@@ -445,7 +446,7 @@ const saveConfig = async () => {
     }
   } catch (error) {
     console.error('Failed to save log rotation config:', error)
-    errorMessage.value = error.message || 'Failed to save configuration'
+    errorMessage.value = error.message || tr('Failed to save configuration')
   } finally {
     isSaving.value = false
   }
@@ -461,7 +462,7 @@ const forceSync = async () => {
     })
 
     syncStatus.value = 'pending'
-    successMessage.value = 'Sync initiated'
+    successMessage.value = tr('Sync initiated')
 
     // Poll for sync completion
     pollSyncStatus()
@@ -471,7 +472,7 @@ const forceSync = async () => {
     }, 3000)
   } catch (error) {
     console.error('Failed to trigger sync:', error)
-    errorMessage.value = 'Failed to trigger sync'
+    errorMessage.value = tr('Failed to trigger sync')
   } finally {
     isSyncing.value = false
   }

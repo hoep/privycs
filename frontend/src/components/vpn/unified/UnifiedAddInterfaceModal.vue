@@ -255,6 +255,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, watch } from 'vue'
 import {
   Dialog,
@@ -334,16 +335,16 @@ const showSubModal = ref(false)
 // Computed
 const currentStepDescription = computed(() => {
   if (currentStep.value === 'protocol') {
-    return 'Choose the VPN protocol for your new interface'
+    return tr('Choose the VPN protocol for your new interface')
   }
   if (currentStep.value === 'mode') {
     const protocolNames = {
-      wireguard: 'WireGuard',
-      openvpn: 'OpenVPN',
-      ipsec: 'IPSec/IKEv2'
+      wireguard: tr('WireGuard'),
+      openvpn: tr('OpenVPN'),
+      ipsec: tr('IPSec/IKEv2')
     }
     const protocolName = protocolNames[selectedProtocol.value] || selectedProtocol.value
-    return `Configure your ${protocolName} interface`
+    return tr('Configure your {0} interface', [protocolName])
   }
   return ''
 })

@@ -278,6 +278,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { showDateTime, showDayMonth } from '@/utils/dateTime'
 import { ref, onMounted } from 'vue'
 import {
@@ -329,10 +330,10 @@ const saveMaxMind = async (clearKey: boolean) => {
         clear_license_key: clearKey
       }
     })
-    showToast('Saved', clearKey ? 'MaxMind license key removed' : 'MaxMind account saved', 'success')
+    showToast(tr('Saved'), clearKey ? tr('MaxMind license key removed') : tr('MaxMind account saved'), 'success')
     await loadMaxMind()
   } catch (error: any) {
-    showToast('Save failed', error?.message || 'Could not save the MaxMind account', 'error')
+    showToast(tr('Save failed'), error?.message || tr('Could not save the MaxMind account'), 'error')
   } finally {
     maxmind.value.saving = false
   }
@@ -369,14 +370,14 @@ const lookupError = ref('')
 
 // Format date helper
 const formatDate = (dateString: string | null) => {
-  if (!dateString) return 'Never'
+  if (!dateString) return tr('Never')
   const date = new Date(dateString)
   return showDateTime(date, { seconds: false })
 }
 
 // Format short date helper (for cards)
 const formatDateShort = (dateString: string | null) => {
-  if (!dateString) return 'Never'
+  if (!dateString) return tr('Never')
   const date = new Date(dateString)
   return showDayMonth(date)
 }
@@ -409,7 +410,7 @@ const loadStatus = async () => {
     }
   } catch (error) {
     console.error('Failed to load geolocation status:', error)
-    showToast('Error', 'Failed to load geolocation database status', 'error', 4000)
+    showToast(tr('Error'), tr('Failed to load geolocation database status'), 'error', 4000)
   }
 }
 
@@ -422,14 +423,14 @@ const deployGeolocation = async () => {
     })
 
     if (data.success) {
-      showToast('Success', data.message || 'Geolocation database deployed successfully', 'success', 4000)
+      showToast(tr('Success'), data.message || tr('Geolocation database deployed successfully'), 'success', 4000)
       await loadStatus()
     } else {
-      showToast('Deployment Failed', data.message || 'Failed to deploy geolocation database', 'error', 6000)
+      showToast(tr('Deployment Failed'), data.message || tr('Failed to deploy geolocation database'), 'error', 6000)
     }
   } catch (error) {
     console.error('Failed to deploy geolocation database:', error)
-    showToast('Deployment Error', 'Failed to deploy geolocation database', 'error', 6000)
+    showToast(tr('Deployment Error'), tr('Failed to deploy geolocation database'), 'error', 6000)
   } finally {
     isDeploying.value = false
   }
@@ -451,14 +452,14 @@ const checkForUpdates = async () => {
       }
 
       if (data.update_available) {
-        showToast('Update Available', `New version available: ${data.latest_version}`, 'info', 6000)
+        showToast(tr('Update Available'), tr('New version available: {0}', [data.latest_version]), 'info', 6000)
       } else {
-        showToast('Up to Date', 'You have the latest version', 'success', 4000)
+        showToast(tr('Up to Date'), tr('You have the latest version'), 'success', 4000)
       }
     }
   } catch (error) {
     console.error('Failed to check for updates:', error)
-    showToast('Check Failed', 'Failed to check for updates', 'error', 4000)
+    showToast(tr('Check Failed'), tr('Failed to check for updates'), 'error', 4000)
   } finally {
     isCheckingUpdate.value = false
   }
@@ -473,15 +474,15 @@ const downloadUpdate = async () => {
     })
 
     if (data.success) {
-      showToast('Success', data.message || 'Database updated successfully', 'success', 4000)
+      showToast(tr('Success'), data.message || tr('Database updated successfully'), 'success', 4000)
       updateInfo.value.updateAvailable = false
       await loadStatus()
     } else {
-      showToast('Download Failed', data.message || 'Failed to download update', 'error', 6000)
+      showToast(tr('Download Failed'), data.message || tr('Failed to download update'), 'error', 6000)
     }
   } catch (error) {
     console.error('Failed to download update:', error)
-    showToast('Download Error', 'Failed to download database update', 'error', 6000)
+    showToast(tr('Download Error'), tr('Failed to download database update'), 'error', 6000)
   } finally {
     isDownloading.value = false
   }
@@ -507,10 +508,10 @@ const performLookup = async () => {
     if (result) {
       lookupResult.value = result
     } else {
-      lookupError.value = 'Could not find geolocation data for this IP address'
+      lookupError.value = tr('Could not find geolocation data for this IP address')
     }
   } catch (error) {
-    lookupError.value = 'Failed to lookup IP address. Please try again.'
+    lookupError.value = tr('Failed to lookup IP address. Please try again.')
     console.error('IP lookup failed:', error)
   } finally {
     isLookingUp.value = false

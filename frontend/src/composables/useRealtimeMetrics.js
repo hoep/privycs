@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { ref, reactive, onMounted, onUnmounted, computed, readonly } from 'vue'
 import { buildWSUrl } from '@/config/api.js'
 
@@ -523,7 +524,7 @@ export function useRealtimeMetrics(options = {}) {
       }
 
       websocket.onerror = (error) => {
-        connectionError.value = 'WebSocket connection error'
+        connectionError.value = tr('WebSocket connection error')
         isConnecting.value = false
       }
 
@@ -680,11 +681,11 @@ export function useRealtimeMetrics(options = {}) {
   function getHealthIssues(cpu, memory, vpn) {
     const issues = []
 
-    if (cpu?.usage_percent > 90) issues.push('High CPU usage')
-    if (memory?.used_percent > 95) issues.push('Critical memory usage')
-    if (vpn?.active_connections === 0) issues.push('No VPN connections')
-    if (vpn?.performance?.packet_loss_percent > 5) issues.push('High packet loss')
-    if (vpn?.performance?.latency_ms > 100) issues.push('High latency')
+    if (cpu?.usage_percent > 90) issues.push(tr('High CPU usage'))
+    if (memory?.used_percent > 95) issues.push(tr('Critical memory usage'))
+    if (vpn?.active_connections === 0) issues.push(tr('No VPN connections'))
+    if (vpn?.performance?.packet_loss_percent > 5) issues.push(tr('High packet loss'))
+    if (vpn?.performance?.latency_ms > 100) issues.push(tr('High latency'))
 
     return issues
   }
@@ -749,7 +750,7 @@ export function useRealtimeMetrics(options = {}) {
   }
 
   function formatBytes(bytes) {
-    if (bytes === 0) return '0 Bytes'
+    if (bytes === 0) return tr('0 Bytes')
     const k = 1024
     const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB']
     const i = Math.floor(Math.log(bytes) / Math.log(k))

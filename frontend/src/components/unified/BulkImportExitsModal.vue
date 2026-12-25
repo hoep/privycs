@@ -293,6 +293,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, onUnmounted } from 'vue'
 import {
   Dialog,
@@ -391,11 +392,11 @@ const jobStatusPillClass = computed(() => {
 
 const jobStatusLabel = computed(() => {
   switch (jobData.value.status) {
-    case 'pending': return 'Pending'
-    case 'running': return 'Running'
-    case 'done': return 'Done'
-    case 'error': return 'Error'
-    default: return jobData.value.status || 'Unknown'
+    case 'pending': return tr('Pending')
+    case 'running': return tr('Running')
+    case 'done': return tr('Done')
+    case 'error': return tr('Error')
+    default: return jobData.value.status || tr('Unknown')
   }
 })
 
@@ -405,10 +406,10 @@ const jobStatusLabel = computed(() => {
 
 function protocolLabel(proto) {
   switch ((proto || '').toLowerCase()) {
-    case 'wireguard': return 'WireGuard'
-    case 'openvpn': return 'OpenVPN'
-    case 'ipsec': return 'IPSec'
-    default: return proto || 'Unknown'
+    case 'wireguard': return tr('WireGuard')
+    case 'openvpn': return tr('OpenVPN')
+    case 'ipsec': return tr('IPSec')
+    default: return proto || tr('Unknown')
   }
 }
 
@@ -433,7 +434,7 @@ function handleDrop(event) {
   const file = event.dataTransfer?.files?.[0]
   if (!file) return
   if (!file.name.toLowerCase().endsWith('.zip')) {
-    formError.value = 'Only .zip archives are accepted.'
+    formError.value = tr('Only .zip archives are accepted.')
     return
   }
   acceptFile(file)
@@ -514,7 +515,7 @@ async function handleSubmit() {
     startPolling(job.job_id)
 
   } catch (err) {
-    const msg = err.message || 'Upload failed'
+    const msg = err.message || tr('Upload failed')
     formError.value = msg
     showToast(msg, 'error')
   } finally {
@@ -549,7 +550,7 @@ async function retryFailed() {
     jobData.value = { ...jobData.value, status: 'running' }
     startPolling(jobId)
   } catch (e) {
-    showToast(e?.message || 'Retry failed', 'error')
+    showToast(e?.message || tr('Retry failed'), 'error')
   } finally {
     retrying.value = false
   }
@@ -566,12 +567,12 @@ async function pollJob(jobId) {
         const succeeded = data.succeeded ?? 0
         const failed = data.failed ?? 0
         showToast(
-          `Import complete: ${succeeded} succeeded, ${failed} failed`,
+          tr('Import complete: {0} succeeded, {1} failed', [succeeded, failed]),
           failed > 0 ? 'warning' : 'success'
         )
         emit('imported')
       } else {
-        showToast(data.error || 'Bulk import job failed', 'error')
+        showToast(data.error || tr('Bulk import job failed'), 'error')
       }
     }
   } catch (err) {

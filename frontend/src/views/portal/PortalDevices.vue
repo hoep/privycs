@@ -238,6 +238,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import {
@@ -272,21 +273,21 @@ const qrError = ref('')
 const copied = ref(false)
 const profileLoading = ref('')
 
-const PROTOCOLS = { wireguard: 'WireGuard', openvpn: 'OpenVPN', ipsec: 'IPSec' }
+const PROTOCOLS = { wireguard: tr('WireGuard'), openvpn: tr('OpenVPN'), ipsec: tr('IPSec') }
 const protocolName = (d) => (d.obfuscation_enabled ? 'AmneziaWG' : PROTOCOLS[d.type] || d.type)
 const deviceAddress = (d) => d.address || d.allowed_ips
 const hasQR = computed(() => configDevice.value?.type === 'wireguard')
 const appHint = computed(() => {
-  if (configDevice.value?.type === 'openvpn') return 'Download the .ovpn file and import it into OpenVPN Connect or another OpenVPN client.'
-  if (configDevice.value?.obfuscation_enabled) return 'Scan with the AmneziaWG mobile app to import instantly, or download the .conf for desktop. The plain WireGuard app cannot connect to this server.'
-  return 'Scan with the WireGuard mobile app to import instantly, or download the .conf for desktop.'
+  if (configDevice.value?.type === 'openvpn') return tr('Download the .ovpn file and import it into OpenVPN Connect or another OpenVPN client.')
+  if (configDevice.value?.obfuscation_enabled) return tr('Scan with the AmneziaWG mobile app to import instantly, or download the .conf for desktop. The plain WireGuard app cannot connect to this server.')
+  return tr('Scan with the WireGuard mobile app to import instantly, or download the .conf for desktop.')
 })
 
 const subtitle = computed(() => {
   const n = devices.value.length
-  if (loading.value) return 'Loading…'
-  if (n === 0) return 'No devices yet.'
-  return `${n} device${n === 1 ? '' : 's'} · download a config or remove a device you no longer use.`
+  if (loading.value) return tr('Loading…')
+  if (n === 0) return tr('No devices yet.')
+  return tr('{0} device{1} · download a config or remove a device you no longer use.', [n, n === 1 ? '' : 's'])
 })
 
 // The refresh in the background keeps the last list when it fails.
@@ -319,7 +320,7 @@ async function openConfigModal(device) {
     const data = await apiRequest(`/api/v1/self/devices/${device.id}/config?type=${device.type}`)
     configText.value = data.config || ''
     if (!configText.value) {
-      configError.value = 'No configuration available for this device.'
+      configError.value = tr('No configuration available for this device.')
     }
   } catch (e) {
     console.error('Failed to load config:', e)
@@ -351,7 +352,7 @@ async function renderDeviceQR() {
   const isLong = cfg.length > 400
   const render = (ec) => QRCode.toCanvas(qrCanvas.value, cfg, { width: isLong ? 280 : 220, margin: 2, errorCorrectionLevel: ec, color: { dark: '#000000', light: '#FFFFFF' } })
   try { qrError.value = ''; await render(isLong ? 'M' : 'L') }
-  catch (e) { try { await render('L') } catch (e2) { qrError.value = `Config too large for a QR code (${cfg.length} bytes) — use the download below.` } }
+  catch (e) { try { await render('L') } catch (e2) { qrError.value = tr('Config too large for a QR code ({0} bytes) — use the download below.', [cfg.length]) } }
 }
 
 function saveFile(blob, extension) {

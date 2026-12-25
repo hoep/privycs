@@ -146,6 +146,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref } from 'vue'
 import {
   Dialog,
@@ -199,12 +200,12 @@ const processFile = (file) => {
   error.value = null
 
   if (!file.name.endsWith('.conf')) {
-    error.value = 'Please select a valid WireGuard .conf file'
+    error.value = tr('Please select a valid WireGuard .conf file')
     return
   }
 
   if (file.size > 1024 * 1024) {
-    error.value = 'File size must be less than 1MB'
+    error.value = tr('File size must be less than 1MB')
     return
   }
 
@@ -219,7 +220,7 @@ const clearFile = () => {
 
 const handleImport = async () => {
   if (!selectedFile.value) {
-    error.value = 'Please select a file'
+    error.value = tr('Please select a file')
     return
   }
 
@@ -236,7 +237,7 @@ const handleImport = async () => {
         // Validate country code (required)
         const countryCode = form.value.countryCode?.trim().toUpperCase()
         if (!countryCode || countryCode.length !== 2) {
-          error.value = 'Country code is required (2-letter ISO code, e.g., DE, US, FR)'
+          error.value = tr('Country code is required (2-letter ISO code, e.g., DE, US, FR)')
           uploading.value = false
           return
         }
@@ -250,19 +251,19 @@ const handleImport = async () => {
 
         // Show success message with interface and peer info
         if (result.is_duplicate) {
-          error.value = `Peer already exists in namespace "${result.peer_namespace}".`
+          error.value = tr('Peer already exists in namespace "{0}".', [result.peer_namespace])
         } else {
           emit('imported', result)
           handleClose()
         }
       } catch (err) {
         // Better error messages
-        let errorMessage = err.message || 'Failed to import provider'
+        let errorMessage = err.message || tr('Failed to import provider')
 
         if (errorMessage.includes('already exists')) {
-          errorMessage = 'This provider configuration already exists. Please use a different configuration or delete the existing provider first.'
+          errorMessage = tr('This provider configuration already exists. Please use a different configuration or delete the existing provider first.')
         } else if (errorMessage.includes('validation failed')) {
-          errorMessage = 'Invalid configuration file. Please check the file format and try again.'
+          errorMessage = tr('Invalid configuration file. Please check the file format and try again.')
         }
 
         error.value = errorMessage
@@ -272,13 +273,13 @@ const handleImport = async () => {
     }
 
     reader.onerror = () => {
-      error.value = 'Failed to read file'
+      error.value = tr('Failed to read file')
       uploading.value = false
     }
 
     reader.readAsText(selectedFile.value)
   } catch (err) {
-    error.value = err.message || 'Failed to import provider'
+    error.value = err.message || tr('Failed to import provider')
     uploading.value = false
   }
 }
@@ -291,7 +292,7 @@ const handleClose = () => {
 }
 
 const formatFileSize = (bytes) => {
-  if (bytes === 0) return '0 Bytes'
+  if (bytes === 0) return tr('0 Bytes')
   const k = 1024
   const sizes = ['Bytes', 'KB', 'MB']
   const i = Math.floor(Math.log(bytes) / Math.log(k))

@@ -458,6 +458,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { Dialog, DialogPanel, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import {
@@ -488,32 +489,32 @@ import { useToast } from '@/composables/useToast'
 // Help text definitions for all form fields
 const helpTexts = {
   // Step 1 - Basic Configuration
-  interfaceType: 'The type of VPN connection determines how endpoints connect: Road Warrior for mobile users, Site-to-Site for fixed locations, Overlay Exit for routing traffic through VPN providers.',
-  targetAgent: 'The Privycs agent that will manage this IPSec connection. Each agent runs on a server and handles VPN tunnel establishment and traffic routing.',
-  interfaceName: 'A unique identifier for this connection used in strongSwan configuration. Use lowercase letters, numbers, and hyphens only (e.g., vpn-office, mobile-users).',
-  ikeVersion: 'IKEv2 is recommended for better security, faster reconnection, and MOBIKE support. Use IKEv1 only for compatibility with legacy devices.',
+  interfaceType: tr('The type of VPN connection determines how endpoints connect: Road Warrior for mobile users, Site-to-Site for fixed locations, Overlay Exit for routing traffic through VPN providers.'),
+  targetAgent: tr('The Privycs agent that will manage this IPSec connection. Each agent runs on a server and handles VPN tunnel establishment and traffic routing.'),
+  interfaceName: tr('A unique identifier for this connection used in strongSwan configuration. Use lowercase letters, numbers, and hyphens only (e.g., vpn-office, mobile-users).'),
+  ikeVersion: tr('IKEv2 is recommended for better security, faster reconnection, and MOBIKE support. Use IKEv1 only for compatibility with legacy devices.'),
 
   // Step 2 - Network Configuration
-  serverAddress: 'The server\'s VPN address in CIDR notation (e.g., 10.100.125.254/24). This defines both the gateway IP (10.100.125.254) that clients route through, and the network range (10.100.125.0/24) for the virtual IP pool.',
-  remoteAddress: 'The hostname or IP address of the remote VPN gateway. For Road Warrior servers, use %any to accept connections from any address.',
-  localAddress: 'The local IP address to use for the VPN connection. Leave empty or use %any to automatically select the appropriate interface.',
-  localTrafficSelector: 'CIDR notation defining which local networks should be routed through the tunnel (e.g., 10.0.0.0/24). Use 0.0.0.0/0 for all traffic.',
-  remoteTrafficSelector: 'CIDR notation defining which remote networks are accessible through the tunnel. Use 0.0.0.0/0 to route all internet traffic through the VPN.',
-  forceUdpEncap: 'Forces UDP encapsulation (NAT-T) on port 4500 even without NAT detection. Enable this if your ISP blocks ESP protocol or you are behind restrictive firewalls.',
+  serverAddress: tr('The server\'s VPN address in CIDR notation (e.g., 10.100.125.254/24). This defines both the gateway IP (10.100.125.254) that clients route through, and the network range (10.100.125.0/24) for the virtual IP pool.'),
+  remoteAddress: tr('The hostname or IP address of the remote VPN gateway. For Road Warrior servers, use %any to accept connections from any address.'),
+  localAddress: tr('The local IP address to use for the VPN connection. Leave empty or use %any to automatically select the appropriate interface.'),
+  localTrafficSelector: tr('CIDR notation defining which local networks should be routed through the tunnel (e.g., 10.0.0.0/24). Use 0.0.0.0/0 for all traffic.'),
+  remoteTrafficSelector: tr('CIDR notation defining which remote networks are accessible through the tunnel. Use 0.0.0.0/0 to route all internet traffic through the VPN.'),
+  forceUdpEncap: tr('Forces UDP encapsulation (NAT-T) on port 4500 even without NAT detection. Enable this if your ISP blocks ESP protocol or you are behind restrictive firewalls.'),
 
   // Step 3 - Authentication
-  authMethod: 'Choose how both endpoints authenticate: PSK uses a shared secret, Certificate uses X.509 certificates, EAP-MSCHAPv2 uses username/password.',
-  localIdentity: 'CRITICAL FOR INTERFACE DIFFERENTIATION: This is the primary identifier strongSwan uses to distinguish between multiple IPSec connections. Each interface MUST have a unique Local Identity. Format: email (user@provider.com), FQDN, IP, or certificate DN.',
-  remoteIdentity: 'CRITICAL FOR INTERFACE DIFFERENTIATION: The expected identity of the remote VPN server. For Overlay Providers and Site-to-Site connections, this MUST be set to verify the server and distinguish connections. strongSwan uses Local + Remote Identity to match incoming/outgoing connections.',
-  remoteIdentityOptional: 'Expected identity of the remote endpoint. For Road Warrior servers accepting multiple clients, leave empty or use %any.',
-  preSharedKey: 'A secret string known by both endpoints for symmetric authentication. Should be at least 32 random characters for security.',
-  eapUsername: 'Username for EAP-MSCHAPv2 authentication. This is typically provided by your VPN provider or Active Directory.',
-  eapPassword: 'Password for EAP-MSCHAPv2 authentication. Will be encrypted before storage in the database.',
-  localCertificate: 'Your X.509 certificate used to authenticate this endpoint. Must include the private key for signing.',
-  caCertificate: 'The Certificate Authority certificate used to verify the remote endpoint\'s certificate chain.',
+  authMethod: tr('Choose how both endpoints authenticate: PSK uses a shared secret, Certificate uses X.509 certificates, EAP-MSCHAPv2 uses username/password.'),
+  localIdentity: tr('CRITICAL FOR INTERFACE DIFFERENTIATION: This is the primary identifier strongSwan uses to distinguish between multiple IPSec connections. Each interface MUST have a unique Local Identity. Format: email (user@provider.com), FQDN, IP, or certificate DN.'),
+  remoteIdentity: tr('CRITICAL FOR INTERFACE DIFFERENTIATION: The expected identity of the remote VPN server. For Overlay Providers and Site-to-Site connections, this MUST be set to verify the server and distinguish connections. strongSwan uses Local + Remote Identity to match incoming/outgoing connections.'),
+  remoteIdentityOptional: tr('Expected identity of the remote endpoint. For Road Warrior servers accepting multiple clients, leave empty or use %any.'),
+  preSharedKey: tr('A secret string known by both endpoints for symmetric authentication. Should be at least 32 random characters for security.'),
+  eapUsername: tr('Username for EAP-MSCHAPv2 authentication. This is typically provided by your VPN provider or Active Directory.'),
+  eapPassword: tr('Password for EAP-MSCHAPv2 authentication. Will be encrypted before storage in the database.'),
+  localCertificate: tr('Your X.509 certificate used to authenticate this endpoint. Must include the private key for signing.'),
+  caCertificate: tr('The Certificate Authority certificate used to verify the remote endpoint\'s certificate chain.'),
 
   // Overlay-specific
-  overlayParent: 'For overlay client interfaces, you must select an existing overlay provider as the parent. All traffic from clients connecting to this interface will be routed through the selected provider. This enables chained VPN routing across different protocols (e.g., IPSec clients routed through WireGuard provider).'
+  overlayParent: tr('For overlay client interfaces, you must select an existing overlay provider as the parent. All traffic from clients connecting to this interface will be routed through the selected provider. This enables chained VPN routing across different protocols (e.g., IPSec clients routed through WireGuard provider).')
 }
 
 const props = defineProps({
@@ -537,10 +538,10 @@ const { showToast } = useToast()
 
 // Steps
 const steps = [
-  { id: 'basic', name: 'Basic' },
-  { id: 'network', name: 'Network' },
-  { id: 'auth', name: 'Authentication' },
-  { id: 'review', name: 'Review' }
+  { id: 'basic', name: tr('Basic') },
+  { id: 'network', name: tr('Network') },
+  { id: 'auth', name: tr('Authentication') },
+  { id: 'review', name: tr('Review') }
 ]
 
 const currentStep = ref(0)
@@ -614,26 +615,26 @@ const suggestedV6Pool = computed(() => {
 const interfaceTypes = [
   {
     id: 'roadwarrior',
-    name: 'Road Warrior',
-    description: 'Remote access VPN for mobile users',
+    name: tr('Road Warrior'),
+    description: tr('Remote access VPN for mobile users'),
     icon: UserGroupIcon
   },
   {
     id: 'site_to_site',
-    name: 'Site-to-Site',
-    description: 'Connect two networks securely',
+    name: tr('Site-to-Site'),
+    description: tr('Connect two networks securely'),
     icon: BuildingOfficeIcon
   },
   {
     id: 'overlay_providers',
-    name: 'Overlay Provider',
-    description: 'Connect to external VPN provider (Mullvad, NordVPN, etc.)',
+    name: tr('Overlay Provider'),
+    description: tr('Connect to external VPN provider (Mullvad, NordVPN, etc.)'),
     icon: GlobeAltIcon
   },
   {
     id: 'overlay_clients',
-    name: 'Overlay Client',
-    description: 'Accept clients and route through an overlay provider',
+    name: tr('Overlay Client'),
+    description: tr('Accept clients and route through an overlay provider'),
     icon: ShieldCheckIcon
   }
 ]
@@ -642,20 +643,20 @@ const interfaceTypes = [
 const authMethods = [
   {
     id: 'psk',
-    name: 'Pre-Shared Key',
-    description: 'Simple shared secret',
+    name: tr('Pre-Shared Key'),
+    description: tr('Simple shared secret'),
     icon: LockClosedIcon
   },
   {
     id: 'pubkey',
-    name: 'Certificate',
-    description: 'X.509 certificate authentication',
+    name: tr('Certificate'),
+    description: tr('X.509 certificate authentication'),
     icon: ShieldCheckIcon
   },
   {
     id: 'eap-mschapv2',
-    name: 'EAP-MSCHAPv2',
-    description: 'Username/password with EAP',
+    name: tr('EAP-MSCHAPv2'),
+    description: tr('Username/password with EAP'),
     icon: UserIcon
   }
 ]
@@ -674,37 +675,37 @@ const { siteCAs, caOptions, certificateOptions } = useIPSecSitePKI(formData, cas
 const remoteAddressPlaceholder = computed(() => {
   switch (formData.value.interface_type) {
     case 'roadwarrior':
-      return '%any (accepts all clients)'
+      return tr('%any (accepts all clients)')
     case 'site_to_site':
-      return 'e.g., vpn.partner-office.com or 203.0.113.1'
+      return tr('e.g., vpn.partner-office.com or 203.0.113.1')
     case 'overlay_providers':
-      return 'e.g., vpn.mullvad.net or us-nyc-wg-001.relays.mullvad.net'
+      return tr('e.g., vpn.mullvad.net or us-nyc-wg-001.relays.mullvad.net')
     default:
-      return 'Remote VPN gateway address'
+      return tr('Remote VPN gateway address')
   }
 })
 
 const remoteAddressDescription = computed(() => {
   switch (formData.value.interface_type) {
     case 'roadwarrior':
-      return 'Road Warrior servers accept connections from any client (%any is set automatically)'
+      return tr('Road Warrior servers accept connections from any client (%any is set automatically)')
     case 'site_to_site':
-      return 'The IP address or hostname of the remote office VPN gateway'
+      return tr('The IP address or hostname of the remote office VPN gateway')
     case 'overlay_providers':
-      return 'The VPN provider server address (check your provider documentation)'
+      return tr('The VPN provider server address (check your provider documentation)')
     default:
-      return 'Remote VPN gateway hostname or IP'
+      return tr('Remote VPN gateway hostname or IP')
   }
 })
 
 const remoteAddressHelpText = computed(() => {
   switch (formData.value.interface_type) {
     case 'roadwarrior':
-      return 'For Road Warrior (server mode), the agent accepts incoming connections from mobile clients. The remote address is automatically set to %any. Clients will connect TO this agent using its public address.'
+      return tr('For Road Warrior (server mode), the agent accepts incoming connections from mobile clients. The remote address is automatically set to %any. Clients will connect TO this agent using its public address.')
     case 'site_to_site':
-      return 'Enter the public IP or hostname of the remote site VPN gateway. Both sites need each other\'s address configured.'
+      return tr('Enter the public IP or hostname of the remote site VPN gateway. Both sites need each other\'s address configured.')
     case 'overlay_providers':
-      return 'Enter the VPN provider\'s server address. Examples: vpn.mullvad.net, us-east.privateinternetaccess.com. Check your provider\'s IKEv2 documentation.'
+      return tr('Enter the VPN provider\'s server address. Examples: vpn.mullvad.net, us-east.privateinternetaccess.com. Check your provider\'s IKEv2 documentation.')
     default:
       return helpTexts.remoteAddress
   }
@@ -760,7 +761,7 @@ const swanctlHtml = computed(() => {
   const kv = (pad, k, v, tail) => `${pad}<span class="key">${esc(k)}</span> = <span class="val">${esc(v)}</span>${tail ? '  ' + cmt(tail) : ''}`
 
   const L = []
-  L.push(cmt(`# ${getTypeName(formData.value.interface_type)} · IKEv${formData.value.ike_version}${pq ? ' · PQ-safe' : ''}`))
+  L.push(cmt(`# ${getTypeName(formData.value.interface_type)} · IKEv${formData.value.ike_version}${pq ? tr(' · PQ-safe') : ''}`))
   L.push(sect('connections {'))
   L.push('  ' + sect(`${name} {`))
   L.push(kv('    ', 'version', String(formData.value.ike_version === 1 ? 1 : 2)))
@@ -812,11 +813,11 @@ const selectAgent = (agent) => {
 const createQuickCertificate = async () => {
   const agentId = formData.value.agent_id
   if (!agentId) {
-    showToast('Please select an agent first', 'error')
+    showToast(tr('Please select an agent first'), 'error')
     return
   }
   creatingCertificate.value = true
-  certificateCreationStatus.value = 'Creating CA...'
+  certificateCreationStatus.value = tr('Creating CA...')
   try {
     const interfaceName = formData.value.interface_name || 'ipsec'
     const caResponse = await createIPSecCA({
@@ -831,10 +832,10 @@ const createQuickCertificate = async () => {
     const ca = caResponse.ca || caResponse
     cas.value = [...cas.value, ca]
     formData.value.ca_cert_id = ca.id
-    showToast(`CA "${ca.name}" created`, 'success')
+    showToast(tr('CA "{0}" created', [ca.name]), 'success')
   } catch (error) {
     console.error('Failed to create CA:', error)
-    showToast(`Failed to create CA: ${error.message}`, 'error')
+    showToast(tr('Failed to create CA: {0}', [error.message]), 'error')
   } finally {
     creatingCertificate.value = false
     certificateCreationStatus.value = ''
@@ -967,12 +968,12 @@ const createInterface = async () => {
 
     const response = await createIPSecInterface(payload)
 
-    showToast(`IPSec interface "${formData.value.interface_name}" created successfully`, 'success')
+    showToast(tr('IPSec interface "{0}" created successfully', [formData.value.interface_name]), 'success')
     emit('complete', response)
     closeWizard()
   } catch (error) {
     console.error('Failed to create IPSec interface:', error)
-    showToast('Failed to create interface: ' + (error.message || 'Unknown error'), 'error')
+    showToast(tr('Failed to create interface: {0}', [(error.message || tr('Unknown error'))]), 'error')
   } finally {
     creating.value = false
   }
@@ -1017,11 +1018,11 @@ const vpnTypeBadgeStyle = (vpnType) => {
 const getVpnTypeShort = (vpnType) => {
   switch (vpnType) {
     case 'wireguard':
-      return 'WG'
+      return tr('WG')
     case 'openvpn':
-      return 'OV'
+      return tr('OV')
     case 'ipsec':
-      return 'IP'
+      return tr('IP')
     default:
       return '?'
   }
@@ -1030,13 +1031,13 @@ const getVpnTypeShort = (vpnType) => {
 const getVpnTypeName = (vpnType) => {
   switch (vpnType) {
     case 'wireguard':
-      return 'WireGuard Overlay Provider'
+      return tr('WireGuard Overlay Provider')
     case 'openvpn':
-      return 'OpenVPN Overlay Provider'
+      return tr('OpenVPN Overlay Provider')
     case 'ipsec':
-      return 'IPSec Overlay Provider'
+      return tr('IPSec Overlay Provider')
     default:
-      return 'Unknown Type'
+      return tr('Unknown Type')
   }
 }
 

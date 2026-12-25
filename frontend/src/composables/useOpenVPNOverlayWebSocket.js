@@ -23,6 +23,7 @@
  * - Supports routing through both OpenVPN AND WireGuard exits
  */
 
+import { tr } from '@/i18n'
 import { ref, reactive, onMounted, onUnmounted, computed } from 'vue'
 import { useWebSocket } from './useWebSocket'
 import { useToast } from './useToast'
@@ -121,12 +122,12 @@ export function useOpenVPNOverlayWebSocket(options = {}) {
     // Show toast notification
     if (config.showToasts && data.status) {
       const statusMessages = {
-        active: { type: 'success', msg: `OpenVPN exit ${data.exit_name} is now active` },
-        starting: { type: 'info', msg: `OpenVPN exit ${data.exit_name} is starting...` },
-        stopping: { type: 'info', msg: `OpenVPN exit ${data.exit_name} is stopping...` },
-        inactive: { type: 'warning', msg: `OpenVPN exit ${data.exit_name} is inactive` },
-        error: { type: 'error', msg: `OpenVPN exit ${data.exit_name} has an error` },
-        disconnected: { type: 'warning', msg: `OpenVPN exit ${data.exit_name} lost connectivity` }
+        active: { type: 'success', msg: tr('OpenVPN exit {0} is now active', [data.exit_name]) },
+        starting: { type: 'info', msg: tr('OpenVPN exit {0} is starting...', [data.exit_name]) },
+        stopping: { type: 'info', msg: tr('OpenVPN exit {0} is stopping...', [data.exit_name]) },
+        inactive: { type: 'warning', msg: tr('OpenVPN exit {0} is inactive', [data.exit_name]) },
+        error: { type: 'error', msg: tr('OpenVPN exit {0} has an error', [data.exit_name]) },
+        disconnected: { type: 'warning', msg: tr('OpenVPN exit {0} lost connectivity', [data.exit_name]) }
       }
 
       const notification = statusMessages[data.status]
@@ -222,7 +223,7 @@ export function useOpenVPNOverlayWebSocket(options = {}) {
       })
 
       if (config.showToasts) {
-        toast.success(`OpenVPN exit ${data.exit_name} activated successfully`)
+        toast.success(tr('OpenVPN exit {0} activated successfully', [data.exit_name]))
       }
     } else {
       exits.set(exitId, {
@@ -235,7 +236,7 @@ export function useOpenVPNOverlayWebSocket(options = {}) {
       })
 
       if (config.showToasts) {
-        toast.error(`Failed to activate ${data.exit_name}: ${data.error}`)
+        toast.error(tr('Failed to activate {0}: {1}', [data.exit_name, data.error]))
       }
     }
 
@@ -269,11 +270,11 @@ export function useOpenVPNOverlayWebSocket(options = {}) {
       })
 
       if (config.showToasts) {
-        toast.info(`OpenVPN exit ${data.exit_name} deactivated`)
+        toast.info(tr('OpenVPN exit {0} deactivated', [data.exit_name]))
       }
     } else {
       if (config.showToasts) {
-        toast.error(`Failed to deactivate ${data.exit_name}: ${data.error}`)
+        toast.error(tr('Failed to deactivate {0}: {1}', [data.exit_name, data.error]))
       }
     }
 

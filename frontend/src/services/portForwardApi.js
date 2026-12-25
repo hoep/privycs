@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { apiRequest } from '@/config/api'
 
 /**
@@ -81,8 +82,8 @@ export const deletePortForward = async (agentId, id) => {
  * Protocol options for the AppListbox protocol select.
  */
 export const protocolOptions = [
-  { value: 'tcp', label: 'TCP' },
-  { value: 'udp', label: 'UDP' }
+  { value: 'tcp', label: tr('TCP') },
+  { value: 'udp', label: tr('UDP') }
 ]
 
 /**

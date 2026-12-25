@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { ref, computed } from 'vue'
 
 /**
@@ -204,17 +205,17 @@ export function useInterfaceValidation(existingInterfaces = ref([]), currentAgen
    */
   const validateInterfaceName = (name, originalName = null, agentId = null) => {
     if (!name || !name.trim()) {
-      return 'Interface name is required'
+      return tr('Interface name is required')
     }
 
     // Allow alphanumeric, hyphens, underscores
     if (!/^[a-zA-Z0-9_-]+$/.test(name)) {
-      return 'Only alphanumeric characters, hyphens and underscores allowed'
+      return tr('Only alphanumeric characters, hyphens and underscores allowed')
     }
 
     // Max length 15 characters (Linux interface name limit)
     if (name.length > 15) {
-      return 'Interface name must be 15 characters or less'
+      return tr('Interface name must be 15 characters or less')
     }
 
     // Determine the agent scope. Explicit param wins, otherwise fall back to
@@ -234,7 +235,7 @@ export function useInterfaceValidation(existingInterfaces = ref([]), currentAgen
 
     // Check if name is already used (unless it's the original name when editing)
     if (name !== originalName && scopedNames.includes(name)) {
-      return `Interface name "${name}" is already in use`
+      return tr('Interface name "{0}" is already in use', [name])
     }
 
     return ''
@@ -259,12 +260,12 @@ export function useInterfaceValidation(existingInterfaces = ref([]), currentAgen
 
     // Port range validation
     if (port < 1 || port > 65535) {
-      return 'Port must be between 1 and 65535 (or 0 for client mode)'
+      return tr('Port must be between 1 and 65535 (or 0 for client mode)')
     }
 
     // Well-known ports warning (1-1023)
     if (port < 1024) {
-      return 'Ports below 1024 require root privileges and may conflict with system services'
+      return tr('Ports below 1024 require root privileges and may conflict with system services')
     }
 
     // Check if port is already used by OTHER interfaces ON THE SAME AGENT
@@ -278,8 +279,8 @@ export function useInterfaceValidation(existingInterfaces = ref([]), currentAgen
     if (conflictingInterface) {
       const suggestedPort = suggestAvailablePort(agentId)
       return suggestedPort
-        ? `Port ${port} is already in use by ${conflictingInterface.interface_name} on ${conflictingInterface.agent_id}. Suggested: ${suggestedPort}`
-        : `Port ${port} is already in use by ${conflictingInterface.interface_name} on ${conflictingInterface.agent_id}`
+        ? tr('Port {0} is already in use by {1} on {2}. Suggested: {3}', [port, conflictingInterface.interface_name, conflictingInterface.agent_id, suggestedPort])
+        : tr('Port {0} is already in use by {1} on {2}', [port, conflictingInterface.interface_name, conflictingInterface.agent_id])
     }
 
     return ''
@@ -293,14 +294,14 @@ export function useInterfaceValidation(existingInterfaces = ref([]), currentAgen
    */
   const validateIPv4Address = (address, originalAddress = null) => {
     if (!address || !address.trim()) {
-      return 'IPv4 address is required'
+      return tr('IPv4 address is required')
     }
 
     // IPv4 with CIDR notation: xxx.xxx.xxx.xxx/xx
     const ipv4Regex = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\/(?:[0-9]|[1-2][0-9]|3[0-2])$/
 
     if (!ipv4Regex.test(address.trim())) {
-      return 'Invalid IPv4 address with CIDR notation (e.g., 10.8.0.1/24)'
+      return tr('Invalid IPv4 address with CIDR notation (e.g., 10.8.0.1/24)')
     }
 
     // Extract network portion for conflict detection
@@ -310,7 +311,7 @@ export function useInterfaceValidation(existingInterfaces = ref([]), currentAgen
 
     // Validate CIDR range
     if (cidrNum < 8 || cidrNum > 32) {
-      return 'CIDR notation must be between /8 and /32'
+      return tr('CIDR notation must be between /8 and /32')
     }
 
     // Check for address conflicts using CIDR overlap (not naive IP equality).
@@ -342,7 +343,7 @@ export function useInterfaceValidation(existingInterfaces = ref([]), currentAgen
       })
 
       if (conflictingAddr) {
-        return `IP range ${address} overlaps with existing interface (${conflictingAddr})`
+        return tr('IP range {0} overlaps with existing interface ({1})', [address, conflictingAddr])
       }
     }
 
@@ -353,10 +354,10 @@ export function useInterfaceValidation(existingInterfaces = ref([]), currentAgen
       const maxHost = Math.pow(2, hostBits) - 1
 
       if (hostPart === 0) {
-        return 'Cannot use network address (host part is 0)'
+        return tr('Cannot use network address (host part is 0)')
       }
       if (hostPart === maxHost && hostBits > 0) {
-        return 'Cannot use broadcast address'
+        return tr('Cannot use broadcast address')
       }
     }
 
@@ -377,7 +378,7 @@ export function useInterfaceValidation(existingInterfaces = ref([]), currentAgen
     const ipv6Regex = /^([0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4}\/(?:[0-9]|[1-9][0-9]|1[0-1][0-9]|12[0-8])$/
 
     if (!ipv6Regex.test(address.trim())) {
-      return 'Invalid IPv6 address with CIDR notation (e.g., fd00::1/64)'
+      return tr('Invalid IPv6 address with CIDR notation (e.g., fd00::1/64)')
     }
 
     return ''
@@ -399,7 +400,7 @@ export function useInterfaceValidation(existingInterfaces = ref([]), currentAgen
 
     for (const server of dnsServers) {
       if (!ipv4Regex.test(server) && !ipv6Regex.test(server)) {
-        return `Invalid DNS server: ${server}`
+        return tr('Invalid DNS server: {0}', [server])
       }
     }
 
@@ -417,7 +418,7 @@ export function useInterfaceValidation(existingInterfaces = ref([]), currentAgen
     }
 
     if (mtu < 1280 || mtu > 9000) {
-      return 'MTU must be between 1280 and 9000'
+      return tr('MTU must be between 1280 and 9000')
     }
 
     // No "recommended range" message: it was rendered as an error, and the

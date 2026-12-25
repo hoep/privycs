@@ -116,6 +116,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, reactive, onMounted } from 'vue'
 import { PaperAirplaneIcon, LinkIcon } from '@heroicons/vue/24/outline'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
@@ -134,13 +135,13 @@ const telegramStatus = ref(null)
 const webhookStatus = ref(null)
 
 const categories = [
-  { key: 'security_alerts', label: 'Security Alerts' },
-  { key: 'server_status', label: 'Server Status' },
-  { key: 'vpn_changes', label: 'VPN Changes' },
-  { key: 'peer_status', label: 'Peer Connect/Disconnect' },
-  { key: 'maintenance', label: 'Maintenance' },
-  { key: 'health_alerts', label: 'Health Alerts' },
-  { key: 'certificate_expiry', label: 'Certificate Expiry' },
+  { key: 'security_alerts', label: tr('Security Alerts') },
+  { key: 'server_status', label: tr('Server Status') },
+  { key: 'vpn_changes', label: tr('VPN Changes') },
+  { key: 'peer_status', label: tr('Peer Connect/Disconnect') },
+  { key: 'maintenance', label: tr('Maintenance') },
+  { key: 'health_alerts', label: tr('Health Alerts') },
+  { key: 'certificate_expiry', label: tr('Certificate Expiry') },
 ]
 
 const telegram = reactive({
@@ -180,7 +181,7 @@ async function validateBot() {
   try {
     const d = await apiRequest('/api/v1/user/notifications/telegram/validate', { method: 'POST', data: { bot_token: telegram.bot_token } })
     if (d.success) botUsername.value = d.bot_username
-    else telegramStatus.value = { ok: false, msg: d.error || 'Invalid token' }
+    else telegramStatus.value = { ok: false, msg: d.error || tr('Invalid token') }
   } catch (e) { telegramStatus.value = { ok: false, msg: apiErrorText(e) } }
   finally { validating.value = false }
 }
@@ -189,7 +190,7 @@ async function saveTelegram() {
   saving.value = true; telegramStatus.value = null
   try {
     await apiRequest('/api/v1/user/notifications/telegram', { method: 'PUT', data: telegram })
-    telegramStatus.value = { ok: true, msg: 'Saved' }
+    telegramStatus.value = { ok: true, msg: tr('Saved') }
   } catch (e) { telegramStatus.value = { ok: false, msg: apiErrorText(e) } }
   finally { saving.value = false }
 }
@@ -198,7 +199,7 @@ async function testTelegram() {
   testing.value = true; telegramStatus.value = null
   try {
     const d = await apiRequest('/api/v1/user/notifications/telegram/test', { method: 'POST' })
-    telegramStatus.value = { ok: d.success, msg: d.success ? 'Test sent' : (d.error || 'Failed') }
+    telegramStatus.value = { ok: d.success, msg: d.success ? tr('Test sent') : (d.error || tr('Failed')) }
   } catch (e) { telegramStatus.value = { ok: false, msg: apiErrorText(e) } }
   finally { testing.value = false }
 }
@@ -207,7 +208,7 @@ async function saveWebhook() {
   saving.value = true; webhookStatus.value = null
   try {
     await apiRequest('/api/v1/user/notifications/webhook', { method: 'PUT', data: webhook })
-    webhookStatus.value = { ok: true, msg: 'Saved' }
+    webhookStatus.value = { ok: true, msg: tr('Saved') }
   } catch (e) { webhookStatus.value = { ok: false, msg: apiErrorText(e) } }
   finally { saving.value = false }
 }
@@ -216,7 +217,7 @@ async function testWebhook() {
   testing.value = true; webhookStatus.value = null
   try {
     const d = await apiRequest('/api/v1/user/notifications/webhook/test', { method: 'POST' })
-    webhookStatus.value = { ok: d.success, msg: d.success ? 'Test sent' : (d.error || 'Failed') }
+    webhookStatus.value = { ok: d.success, msg: d.success ? tr('Test sent') : (d.error || tr('Failed')) }
   } catch (e) { webhookStatus.value = { ok: false, msg: apiErrorText(e) } }
   finally { testing.value = false }
 }

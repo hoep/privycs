@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { apiRequest } from '../config/api'
 
 /**
@@ -356,9 +357,9 @@ export const getInterfaceExitPoints = async (protocol, interfaceId) => {
  */
 export const getProtocolDisplayName = (protocol) => {
   const names = {
-    wireguard: 'WireGuard',
-    openvpn: 'OpenVPN',
-    ipsec: 'IPSec'
+    wireguard: tr('WireGuard'),
+    openvpn: tr('OpenVPN'),
+    ipsec: tr('IPSec')
   }
   return names[protocol] || protocol
 }

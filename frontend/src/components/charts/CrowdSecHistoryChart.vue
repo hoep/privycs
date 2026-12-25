@@ -5,6 +5,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDateTime, showDayMonth, showMonth, showTime } from '@/utils/dateTime'
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import * as echarts from 'echarts'
@@ -319,8 +320,8 @@ const chartOption = computed(() => ({
     formatter: (params) => {
       if (!params || params.length === 0) return ''
       const lineParam = params.find(p => p.seriesName === props.title)
-      const newBansParam = params.find(p => p.seriesName === 'New Bans')
-      const expiredBansParam = params.find(p => p.seriesName === 'Expired Bans')
+      const newBansParam = params.find(p => p.seriesName === tr('New Bans'))
+      const expiredBansParam = params.find(p => p.seriesName === tr('Expired Bans'))
 
       // Get the actual timestamp from the data
       const dataIndex = params[0].dataIndex
@@ -348,7 +349,7 @@ const chartOption = computed(() => ({
         html += `
           <div style="display: flex; align-items: center; gap: 6px;">
             <span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: ${props.color};"></span>
-            <span>New Bans: <strong>+${newBansParam.value}</strong></span>
+            <span>${tr('New Bans:')} <strong>+${newBansParam.value}</strong></span>
           </div>
         `
       }
@@ -358,7 +359,7 @@ const chartOption = computed(() => ({
         html += `
           <div style="display: flex; align-items: center; gap: 6px;">
             <span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #10b981;"></span>
-            <span>Expired Bans: <strong>-${absValue}</strong></span>
+            <span>${tr('Expired Bans:')} <strong>-${absValue}</strong></span>
           </div>
         `
       }
@@ -368,7 +369,7 @@ const chartOption = computed(() => ({
         const net = (newBansParam?.value || 0) + (expiredBansParam?.value || 0)
         html += `
           <div style="margin-top: 4px; padding-top: 4px; border-top: 1px solid ${tooltipColors.value.borderColor};">
-            <span>Net Change: <strong>${net >= 0 ? '+' : ''}${net}</strong></span>
+            <span>${tr('Net Change:')} <strong>${net >= 0 ? '+' : ''}${net}</strong></span>
           </div>
         `
       }
@@ -401,7 +402,7 @@ const chartOption = computed(() => ({
       }
     },
     {
-      name: 'New Bans',
+      name: tr('New Bans'),
       type: 'bar',
       xAxisIndex: 1,
       yAxisIndex: 1,
@@ -414,7 +415,7 @@ const chartOption = computed(() => ({
       barWidth: '60%'
     },
     {
-      name: 'Expired Bans',
+      name: tr('Expired Bans'),
       type: 'bar',
       xAxisIndex: 1,
       yAxisIndex: 1,

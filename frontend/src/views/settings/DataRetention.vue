@@ -490,6 +490,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import {
@@ -556,10 +557,10 @@ let countdownTimer = null
 
 // Snapshot interval presets
 const snapshotPresets = [
-  { minutes: 10, label: 'Every 10 min' },
-  { minutes: 30, label: 'Every 30 min' },
-  { minutes: 60, label: 'Hourly' },
-  { minutes: 360, label: 'Every 6 hours' }
+  { minutes: 10, label: tr('Every 10 min') },
+  { minutes: 30, label: tr('Every 30 min') },
+  { minutes: 60, label: tr('Hourly') },
+  { minutes: 360, label: tr('Every 6 hours') }
 ]
 
 // Computed: Get all tables from storage status
@@ -593,7 +594,7 @@ const nextCleanupDate = computed(() => {
 
 // Computed: Format next cleanup time
 const nextCleanupTime = computed(() => {
-  if (!nextCleanupDate.value) return 'Not scheduled'
+  if (!nextCleanupDate.value) return tr('Not scheduled')
 
   return showDateTime(nextCleanupDate.value, { seconds: false, year: false })
 })
@@ -604,7 +605,7 @@ const nextCleanupCountdown = computed(() => {
 
   const diff = nextCleanupDate.value.getTime() - currentTime.value.getTime()
 
-  if (diff < 0) return 'Running soon...'
+  if (diff < 0) return tr('Running soon...')
 
   const hours = Math.floor(diff / (1000 * 60 * 60))
   const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60))
@@ -712,10 +713,10 @@ async function applySnapshotPreset(minutes) {
     snapshotConfig.value.updated_by = currentUser()
     snapshotConfig.value.change_reason = `Changed snapshot interval to ${minutes} minutes via quick preset`
 
-    showToast(`Snapshot interval updated to ${minutes} minutes`, 'success')
+    showToast(tr('Snapshot interval updated to {0} minutes', [minutes]), 'success')
   } catch (error) {
     console.error('Failed to update snapshot interval:', error)
-    showToast('Failed to update snapshot interval', 'error')
+    showToast(tr('Failed to update snapshot interval'), 'error')
   } finally {
     updatingSnapshot.value = false
   }
@@ -739,12 +740,12 @@ async function toggleSnapshotEnabled(enabled) {
     snapshotConfig.value.change_reason = result.change_reason || snapshotConfig.value.change_reason
 
     showToast(
-      enabled ? 'Automatic snapshots enabled' : 'Automatic snapshots disabled',
+      enabled ? tr('Automatic snapshots enabled') : tr('Automatic snapshots disabled'),
       'success'
     )
   } catch (error) {
     console.error('Failed to toggle snapshot enabled:', error)
-    showToast('Failed to update snapshot configuration', 'error')
+    showToast(tr('Failed to update snapshot configuration'), 'error')
   } finally {
     updatingSnapshot.value = false
   }
@@ -752,20 +753,20 @@ async function toggleSnapshotEnabled(enabled) {
 
 function formatIntervalDescription(minutes) {
   if (minutes < 60) {
-    return `Snapshot recorded every ${minutes} minutes`
+    return tr('Snapshot recorded every {0} minutes', [minutes])
   } else if (minutes === 60) {
-    return 'Snapshot recorded every hour'
+    return tr('Snapshot recorded every hour')
   } else if (minutes < 1440) {
     const hours = Math.floor(minutes / 60)
     const remainingMinutes = minutes % 60
     if (remainingMinutes === 0) {
-      return `Snapshot recorded every ${hours} hours`
+      return tr('Snapshot recorded every {0} hours', [hours])
     } else {
-      return `Snapshot recorded every ${hours}h ${remainingMinutes}m`
+      return tr('Snapshot recorded every {0}h {1}m', [hours, remainingMinutes])
     }
   } else {
     const days = Math.floor(minutes / 1440)
-    return `Snapshot recorded every ${days} days`
+    return tr('Snapshot recorded every {0} days', [days])
   }
 }
 
@@ -846,13 +847,13 @@ async function toggleCleanup() {
     activeConfig.value = { ...activeConfig.value, ...(response.config || response) }
 
     showToast(
-      newValue ? 'Automatic cleanup enabled' : 'Automatic cleanup disabled',
+      newValue ? tr('Automatic cleanup enabled') : tr('Automatic cleanup disabled'),
       'success'
     )
     await refreshData()
   } catch (error) {
     console.error('Failed to toggle cleanup:', error)
-    showToast('Failed to toggle cleanup', 'error')
+    showToast(tr('Failed to toggle cleanup'), 'error')
   } finally {
     loading.value = false
   }
@@ -885,12 +886,12 @@ async function updateCleanupInterval() {
     activeConfig.value = { ...activeConfig.value, ...(response.config || response) }
 
     showToast(
-      `Cleanup interval updated to ${cleanupIntervalHours.value} hours`,
+      tr('Cleanup interval updated to {0} hours', [cleanupIntervalHours.value]),
       'success'
     )
   } catch (error) {
     console.error('Failed to update cleanup interval:', error)
-    showToast('Failed to update cleanup interval', 'error')
+    showToast(tr('Failed to update cleanup interval'), 'error')
   } finally {
     loading.value = false
   }
@@ -928,14 +929,14 @@ async function toggleDryRun() {
 
     showToast(
       newValue
-        ? 'Dry run mode enabled - cleanup will simulate without deleting'
-        : 'Dry run mode disabled - cleanup will delete data normally',
+        ? tr('Dry run mode enabled - cleanup will simulate without deleting')
+        : tr('Dry run mode disabled - cleanup will delete data normally'),
       newValue ? 'info' : 'success'
     )
     await refreshData()
   } catch (error) {
     console.error('Failed to toggle dry run:', error)
-    showToast('Failed to toggle dry run mode', 'error')
+    showToast(tr('Failed to toggle dry run mode'), 'error')
   } finally {
     loading.value = false
   }
@@ -955,12 +956,12 @@ async function toggleAggregation(enabled) {
     aggregationConfig.value = response
 
     showToast(
-      `Aggregation ${enabled ? 'enabled' : 'disabled'} successfully`,
+      tr('Aggregation {0} successfully', [enabled ? tr('enabled') : tr('disabled')]),
       'success'
     )
   } catch (error) {
     console.error('Failed to toggle aggregation:', error)
-    showToast('Failed to update aggregation status', 'error')
+    showToast(tr('Failed to update aggregation status'), 'error')
     // Revert the toggle on error
     if (aggregationConfig.value) {
       aggregationConfig.value.enabled = !enabled

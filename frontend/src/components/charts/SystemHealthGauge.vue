@@ -3,6 +3,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import * as echarts from 'echarts'
 import { useChartTheme } from '@/composables/useChartTheme'
@@ -68,7 +69,7 @@ const getColor = (value, type) => {
 const gaugeData = computed(() => [
   {
     value: Math.round(props.cpuUsage),
-    name: 'CPU',
+    name: tr('CPU'),
     title: {
       offsetCenter: ['0%', '-45%']
     },
@@ -82,7 +83,7 @@ const gaugeData = computed(() => [
   },
   {
     value: Math.round(props.memoryUsage),
-    name: 'Memory',
+    name: tr('Memory'),
     title: {
       offsetCenter: ['0%', '-22%']
     },
@@ -96,7 +97,7 @@ const gaugeData = computed(() => [
   },
   {
     value: Math.round(props.sslHealth),
-    name: 'SSL',
+    name: tr('SSL'),
     title: {
       offsetCenter: ['0%', '1%']
     },
@@ -110,7 +111,7 @@ const gaugeData = computed(() => [
   },
   {
     value: Math.round(props.vpnHealth),
-    name: 'VPN',
+    name: tr('VPN'),
     title: {
       offsetCenter: ['0%', '24%']
     },
@@ -124,7 +125,7 @@ const gaugeData = computed(() => [
   },
   {
     value: Math.round(props.metricsFlow),
-    name: 'Metrics',
+    name: tr('Metrics'),
     title: {
       offsetCenter: ['0%', '47%']
     },

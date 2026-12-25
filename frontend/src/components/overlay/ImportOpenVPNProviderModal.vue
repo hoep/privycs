@@ -378,6 +378,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, watch, onMounted } from 'vue'
 import {
   Dialog,
@@ -422,9 +423,9 @@ const emit = defineEmits(['close', 'imported'])
 // Step management
 const step = ref(1)
 const steps = [
-  { name: 'Upload' },
-  { name: 'Credentials' },
-  { name: 'Settings' }
+  { name: tr('Upload') },
+  { name: tr('Credentials') },
+  { name: tr('Settings') }
 ]
 
 // File handling
@@ -495,12 +496,12 @@ const processFile = async (file) => {
   error.value = null
 
   if (!file.name.endsWith('.ovpn') && !file.name.endsWith('.conf')) {
-    error.value = 'Please select a valid OpenVPN .ovpn or .conf file'
+    error.value = tr('Please select a valid OpenVPN .ovpn or .conf file')
     return
   }
 
   if (file.size > 1024 * 1024) {
-    error.value = 'File size must be less than 1MB'
+    error.value = tr('File size must be less than 1MB')
     return
   }
 
@@ -536,11 +537,11 @@ const processFile = async (file) => {
         error.value = analysis.value.validation.errors.join(', ')
       }
     } catch (err) {
-      error.value = `Failed to parse configuration: ${err.message}`
+      error.value = tr('Failed to parse configuration: {0}', [err.message])
     }
   }
   reader.onerror = () => {
-    error.value = 'Failed to read file'
+    error.value = tr('Failed to read file')
   }
   reader.readAsText(file)
 }
@@ -620,7 +621,7 @@ const handleImport = async () => {
     })
 
     if (!providerResult.success) {
-      throw new Error(providerResult.message || 'Failed to create provider')
+      throw new Error(providerResult.message || tr('Failed to create provider'))
     }
 
     const providerId = providerResult.id
@@ -650,7 +651,7 @@ const handleImport = async () => {
 
     handleClose()
   } catch (err) {
-    error.value = err.message || 'Failed to import provider'
+    error.value = err.message || tr('Failed to import provider')
   } finally {
     importing.value = false
   }
@@ -664,7 +665,7 @@ const handleClose = () => {
 }
 
 const formatFileSize = (bytes) => {
-  if (bytes === 0) return '0 Bytes'
+  if (bytes === 0) return tr('0 Bytes')
   const k = 1024
   const sizes = ['Bytes', 'KB', 'MB']
   const i = Math.floor(Math.log(bytes) / Math.log(k))

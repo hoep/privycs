@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 /**
  * IP Address Validation Utility
  * Supports IPv4 and IPv6 address validation (without CIDR prefix)
@@ -74,10 +75,10 @@ export function getIPVersion(ip) {
  */
 export function formatIPValidationError(ip) {
   if (!ip || !ip.trim()) {
-    return 'IP address is required'
+    return tr('IP address is required')
   }
 
-  return `Invalid IP address: ${ip}`
+  return tr('Invalid IP address: {0}', [ip])
 }
 
 /**

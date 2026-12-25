@@ -40,6 +40,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { computed } from 'vue'
 import {
   InformationCircleIcon,
@@ -68,14 +69,14 @@ const badgeConfig = computed(() => {
 
   if (isRawData) {
     return {
-      label: 'Raw Data',
+      label: tr('Raw Data'),
       color: 'blue',
       icon: CircleStackIcon,
       bgClass: 'bg-primary-100 dark:bg-primary-900/30 text-info-700 dark:text-info-400 border border-primary-200 dark:border-primary-800'
     }
   } else {
     return {
-      label: 'Aggregated Data',
+      label: tr('Aggregated Data'),
       color: 'green',
       icon: ChartBarIcon,
       bgClass: 'bg-primary-100 dark:bg-primary-900/30 text-success-700 dark:text-success-400 border border-primary-200 dark:border-primary-800'
@@ -83,7 +84,7 @@ const badgeConfig = computed(() => {
   }
 })
 
-const label = computed(() => badgeConfig.value?.label || 'Unknown')
+const label = computed(() => badgeConfig.value?.label || tr('Unknown'))
 const badgeColorClasses = computed(() => badgeConfig.value?.bgClass || '')
 const iconComponent = computed(() => badgeConfig.value?.icon || CircleStackIcon)
 </script>

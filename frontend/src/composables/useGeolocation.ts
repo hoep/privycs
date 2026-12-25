@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { ref, computed } from 'vue'
 import { apiRequest } from '@/config/api'
 
@@ -175,7 +176,7 @@ export function useGeolocation() {
    */
   const getCountryWithFlag = (geoData: GeolocationData | null): string => {
     if (!geoData) {
-      return '🏳️ Unknown'
+      return tr('🏳️ Unknown')
     }
 
     const flag = getCountryFlag(geoData.country_code)

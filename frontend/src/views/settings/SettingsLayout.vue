@@ -48,6 +48,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 // Auto-scraped, per-route phrase index (field labels, headings, placeholders),
@@ -99,58 +100,58 @@ interface NavItem {
 // dropped from the previous flat nav. `keywords` powers in-page search.
 const groups: { name: string; items: NavItem[] }[] = [
   {
-    name: 'Security',
+    name: tr('Security'),
     items: [
-      { id: 'ssl', name: 'SSL / TLS', icon: ShieldCheckIcon, to: '/settings/ssl',
+      { id: 'ssl', name: tr('SSL / TLS'), icon: ShieldCheckIcon, to: '/settings/ssl',
         keywords: ['certificate', 'domain', 'ACME', "Let's Encrypt", 'Cloudflare', 'DNS-01', 'auto-renew', 'certificate authority', 'private key', 'expiry', 'HTTPS', 'TLS'] },
-      { id: 'oauth', name: 'OAuth Providers', icon: KeyIcon, to: '/settings/oauth',
+      { id: 'oauth', name: tr('OAuth Providers'), icon: KeyIcon, to: '/settings/oauth',
         keywords: ['OAuth', 'SSO', 'Google', 'GitHub', 'GitLab', 'Discord', 'Apple', 'client ID', 'client secret', 'redirect URI', 'callback', 'scopes', 'login provider'] },
-      { id: 'threat-intel', name: 'Threat Intelligence', icon: ShieldExclamationIcon, to: '/settings/threat-intel',
+      { id: 'threat-intel', name: tr('Threat Intelligence'), icon: ShieldExclamationIcon, to: '/settings/threat-intel',
         keywords: ['threat intelligence', 'blocklist', 'feed', 'AbuseIPDB', 'IP reputation', 'provider', 'update interval', 'auto-ban'] },
-      { id: 'encryption', name: 'Encryption', icon: LockClosedIcon, to: '/settings/encryption',
+      { id: 'encryption', name: tr('Encryption'), icon: LockClosedIcon, to: '/settings/encryption',
         keywords: ['encryption', 'AES-256-GCM', 'key source', 'master key', 'preshared key', 'agent keys', 'field-level encryption', 'key length'] },
     ],
   },
   {
-    name: 'System',
+    name: tr('System'),
     items: [
-      { id: 'system', name: 'System Config', icon: Cog6ToothIcon, to: '/settings/system',
+      { id: 'system', name: tr('System Config'), icon: Cog6ToothIcon, to: '/settings/system',
         keywords: ['environment', 'hostname', 'domain', 'production domain', 'database host', 'database port', 'database name', 'username', 'password', 'SSL mode', 'max connections', 'gateway host', 'gateway port', 'frontend port', 'frontend host', 'API base URL', 'WebSocket URL', 'agent auto-update', 'canary', 'rollout', 'stagger'] },
-      { id: 'updates', name: 'System Updates', icon: ArrowUpCircleIcon, to: '/settings/updates',
+      { id: 'updates', name: tr('System Updates'), icon: ArrowUpCircleIcon, to: '/settings/updates',
         keywords: ['system updates', 'packages', 'apt', 'upgrade', 'OS version', 'check for updates'] },
-      { id: 'email', name: 'Email & SMTP', icon: EnvelopeIcon, to: '/settings/email',
+      { id: 'email', name: tr('Email & SMTP'), icon: EnvelopeIcon, to: '/settings/email',
         keywords: ['SMTP', 'email', 'mail server', 'port', 'username', 'password', 'encryption', 'TLS', 'from address', 'from name', 'notifications'] },
-      { id: 'dns', name: 'DNS Configuration', icon: GlobeAltIcon, to: '/settings/dns',
+      { id: 'dns', name: tr('DNS Configuration'), icon: GlobeAltIcon, to: '/settings/dns',
         keywords: ['DNS', 'domain suffix', 'CoreDNS', 'upstream forwarder', 'internal DNS records', 'bind mode', 'SSL trust packages', 'CA certificate', 'port 53'] },
-      { id: 'nat-traversal', name: 'NAT Traversal', icon: SignalIcon, to: '/settings/nat-traversal',
+      { id: 'nat-traversal', name: tr('NAT Traversal'), icon: SignalIcon, to: '/settings/nat-traversal',
         keywords: ['NAT', 'STUN', 'TURN', 'relay', 'TURNS', 'TLS', 'external IP', 'port range', 'credentials', 'realm', 'bandwidth', 'allocations'] },
     ],
   },
   {
-    name: 'Data & Storage',
+    name: tr('Data & Storage'),
     items: [
-      { id: 'data-retention', name: 'Data Retention', icon: CircleStackIcon, to: '/settings/data-retention',
+      { id: 'data-retention', name: tr('Data Retention'), icon: CircleStackIcon, to: '/settings/data-retention',
         keywords: ['retention', 'aggregation', 'snapshot', 'cleanup', 'dry run', 'storage', 'raw data', '1-minute', '5-minute', 'hourly', 'daily', 'agent logs', 'security events'] },
-      { id: 'maintenance', name: 'DB Maintenance', icon: WrenchIcon, to: '/settings/maintenance',
+      { id: 'maintenance', name: tr('DB Maintenance'), icon: WrenchIcon, to: '/settings/maintenance',
         keywords: ['vacuum', 'analyze', 'reindex', 'autovacuum', 'bloat', 'table statistics', 'pg_repack', 'scheduled maintenance'] },
-      { id: 'disk-cleanup', name: 'Disk Cleanup', icon: TrashIcon, to: '/settings/disk-cleanup',
+      { id: 'disk-cleanup', name: tr('Disk Cleanup'), icon: TrashIcon, to: '/settings/disk-cleanup',
         keywords: ['disk cleanup', 'disk usage', 'schedule', 'log retention', 'suricata', 'openvpn', 'backups', 'warning threshold'] },
-      { id: 'log-rotation', name: 'Log Rotation', icon: ArrowPathIcon, to: '/settings/log-rotation',
+      { id: 'log-rotation', name: tr('Log Rotation'), icon: ArrowPathIcon, to: '/settings/log-rotation',
         keywords: ['log rotation', 'max size', 'max age', 'max backups', 'compress'] },
     ],
   },
   {
-    name: 'Operations',
+    name: tr('Operations'),
     items: [
-      { id: 'tools', name: 'Tools', icon: WrenchScrewdriverIcon, to: '/settings/tools',
+      { id: 'tools', name: tr('Tools'), icon: WrenchScrewdriverIcon, to: '/settings/tools',
         keywords: ['GeoLite2', 'GeoIP', 'IP lookup', 'MaxMind', 'database update', 'diagnostics'] },
-      { id: 'web-access', name: 'Web Access', icon: ComputerDesktopIcon, to: '/settings/web-access',
+      { id: 'web-access', name: tr('Web Access'), icon: ComputerDesktopIcon, to: '/settings/web-access',
         keywords: ['reverse proxy', 'web access', 'domain', 'proxy host', 'certificate', 'auto renew', 'DNS', 'path mode'] },
-      { id: 'branding', name: 'Custom 404', icon: ExclamationTriangleIcon, to: '/settings/branding',
+      { id: 'branding', name: tr('Custom 404'), icon: ExclamationTriangleIcon, to: '/settings/branding',
         keywords: ['404', 'not found', 'error page', 'branding', 'custom page', 'end of the internet', 'html'] },
-      { id: 'digital-twin', name: 'Digital Twin Autosync', icon: ArrowPathRoundedSquareIcon, to: '/settings/digital-twin',
+      { id: 'digital-twin', name: tr('Digital Twin Autosync'), icon: ArrowPathRoundedSquareIcon, to: '/settings/digital-twin',
         keywords: ['digital twin', 'autosync', 'event engine', 'backstop', 'debounce', 'sync interval', 'delete propagation'] },
-      { id: 'compliance', name: 'Compliance Reporting', icon: ClipboardDocumentCheckIcon, to: '/settings/compliance',
+      { id: 'compliance', name: tr('Compliance Reporting'), icon: ClipboardDocumentCheckIcon, to: '/settings/compliance',
         keywords: ['compliance', 'GDPR', 'SOC2', 'ISO 27001', 'report', 'framework', 'policy', 'audit'] },
     ],
   },
@@ -164,7 +165,7 @@ interface FilteredItem extends NavItem { matches: KeywordMatch[] }
 function entriesFor(it: NavItem): string[] {
   const seen = new Set<string>()
   const out: string[] = []
-  for (const p of [...(autoSearchIndex[it.to] || []), ...(it.keywords || [])]) {
+  for (const p of [...(autoSearchIndex[it.to] || []).map((p) => tr(p)), ...(it.keywords || [])]) {
     const k = p.toLowerCase()
     if (seen.has(k)) continue
     seen.add(k)

@@ -532,6 +532,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { Dialog, DialogPanel, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import {
@@ -613,20 +614,20 @@ const currentStep = ref(0)
 // Dynamic steps - extra steps only for overlay-provider
 const steps = computed(() => {
   const baseSteps = [
-    { id: 'use-case', name: 'Use Case' },
-    { id: 'config', name: 'Configuration' },
-    { id: 'network', name: 'Network' }
+    { id: 'use-case', name: tr('Use Case') },
+    { id: 'config', name: tr('Configuration') },
+    { id: 'network', name: tr('Network') }
   ]
 
   // Add overlay-specific steps ONLY for overlay-provider role
   if (wizardData.value.role === 'overlay-provider') {
     baseSteps.push(
-      { id: 'providers', name: 'Providers' },
-      { id: 'policy', name: 'Policy' }
+      { id: 'providers', name: tr('Providers') },
+      { id: 'policy', name: tr('Policy') }
     )
   }
 
-  baseSteps.push({ id: 'review', name: 'Review' })
+  baseSteps.push({ id: 'review', name: tr('Review') })
   return baseSteps
 })
 
@@ -696,46 +697,46 @@ const wizardErrors = ref({
 const roles = [
   {
     id: 'server',
-    name: 'Server',
-    description: 'VPN server accepting client connections'
+    name: tr('Server'),
+    description: tr('VPN server accepting client connections')
   },
   {
     id: 'routing',
-    name: 'Routing',
-    description: 'Network router forwarding traffic'
+    name: tr('Routing'),
+    description: tr('Network router forwarding traffic')
   },
   {
     id: 'overlay',
-    name: 'Overlay',
-    description: 'Mesh network participant'
+    name: tr('Overlay'),
+    description: tr('Mesh network participant')
   }
 ]
 
 const modes = [
   {
     id: 'server',
-    name: 'Server',
-    description: 'Accepts incoming connections only'
+    name: tr('Server'),
+    description: tr('Accepts incoming connections only')
   },
   {
     id: 'client',
-    name: 'Client',
-    description: 'Initiates outgoing connections only'
+    name: tr('Client'),
+    description: tr('Initiates outgoing connections only')
   },
   {
     id: 'hybrid',
-    name: 'Hybrid',
-    description: 'Both accepts and initiates connections'
+    name: tr('Hybrid'),
+    description: tr('Both accepts and initiates connections')
   }
 ]
 
 const useCases = [
   {
     id: 'vpn-server',
-    title: 'VPN Server',
-    description: 'Provide VPN access to remote clients for secure internet browsing',
+    title: tr('VPN Server'),
+    description: tr('Provide VPN access to remote clients for secure internet browsing'),
     icon: GlobeAltIcon,
-    badge: 'Most Common',
+    badge: tr('Most Common'),
     badgeClass: 'bg-primary-50 dark:bg-primary-900/20 text-info-700 dark:text-info-400 ring-info-600/20',
     tagClass: 'common',
     role: 'server',
@@ -743,10 +744,10 @@ const useCases = [
   },
   {
     id: 'site-to-site',
-    title: 'Site-to-Site VPN',
-    description: 'Connect two office networks transparently without NAT',
+    title: tr('Site-to-Site VPN'),
+    description: tr('Connect two office networks transparently without NAT'),
     icon: ArrowsRightLeftIcon,
-    badge: 'Enterprise',
+    badge: tr('Enterprise'),
     badgeClass: 'bg-primary-50 dark:bg-primary-900/20 text-secondary-700 dark:text-secondary-400 ring-secondary-600/20',
     tagClass: 'enterprise',
     role: 'routing',
@@ -754,10 +755,10 @@ const useCases = [
   },
   {
     id: 'mesh-network',
-    title: 'Mesh Network Node',
-    description: 'Join a mesh VPN as a peer node for distributed networking',
+    title: tr('Mesh Network Node'),
+    description: tr('Join a mesh VPN as a peer node for distributed networking'),
     icon: ShareIcon,
-    badge: 'Advanced',
+    badge: tr('Advanced'),
     badgeClass: 'bg-primary-50 dark:bg-primary-900/20 text-success-700 dark:text-success-400 ring-success-600/20',
     tagClass: 'advanced',
     role: 'overlay',
@@ -765,10 +766,10 @@ const useCases = [
   },
   {
     id: 'exit-node',
-    title: 'Exit Node',
-    description: 'Route traffic from mesh network to internet as exit point',
+    title: tr('Exit Node'),
+    description: tr('Route traffic from mesh network to internet as exit point'),
     icon: ServerIcon,
-    badge: 'Specialized',
+    badge: tr('Specialized'),
     badgeClass: 'bg-primary-50 dark:bg-primary-900/20 text-warning-700 dark:text-warning-400 ring-warning-600/20',
     tagClass: 'special',
     role: 'overlay',
@@ -776,10 +777,10 @@ const useCases = [
   },
   {
     id: 'overlay-provider',
-    title: 'Overlay VPN Provider',
-    description: 'Multi-hop VPN with automatic provider selection and rotation',
+    title: tr('Overlay VPN Provider'),
+    description: tr('Multi-hop VPN with automatic provider selection and rotation'),
     icon: ShareIcon,
-    badge: 'Multi-Hop',
+    badge: tr('Multi-Hop'),
     badgeClass: 'bg-primary-50 dark:bg-primary-900/20 text-secondary-700 dark:text-secondary-400 ring-secondary-600/20',
     tagClass: 'multihop',
     role: 'overlay-provider',
@@ -794,36 +795,36 @@ const recommendedConfig = computed(() => {
   // Role names and explanations
   const roleInfo = {
     server: {
-      name: 'Server',
-      explanation: 'Acts as a VPN server, accepting connections from clients and providing internet access.'
+      name: tr('Server'),
+      explanation: tr('Acts as a VPN server, accepting connections from clients and providing internet access.')
     },
     routing: {
-      name: 'Routing',
-      explanation: 'Functions as a network router, forwarding traffic between sites without modification.'
+      name: tr('Routing'),
+      explanation: tr('Functions as a network router, forwarding traffic between sites without modification.')
     },
     overlay: {
-      name: 'Overlay',
-      explanation: 'Participates in a mesh network, forwarding traffic between peers.'
+      name: tr('Overlay'),
+      explanation: tr('Participates in a mesh network, forwarding traffic between peers.')
     },
     'overlay-provider': {
-      name: 'Overlay Provider',
-      explanation: 'Uses external VPN providers for multi-hop routing with automatic provider selection.'
+      name: tr('Overlay Provider'),
+      explanation: tr('Uses external VPN providers for multi-hop routing with automatic provider selection.')
     }
   }
 
   // Mode names and explanations
   const modeInfo = {
     server: {
-      name: 'Server Mode',
-      explanation: 'Listens on a port for incoming client connections. Clients will connect to this interface.'
+      name: tr('Server Mode'),
+      explanation: tr('Listens on a port for incoming client connections. Clients will connect to this interface.')
     },
     client: {
-      name: 'Client Mode',
-      explanation: 'Initiates outgoing connections only. Does not accept incoming connections.'
+      name: tr('Client Mode'),
+      explanation: tr('Initiates outgoing connections only. Does not accept incoming connections.')
     },
     hybrid: {
-      name: 'Hybrid Mode',
-      explanation: 'Both listens for connections and connects to remote peers. Enables bidirectional communication.'
+      name: tr('Hybrid Mode'),
+      explanation: tr('Both listens for connections and connects to remote peers. Enables bidirectional communication.')
     }
   }
 
@@ -835,48 +836,48 @@ const recommendedConfig = computed(() => {
   if (role === 'server') {
     // Server role: Always NAT (all modes)
     natEnabled = true
-    natExplanation = 'NAT is enabled to route client traffic to the internet. All client traffic appears to come from the server.'
+    natExplanation = tr('NAT is enabled to route client traffic to the internet. All client traffic appears to come from the server.')
     keyPoints = [
-      'Clients can browse the internet through this server',
-      'Server IP masquerades client traffic',
-      'Ideal for remote work and secure browsing'
+      tr('Clients can browse the internet through this server'),
+      tr('Server IP masquerades client traffic'),
+      tr('Ideal for remote work and secure browsing')
     ]
   } else if (role === 'routing') {
     // Routing role: Never NAT (all modes)
     natEnabled = false
-    natExplanation = 'NAT is disabled to preserve source IPs. Networks can communicate transparently as if on same LAN.'
+    natExplanation = tr('NAT is disabled to preserve source IPs. Networks can communicate transparently as if on same LAN.')
     keyPoints = [
-      'Connects networks directly',
-      'Preserves original source IP addresses',
-      'Networks appear as one unified network'
+      tr('Connects networks directly'),
+      tr('Preserves original source IP addresses'),
+      tr('Networks appear as one unified network')
     ]
   } else if (role === 'overlay') {
     // Overlay role: Selective NAT (only client mode)
     if (mode === 'client') {
       natEnabled = true
-      natExplanation = 'NAT is enabled for internet routing. Mesh traffic destined for internet is masqueraded through this node.'
+      natExplanation = tr('NAT is enabled for internet routing. Mesh traffic destined for internet is masqueraded through this node.')
       keyPoints = [
-        'Provides internet access to mesh',
-        'Acts as gateway node',
-        'Selective NAT only for internet traffic'
+        tr('Provides internet access to mesh'),
+        tr('Acts as gateway node'),
+        tr('Selective NAT only for internet traffic')
       ]
     } else {
       natEnabled = false
-      natExplanation = 'No NAT for peer-to-peer mesh communication. Peers communicate directly using their VPN addresses.'
+      natExplanation = tr('No NAT for peer-to-peer mesh communication. Peers communicate directly using their VPN addresses.')
       keyPoints = [
-        'Equal peer in mesh network',
-        'Can forward traffic between peers',
-        'No central authority or server'
+        tr('Equal peer in mesh network'),
+        tr('Can forward traffic between peers'),
+        tr('No central authority or server')
       ]
     }
   } else if (role === 'overlay-provider') {
     // Overlay Provider: NAT enabled for multi-hop routing
     natEnabled = true
-    natExplanation = 'NAT is enabled to route traffic through external VPN providers. Multi-hop connection for enhanced privacy.'
+    natExplanation = tr('NAT is enabled to route traffic through external VPN providers. Multi-hop connection for enhanced privacy.')
     keyPoints = [
-      'Routes traffic through multiple VPN hops',
-      'Automatic provider selection and rotation',
-      'Enhanced privacy and anonymity'
+      tr('Routes traffic through multiple VPN hops'),
+      tr('Automatic provider selection and rotation'),
+      tr('Enhanced privacy and anonymity')
     ]
   }
 
@@ -885,7 +886,7 @@ const recommendedConfig = computed(() => {
     roleExplanation: roleInfo[role]?.explanation || '',
     modeName: modeInfo[mode]?.name || mode,
     modeExplanation: modeInfo[mode]?.explanation || '',
-    natStatus: natEnabled ? 'Enabled' : 'Disabled',
+    natStatus: natEnabled ? tr('Enabled') : tr('Disabled'),
     natEnabled,
     natExplanation,
     keyPoints

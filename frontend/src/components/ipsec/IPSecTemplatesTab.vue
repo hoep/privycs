@@ -289,6 +289,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, onMounted } from 'vue'
 import {
   DocumentDuplicateIcon,
@@ -355,19 +356,19 @@ const filteredTemplates = computed(() => {
 // Helpers
 const formatType = (type) => {
   const types = {
-    'site-to-site': 'Site-to-Site',
-    'roadwarrior': 'Road Warrior',
-    'hub-spoke': 'Hub & Spoke',
-    'mesh': 'Mesh',
-    'custom': 'Custom'
+    'site-to-site': tr('Site-to-Site'),
+    'roadwarrior': tr('Road Warrior'),
+    'hub-spoke': tr('Hub & Spoke'),
+    'mesh': tr('Mesh'),
+    'custom': tr('Custom')
   }
-  return types[type] || type || 'Custom'
+  return types[type] || type || tr('Custom')
 }
 
 const formatAuth = (method) => {
   const methods = {
     'psk': 'PSK',
-    'pubkey': 'Certificate',
+    'pubkey': tr('Certificate'),
     'eap-mschapv2': 'EAP-MSCHAPv2',
     'eap-tls': 'EAP-TLS',
     'eap-radius': 'EAP-RADIUS'
@@ -394,7 +395,7 @@ async function loadTemplates() {
     templates.value = response.templates || []
   } catch (error) {
     console.error('Failed to load IPSec templates:', error)
-    toast.error('Failed to load templates')
+    toast.error(tr('Failed to load templates'))
   } finally {
     loading.value = false
   }
@@ -432,11 +433,11 @@ async function executeDelete() {
   if (!t) return
   try {
     await deleteIPSecTemplate(t.id)
-    toast.success(`Template "${t.template_name}" deleted`)
+    toast.success(tr('Template "{0}" deleted', [t.template_name]))
     await loadTemplates()
   } catch (error) {
     console.error('Failed to delete template:', error)
-    toast.error(`Failed to delete template: ${error.message}`)
+    toast.error(tr('Failed to delete template: {0}', [error.message]))
   } finally {
     deleteTarget.value = null
   }

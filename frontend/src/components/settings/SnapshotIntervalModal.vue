@@ -131,6 +131,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { ClockIcon, ArrowPathIcon, XMarkIcon } from '@heroicons/vue/24/outline'
@@ -153,12 +154,12 @@ const changeReason = ref('')
 const applying = ref(false)
 
 const quickPresets = [
-  { minutes: 5, label: '5 min' },
-  { minutes: 15, label: '15 min' },
-  { minutes: 30, label: '30 min' },
-  { minutes: 60, label: '1 hour' },
-  { minutes: 120, label: '2 hours' },
-  { minutes: 360, label: '6 hours' }
+  { minutes: 5, label: tr('5 min') },
+  { minutes: 15, label: tr('15 min') },
+  { minutes: 30, label: tr('30 min') },
+  { minutes: 60, label: tr('1 hour') },
+  { minutes: 120, label: tr('2 hours') },
+  { minutes: 360, label: tr('6 hours') }
 ]
 
 // Pure presentation helper — inline style for the preset pills since the
@@ -174,32 +175,32 @@ function presetStyle(minutes) {
 
 const validationError = computed(() => {
   if (!intervalMinutes.value) {
-    return 'Interval is required'
+    return tr('Interval is required')
   }
   if (intervalMinutes.value < 5) {
-    return 'Minimum interval is 5 minutes'
+    return tr('Minimum interval is 5 minutes')
   }
   if (intervalMinutes.value > 1440) {
-    return 'Maximum interval is 1440 minutes (24 hours)'
+    return tr('Maximum interval is 1440 minutes (24 hours)')
   }
   return null
 })
 
 function formatIntervalDescription(minutes) {
   if (minutes < 60) {
-    return `Snapshot recorded every ${minutes} minutes`
+    return tr('Snapshot recorded every {0} minutes', [minutes])
   } else if (minutes === 60) {
-    return 'Snapshot recorded every hour'
+    return tr('Snapshot recorded every hour')
   } else if (minutes < 1440) {
     const hours = Math.floor(minutes / 60)
     const remainingMinutes = minutes % 60
     if (remainingMinutes === 0) {
-      return `Snapshot recorded every ${hours} hours`
+      return tr('Snapshot recorded every {0} hours', [hours])
     } else {
-      return `Snapshot recorded every ${hours}h ${remainingMinutes}m`
+      return tr('Snapshot recorded every {0}h {1}m', [hours, remainingMinutes])
     }
   } else {
-    return 'Snapshot recorded once per day'
+    return tr('Snapshot recorded once per day')
   }
 }
 
@@ -214,12 +215,12 @@ async function applyInterval() {
       change_reason: changeReason.value || `Manual interval change to ${intervalMinutes.value} minutes`
     })
 
-    showToast(`Snapshot interval updated to ${intervalMinutes.value} minutes`, 'success')
+    showToast(tr('Snapshot interval updated to {0} minutes', [intervalMinutes.value]), 'success')
     emit('applied', result)
     emit('close')
   } catch (error) {
     console.error('Failed to update snapshot interval:', error)
-    showToast('Failed to update snapshot interval', 'error')
+    showToast(tr('Failed to update snapshot interval'), 'error')
   } finally {
     applying.value = false
   }

@@ -86,6 +86,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { computed, ref, reactive, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import {
   Listbox,
@@ -159,7 +160,7 @@ const props = defineProps({
     type: Array,
     required: true,
   },
-  placeholder: { type: String, default: 'Select…' },
+  placeholder: { type: String, default: tr('Select…') },
   disabled: { type: Boolean, default: false },
   buttonClass: { type: String, default: '' },
   // multiple=true lets the user toggle multiple options. modelValue must
@@ -201,7 +202,7 @@ const selectedLabel = computed(() => {
       const found = normalisedOptions.value.find((o) => o.value == arr[0]) // eslint-disable-line eqeqeq
       return found?.label ?? ''
     }
-    return `${arr.length} selected`
+    return tr('{0} selected', [arr.length])
   }
   const found = normalisedOptions.value.find((o) => o.value == v) // eslint-disable-line eqeqeq
   return found?.label ?? ''

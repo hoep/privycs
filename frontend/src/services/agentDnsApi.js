@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { apiRequest } from '../config/api'
 
 /**
@@ -24,7 +25,7 @@ import { apiRequest } from '../config/api'
  */
 export const deployDnsStack = async (agentId, { installCoredns = false } = {}) => {
   if (!agentId) {
-    throw new Error('agentId is required')
+    throw new Error(tr('agentId is required'))
   }
   return await apiRequest(`/api/v1/agents/${agentId}/dns/deploy-stack`, {
     method: 'POST',

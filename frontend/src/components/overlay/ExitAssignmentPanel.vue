@@ -371,6 +371,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, watch } from 'vue'
 import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 import {
@@ -444,11 +445,11 @@ const assigning = ref(false)
 const vpnTypeFilterLabel = computed(() => {
   switch (vpnTypeFilter.value) {
     case 'wireguard':
-      return 'WireGuard'
+      return tr('WireGuard')
     case 'openvpn':
-      return 'OpenVPN'
+      return tr('OpenVPN')
     default:
-      return 'All Types'
+      return tr('All Types')
   }
 })
 

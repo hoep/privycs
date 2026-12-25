@@ -3,13 +3,14 @@
  * tab: polls GET /api/v1/live/attack-funnel with cursors every 5 s while the
  * component is mounted and replays each batch over the next interval.
  */
+import { tr } from '@/i18n'
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { apiRequest } from '@/config/api'
 
 const POLL_MS = 5000
 const HISTORY = 180
 const FEED = 14
-export const RESPONSE = ['Alert only', 'Auto-ban', 'Whitelisted']
+export const RESPONSE = [tr('Alert only'), tr('Auto-ban'), tr('Whitelisted')]
 
 export const shortSig = (s) => String(s || '').replace(/^Suricata IDS Alert \(severity:\w+\): /, '').replace(/^(ET|GPL|SURICATA) /, '')
 
@@ -30,25 +31,25 @@ export function useLiveAttacks() {
   const currentRate = computed(() => (perMinute.value.length ? perMinute.value[perMinute.value.length - 1] : 0))
 
   const statusText = computed(() => {
-    if (error.value) return 'live data unavailable'
+    if (error.value) return tr('live data unavailable')
     if (!lastOk.value) return 'connecting…'
     const s = Math.max(0, Math.round((now.value - lastOk.value) / 1000))
-    return s < 2 ? 'live' : `live · ${s} s ago`
+    return s < 2 ? 'live' : tr('live · {0} s ago', [s])
   })
 
   const tiles = computed(() => [
-    { label: 'Alerts · 1 h', value: String(stats.alerts), color: 'warn', points: perMinute.value, sub: `${currentRate.value} in the current minute` },
-    { label: 'Sources · 1 h', value: String(stats.sources), color: 'warn', points: hist.sources, sub: 'distinct IP addresses' },
-    { label: 'Banned · 1 h', value: String(stats.bans), color: 'danger', points: hist.bans, sub: 'Suricata and CrowdSec' },
-    { label: 'High / critical · 1 h', value: String(stats.critical), color: 'danger', points: hist.critical, sub: `${stats.whitelisted} whitelisted` },
+    { label: tr('Alerts · 1 h'), value: String(stats.alerts), color: 'warn', points: perMinute.value, sub: tr('{0} in the current minute', [currentRate.value]) },
+    { label: tr('Sources · 1 h'), value: String(stats.sources), color: 'warn', points: hist.sources, sub: tr('distinct IP addresses') },
+    { label: tr('Banned · 1 h'), value: String(stats.bans), color: 'danger', points: hist.bans, sub: tr('Suricata and CrowdSec') },
+    { label: tr('High / critical · 1 h'), value: String(stats.critical), color: 'danger', points: hist.critical, sub: tr('{0} whitelisted', [stats.whitelisted]) },
   ])
 
   function rings() {
     return [
-      { name: 'SOURCES', nodes: [] },
-      { name: 'DETECTION', nodes: stats.categories.slice(0, 5).map((c) => c.name) },
-      { name: 'TARGET', nodes: stats.agents.map((a) => a.name) },
-      { name: 'RESPONSE', nodes: RESPONSE },
+      { name: tr('SOURCES'), nodes: [] },
+      { name: tr('DETECTION'), nodes: stats.categories.slice(0, 5).map((c) => c.name) },
+      { name: tr('TARGET'), nodes: stats.agents.map((a) => a.name) },
+      { name: tr('RESPONSE'), nodes: RESPONSE },
     ]
   }
 
@@ -89,7 +90,7 @@ export function useLiveAttacks() {
       nodeDim: () => false,
       center: () => {
         const max = Math.max(...perMinute.value, 1)
-        return { value: String(stats.bans), unit: 'banned', label: `${currentRate.value} ALERTS/MIN · 1 H`, frac: currentRate.value / max, color: 'danger' }
+        return { value: String(stats.bans), unit: 'banned', label: tr('{0} ALERTS/MIN · 1 H', [currentRate.value]), frac: currentRate.value / max, color: 'danger' }
       },
     }
   }
@@ -115,7 +116,7 @@ export function useLiveAttacks() {
     try {
       const q = cursor.alert ? `?alert=${cursor.alert}&ban=${cursor.ban}&decision=${cursor.decision}` : ''
       const r = await apiRequest('/api/v1/live/attack-funnel' + q)
-      if (!r || typeof r !== 'object') throw new Error('empty response')
+      if (!r || typeof r !== 'object') throw new Error(tr('empty response'))
       applyResponse(r)
       error.value = false
       lastOk.value = Date.now()

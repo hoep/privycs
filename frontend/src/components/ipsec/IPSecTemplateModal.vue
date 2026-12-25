@@ -345,6 +345,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import {
   Dialog,
@@ -420,38 +421,38 @@ const espProposals = ESP_PROPOSALS
 
 // Options for Listbox components
 const startActionOptions = [
-  { value: 'none', label: 'None (Manual)' },
-  { value: 'trap', label: 'Trap (On-Demand)' },
-  { value: 'start', label: 'Start (Immediate)' }
+  { value: 'none', label: tr('None (Manual)') },
+  { value: 'trap', label: tr('Trap (On-Demand)') },
+  { value: 'start', label: tr('Start (Immediate)') }
 ]
 
 const closeActionOptions = [
-  { value: 'none', label: 'None (Stay Down)' },
-  { value: 'trap', label: 'Trap (On-Demand)' },
-  { value: 'restart', label: 'Restart (Auto-Reconnect)' }
+  { value: 'none', label: tr('None (Stay Down)') },
+  { value: 'trap', label: tr('Trap (On-Demand)') },
+  { value: 'restart', label: tr('Restart (Auto-Reconnect)') }
 ]
 
 const modeOptions = [
-  { value: 'tunnel', label: 'Tunnel (Network-to-Network)' },
-  { value: 'transport', label: 'Transport (Host-to-Host)' }
+  { value: 'tunnel', label: tr('Tunnel (Network-to-Network)') },
+  { value: 'transport', label: tr('Transport (Host-to-Host)') }
 ]
 
 // Label maps for display
 const startActionLabels = {
-  'none': 'None (Manual)',
-  'trap': 'Trap (On-Demand)',
-  'start': 'Start (Immediate)'
+  'none': tr('None (Manual)'),
+  'trap': tr('Trap (On-Demand)'),
+  'start': tr('Start (Immediate)')
 }
 
 const closeActionLabels = {
-  'none': 'None (Stay Down)',
-  'trap': 'Trap (On-Demand)',
-  'restart': 'Restart (Auto-Reconnect)'
+  'none': tr('None (Stay Down)'),
+  'trap': tr('Trap (On-Demand)'),
+  'restart': tr('Restart (Auto-Reconnect)')
 }
 
 const modeLabels = {
-  'tunnel': 'Tunnel (Network-to-Network)',
-  'transport': 'Transport (Host-to-Host)'
+  'tunnel': tr('Tunnel (Network-to-Network)'),
+  'transport': tr('Transport (Host-to-Host)')
 }
 
 // Computed
@@ -497,7 +498,7 @@ const sortedInterfaces = computed(() =>
 // Helper methods for interface info display
 const getAuthLabel = (authMethod) => {
   const method = authMethods.find(m => m.value === authMethod)
-  return method?.label || authMethod || 'PSK'
+  return method?.label || authMethod || tr('PSK')
 }
 
 const getIkeVersion = (interfaceMode) => {
@@ -705,17 +706,17 @@ const submitForm = async () => {
 
     if (isEditMode.value) {
       await updateIPSecTemplate(props.template.id, payload)
-      showToast('Template updated successfully', 'success')
+      showToast(tr('Template updated successfully'), 'success')
     } else {
       await createIPSecTemplate(payload)
-      showToast('Template created successfully', 'success')
+      showToast(tr('Template created successfully'), 'success')
     }
 
     emit('saved')
     handleClose()
   } catch (err) {
     console.error('Failed to save template:', err)
-    errorMessage.value = err.message || 'Failed to save template'
+    errorMessage.value = err.message || tr('Failed to save template')
     showToast(errorMessage.value, 'error')
   } finally {
     isSubmitting.value = false

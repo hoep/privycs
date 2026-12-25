@@ -13,7 +13,7 @@
       <div class="scard-h">
         <span class="ci"><svg viewBox="0 0 24 24"><path d="M12 2l8 3v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V5z" /><path d="M9 11l2 2 4-4" /></svg></span>
         <div><b>Certificate Status</b><div class="sub">{{ expiryDate || 'No certificate configured' }}</div></div>
-        <span class="st" :class="certificateStatus === 'Valid' ? 'active' : ['Expiring', 'Expired'].includes(certificateStatus) ? 'warn' : ''" style="margin-left:auto">{{ certificateStatus }}</span>
+        <span class="st" :class="certificateStatus === tr('Valid') ? 'active' : [tr('Expiring'), tr('Expired')].includes(certificateStatus) ? 'warn' : ''" style="margin-left:auto">{{ certificateStatus }}</span>
         <button @click="refreshStatus()" :disabled="isLoading" class="btn btn-ghost btn-sm" style="margin-left:12px">
           <ArrowPathIcon class="w-4 h-4" /> {{ isLoading ? 'Loading…' : 'Refresh' }}
         </button>
@@ -132,6 +132,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import {
   ArrowPathIcon,
@@ -153,15 +154,15 @@ import AppListbox from '@/components/ui/AppListbox.vue'
 const { addToast } = useToast()
 
 const dnsProviderOptions = [
-  { value: '', label: 'Select DNS Provider' },
-  { value: 'cloudflare', label: 'Cloudflare' },
-  { value: 'route53', label: 'AWS Route 53 (not supported yet)', disabled: true },
-  { value: 'digitalocean', label: 'DigitalOcean (not supported yet)', disabled: true }
+  { value: '', label: tr('Select DNS Provider') },
+  { value: 'cloudflare', label: tr('Cloudflare') },
+  { value: 'route53', label: tr('AWS Route 53 (not supported yet)'), disabled: true },
+  { value: 'digitalocean', label: tr('DigitalOcean (not supported yet)'), disabled: true }
 ]
 
 const keySizeOptions = [
-  { value: '2048', label: '2048 bits' },
-  { value: '4096', label: '4096 bits' }
+  { value: '2048', label: tr('2048 bits') },
+  { value: '4096', label: tr('4096 bits') }
 ]
 
 // Loading states
@@ -209,30 +210,30 @@ const config = ref({
 const hasToken = computed(() => !!config.value.apiToken || config.value.apiTokenSet)
 const tokenPlaceholder = computed(() =>
   config.value.apiTokenSet
-    ? `Token stored${config.value.apiTokenHint ? ' (' + config.value.apiTokenHint + ')' : ''} - leave empty to keep`
-    : 'Enter API token')
+    ? tr('Token stored{0} - leave empty to keep', [config.value.apiTokenHint ? ' (' + config.value.apiTokenHint + ')' : ''])
+    : tr('Enter API token'))
 
 // Status data
-const certificateStatus = ref('Not configured')
+const certificateStatus = ref(tr('Not configured'))
 const expiryDate = ref(null)
 
 // Recent activity
 const recentActivity = ref([
   {
     type: 'info',
-    message: 'SSL configuration page loaded',
-    timestamp: 'Just now'
+    message: tr('SSL configuration page loaded'),
+    timestamp: tr('Just now')
   }
 ])
 
 // Computed properties
 const certificateStatusClass = computed(() => {
   switch (certificateStatus.value) {
-    case 'Valid':
+    case tr('Valid'):
       return 'bg-success-100 text-success-800 dark:bg-success-900/20 dark:text-success-400'
-    case 'Expiring':
+    case tr('Expiring'):
       return 'bg-warning-100 text-warning-800 dark:bg-warning-900/20 dark:text-warning-400'
-    case 'Expired':
+    case tr('Expired'):
       return 'bg-error-100 text-error-800 dark:bg-error-900/20 dark:text-error-400'
     default:
       return 'bg-surface-secondary text-text-secondary'
@@ -241,11 +242,11 @@ const certificateStatusClass = computed(() => {
 
 const certificateStatusDot = computed(() => {
   switch (certificateStatus.value) {
-    case 'Valid':
+    case tr('Valid'):
       return 'bg-primary-500'
-    case 'Expiring':
+    case tr('Expiring'):
       return 'bg-primary-500'
-    case 'Expired':
+    case tr('Expired'):
       return 'bg-primary-500'
     default:
       return 'bg-text-tertiary'
@@ -261,7 +262,7 @@ const addActivity = (type, message) => {
   recentActivity.value.unshift({
     type,
     message,
-    timestamp: 'Just now'
+    timestamp: tr('Just now')
   })
 
   // Keep only last 10 activities
@@ -285,7 +286,7 @@ const clearOutput = () => {
 
 const refreshStatus = async (announce = true) => {
   if (!config.value.domain) {
-    addToast('Domain required', 'Please configure a domain first', 'warning')
+    addToast(tr('Domain required'), tr('Please configure a domain first'), 'warning')
     return
   }
 
@@ -294,21 +295,21 @@ const refreshStatus = async (announce = true) => {
     const response = await sslConfigAPI.getCertificateStatus(config.value.domain)
 
     if (response?.exists) {
-      certificateStatus.value = !response.isValid ? 'Expired' : response.daysLeft > 30 ? 'Valid' : 'Expiring'
-      expiryDate.value = response.notAfter ? `Valid until ${response.notAfter}` : null
+      certificateStatus.value = !response.isValid ? tr('Expired') : response.daysLeft > 30 ? tr('Valid') : tr('Expiring')
+      expiryDate.value = response.notAfter ? tr('Valid until {0}', [response.notAfter]) : null
       if (announce) {
-        addToast('Status refreshed', 'Certificate status updated', 'success')
+        addToast(tr('Status refreshed'), tr('Certificate status updated'), 'success')
       }
     } else {
-      certificateStatus.value = 'Not configured'
+      certificateStatus.value = tr('Not configured')
       expiryDate.value = null
       if (announce) {
-        addToast('Status refreshed', 'No certificate found', 'warning')
+        addToast(tr('Status refreshed'), tr('No certificate found'), 'warning')
       }
     }
   } catch (error) {
     console.error('Status refresh error:', error)
-    addToast('Refresh failed', apiErrorText(error) || 'Could not read the certificate status', 'error')
+    addToast(tr('Refresh failed'), apiErrorText(error) || tr('Could not read the certificate status'), 'error')
   } finally {
     isLoading.value = false
   }
@@ -400,16 +401,16 @@ const saveConfiguration = async () => {
         config.value.apiTokenHint = t.length >= 12 ? '...' + t.slice(-4) : ''
         config.value.apiToken = ''
       }
-      addToast('Configuration saved', 'SSL configuration saved successfully', 'success')
-      addActivity('success', 'SSL configuration saved')
+      addToast(tr('Configuration saved'), tr('SSL configuration saved successfully'), 'success')
+      addActivity('success', tr('SSL configuration saved'))
     } else {
-      addToast('Save failed', 'Failed to save configuration', 'error')
-      addActivity('error', 'Configuration save failed')
+      addToast(tr('Save failed'), tr('Failed to save configuration'), 'error')
+      addActivity('error', tr('Configuration save failed'))
     }
   } catch (error) {
     console.error('SSL configuration save error:', error)
-    addToast('Save failed', apiErrorText(error) || 'Could not save SSL configuration', 'error')
-    addActivity('error', 'Could not save SSL configuration')
+    addToast(tr('Save failed'), apiErrorText(error) || tr('Could not save SSL configuration'), 'error')
+    addActivity('error', tr('Could not save SSL configuration'))
   } finally {
     isSaving.value = false
   }
@@ -417,7 +418,7 @@ const saveConfiguration = async () => {
 
 const testConfiguration = async () => {
   if (!config.value.domain || !config.value.dnsProvider || !hasToken.value) {
-    addToast('Configuration incomplete', 'Please fill in domain, DNS provider, and API token', 'warning')
+    addToast(tr('Configuration incomplete'), tr('Please fill in domain, DNS provider, and API token'), 'warning')
     return
   }
 
@@ -448,18 +449,18 @@ const testConfiguration = async () => {
     })
 
     if (response?.success) {
-      addToast('Configuration valid', response.message || 'DNS provider configuration is working', 'success')
-      addActivity('success', `Configuration test successful for ${config.value.dnsProvider}`)
+      addToast(tr('Configuration valid'), response.message || tr('DNS provider configuration is working'), 'success')
+      addActivity('success', tr('Configuration test successful for {0}', [config.value.dnsProvider]))
     } else {
-      const reason = response?.message || 'Configuration test failed'
-      addToast('Configuration failed', reason, 'error')
+      const reason = response?.message || tr('Configuration test failed')
+      addToast(tr('Configuration failed'), reason, 'error')
       addActivity('error', reason)
     }
   } catch (error) {
     console.error('Configuration test error:', error)
-    const errorMessage = apiErrorText(error) || 'Could not connect to SSL service'
-    addToast('Test failed', errorMessage, 'error')
-    addActivity('error', `Configuration test failed: ${errorMessage}`)
+    const errorMessage = apiErrorText(error) || tr('Could not connect to SSL service')
+    addToast(tr('Test failed'), errorMessage, 'error')
+    addActivity('error', tr('Configuration test failed: {0}', [errorMessage]))
   } finally {
     isTesting.value = false
   }
@@ -467,11 +468,11 @@ const testConfiguration = async () => {
 
 const generateCertificate = async () => {
   if (!config.value.domain || !config.value.dnsProvider || !hasToken.value) {
-    addToast('Configuration incomplete', 'Please complete the configuration and test it first', 'warning')
+    addToast(tr('Configuration incomplete'), tr('Please complete the configuration and test it first'), 'warning')
     return
   }
   if (hasUnsavedSettings()) {
-    addToast('Unsaved changes', 'Save the configuration first; certificates are issued with the saved settings', 'warning')
+    addToast(tr('Unsaved changes'), tr('Save the configuration first; certificates are issued with the saved settings'), 'warning')
     return
   }
 
@@ -479,7 +480,7 @@ const generateCertificate = async () => {
   showLiveOutput.value = true
   liveOutput.value = []
   const isTest = dryRun.value
-  const operation = isTest ? 'Certificate test' : 'Certificate generation'
+  const operation = isTest ? tr('Certificate test') : tr('Certificate generation')
 
   const showOutput = (text) => {
     for (const line of (text || '').split('\n')) {
@@ -490,7 +491,7 @@ const generateCertificate = async () => {
   }
 
   try {
-    addOutputLine(`${operation} started. The DNS validation takes one to two minutes...`)
+    addOutputLine(tr('{0} started. The DNS validation takes one to two minutes...', [operation]))
     const result = await sslConfigAPI.generateCertificate(config.value.domain, {
       force: forceCreation.value,
       dryRun: isTest
@@ -498,7 +499,7 @@ const generateCertificate = async () => {
 
     showOutput(result.output)
     const type = result.warning ? 'warning' : result.type === 'info' ? 'info' : 'success'
-    const message = result.warning ? `${result.message}, but ${result.warning}` : result.message
+    const message = result.warning ? tr('{0}, but {1}', [result.message, result.warning]) : result.message
     addToast(operation, message, type)
     addOutputLine(message)
     addActivity(type, message)
@@ -507,9 +508,9 @@ const generateCertificate = async () => {
     }
   } catch (error) {
     console.error('Certificate operation error:', error)
-    const message = apiErrorText(error) || 'Could not connect to SSL service'
+    const message = apiErrorText(error) || tr('Could not connect to SSL service')
     showOutput(error.output)
-    addToast(`${operation} failed`, message, 'error')
+    addToast(tr('{0} failed', [operation]), message, 'error')
     addOutputLine(message)
     addActivity('error', message)
   } finally {
@@ -519,7 +520,7 @@ const generateCertificate = async () => {
 
 const updateAutoRenewal = async () => {
   if (!config.value.domain) {
-    addToast('Domain required', 'Please configure a domain first', 'warning')
+    addToast(tr('Domain required'), tr('Please configure a domain first'), 'warning')
     config.value.autoRenewal = false
     return
   }
@@ -534,18 +535,18 @@ const updateAutoRenewal = async () => {
     })
 
     if (response.success) {
-      const action = config.value.autoRenewal ? 'enabled' : 'disabled'
-      addToast(`Auto-renewal ${action}`, response.message, 'success')
-      addActivity('success', `Auto-renewal ${action} for ${config.value.domain}`)
+      const action = config.value.autoRenewal ? tr('enabled') : tr('disabled')
+      addToast(tr('Auto-renewal {0}', [action]), response.message, 'success')
+      addActivity('success', tr('Auto-renewal {0} for {1}', [action, config.value.domain]))
     } else {
       config.value.autoRenewal = !config.value.autoRenewal
-      addToast('Configuration failed', response.message || 'Failed to update auto-renewal', 'error')
+      addToast(tr('Configuration failed'), response.message || tr('Failed to update auto-renewal'), 'error')
     }
   } catch (error) {
     console.error('Auto-renewal configuration error:', error)
     config.value.autoRenewal = !config.value.autoRenewal
-    const errorMessage = apiErrorText(error) || 'Could not update auto-renewal configuration'
-    addToast('Update failed', errorMessage, 'error')
+    const errorMessage = apiErrorText(error) || tr('Could not update auto-renewal configuration')
+    addToast(tr('Update failed'), errorMessage, 'error')
   }
 }
 

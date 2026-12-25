@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { apiRequest } from '@/config/api.js'
 import { useToast } from '@/composables/useToast'
 import { addPeerBypassNetworksBatch, addPeerExcludedNetworksBatch } from '@/services/overlayClientRoutingApi.js'
@@ -59,7 +60,7 @@ export function templateRouting(template) {
 
 export function hintFixedExit(template) {
   if (template?.routing_policy !== 'manual') return
-  useToast().showToast('The template asks for a fixed exit: choose it under "Manage routing" of the new client', 'info')
+  useToast().showToast(tr('The template asks for a fixed exit: choose it under "Manage routing" of the new client'), 'info')
 }
 
 /** Stores the bypass and excluded networks of a new client; a failure is shown. */
@@ -77,7 +78,7 @@ export async function saveNewPeerNetworks(peerId, bypass, excluded, protocol = '
     } catch (error) {
       reason = error.message
     }
-    useToast().showToast(`The ${protocol === 'wireguard' ? 'peer' : 'client'} was created, but its ${label} networks were not fully applied: ${reason || 'unknown error'}`, 'warning')
+    useToast().showToast(tr('The {0} was created, but its {1} networks were not fully applied: {2}', [protocol === 'wireguard' ? tr('peer') : tr('client'), label, reason || tr('unknown error')]), 'warning')
   }
   await save('bypass', addPeerBypassNetworksBatch, bypass)
   await save('excluded', addPeerExcludedNetworksBatch, excluded)

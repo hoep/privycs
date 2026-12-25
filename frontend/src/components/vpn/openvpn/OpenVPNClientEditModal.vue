@@ -299,6 +299,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import AccessUntilField from '@/components/vpn/AccessUntilField.vue'
 import { expiryChange, toLocalInput } from '@/utils/accessUntil.js'
 import { ref, computed, watch } from 'vue'
@@ -382,9 +383,9 @@ const sortedUsers = computed(() =>
 )
 
 const selectedUserLabel = computed(() => {
-  if (!formData.value.user_id) return 'No user assigned'
+  if (!formData.value.user_id) return tr('No user assigned')
   const user = users.value.find(u => u.id === formData.value.user_id)
-  return user ? (user.display_name || user.email) : 'Unknown user'
+  return user ? (user.display_name || user.email) : tr('Unknown user')
 })
 
 const splitList = (text) => (text || '').split(/[\n,]/).map(v => v.trim()).filter(v => v)
@@ -409,7 +410,7 @@ const loadClient = async () => {
     isOverlayClient.value ? listPeerBypassNetworks(id, 'openvpn') : null,
     listPeerExcludedNetworks(id, 'openvpn')
   ])
-  if (!client?.id) throw new Error('the client could not be read')
+  if (!client?.id) throw new Error(tr('the client could not be read'))
   const networks = (data) => (data?.networks || []).map(n => n.network).join(', ')
 
   loadedExpiry.value = toLocalInput(client.expires_at)
@@ -439,7 +440,7 @@ watch(() => props.open, async (isOpen) => {
   } catch (err) {
     console.error('Failed to load client:', err)
     loadFailed.value = true
-    formError.value = `Failed to load client data: ${err.message || 'unknown error'}. Close and reopen this dialog to try again.`
+    formError.value = tr('Failed to load client data: {0}. Close and reopen this dialog to try again.', [err.message || tr('unknown error')])
   } finally {
     loading.value = false
   }
@@ -484,7 +485,7 @@ const handleSubmit = async () => {
       const newNetworks = splitList(formData.value.bypass_networks)
       const result = await replacePeerBypassNetworks(props.client.id, 'openvpn', newNetworks)
       if (result?.success === false) {
-        throw new Error(result?.message || 'Failed to update bypass networks')
+        throw new Error(result?.message || tr('Failed to update bypass networks'))
       }
     }
 
@@ -493,18 +494,18 @@ const handleSubmit = async () => {
       const newExclNetworks = splitList(formData.value.excluded_networks)
       const result = await replacePeerExcludedNetworks(props.client.id, 'openvpn', newExclNetworks)
       if (result?.success === false) {
-        throw new Error(result?.message || 'Failed to update excluded networks')
+        throw new Error(result?.message || tr('Failed to update excluded networks'))
       }
     }
 
-    showToast(`${clientName} updated successfully`, 'success')
+    showToast(tr('{0} updated successfully', [clientName]), 'success')
     if (saved?.warning) showToast(saved.warning, 'warning', 15000)
     emit('updated')
     emit('close')
   } catch (err) {
     console.error('Failed to update client:', err)
-    formError.value = err.response?.data?.message || err.message || 'Failed to update client'
-    showToast(`Failed to update: ${formError.value}`, 'error')
+    formError.value = err.response?.data?.message || err.message || tr('Failed to update client')
+    showToast(tr('Failed to update: {0}', [formError.value]), 'error')
   } finally {
     saving.value = false
   }

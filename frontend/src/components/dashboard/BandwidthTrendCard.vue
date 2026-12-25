@@ -32,6 +32,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDayMonth, showTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { ArrowsRightLeftIcon } from '@heroicons/vue/24/outline'
@@ -117,7 +118,7 @@ const chartOption = computed(() => ({
       if (!params?.length) return ''
       let html = `<div style="font-size:11px;opacity:0.7;margin-bottom:4px">${params[0].axisValue}</div>`
       params.forEach(p => {
-        const color = p.seriesName === 'Upload' ? colors.value.tx : colors.value.rx
+        const color = p.seriesName === tr('Upload') ? colors.value.tx : colors.value.rx
         html += `<div style="font-weight:600;margin-top:2px">
           <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};margin-right:6px"></span>
           ${p.seriesName}: ${formatBandwidth(Math.abs(p.value))}
@@ -128,7 +129,7 @@ const chartOption = computed(() => ({
   },
   series: [
     {
-      name: 'Upload',
+      name: tr('Upload'),
       type: 'line',
       data: txData.value,
       smooth: true,
@@ -145,7 +146,7 @@ const chartOption = computed(() => ({
       },
     },
     {
-      name: 'Download',
+      name: tr('Download'),
       type: 'line',
       data: rxData.value,
       smooth: true,

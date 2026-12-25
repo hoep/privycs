@@ -137,6 +137,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showTime } from '@/utils/dateTime'
 import { computed } from 'vue'
 import { useChartThemeStore } from '@/stores/chartTheme'
@@ -172,7 +173,7 @@ const props = defineProps({
   },
   title: {
     type: String,
-    default: 'Traffic Statistics'
+    default: tr('Traffic Statistics')
   },
   subtitle: {
     type: String,
@@ -180,11 +181,11 @@ const props = defineProps({
   },
   rxLabel: {
     type: String,
-    default: 'Received'
+    default: tr('Received')
   },
   txLabel: {
     type: String,
-    default: 'Sent'
+    default: tr('Sent')
   },
   showHeader: {
     type: Boolean,
@@ -258,7 +259,7 @@ const txAreaPath = computed(() => {
 // Time labels for line chart
 const timeLabels = computed(() => {
   if (props.dataPoints.length === 0) {
-    return { start: 'Now', end: 'Now' }
+    return { start: tr('Now'), end: tr('Now') }
   }
 
   const start = props.dataPoints[0].timestamp
@@ -309,7 +310,7 @@ function generateAreaPath(dataPoints, key) {
 
 // Helper: Format bytes to human-readable format
 function formatBytes(bytes, decimals = 2) {
-  if (!bytes || bytes === 0) return '0 Bytes'
+  if (!bytes || bytes === 0) return tr('0 Bytes')
 
   const k = 1024
   const dm = decimals < 0 ? 0 : decimals

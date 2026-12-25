@@ -613,6 +613,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, watch, onMounted } from 'vue'
 import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
 import { warnIfPeerNotApplied } from '@/composables/usePeerApplyWarning'
@@ -657,12 +658,12 @@ const emit = defineEmits<{
 
 // Access duration options
 const durationOptions = [
-  { value: 1, label: '1 hour' },
-  { value: 4, label: '4 hours' },
-  { value: 8, label: '8 hours' },
-  { value: 24, label: '24 hours' },
-  { value: 168, label: '7 days' },
-  { value: 720, label: '30 days' },
+  { value: 1, label: tr('1 hour') },
+  { value: 4, label: tr('4 hours') },
+  { value: 8, label: tr('8 hours') },
+  { value: 24, label: tr('24 hours') },
+  { value: 168, label: tr('7 days') },
+  { value: 720, label: tr('30 days') },
 ]
 
 // Form state
@@ -695,9 +696,9 @@ const formData = ref({
 })
 
 const selectedDurationLabel = computed(() => {
-  if (!formData.value.expires_in_hours) return 'Permanent (no expiry)'
+  if (!formData.value.expires_in_hours) return tr('Permanent (no expiry)')
   const opt = durationOptions.find(o => o.value === formData.value.expires_in_hours)
-  return opt ? opt.label : `${formData.value.expires_in_hours} hours`
+  return opt ? opt.label : tr('{0} hours', [formData.value.expires_in_hours])
 })
 
 // Resolve the selected interface's obfuscation state so the per-peer
@@ -821,32 +822,32 @@ const placeholderPattern = /(?:insert|your|placeholder|example|xxx|replace|todo|
 // Validate a WireGuard key (public, private, or preshared)
 const validateWireGuardKey = (key: string, keyType: string, required: boolean): string | null => {
   if (!key) {
-    return required ? `${keyType} is required` : null
+    return required ? tr('{0} is required', [keyType]) : null
   }
 
   // Check for placeholder patterns. Only in something that is no key: "xxx" or
   // "todo" turn up by chance in about one of 800 valid keys.
   if (!/^[A-Za-z0-9+/]{43}=$/.test(key) && placeholderPattern.test(key)) {
-    return `${keyType} contains placeholder text - please provide a valid WireGuard key`
+    return tr('{0} contains placeholder text - please provide a valid WireGuard key', [keyType])
   }
 
   // Check length (WireGuard keys are 32 bytes = 44 base64 characters)
   if (key.length !== 44) {
-    return `${keyType} must be exactly 44 characters (got ${key.length})`
+    return tr('{0} must be exactly 44 characters (got {1})', [keyType, key.length])
   }
 
   // Validate base64 encoding
   try {
     const decoded = atob(key)
     if (decoded.length !== 32) {
-      return `${keyType} must decode to 32 bytes`
+      return tr('{0} must decode to 32 bytes', [keyType])
     }
     // Check for all-zeros key
     if ([...decoded].every(c => c === '\0')) {
-      return `${keyType} cannot be all zeros`
+      return tr('{0} cannot be all zeros', [keyType])
     }
   } catch {
-    return `${keyType} is not valid base64`
+    return tr('{0} is not valid base64', [keyType])
   }
 
   return null
@@ -857,18 +858,18 @@ const validationErrors = computed(() => {
   const errors: Record<string, string> = {}
 
   // Public key validation (always required)
-  const publicKeyError = validateWireGuardKey(formData.value.public_key, 'Public key', true)
+  const publicKeyError = validateWireGuardKey(formData.value.public_key, tr('Public key'), true)
   if (publicKeyError) errors.public_key = publicKeyError
 
   // Preshared key validation (optional)
   if (formData.value.preshared_key) {
-    const pskError = validateWireGuardKey(formData.value.preshared_key, 'Preshared key', false)
+    const pskError = validateWireGuardKey(formData.value.preshared_key, tr('Preshared key'), false)
     if (pskError) errors.preshared_key = pskError
   }
 
   // Peer name validation
   if (formData.value.peer_name && placeholderPattern.test(formData.value.peer_name)) {
-    errors.peer_name = 'Peer name appears to be a placeholder'
+    errors.peer_name = tr('Peer name appears to be a placeholder')
   }
 
   return errors
@@ -879,12 +880,12 @@ const validationErrors = computed(() => {
 const missingRequirements = computed(() => {
   const missing: string[] = []
   if (!formData.value.interface_id) missing.push('interface')
-  if (!formData.value.public_key) missing.push('public key')
+  if (!formData.value.public_key) missing.push(tr('public key'))
   if (formData.value.interface_id) {
     if (isOverlayProviderInterface.value) {
       if (!formData.value.endpoint) missing.push('endpoint')
     } else if (!formData.value.wg_interface_ip) {
-      missing.push('tunnel IPv4 address')
+      missing.push(tr('tunnel IPv4 address'))
     }
   }
   missing.push(...Object.values(validationErrors.value).map(e => e.toLowerCase()))
@@ -1111,11 +1112,11 @@ const generateKeyPair = async () => {
       formData.value.public_key = response.public_key
       generatedPrivateKey.value = response.private_key
     } else {
-      formError.value = 'Failed to generate key pair'
+      formError.value = tr('Failed to generate key pair')
     }
   } catch (error) {
     console.error('Key generation failed:', error)
-    formError.value = 'Failed to generate key pair'
+    formError.value = tr('Failed to generate key pair')
   }
 }
 
@@ -1127,11 +1128,11 @@ const generatePresharedKey = async () => {
     if (response.preshared_key) {
       formData.value.preshared_key = response.preshared_key
     } else {
-      formError.value = 'Failed to generate preshared key'
+      formError.value = tr('Failed to generate preshared key')
     }
   } catch (error) {
     console.error('PSK generation failed:', error)
-    formError.value = 'Failed to generate preshared key'
+    formError.value = tr('Failed to generate preshared key')
   }
 }
 
@@ -1229,7 +1230,7 @@ const savePeer = async () => {
     const template = selectedTemplate.value ? peerTemplateFields(selectedTemplate.value) : {}
     const peerNetworks = !isOverlayClientInterface.value && formData.value.tunnel_type === 'split' && template.peer_networks
     if (!isOverlayProviderInterface.value && formData.value.tunnel_type === 'split' && !networks && !peerNetworks) {
-      formError.value = 'Split tunnel needs at least one network in Allowed IPs'
+      formError.value = tr('Split tunnel needs at least one network in Allowed IPs')
       return
     }
 
@@ -1300,11 +1301,11 @@ const savePeer = async () => {
       warnIfPeerNotApplied(response)
       emit('created')
     } else {
-      formError.value = response?.error || response?.message || 'Failed to create peer'
+      formError.value = response?.error || response?.message || tr('Failed to create peer')
     }
   } catch (error) {
     console.error('Save peer failed:', error)
-    formError.value = error instanceof Error && error.message ? error.message : 'Failed to create peer'
+    formError.value = error instanceof Error && error.message ? error.message : tr('Failed to create peer')
   } finally {
     saving.value = false
   }

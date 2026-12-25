@@ -463,6 +463,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, watch, onMounted } from 'vue'
 import { listNetworks, createNetwork, updateNetwork, deleteNetwork as deleteNetworkApi, type Network } from '@/services/routingApi'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
@@ -531,16 +532,16 @@ const sortOrder = ref<'asc' | 'desc'>('asc')
 
 // Network Types Configuration
 const networkTypes = [
-  { value: 'datacenter', label: 'Datacenter', icon: ServerIcon },
-  { value: 'office', label: 'Office', icon: BuildingOfficeIcon },
-  { value: 'remote_office', label: 'Remote Office', icon: BuildingOfficeIcon },
-  { value: 'cloud_vpc', label: 'Cloud VPC', icon: CloudIcon },
-  { value: 'vpn_subnet', label: 'VPN Subnet', icon: ShieldCheckIcon },
-  { value: 'management', label: 'Management', icon: CpuChipIcon },
-  { value: 'dmz', label: 'DMZ', icon: ShieldCheckIcon },
-  { value: 'customer_network', label: 'Customer Network', icon: UserGroupIcon },
-  { value: 'partner_network', label: 'Partner Network', icon: WifiIcon },
-  { value: 'other', label: 'Other', icon: GlobeAltIcon }
+  { value: 'datacenter', label: tr('Datacenter'), icon: ServerIcon },
+  { value: 'office', label: tr('Office'), icon: BuildingOfficeIcon },
+  { value: 'remote_office', label: tr('Remote Office'), icon: BuildingOfficeIcon },
+  { value: 'cloud_vpc', label: tr('Cloud VPC'), icon: CloudIcon },
+  { value: 'vpn_subnet', label: tr('VPN Subnet'), icon: ShieldCheckIcon },
+  { value: 'management', label: tr('Management'), icon: CpuChipIcon },
+  { value: 'dmz', label: tr('DMZ'), icon: ShieldCheckIcon },
+  { value: 'customer_network', label: tr('Customer Network'), icon: UserGroupIcon },
+  { value: 'partner_network', label: tr('Partner Network'), icon: WifiIcon },
+  { value: 'other', label: tr('Other'), icon: GlobeAltIcon }
 ]
 
 // Form Data
@@ -557,7 +558,7 @@ const formData = ref({
 // Get network type label for display
 const getNetworkTypeLabel = computed(() => {
   const type = networkTypes.find(t => t.value === formData.value.network_type)
-  return type ? type.label : 'Select type...'
+  return type ? type.label : tr('Select type...')
 })
 
 // Toolbar filters. familyFilter is the one the stat cards drive ('' = show all);
@@ -657,7 +658,7 @@ async function loadNetworks() {
     networks.value = await listNetworks(true)
   } catch (error) {
     console.error('Failed to load networks:', error)
-    showToast(`Failed to load networks: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to load networks: {0}', [apiErrorText(error)]), 'error')
   } finally {
     isLoading.value = false
   }
@@ -680,7 +681,7 @@ function validateCidrInput() {
     return
   }
   if (!isValidCIDR(cidr)) {
-    cidrError.value = 'Invalid CIDR notation. Use IPv4 (e.g., 10.0.0.0/8) or IPv6 (e.g., 2a01:4f8::/32)'
+    cidrError.value = tr('Invalid CIDR notation. Use IPv4 (e.g., 10.0.0.0/8) or IPv6 (e.g., 2a01:4f8::/32)')
   } else {
     cidrError.value = null
   }
@@ -770,7 +771,7 @@ async function handleSubmit() {
 
   // Validate VLAN ID if provided
   if (submitData.vlan_id !== null && (submitData.vlan_id < 1 || submitData.vlan_id > 4094)) {
-    showToast('VLAN ID must be between 1 and 4094', 'error')
+    showToast(tr('VLAN ID must be between 1 and 4094'), 'error')
     return
   }
 
@@ -785,7 +786,7 @@ async function handleSubmit() {
     closeModal()
   } catch (error) {
     console.error('Failed to save network:', error)
-    showToast(`Failed to ${isEditMode.value ? 'update' : 'create'} network: ${apiErrorText(error)}`, 'error')
+    showToast(isEditMode.value ? tr('Failed to update network: {0}', [apiErrorText(error)]) : tr('Failed to create network: {0}', [apiErrorText(error)]), 'error')
   } finally {
     isSaving.value = false
   }
@@ -793,10 +794,10 @@ async function handleSubmit() {
 
 async function confirmDelete(network: Network) {
   const confirmed = await showConfirm({
-    title: 'Delete Network',
-    message: `Are you sure you want to delete network "${network.network_name}"? This action cannot be undone.`,
-    confirmText: 'Delete',
-    cancelText: 'Cancel',
+    title: tr('Delete Network'),
+    message: tr('Are you sure you want to delete network "{0}"? This action cannot be undone.', [network.network_name]),
+    confirmText: tr('Delete'),
+    cancelText: tr('Cancel'),
     danger: true
   })
   if (!confirmed) return
@@ -806,7 +807,7 @@ async function confirmDelete(network: Network) {
     await loadNetworks()
   } catch (error) {
     console.error('Failed to delete network:', error)
-    showToast(`Failed to delete network: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to delete network: {0}', [apiErrorText(error)]), 'error')
   }
 }
 

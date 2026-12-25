@@ -381,6 +381,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import {
@@ -451,13 +452,13 @@ const filteredTemplates = computed(() => {
 // Helper functions
 const formatClientType = (type) => {
   const types = {
-    'standard': 'Standard',
-    'site-to-site': 'Site-to-Site',
-    'mobile': 'Mobile',
-    'server': 'Server',
-    'router': 'Router'
+    'standard': tr('Standard'),
+    'site-to-site': tr('Site-to-Site'),
+    'mobile': tr('Mobile'),
+    'server': tr('Server'),
+    'router': tr('Router')
   }
-  return types[type] || type || 'Standard'
+  return types[type] || type || tr('Standard')
 }
 
 const getClientTypeBadgeClass = (type) => {
@@ -491,7 +492,7 @@ const loadTemplates = async () => {
     templates.value = response.data || []
   } catch (error) {
     console.error('Failed to load templates:', error)
-    showToast('Failed to load templates', 'error')
+    showToast(tr('Failed to load templates'), 'error')
   } finally {
     loading.value = false
   }
@@ -519,21 +520,21 @@ const handleTemplateSaved = () => {
 
 const confirmDelete = async (template) => {
   const confirmed = await showConfirm({
-    title: 'Delete Template',
-    message: `Are you sure you want to delete template "${template.template_name}"?`,
-    confirmText: 'Delete',
-    cancelText: 'Cancel',
+    title: tr('Delete Template'),
+    message: tr('Are you sure you want to delete template "{0}"?', [template.template_name]),
+    confirmText: tr('Delete'),
+    cancelText: tr('Cancel'),
     danger: true
   })
   if (!confirmed) return
 
   try {
     await deleteClientTemplate(template.id)
-    showToast('Template deleted successfully', 'success')
+    showToast(tr('Template deleted successfully'), 'success')
     loadTemplates()
   } catch (error) {
     console.error('Failed to delete template:', error)
-    showToast(error.response?.data?.message || 'Failed to delete template', 'error')
+    showToast(error.response?.data?.message || tr('Failed to delete template'), 'error')
   }
 }
 
@@ -545,7 +546,7 @@ const viewCCD = async (template) => {
     showCCDModal.value = true
   } catch (error) {
     console.error('Failed to generate CCD:', error)
-    showToast('Failed to generate CCD configuration', 'error')
+    showToast(tr('Failed to generate CCD configuration'), 'error')
   }
 }
 
@@ -564,11 +565,11 @@ const copyCCD = async () => {
       document.execCommand('copy')
       document.body.removeChild(textArea)
     }
-    showToast('CCD configuration copied to clipboard', 'success')
+    showToast(tr('CCD configuration copied to clipboard'), 'success')
     showCCDModal.value = false
   } catch (error) {
     console.error('Failed to copy:', error)
-    showToast('Failed to copy to clipboard', 'error')
+    showToast(tr('Failed to copy to clipboard'), 'error')
   }
 }
 

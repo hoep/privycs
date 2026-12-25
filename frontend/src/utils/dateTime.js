@@ -1,3 +1,4 @@
+import { language } from '@/i18n'
 import { ref } from 'vue'
 
 /**
@@ -94,10 +95,21 @@ export const showDateTime = (value, { seconds = true, year = true } = {}) =>
   shown(value, (d) => `${dateText(d, year)} ${timeText(d, seconds)}`)
 /** Day and month, for the axis of a chart. */
 export const showDayMonth = (value) => shown(value, (d) => dateText(d, false))
+// Names of days and months are texts, so they follow the language.
+const names = () => (language() === 'en' ? 'en-GB' : language())
+
 export const showWeekday = (value) =>
-  shown(value, (d) => formatter(undefined, { weekday: 'short', day: 'numeric', ...zone() }).format(d))
+  shown(value, (d) => formatter(names(), { weekday: 'short', day: 'numeric', ...zone() }).format(d))
 export const showMonth = (value) =>
-  shown(value, (d) => formatter(undefined, { month: 'short', year: '2-digit', ...zone() }).format(d))
+  shown(value, (d) => formatter(names(), { month: 'short', year: '2-digit', ...zone() }).format(d))
+
+const AGO = [['year', 31536000], ['month', 2592000], ['week', 604800], ['day', 86400], ['hour', 3600], ['minute', 60], ['second', 1]]
+/** "3 hours ago", in the language of the user. */
+export const showAgo = (value) => shown(value, (date) => {
+  const seconds = Math.round((date.getTime() - Date.now()) / 1000)
+  const [unit, size] = AGO.find(([, size]) => Math.abs(seconds) >= size) || AGO[AGO.length - 1]
+  return new Intl.RelativeTimeFormat(names(), { numeric: 'auto' }).format(Math.trunc(seconds / size), unit)
+})
 
 const WALL_CLOCK = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }
 

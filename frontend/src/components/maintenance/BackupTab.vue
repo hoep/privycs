@@ -766,14 +766,14 @@
                 <div class="dlg-head">
                   <span class="gi">
                     <TrashIcon v-if="confirmModal.destructive" aria-hidden="true" />
-                    <ArrowUturnLeftIcon v-else-if="confirmModal.title && confirmModal.title.toLowerCase().includes('restore')" aria-hidden="true" />
+                    <ArrowUturnLeftIcon v-else-if="confirmModal.restore" aria-hidden="true" />
                     <ExclamationCircleIcon v-else aria-hidden="true" />
                   </span>
                   <div>
                     <span class="k">
                       <span class="br">[</span>
                       <template v-if="confirmModal.destructive">DELETE BACKUP</template>
-                      <template v-else-if="confirmModal.title && confirmModal.title.toLowerCase().includes('restore')">RESTORE</template>
+                      <template v-else-if="confirmModal.restore">RESTORE</template>
                       <template v-else>CONFIRM</template>
                       <span class="br">]</span>
                     </span>
@@ -809,6 +809,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDate, showDateTime, showTime } from '@/utils/dateTime'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { apiRequest } from '@/config/api'
@@ -852,7 +853,7 @@ const hourOptions = Array.from({ length: 24 }, (_, i) => ({
 
 // ===== AUTO-BACKUP SCHEDULE STATE =====
 const retentionOptions = [1, 3, 7, 14, 30, 60, 90, 180, 365]
-const retentionListOptions = retentionOptions.map(d => ({ value: String(d), label: `${d} days` }))
+const retentionListOptions = retentionOptions.map(d => ({ value: String(d), label: tr('{0} days', [d]) }))
 
 const schedule = reactive({
   enabled: false, schedule_hour: 3, schedule_minute: 0,
@@ -866,20 +867,20 @@ const schedule = reactive({
 
 // Database backup scope options + their exact operator-facing explanations.
 const dbScopeOptions = [
-  { value: 'full', label: 'Full — all history' },
-  { value: 'last_1y', label: 'Metrics: last 12 months' },
-  { value: 'last_1m', label: 'Metrics: last 1 month' },
-  { value: 'last_1w', label: 'Metrics: last 1 week' },
-  { value: 'standard', label: 'Standard — no metrics' },
-  { value: 'config', label: 'Configuration only' },
+  { value: 'full', label: tr('Full — all history') },
+  { value: 'last_1y', label: tr('Metrics: last 12 months') },
+  { value: 'last_1m', label: tr('Metrics: last 1 month') },
+  { value: 'last_1w', label: tr('Metrics: last 1 week') },
+  { value: 'standard', label: tr('Standard — no metrics') },
+  { value: 'config', label: tr('Configuration only') },
 ]
 const dbScopeDescriptions = {
-  full: 'Complete database — every table with its full history, including all traffic metrics and agent logs. Largest and slowest to create and restore. Use only if you need complete historical analytics inside the backup itself.',
-  last_1y: 'Everything, but traffic metrics and agent logs are trimmed to the most recent 12 months. Config, keys, users, certificates, VPN definitions and all security/audit data are always kept in full. Older telemetry is dropped (it stays in the live database until retention removes it).',
-  last_1m: 'Same as above, keeping only the last 30 days of traffic metrics and agent logs. A good balance for routine backups.',
-  last_1w: 'Same as above, keeping only the last 7 days of traffic metrics and agent logs. Small and fast.',
-  standard: 'Config, keys, users, certificates, VPN definitions and all security/audit data — no traffic-metric history and no agent logs at all. Smallest and fastest backup, restores in minutes. Metrics and logs regenerate from the agents after a restore, so they are not needed for disaster recovery.',
-  config: 'Configuration and the audit trail only — peers, interfaces, keys, users, routing, certificates. No metrics, no alerts, no agent logs, no history of any kind. Measured here at 39 MB in under 4 seconds, against 4.76 GB and 11 minutes for a full backup. Chosen for the nightly backup it means alerts and metric history are NOT backed up at all; it is meant for the snapshot interval below, alongside a fuller nightly backup.',
+  full: tr('Complete database — every table with its full history, including all traffic metrics and agent logs. Largest and slowest to create and restore. Use only if you need complete historical analytics inside the backup itself.'),
+  last_1y: tr('Everything, but traffic metrics and agent logs are trimmed to the most recent 12 months. Config, keys, users, certificates, VPN definitions and all security/audit data are always kept in full. Older telemetry is dropped (it stays in the live database until retention removes it).'),
+  last_1m: tr('Same as above, keeping only the last 30 days of traffic metrics and agent logs. A good balance for routine backups.'),
+  last_1w: tr('Same as above, keeping only the last 7 days of traffic metrics and agent logs. Small and fast.'),
+  standard: tr('Config, keys, users, certificates, VPN definitions and all security/audit data — no traffic-metric history and no agent logs at all. Smallest and fastest backup, restores in minutes. Metrics and logs regenerate from the agents after a restore, so they are not needed for disaster recovery.'),
+  config: tr('Configuration and the audit trail only — peers, interfaces, keys, users, routing, certificates. No metrics, no alerts, no agent logs, no history of any kind. Measured here at 39 MB in under 4 seconds, against 4.76 GB and 11 minutes for a full backup. Chosen for the nightly backup it means alerts and metric history are NOT backed up at all; it is meant for the snapshot interval below, alongside a fuller nightly backup.'),
 }
 const dbScopeDescription = computed(() => dbScopeDescriptions[schedule.db_backup_scope] || dbScopeDescriptions.full)
 
@@ -889,39 +890,39 @@ const dbScopeDescription = computed(() => dbScopeDescriptions[schedule.db_backup
 // drops from a day to the interval chosen here. It does NOT replace the nightly
 // backup: metrics, alerts and history are only in that one.
 const snapshotIntervalOptions = [
-  { value: 0, label: 'Off' },
-  { value: 15, label: 'Every 15 minutes' },
-  { value: 30, label: 'Every 30 minutes' },
-  { value: 60, label: 'Hourly' },
-  { value: 360, label: 'Every 6 hours' },
+  { value: 0, label: tr('Off') },
+  { value: 15, label: tr('Every 15 minutes') },
+  { value: 30, label: tr('Every 30 minutes') },
+  { value: 60, label: tr('Hourly') },
+  { value: 360, label: tr('Every 6 hours') },
 ]
 const snapshotRetentionOptions = [
-  { value: 1, label: '1 day' },
-  { value: 3, label: '3 days' },
-  { value: 7, label: '7 days' },
-  { value: 14, label: '14 days' },
+  { value: 1, label: tr('1 day') },
+  { value: 3, label: tr('3 days') },
+  { value: 7, label: tr('7 days') },
+  { value: 14, label: tr('14 days') },
 ]
 const snapshotDescription = computed(() => {
   if (!schedule.config_snapshot_minutes) {
-    return 'Off. The most recent configuration you can restore is the last nightly backup, so a change made after it is lost with the database.'
+    return tr('Off. The most recent configuration you can restore is the last nightly backup, so a change made after it is lost with the database.')
   }
   const opt = snapshotIntervalOptions.find(o => o.value === schedule.config_snapshot_minutes)
-  return `Configuration and audit trail only, written ${(opt ? opt.label : '').toLowerCase()} — roughly 39 MB in under 4 seconds. Kept separately from the nightly backup and pruned on its own schedule.`
+  return tr('Configuration and audit trail only, written {0} — roughly 39 MB in under 4 seconds. Kept separately from the nightly backup and pruned on its own schedule.', [opt ? opt.label.charAt(0).toLowerCase() + opt.label.slice(1) : ''])
 })
 
 // Parse the scope out of a backup filename: privycs_backup_<YYYYMMDD>_<HHMMSS>_<scope>.sql.gz
 // (scope may itself contain an underscore, e.g. last_1w). Legacy files without a
 // scope suffix read as "full".
 const dbScopeLabels = {
-  full: 'Full — all metrics',
-  standard: 'Standard — no metrics',
-  last_1w: 'Metrics: last week',
-  last_1m: 'Metrics: last month',
-  last_1y: 'Metrics: last 12 months',
-  config: 'Configuration only',
+  full: tr('Full — all metrics'),
+  standard: tr('Standard — no metrics'),
+  last_1w: tr('Metrics: last week'),
+  last_1m: tr('Metrics: last month'),
+  last_1y: tr('Metrics: last 12 months'),
+  config: tr('Configuration only'),
 }
 function backupScopeLabel(name) {
-  if (String(name || '').startsWith('privycs_config_')) return 'Configuration snapshot'
+  if (String(name || '').startsWith('privycs_config_')) return tr('Configuration snapshot')
   const base = String(name || '').replace(/\.sql\.gz$/, '')
   const parts = base.split('_')
   const scope = parts.slice(4).join('_') || 'full'
@@ -955,7 +956,7 @@ async function loadSchedule() {
     backupDestination.value = (config.location && config.location !== localLocation.value) ? 'remote' : 'local'
     if (running) waitForRun()
   } catch (error) {
-    showToast(`Failed to load the backup settings: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to load the backup settings: {0}', [apiErrorText(error)]), 'error')
   }
 }
 
@@ -964,7 +965,7 @@ async function saveSchedule() {
   try {
     await apiRequest('/api/v1/backup/schedule', { method: 'PUT', data: schedule })
   } catch (error) {
-    showToast(`Backup settings not saved: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Backup settings not saved: {0}', [apiErrorText(error)]), 'error')
   } finally { savingSchedule.value = false }
 }
 
@@ -975,7 +976,7 @@ async function runBackupNow() {
     waitForRun()
   } catch (error) {
     runningNow.value = false
-    showToast(`Backup not started: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Backup not started: {0}', [apiErrorText(error)]), 'error')
   }
 }
 
@@ -996,8 +997,8 @@ function waitForRun() {
     schedule.last_run = config.last_run
     schedule.last_status = config.last_status
     schedule.last_error = config.last_error
-    if (config.last_status === 'success') showToast('Backup completed', 'success')
-    else showToast(`Backup completed with errors: ${config.last_error}`, 'warning')
+    if (config.last_status === 'success') showToast(tr('Backup completed'), 'success')
+    else showToast(tr('Backup completed with errors: {0}', [config.last_error]), 'warning')
     refreshBackups()
     refreshGatewayBackups()
     refreshAgentBackups()
@@ -1016,12 +1017,12 @@ async function runRetentionNow() {
     }, 3000)
   } catch (error) {
     cleaningUp.value = false
-    showToast(`Cleanup not started: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Cleanup not started: {0}', [apiErrorText(error)]), 'error')
   }
 }
 
 function formatBackupTime(t) {
-  if (!t) return 'Never'
+  if (!t) return tr('Never')
   const d = new Date(t)
   return showDateTime(d)
 }
@@ -1080,9 +1081,9 @@ const paginatedAgBackups = computed(() => sortedAgBackups.value.slice((agPage.va
 
 // ===== REMOTE MOUNT STATE =====
 const mountTypes = [
-  { value: 'smb', label: 'SMB/CIFS' },
-  { value: 'nfs', label: 'NFS' },
-  { value: 'sftp', label: 'SFTP (sshfs)' },
+  { value: 'smb', label: tr('SMB/CIFS') },
+  { value: 'nfs', label: tr('NFS') },
+  { value: 'sftp', label: tr('SFTP (sshfs)') },
 ]
 
 const mount = reactive({
@@ -1100,7 +1101,7 @@ const mountingStorage = ref(false)
 const migratingBackups = ref(false)
 const remoteAgentBackups = reactive({})
 const backupDestination = ref('remote') // 'local' or 'remote'
-const destinationOptions = [{ value: 'remote', label: 'Remote' }, { value: 'local', label: 'Local' }]
+const destinationOptions = [{ value: 'remote', label: tr('Remote') }, { value: 'local', label: tr('Local') }]
 const showMountPassword = ref(false)
 const mountMessage = ref('')
 const mountMessageSuccess = ref(false)
@@ -1110,7 +1111,7 @@ const showAutoBackups = ref(false)
 const showRemoteStorage = ref(false)
 
 const mountTypeLabel = computed(() =>
-  mountTypes.find(t => t.value === mount.type)?.label || 'Select Protocol'
+  mountTypes.find(t => t.value === mount.type)?.label || tr('Select Protocol')
 )
 
 async function loadMount() {
@@ -1156,11 +1157,11 @@ async function saveMount() {
     if (mount.ssh_key) payload.ssh_key = mount.ssh_key
 
     await apiRequest('/api/v1/backup/mount', { method: 'PUT', data: payload })
-    mountMessage.value = 'Settings saved'
+    mountMessage.value = tr('Settings saved')
     mountMessageSuccess.value = true
     setTimeout(() => { mountMessage.value = '' }, 3000)
   } catch (e) {
-    mountMessage.value = 'Failed to save: ' + apiErrorText(e)
+    mountMessage.value = tr('Failed to save: {0}', [apiErrorText(e)])
     mountMessageSuccess.value = false
   } finally { savingMount.value = false }
 }
@@ -1170,10 +1171,10 @@ async function testMount() {
   mountMessage.value = ''
   try {
     const data = await apiRequest('/api/v1/backup/mount/test', { method: 'POST' })
-    mountMessage.value = data.message || (data.success ? 'Test passed' : 'Test failed')
+    mountMessage.value = data.message || (data.success ? tr('Test passed') : tr('Test failed'))
     mountMessageSuccess.value = data.success
   } catch (e) {
-    mountMessage.value = 'Test failed: ' + apiErrorText(e)
+    mountMessage.value = tr('Test failed: {0}', [apiErrorText(e)])
     mountMessageSuccess.value = false
   } finally { testingMount.value = false }
 }
@@ -1183,7 +1184,7 @@ async function doMount() {
   mountMessage.value = ''
   try {
     const data = await apiRequest('/api/v1/backup/mount/mount', { method: 'POST' })
-    mountMessage.value = data.message || (data.success ? 'Mounted' : 'Mount failed')
+    mountMessage.value = data.message || (data.success ? tr('Mounted') : tr('Mount failed'))
     mountMessageSuccess.value = data.success
     if (data.success) {
       mount.mounted = true
@@ -1192,7 +1193,7 @@ async function doMount() {
       mount.last_error = null
     }
   } catch (e) {
-    mountMessage.value = 'Mount failed: ' + apiErrorText(e)
+    mountMessage.value = tr('Mount failed: {0}', [apiErrorText(e)])
     mountMessageSuccess.value = false
   } finally { mountingStorage.value = false }
 }
@@ -1202,7 +1203,7 @@ async function doUnmount() {
   mountMessage.value = ''
   try {
     const data = await apiRequest('/api/v1/backup/mount/unmount', { method: 'POST' })
-    mountMessage.value = data.message || 'Unmounted'
+    mountMessage.value = data.message || tr('Unmounted')
     mountMessageSuccess.value = data.success
     if (data.success) {
       mount.mounted = false
@@ -1210,7 +1211,7 @@ async function doUnmount() {
       mount.free_space = null
     }
   } catch (e) {
-    mountMessage.value = 'Unmount failed: ' + apiErrorText(e)
+    mountMessage.value = tr('Unmount failed: {0}', [apiErrorText(e)])
     mountMessageSuccess.value = false
   } finally { mountingStorage.value = false }
 }
@@ -1224,7 +1225,7 @@ async function setBackupDestination(dest) {
     })
     backupDestination.value = dest
   } catch (e) {
-    showToast(`Backup destination not changed: ${apiErrorText(e)}`, 'error')
+    showToast(tr('Backup destination not changed: {0}', [apiErrorText(e)]), 'error')
   }
 }
 
@@ -1243,7 +1244,7 @@ async function migrateBackups(mode = 'copy') {
   mountMessage.value = ''
   try {
     const data = await apiRequest('/api/v1/backup/mount/migrate', { method: 'POST', data: { mode } })
-    mountMessage.value = data.message || 'Migration complete'
+    mountMessage.value = data.message || tr('Migration complete')
     mountMessageSuccess.value = data.success && !data.failed
     if (data.success) {
       // Refresh all backup lists to show updated locations
@@ -1252,7 +1253,7 @@ async function migrateBackups(mode = 'copy') {
       loadRemoteFiles()
     }
   } catch (e) {
-    mountMessage.value = 'Migration failed: ' + apiErrorText(e)
+    mountMessage.value = tr('Migration failed: {0}', [apiErrorText(e)])
     mountMessageSuccess.value = false
   } finally { migratingBackups.value = false }
 }
@@ -1307,12 +1308,12 @@ function formatDate(dateStr) {
 
 function getOperationLabel(operation) {
   switch (operation) {
-    case 'backup_create': return 'Creating Database Backup'
-    case 'backup_restore': return 'Restoring Database'
-    case 'gateway_backup_create': return 'Creating Gateway Config Backup'
-    case 'agent_backup_create': return 'Creating Agent Config Backup'
-    case 'agent_backup_restore': return 'Restoring Agent Configs'
-    default: return 'Operation'
+    case 'backup_create': return tr('Creating Database Backup')
+    case 'backup_restore': return tr('Restoring Database')
+    case 'gateway_backup_create': return tr('Creating Gateway Config Backup')
+    case 'agent_backup_create': return tr('Creating Agent Config Backup')
+    case 'agent_backup_restore': return tr('Restoring Agent Configs')
+    default: return tr('Operation')
   }
 }
 
@@ -1335,7 +1336,7 @@ async function refreshBackups() {
       backupLocation.value = response.backup_location || ''
     }
   } catch (error) {
-    showToast(`Database backups not loaded: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Database backups not loaded: {0}', [apiErrorText(error)]), 'error')
   } finally {
     loading.value = false
   }
@@ -1347,18 +1348,18 @@ async function createBackup() {
   runningOperation.value = {
     operation: 'backup_create',
     status: 'running',
-    message: 'Sending backup command...',
+    message: tr('Sending backup command...'),
   }
   try {
     const response = await apiRequest('/api/v1/backup/create', { method: 'POST' })
     if (response.success) {
-      runningOperation.value.message = 'Backup in progress...'
+      runningOperation.value.message = tr('Backup in progress...')
       startPolling()
     } else {
       runningOperation.value = {
         operation: 'backup_create',
         status: 'failed',
-        error: response.message || 'Failed to start backup',
+        error: response.message || tr('Failed to start backup'),
       }
     }
   } catch (error) {
@@ -1385,7 +1386,7 @@ async function downloadBackup(name) {
     link.click()
     URL.revokeObjectURL(link.href)
   } catch (error) {
-    showToast(`Download failed: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Download failed: {0}', [apiErrorText(error)]), 'error')
   } finally {
     delete downloadingFiles[name]
   }
@@ -1394,9 +1395,10 @@ async function downloadBackup(name) {
 function confirmRestore(name) {
   confirmModal.value = {
     show: true,
-    title: 'Restore Database',
-    message: `This will restore the database from "${name}". All current data will be replaced. This action cannot be undone. Are you sure?`,
-    confirmText: 'Restore',
+    title: tr('Restore Database'),
+    restore: true,
+    message: tr('This will restore the database from "{0}". All current data will be replaced. This action cannot be undone. Are you sure?', [name]),
+    confirmText: tr('Restore'),
     destructive: false,
     action: () => restoreFromExisting(name),
   }
@@ -1405,16 +1407,16 @@ function confirmRestore(name) {
 function confirmDelete(name) {
   confirmModal.value = {
     show: true,
-    title: 'Delete Backup',
-    message: `Are you sure you want to delete "${name}"? This cannot be undone.`,
-    confirmText: 'Delete',
+    title: tr('Delete Backup'),
+    message: tr('Are you sure you want to delete "{0}"? This cannot be undone.', [name]),
+    confirmText: tr('Delete'),
     destructive: true,
     action: () => deleteBackup(name),
   }
 }
 
 async function restoreFromExisting(name) {
-  await startRestore(`Restoring from ${name}...`, () =>
+  await startRestore(tr('Restoring from {0}...', [name]), () =>
     apiRequest(restoreUrl, { method: 'POST', data: { name } }))
 }
 
@@ -1453,7 +1455,7 @@ async function uploadRestore(file) {
   const result = await response.json().catch(() => ({}))
   if (!response.ok) {
     throw new Error(result.message || result.error ||
-      (response.status === 413 ? 'The web server does not accept files of this size' : `HTTP ${response.status}`))
+      (response.status === 413 ? tr('The web server does not accept files of this size') : `HTTP ${response.status}`))
   }
 }
 
@@ -1463,17 +1465,18 @@ function handleFileUpload(event) {
   if (!file) return
 
   if (!file.name.endsWith('.sql') && !file.name.endsWith('.sql.gz')) {
-    showToast('Please select a .sql or .sql.gz backup file', 'error')
+    showToast(tr('Please select a .sql or .sql.gz backup file'), 'error')
     return
   }
 
   confirmModal.value = {
     show: true,
-    title: 'Restore from Upload',
-    message: `This will restore the database from "${file.name}". All current data will be replaced. This action cannot be undone. Are you sure?`,
-    confirmText: 'Restore',
+    title: tr('Restore from Upload'),
+    restore: true,
+    message: tr('This will restore the database from "{0}". All current data will be replaced. This action cannot be undone. Are you sure?', [file.name]),
+    confirmText: tr('Restore'),
     destructive: false,
-    action: () => startRestore(`Uploading and restoring ${file.name}...`, () => uploadRestore(file)),
+    action: () => startRestore(tr('Uploading and restoring {0}...', [file.name]), () => uploadRestore(file)),
   }
 }
 
@@ -1482,7 +1485,7 @@ async function deleteBackup(name) {
     await apiRequest(`/api/v1/backup/${encodeURIComponent(name)}`, { method: 'DELETE' })
     await refreshBackups()
   } catch (error) {
-    showToast(`Backup not deleted: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Backup not deleted: {0}', [apiErrorText(error)]), 'error')
   }
 }
 
@@ -1500,7 +1503,7 @@ async function refreshGatewayBackups() {
       gatewayBackups.value = response.data || []
     }
   } catch (error) {
-    showToast(`Gateway backups not loaded: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Gateway backups not loaded: {0}', [apiErrorText(error)]), 'error')
   } finally {
     gatewayLoading.value = false
   }
@@ -1511,18 +1514,18 @@ async function createGatewayBackup() {
   gatewayRunningOperation.value = {
     operation: 'gateway_backup_create',
     status: 'running',
-    message: 'Creating gateway config backup...',
+    message: tr('Creating gateway config backup...'),
   }
   try {
     const response = await apiRequest('/api/v1/backup/gateway/create', { method: 'POST' })
     if (response.success) {
-      gatewayRunningOperation.value.message = 'Archiving gateway configs...'
+      gatewayRunningOperation.value.message = tr('Archiving gateway configs...')
       startPolling()
     } else {
       gatewayRunningOperation.value = {
         operation: 'gateway_backup_create',
         status: 'failed',
-        error: response.message || 'Failed to start gateway backup',
+        error: response.message || tr('Failed to start gateway backup'),
       }
     }
   } catch (error) {
@@ -1549,7 +1552,7 @@ async function downloadGatewayBackup(name) {
     link.click()
     URL.revokeObjectURL(link.href)
   } catch (error) {
-    showToast(`Download failed: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Download failed: {0}', [apiErrorText(error)]), 'error')
   } finally {
     delete downloadingFiles[name]
   }
@@ -1558,9 +1561,9 @@ async function downloadGatewayBackup(name) {
 function confirmGatewayDelete(name) {
   confirmModal.value = {
     show: true,
-    title: 'Delete Gateway Backup',
-    message: `Are you sure you want to delete "${name}"? This cannot be undone.`,
-    confirmText: 'Delete',
+    title: tr('Delete Gateway Backup'),
+    message: tr('Are you sure you want to delete "{0}"? This cannot be undone.', [name]),
+    confirmText: tr('Delete'),
     destructive: true,
     action: () => deleteGatewayBackup(name),
   }
@@ -1571,7 +1574,7 @@ async function deleteGatewayBackup(name) {
     await apiRequest(`/api/v1/backup/gateway/${encodeURIComponent(name)}`, { method: 'DELETE' })
     await refreshGatewayBackups()
   } catch (error) {
-    showToast(`Backup not deleted: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Backup not deleted: {0}', [apiErrorText(error)]), 'error')
   }
 }
 
@@ -1586,7 +1589,7 @@ async function refreshAgentBackups() {
       agentBackups.value = response.data || []
     }
   } catch (error) {
-    showToast(`Site backups not loaded: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Site backups not loaded: {0}', [apiErrorText(error)]), 'error')
   } finally {
     agentLoading.value = false
   }
@@ -1598,18 +1601,18 @@ async function createAgentBackup() {
   agentRunningOperation.value = {
     operation: 'agent_backup_create',
     status: 'running',
-    message: 'Sending backup command to agent...',
+    message: tr('Sending backup command to agent...'),
   }
   try {
     const response = await apiRequest('/api/v1/backup/agent/create', { method: 'POST' })
     if (response.success) {
-      agentRunningOperation.value.message = 'Agent collecting config files...'
+      agentRunningOperation.value.message = tr('Agent collecting config files...')
       startPolling()
     } else {
       agentRunningOperation.value = {
         operation: 'agent_backup_create',
         status: 'failed',
-        error: response.message || 'Failed to start agent backup',
+        error: response.message || tr('Failed to start agent backup'),
       }
     }
   } catch (error) {
@@ -1638,7 +1641,7 @@ async function downloadAgentBackup(name, agentId) {
     link.click()
     URL.revokeObjectURL(link.href)
   } catch (error) {
-    showToast(`Download failed: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Download failed: {0}', [apiErrorText(error)]), 'error')
   } finally {
     delete downloadingFiles[name]
   }
@@ -1647,9 +1650,10 @@ async function downloadAgentBackup(name, agentId) {
 function confirmAgentRestore(name, agentId) {
   confirmModal.value = {
     show: true,
-    title: 'Restore Agent Configs',
-    message: `This will restore all VPN and system configurations from "${name}". Affected services (WireGuard, StrongSwan, OpenVPN, iptables) will be restarted. Are you sure?`,
-    confirmText: 'Restore',
+    title: tr('Restore Agent Configs'),
+    restore: true,
+    message: tr('This will restore all VPN and system configurations from "{0}". Affected services (WireGuard, StrongSwan, OpenVPN, iptables) will be restarted. Are you sure?', [name]),
+    confirmText: tr('Restore'),
     destructive: false,
     action: () => restoreAgentBackup(name, agentId),
   }
@@ -1658,9 +1662,9 @@ function confirmAgentRestore(name, agentId) {
 function confirmAgentDelete(name, agentId) {
   confirmModal.value = {
     show: true,
-    title: 'Delete Agent Backup',
-    message: `Are you sure you want to delete "${name}"? This cannot be undone.`,
-    confirmText: 'Delete',
+    title: tr('Delete Agent Backup'),
+    message: tr('Are you sure you want to delete "{0}"? This cannot be undone.', [name]),
+    confirmText: tr('Delete'),
     destructive: true,
     action: () => deleteAgentBackup(name, agentId),
   }
@@ -1670,7 +1674,7 @@ async function restoreAgentBackup(name, agentId) {
   agentRunningOperation.value = {
     operation: 'agent_backup_restore',
     status: 'running',
-    message: `Restoring configs from ${name}...`,
+    message: tr('Restoring configs from {0}...', [name]),
   }
   try {
     const restoreData = { filename: name }
@@ -1685,7 +1689,7 @@ async function restoreAgentBackup(name, agentId) {
       agentRunningOperation.value = {
         operation: 'agent_backup_restore',
         status: 'failed',
-        error: response.message || 'Restore failed',
+        error: response.message || tr('Restore failed'),
       }
     }
   } catch (error) {
@@ -1703,7 +1707,7 @@ async function deleteAgentBackup(name, agentId) {
     await apiRequest(`/api/v1/backup/agent/${encodeURIComponent(name)}`, { method: 'DELETE', params })
     await refreshAgentBackups()
   } catch (error) {
-    showToast(`Backup not deleted: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Backup not deleted: {0}', [apiErrorText(error)]), 'error')
   }
 }
 

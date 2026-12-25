@@ -82,6 +82,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, onMounted, onUnmounted } from 'vue'
 import { apiRequest } from '@/config/api.js'
 import { apiErrorText } from '@/utils/apiErrorText'
@@ -125,7 +126,7 @@ const timeRanges = [
   { label: '1h', value: '1h' },
   { label: '24h', value: '24h' },
   { label: '7d', value: '7d' },
-  { label: 'All', value: 'all' }
+  { label: tr('All'), value: 'all' }
 ]
 
 // Message Queue System to prevent race conditions
@@ -552,14 +553,14 @@ const getInterfaceDisplay = (activity) => {
   if (activity.type === 'openvpn_client' ||
       activity.event_type === 'openvpn_client_connected' ||
       activity.event_type === 'openvpn_client_disconnected') {
-    return 'OpenVPN'
+    return tr('OpenVPN')
   }
 
   // For IPSec client events, show "IPSec" as fallback
   if (activity.type === 'ipsec_client' ||
       activity.event_type === 'ipsec_client_connected' ||
       activity.event_type === 'ipsec_client_disconnected') {
-    return 'IPSec'
+    return tr('IPSec')
   }
 
   // For other events, return the interface name as-is (may be empty)
@@ -736,14 +737,14 @@ const getActivityColor = (eventType, severity) => {
 const getActivityMessage = (activity) => {
   // Suricata alert events
   if (activity.type === 'security_suricata' || activity.event_type === 'suricata_alert' || activity.event_type === 'suricata_alert_banned') {
-    const signature = activity.signature || 'Security threat'
+    const signature = activity.signature || tr('Security threat')
     const srcIp = activity.src_ip || 'unknown'
     const autoBan = activity.auto_ban || activity.event_type === 'suricata_alert_banned'
 
     if (autoBan) {
-      return `${signature} detected from ${formatIP(srcIp)} (auto-banned)`
+      return tr('{0} detected from {1} (auto-banned)', [signature, formatIP(srcIp)])
     }
-    return `${signature} detected from ${formatIP(srcIp)}`
+    return tr('{0} detected from {1}', [signature, formatIP(srcIp)])
   }
 
   // Suricata auto-ban events
@@ -756,20 +757,20 @@ const getActivityMessage = (activity) => {
                       'N/A'
     const signature = activity.signature ||
                       (activity.metadata && activity.metadata.signature) ||
-                      'security threat'
+                      tr('security threat')
     const agentId = activity.agent_id ||
                     (activity.metadata && activity.metadata.agent_id) || ''
-    return `Suricata auto-banned ${formatIP(ipAddress)} for ${signature}${agentId ? ` on ${agentId}` : ''}`
+    return tr('Suricata auto-banned {0} for {1}{2}', [formatIP(ipAddress), signature, agentId ? tr(' on {0}', [agentId]) : ''])
   }
 
   // Suricata service/deployment events
   if (activity.event_type && activity.event_type.startsWith('suricata_')) {
-    if (activity.event_type === 'suricata_service_start') return 'Suricata service started'
-    if (activity.event_type === 'suricata_service_stop') return 'Suricata service stopped'
-    if (activity.event_type === 'suricata_service_restart') return 'Suricata service restarted'
-    if (activity.event_type.includes('install')) return 'Suricata installed'
-    if (activity.event_type.includes('config')) return 'Suricata configuration updated'
-    if (activity.event_type.includes('rules')) return 'Suricata rules reloaded'
+    if (activity.event_type === 'suricata_service_start') return tr('Suricata service started')
+    if (activity.event_type === 'suricata_service_stop') return tr('Suricata service stopped')
+    if (activity.event_type === 'suricata_service_restart') return tr('Suricata service restarted')
+    if (activity.event_type.includes('install')) return tr('Suricata installed')
+    if (activity.event_type.includes('config')) return tr('Suricata configuration updated')
+    if (activity.event_type.includes('rules')) return tr('Suricata rules reloaded')
     // Format event type (replace underscores with spaces, capitalize first letter)
     return activity.event_type.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
   }
@@ -781,7 +782,7 @@ const getActivityMessage = (activity) => {
       const ipAddress = activity.target_id || activity.target_name ||
                         (activity.metadata && activity.metadata.ip_address) ||
                         activity.ip_address
-      const scenario = activity.scenario || (activity.metadata && activity.metadata.scenario) || 'security violation'
+      const scenario = activity.scenario || (activity.metadata && activity.metadata.scenario) || tr('security violation')
       const origin = (activity.metadata && activity.metadata.origin) || activity.origin || 'crowdsec'
 
       // Check if this is a Suricata auto-ban
@@ -795,82 +796,82 @@ const getActivityMessage = (activity) => {
         } else if (scenario.startsWith('suricata:')) {
           signature = scenario.split(':').slice(2).join(':').trim()
         }
-        return `Suricata auto-banned ${formatIP(ipAddress)} for ${signature}`
+        return tr('Suricata auto-banned {0} for {1}', [formatIP(ipAddress), signature])
       }
 
       // Map origin to friendly names
       let displayOrigin = origin
       if (origin === 'cscli' || origin === 'crowdsec') {
-        displayOrigin = 'CrowdSec'
+        displayOrigin = tr('CrowdSec')
       } else if (origin === 'suricata') {
         displayOrigin = 'Suricata'
       } else if (origin === 'manual') {
-        displayOrigin = 'Manual'
+        displayOrigin = tr('Manual')
       } else {
         // Default to CrowdSec if origin is unknown/system
-        displayOrigin = 'CrowdSec'
+        displayOrigin = tr('CrowdSec')
       }
 
-      return `${displayOrigin} banned ${ipAddress} for ${scenario}`
+      return tr('{0} banned {1} for {2}', [displayOrigin, ipAddress, scenario])
     }
     if (activity.event_type === 'ban_expired' || activity.event_type === 'security_ban_expired') {
       const ipAddress = activity.ip_address || activity.target_name
-      return `Ban for IP ${ipAddress} expired`
+      return tr('Ban for IP {0} expired', [ipAddress])
     }
   }
 
   // System events
   if (activity.type === 'system') {
     // Service events
-    if (activity.event_type === 'gateway_started') return 'Gateway started'
-    if (activity.event_type === 'gateway_stopped') return 'Gateway stopped'
+    if (activity.event_type === 'gateway_started') return tr('Gateway started')
+    if (activity.event_type === 'gateway_stopped') return tr('Gateway stopped')
     if (activity.event_type === 'agent_connected') {
-      return `Agent connected${activity.agent_id ? ': ' + activity.agent_id : ''}`
+      return tr('Agent connected{0}', [activity.agent_id ? ': ' + activity.agent_id : ''])
     }
     if (activity.event_type === 'agent_disconnected') {
-      return `Agent disconnected${activity.agent_id ? ': ' + activity.agent_id : ''}`
+      return tr('Agent disconnected{0}', [activity.agent_id ? ': ' + activity.agent_id : ''])
     }
 
     // Auth events
     if (activity.event_type === 'user_login') {
-      return `User logged in${activity.actor_username ? ': ' + activity.actor_username : ''}`
+      return tr('User logged in{0}', [activity.actor_username ? ': ' + activity.actor_username : ''])
     }
     if (activity.event_type === 'user_logout') {
-      return `User logged out${activity.actor_username ? ': ' + activity.actor_username : ''}`
+      return tr('User logged out{0}', [activity.actor_username ? ': ' + activity.actor_username : ''])
     }
     if (activity.event_type === 'user_login_failed') {
-      return 'Login attempt failed'
+      return tr('Login attempt failed')
     }
 
     // User management events
     if (activity.event_type === 'user_created') {
-      return `User created${activity.target_name ? ': ' + activity.target_name : ''}`
+      return tr('User created{0}', [activity.target_name ? ': ' + activity.target_name : ''])
     }
     if (activity.event_type === 'user_deleted') {
-      return `User deleted${activity.target_name ? ': ' + activity.target_name : ''}`
+      return tr('User deleted{0}', [activity.target_name ? ': ' + activity.target_name : ''])
     }
     if (activity.event_type === 'user_disabled') {
-      return `User disabled${activity.target_name ? ': ' + activity.target_name : ''}`
+      return tr('User disabled{0}', [activity.target_name ? ': ' + activity.target_name : ''])
     }
     if (activity.event_type === 'user_enabled') {
-      return `User enabled${activity.target_name ? ': ' + activity.target_name : ''}`
+      return tr('User enabled{0}', [activity.target_name ? ': ' + activity.target_name : ''])
     }
     if (activity.event_type === 'user_role_changed') {
-      return `User role changed${activity.target_name ? ': ' + activity.target_name : ''}`
+      return tr('User role changed{0}', [activity.target_name ? ': ' + activity.target_name : ''])
     }
 
     // VPN management events
     if (activity.event_type === 'interface_created') {
-      return `Interface created${activity.target_name ? ': ' + activity.target_name : ''}`
+      return tr('Interface created{0}', [activity.target_name ? ': ' + activity.target_name : ''])
     }
     if (activity.event_type === 'interface_deleted') {
-      return `Interface deleted${activity.target_name ? ': ' + activity.target_name : ''}`
+      return tr('Interface deleted{0}', [activity.target_name ? ': ' + activity.target_name : ''])
     }
     if (activity.event_type === 'peer_created') {
-      return `Peer created${activity.target_name ? ': ' + activity.target_name : ''}`
+      return tr('Peer created{0}', [activity.target_name ? ': ' + activity.target_name : ''])
     }
     if (activity.event_type === 'peer_deleted') {
-      return `Peer deleted${activity.target_name ? ': ' + activity.target_name : ''}`
+      return tr('Peer deleted{0}', [activity.target_name ? ': ' + activity.target_name : ''])
     }
 
     // Default system event message
@@ -879,73 +880,73 @@ const getActivityMessage = (activity) => {
 
   // OpenVPN client events (same format as WireGuard peers)
   if (activity.type === 'openvpn_client') {
-    const clientName = activity.peer_name || 'Client'
+    const clientName = activity.peer_name || tr('Client')
     if (activity.event_type === 'openvpn_client_connected') {
-      return `${clientName} connected`
+      return tr('{0} connected', [clientName])
     }
     if (activity.event_type === 'openvpn_client_disconnected') {
-      return `${clientName} disconnected`
+      return tr('{0} disconnected', [clientName])
     }
   }
 
   // IPSec client events
   if (activity.type === 'ipsec_client') {
-    const clientName = activity.peer_name || 'IPSec Client'
+    const clientName = activity.peer_name || tr('IPSec Client')
     if (activity.event_type === 'ipsec_client_connected') {
-      return `${clientName} connected${activity.virtual_address ? ' (' + activity.virtual_address + ')' : ''}`
+      return tr('{0} connected{1}', [clientName, activity.virtual_address ? ' (' + activity.virtual_address + ')' : ''])
     }
     if (activity.event_type === 'ipsec_client_disconnected') {
-      return `${clientName} disconnected`
+      return tr('{0} disconnected', [clientName])
     }
   }
 
   // Peer events
   if (activity.type === 'peer') {
     // Use peer_name if available, otherwise fall back to public key
-    const peerIdentifier = activity.peer_name || (activity.peer_key ? activity.peer_key.substring(0, 8) + '...' : 'Unknown peer')
+    const peerIdentifier = activity.peer_name || (activity.peer_key ? activity.peer_key.substring(0, 8) + '...' : tr('Unknown peer'))
 
     // Health change events for VPN exit points
     if (activity.event_type === 'exit_health_change') {
-      const exitName = activity.peer_name || 'VPN Exit'
+      const exitName = activity.peer_name || tr('VPN Exit')
       if (activity.new_status === 'healthy') {
-        return `${exitName} is now healthy`
+        return tr('{0} is now healthy', [exitName])
       } else if (activity.new_status === 'unhealthy') {
-        return `${exitName} became unhealthy (no internet)`
+        return tr('{0} became unhealthy (no internet)', [exitName])
       } else if (activity.new_status === 'degraded') {
-        return `${exitName} is degraded`
+        return tr('{0} is degraded', [exitName])
       }
-      return `${exitName} health changed: ${activity.old_status} → ${activity.new_status}`
+      return tr('{0} health changed: {1} → {2}', [exitName, activity.old_status, activity.new_status])
     }
 
     if (activity.event_type === 'connected') {
-      return `${activity.peer_name ? activity.peer_name : 'Peer'} connected${!activity.peer_name && activity.peer_key ? ' (' + activity.peer_key.substring(0, 8) + '...)' : ''}`
+      return tr('{0} connected{1}', [activity.peer_name ? activity.peer_name : tr('Peer'), !activity.peer_name && activity.peer_key ? ' (' + activity.peer_key.substring(0, 8) + '...)' : ''])
     }
     if (activity.event_type === 'disconnected') {
       const reason = activity.disconnect_reason ? ` (${activity.disconnect_reason})` : ''
-      return `${activity.peer_name ? activity.peer_name : 'Peer'} disconnected${!activity.peer_name && activity.peer_key ? ' (' + activity.peer_key.substring(0, 8) + '...)' : ''}${reason}`
+      return tr('{0} disconnected{1}{2}', [activity.peer_name ? activity.peer_name : tr('Peer'), !activity.peer_name && activity.peer_key ? ' (' + activity.peer_key.substring(0, 8) + '...)' : '', reason])
     }
   }
 
   // Interface events
-  if (activity.event_type === 'state_change_up') return 'Interface came up'
-  if (activity.event_type === 'state_change_down') return 'Interface went down'
-  if (activity.event_type === 'start') return 'Interface started'
-  if (activity.event_type === 'stop') return 'Interface stopped'
-  if (activity.event_type === 'restart') return 'Interface restarted'
+  if (activity.event_type === 'state_change_up') return tr('Interface came up')
+  if (activity.event_type === 'state_change_down') return tr('Interface went down')
+  if (activity.event_type === 'start') return tr('Interface started')
+  if (activity.event_type === 'stop') return tr('Interface stopped')
+  if (activity.event_type === 'restart') return tr('Interface restarted')
 
   // OpenVPN events
   if (activity.event_type === 'openvpn_started') {
-    return `OpenVPN interface started${activity.target_name ? ': ' + activity.target_name : ''}`
+    return tr('OpenVPN interface started{0}', [activity.target_name ? ': ' + activity.target_name : ''])
   }
   if (activity.event_type === 'openvpn_stopped') {
-    return `OpenVPN interface stopped${activity.target_name ? ': ' + activity.target_name : ''}`
+    return tr('OpenVPN interface stopped{0}', [activity.target_name ? ': ' + activity.target_name : ''])
   }
   if (activity.event_type === 'openvpn_restarted') {
-    return `OpenVPN interface restarted${activity.target_name ? ': ' + activity.target_name : ''}`
+    return tr('OpenVPN interface restarted{0}', [activity.target_name ? ': ' + activity.target_name : ''])
   }
   if (activity.event_type === 'openvpn_autostart_changed') {
-    const autostartStatus = activity.metadata && activity.metadata.autostart ? 'enabled' : 'disabled'
-    return `Autostart ${autostartStatus}${activity.target_name ? ' for ' + activity.target_name : ''}`
+    const autostartStatus = activity.metadata && activity.metadata.autostart ? tr('enabled') : tr('disabled')
+    return tr('Autostart {0}{1}', [autostartStatus, activity.target_name ? tr(' for {0}', [activity.target_name]) : ''])
   }
 
   return activity.event_type
@@ -959,10 +960,10 @@ const getRelativeTime = (timestamp) => {
   const diffHours = Math.floor(diffMs / 3600000)
   const diffDays = Math.floor(diffMs / 86400000)
 
-  if (diffMins < 1) return 'Just now'
-  if (diffMins < 60) return `${diffMins}m ago`
-  if (diffHours < 24) return `${diffHours}h ago`
-  return `${diffDays}d ago`
+  if (diffMins < 1) return tr('Just now')
+  if (diffMins < 60) return tr('{0}m ago', [diffMins])
+  if (diffHours < 24) return tr('{0}h ago', [diffHours])
+  return tr('{0}d ago', [diffDays])
 }
 
 // Helper function to format bytes

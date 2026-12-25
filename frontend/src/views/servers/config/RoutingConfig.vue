@@ -447,6 +447,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import {
   Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot,
@@ -563,7 +564,7 @@ async function refreshRules(quiet = false) {
     rules.value = (res?.data ?? []) as IPRule[]
     lastSync.value = res?.sync ?? null
   } catch (e: any) {
-    if (!quiet) showToast(`Failed to load IP rules: ${e?.message ?? e}`, 'error')
+    if (!quiet) showToast(tr('Failed to load IP rules: {0}', [e?.message ?? e]), 'error')
   } finally {
     loading.value = false
   }
@@ -581,10 +582,10 @@ async function triggerSync() {
   syncing.value = true
   try {
     await apiRequest(`${apiBase.value}/sync`, { method: 'POST' })
-    showToast('IP rules sync triggered', 'success')
+    showToast(tr('IP rules sync triggered'), 'success')
     recheckSoon()
   } catch (e: any) {
-    showToast(`Sync failed: ${e?.message ?? e}`, 'error')
+    showToast(tr('Sync failed: {0}', [e?.message ?? e]), 'error')
   } finally {
     syncing.value = false
   }
@@ -595,10 +596,10 @@ async function toggleEnabled(rule: IPRule) {
   try {
     await apiRequest(`${apiBase.value}/${rule.id}/${verb}`, { method: 'POST' })
     rule.enabled = !rule.enabled
-    showToast(`Rule ${verb}d`, 'success')
+    showToast(rule.enabled ? tr('Rule enabled') : tr('Rule disabled'), 'success')
     recheckSoon()
   } catch (e: any) {
-    showToast(`Toggle failed: ${e?.message ?? e}`, 'error')
+    showToast(tr('Toggle failed: {0}', [e?.message ?? e]), 'error')
   }
 }
 
@@ -638,10 +639,10 @@ async function executeDelete() {
   try {
     await apiRequest(`${apiBase.value}/${target.id}`, { method: 'DELETE' })
     rules.value = rules.value.filter(r => r.id !== target.id)
-    showToast(`Rule "${target.rule_name}" deleted`, 'success')
+    showToast(tr('Rule "{0}" deleted', [target.rule_name]), 'success')
     recheckSoon()
   } catch (e: any) {
-    showToast(`Delete failed: ${e?.message ?? e}`, 'error')
+    showToast(tr('Delete failed: {0}', [e?.message ?? e]), 'error')
   } finally {
     deleteOpen.value = false
     deleteTarget.value = null
@@ -666,24 +667,24 @@ async function submitForm() {
   // so the user gets feedback before the round-trip.
   const fwmarkParsed = parseFwmark(form.value.fwmark)
   if (Number.isNaN(fwmarkParsed as number)) {
-    formError.value = 'fwmark must be a number 0–4294967295 (decimal or 0x-hex)'
+    formError.value = tr('fwmark must be a number 0–4294967295 (decimal or 0x-hex)')
     return
   }
   const fwmaskParsed = parseFwmark(form.value.fwmask)
   if (Number.isNaN(fwmaskParsed as number)) {
-    formError.value = 'fwmask must be a number 0–4294967295 (decimal or 0x-hex)'
+    formError.value = tr('fwmask must be a number 0–4294967295 (decimal or 0x-hex)')
     return
   }
   if (fwmaskParsed !== null && fwmarkParsed === null) {
-    formError.value = 'fwmask requires fwmark'
+    formError.value = tr('fwmask requires fwmark')
     return
   }
   if (!form.value.from_cidr && !form.value.to_cidr && fwmarkParsed === null) {
-    formError.value = 'At least one selector (from, to, or fwmark) is required'
+    formError.value = tr('At least one selector (from, to, or fwmark) is required')
     return
   }
   if (form.value.action === 'lookup' && (form.value.table_id === null || form.value.table_id === undefined)) {
-    formError.value = 'action=lookup requires a routing table ID'
+    formError.value = tr('action=lookup requires a routing table ID')
     return
   }
 
@@ -710,14 +711,14 @@ async function submitForm() {
       // Replace in-place
       const idx = rules.value.findIndex(r => r.id === editingRule.value!.id)
       if (idx >= 0 && res?.data) rules.value[idx] = res.data
-      showToast('Rule updated', 'success')
+      showToast(tr('Rule updated'), 'success')
     } else {
       const res: any = await apiRequest(apiBase.value, {
         method: 'POST',
         body: JSON.stringify(payload),
       })
       if (res?.data) rules.value.push(res.data)
-      showToast('Rule created', 'success')
+      showToast(tr('Rule created'), 'success')
     }
     modalOpen.value = false
     recheckSoon()

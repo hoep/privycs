@@ -240,6 +240,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDate, showDateTime, showTime } from '@/utils/dateTime'
 import { ref, reactive, computed, onMounted, onUnmounted, toRef, watch } from 'vue'
 import { Menu, MenuButton, MenuItem, MenuItems, TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
@@ -273,7 +274,7 @@ const timeRanges = [
   { label: '7D', value: '7d' },
   { label: '30D', value: '30d' },
   { label: '90D', value: '90d' },
-  { label: 'ALL', value: 'all' },
+  { label: tr('ALL'), value: 'all' },
 ]
 
 // Persist the selected time range across reloads/navigation.
@@ -375,9 +376,9 @@ function formatTime(t) {
   const d = new Date(t)
   const now = new Date()
   const diff = (now - d) / 1000
-  if (diff < 60) return 'just now'
-  if (diff < 3600) return Math.floor(diff / 60) + 'm ago'
-  if (diff < 86400) return Math.floor(diff / 3600) + 'h ago'
+  if (diff < 60) return tr('just now')
+  if (diff < 3600) return tr('{0}m ago', [Math.floor(diff / 60)])
+  if (diff < 86400) return tr('{0}h ago', [Math.floor(diff / 3600)])
   return showDate(d) + ' ' + showTime(d, { seconds: false })
 }
 
@@ -456,10 +457,10 @@ async function exportCSV() {
     const count = Number(response.headers.get('X-Audit-Total'))
     const limit = Number(response.headers.get('X-Audit-Limit'))
     if (limit && count > limit) {
-      toast.warning(`${count} entries match, the file holds only the newest ${limit}. Choose a shorter period for the rest.`)
+      toast.warning(tr('{0} entries match, the file holds only the newest {1}. Choose a shorter period for the rest.', [count, limit]))
     }
   } catch (e) {
-    toast.error(`Export failed: ${apiErrorText(e)}`)
+    toast.error(tr('Export failed: {0}', [apiErrorText(e)]))
   } finally {
     exporting.value = false
   }

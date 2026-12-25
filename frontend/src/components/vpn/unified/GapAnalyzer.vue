@@ -413,6 +413,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
@@ -493,7 +494,7 @@ const confirmSync = async () => {
   // protocol the dispatcher would answer with "unsupported_protocol".
   const protocol = selectedProtocol.value
   if (!canManualSync.value) {
-    toast.error(`Manual sync does not support protocol ${protocol || 'unknown'}`)
+    toast.error(tr('Manual sync does not support protocol {0}', [protocol || tr('unknown')]))
     return
   }
   syncDialog.value.busy = true
@@ -516,21 +517,21 @@ const confirmSync = async () => {
       if (status === 'synced') {
         const planned = (r?.plan || []).length
         toast.success(planned > 0
-          ? `Synced "${a.label}" — ${planned} field(s) aligned`
-          : `Synced "${a.label}"`)
+          ? tr('Synced "{0}" — {1} field(s) aligned', [a.label, planned])
+          : tr('Synced "{0}"', [a.label]))
         syncDialog.value = { open: false, action: null, mode: 'toClone', busy: false }
         await runCompare()
         return
       }
       if (status === 'already_twin') {
-        toast.info(`"${a.label}" is already a digital twin — nothing to sync`)
+        toast.info(tr('"{0}" is already a digital twin — nothing to sync', [a.label]))
       } else if (status === 'deploy_failed') {
         // 200 is not the documented code for this, but treat it defensively:
         // the DB IS synced, only the agent push failed.
-        toast.error(`"${a.label}" synced in the database, but the agent re-deploy failed: ${r?.error || 'see server log'}`)
+        toast.error(tr('"{0}" synced in the database, but the agent re-deploy failed: {1}', [a.label, r?.error || tr('see server log')]))
         await runCompare()
       } else {
-        toast.error(`Sync failed (${status || 'error'}): ${r?.error || 'unknown'}`)
+        toast.error(tr('Sync failed ({0}): {1}', [status || tr('error'), r?.error || tr('unknown')]))
       }
     } else {
       // Entity exists on one side only → clone it onto the missing interface.
@@ -549,13 +550,13 @@ const confirmSync = async () => {
       const r = resp?.data || resp
       const ok = (r?.summary?.success || r?.Summary?.Success || 0) > 0
       if (ok) {
-        toast.success(`Cloned "${a.label}" onto ${a.targetLabel}`)
+        toast.success(tr('Cloned "{0}" onto {1}', [a.label, a.targetLabel]))
         syncDialog.value = { open: false, action: null, mode: 'toClone', busy: false }
         await runCompare()
         return
       }
       const firstErr = (r?.results || r?.Results || [])[0]
-      toast.error(`Clone failed: ${firstErr?.error || firstErr?.Error || 'see server log'}`)
+      toast.error(tr('Clone failed: {0}', [firstErr?.error || firstErr?.Error || tr('see server log')]))
     }
   } catch (err) {
     // apiRequest throws on every non-2xx, and the sync endpoint answers
@@ -565,10 +566,10 @@ const confirmSync = async () => {
     if (err?.status === 502) {
       // deploy_failed: the DB was written, only the agent push failed. Re-run
       // the comparison so the table reflects the corrected DB state.
-      toast.error(`Synced in the database, but the agent re-deploy failed: ${msg}`)
+      toast.error(tr('Synced in the database, but the agent re-deploy failed: {0}', [msg]))
       await runCompare()
     } else {
-      toast.error(`Sync failed: ${msg}`)
+      toast.error(tr('Sync failed: {0}', [msg]))
     }
   } finally {
     syncDialog.value.busy = false
@@ -635,7 +636,7 @@ onMounted(async () => {
       ? result
       : (result?.interfaces || result?.data?.interfaces || result?.data || [])
   } catch (err) {
-    errorMessage.value = `Failed to load interfaces: ${err.message || err}`
+    errorMessage.value = tr('Failed to load interfaces: {0}', [err.message || err])
   }
   // Deep-link from the overview twin chips: ?protocol=<p>&parent=<id>&clone=<id>
   const p = Number(route.query.parent), c = Number(route.query.clone)
@@ -685,17 +686,11 @@ const entitySingular = computed(() => ({
 // performs.
 const syncExplainer = computed(() => ({
   openvpn:
-    'Per-client settings, the bypass/excluded network sets and the routing rule are copied from the base. ' +
-    'The assigned IP stays the clone\'s own (it is pool-assigned and re-homed by design). ' +
-    'The target client\'s CCD is then rewritten on the agent.',
+    tr('Per-client settings, the bypass/excluded network sets and the routing rule are copied from the base. The assigned IP stays the clone\'s own (it is pool-assigned and re-homed by design). The target client\'s CCD is then rewritten on the agent.'),
   ipsec:
-    'Connection settings, the bypass/excluded network sets, the routing rule and the interface\'s EAP users ' +
-    'are copied from the base. The virtual IP stays the clone\'s own (pool-assigned, re-homed by design). ' +
-    'strongSwan has no incremental command, so the target interface\'s swanctl config is regenerated and re-deployed.',
+    tr('Connection settings, the bypass/excluded network sets, the routing rule and the interface\'s EAP users are copied from the base. The virtual IP stays the clone\'s own (pool-assigned, re-homed by design). strongSwan has no incremental command, so the target interface\'s swanctl config is regenerated and re-deployed.'),
 }[selectedProtocol.value] ||
-  'Network definitions and settings are copied from the base verbatim. The VIP is re-homed into the target ' +
-  'interface subnet (host identity preserved — never copied verbatim). The target interface is then regenerated ' +
-  'and redeployed (wg/awg syncconf).'))
+  tr('Network definitions and settings are copied from the base verbatim. The VIP is re-homed into the target interface subnet (host identity preserved — never copied verbatim). The target interface is then regenerated and redeployed (wg/awg syncconf).')))
 
 // ---------------------------------------------------------------------------
 // GAP DETECTION — the field set per protocol MUST be the set the reconciler
@@ -727,26 +722,26 @@ const ROW_POLICY = {
     // interface's address (services.ComputeWGClientAllowedIPsBase). A twin has a
     // different interface address by definition, so this value differs by
     // definition — and no column exists to sync.
-    client_allowed_ips: { info: true, note: 'derived from the interface address — not a column, never synced' },
+    client_allowed_ips: { info: true, note: tr('derived from the interface address — not a column, never synced') },
   },
   openvpn: {
     // assigned_ip / assigned_ip_ipv6 are explicitly excluded from
     // SyncClientFieldsToClone: the clone owns its own pools and
     // rehomeOpenVPNClientToTarget re-homes them.
-    'VIP (IPv4)': { info: true, note: 'assigned from the clone IP pool — re-homed by design, not synced' },
-    'VIP (IPv6)': { info: true, note: 'assigned from the clone IP pool — re-homed by design, not synced' },
+    'VIP (IPv4)': { info: true, note: tr('assigned from the clone IP pool — re-homed by design, not synced') },
+    'VIP (IPv6)': { info: true, note: tr('assigned from the clone IP pool — re-homed by design, not synced') },
   },
   ipsec: {
     // virtual_ip / virtual_ip_ipv6 are explicitly excluded from
     // SyncConnectionFieldsToClone: the clone owns its own virtual_ip_pool and
     // SetConnectionConnected writes the real pool-assigned VIP back at connect
     // time. Copying it would un-home the clone.
-    'VIP (IPv4)': { info: true, note: 'assigned from the clone virtual_ip_pool — re-homed by design, not synced' },
-    'VIP (IPv6)': { info: true, note: 'assigned from the clone virtual_ip_pool — re-homed by design, not synced' },
+    'VIP (IPv4)': { info: true, note: tr('assigned from the clone virtual_ip_pool — re-homed by design, not synced') },
+    'VIP (IPv6)': { info: true, note: tr('assigned from the clone virtual_ip_pool — re-homed by design, not synced') },
     // remote_id IS in SyncConnectionFieldsToClone (it is the client's IKE
     // identity; the re-homed one is the interface's local_id). A difference is
     // a real, fixable gap.
-    'remote_id (IKE identity)': { gapNote: 'IKE identity differs — copied verbatim by the sync' },
+    'remote_id (IKE identity)': { gapNote: tr('IKE identity differs — copied verbatim by the sync') },
   },
 }
 
@@ -826,7 +821,7 @@ const cmpRow = (peerLabel, field, pVal, cVal, opts = {}) => {
     parentItems: p ? [p] : [],
     cloneItems: c ? [c] : [],
     gap: !same && !opts.info,
-    note: same ? 'match' : (opts.note || 'setting differs'),
+    note: same ? 'match' : (opts.note || tr('setting differs')),
   }
 }
 
@@ -853,17 +848,17 @@ const routingRows = (peerLabel, pRule, cRule) => {
   if (!pOn && !cOn) return []
   const rows = [
     cmpRow(peerLabel, 'routing_policy', pRule?.routing_policy, cRule?.routing_policy,
-      { note: 'exit-selection policy differs (peer_routing_rules)' }),
+      { note: tr('exit-selection policy differs (peer_routing_rules)') }),
   ]
   const rr = (r) => String(r?.routing_policy || '').toLowerCase() === 'round_robin'
   if (rr(pRule) || rr(cRule)) {
     rows.push(cmpRow(peerLabel, 'round_robin_region', pRule?.region, cRule?.region,
-      { note: 'round-robin region differs' }))
+      { note: tr('round-robin region differs') }))
     rows.push(cmpRow(peerLabel, 'round_robin_interval', pRule?.interval_seconds, cRule?.interval_seconds,
-      { note: 'round-robin interval differs' }))
+      { note: tr('round-robin interval differs') }))
   }
   rows.push(cmpRow(peerLabel, 'exit binding', pRule?.exit_peer_name, cRule?.exit_peer_name,
-    { info: true, note: 'exit binding is agent-local, chosen by the routing engine — never synced' }))
+    { info: true, note: tr('exit binding is agent-local, chosen by the routing engine — never synced') }))
   return rows
 }
 
@@ -878,7 +873,7 @@ const buildPairRows = (protocol, spec, ctx, pEnt, cEnt, bypassMap, excludedMap, 
   const extra = (EXTRA_FIELDS[protocol] || [])
     .filter(d => !seen.has(d.field))
     .map(d => cmpRow(label, d.field, d.get(pEnt), d.get(cEnt),
-      { ts: d.ts, note: 'setting differs (synced by the reconciler)' }))
+      { ts: d.ts, note: tr('setting differs (synced by the reconciler)') }))
   return [
     ...rows,
     ...extra,
@@ -1076,7 +1071,7 @@ const runCompare = async () => {
     allRows.value = collected
     peerActions.value = actions
   } catch (err) {
-    errorMessage.value = `Failed to compare: ${err.message || err}`
+    errorMessage.value = tr('Failed to compare: {0}', [err.message || err])
   } finally {
     comparedOnce.value = true
     isLoading.value = false
@@ -1102,12 +1097,12 @@ const linkAsTwin = async () => {
     })
     const ok = resp?.success ?? resp?.data?.success
     if (ok === false) {
-      errorMessage.value = resp?.message || resp?.data?.message || 'Linking failed'
+      errorMessage.value = resp?.message || resp?.data?.message || tr('Linking failed')
       return
     }
-    toast.success(`Linked as digital twin${marryAutosync.value ? ' (autosync on)' : ''} — clone is now a managed mirror`)
+    toast.success(tr('Linked as digital twin{0} — clone is now a managed mirror', [marryAutosync.value ? tr(' (autosync on)') : '']))
   } catch (err) {
-    errorMessage.value = `Link request failed: ${err.message || err}`
+    errorMessage.value = tr('Link request failed: {0}', [err.message || err])
   } finally {
     marryBusy.value = false
   }
@@ -1149,9 +1144,9 @@ const setExistingAutosync = async (val) => {
       data: { protocol: existingTwin.value.protocol, clone_interface_id: selectedCloneId.value, autosync: val },
     })
     existingTwin.value = { ...existingTwin.value, autosync: val }
-    toast.success(`Autosync ${val ? 'enabled' : 'disabled'} for this twin`)
+    toast.success(tr('Autosync {0} for this twin', [val ? tr('enabled') : tr('disabled')]))
   } catch (e) {
-    toast.error(e?.message || 'Failed to change autosync')
+    toast.error(e?.message || tr('Failed to change autosync'))
   } finally {
     twinBusy.value = false
   }
@@ -1172,10 +1167,10 @@ const executeUnlinkExisting = async () => {
       method: 'POST',
       data: { protocol: existingTwin.value.protocol, clone_interface_id: selectedCloneId.value },
     })
-    toast.success('Twin unlinked — clone released and kept intact')
+    toast.success(tr('Twin unlinked — clone released and kept intact'))
     existingTwin.value = null
   } catch (e) {
-    toast.error(e?.message || 'Failed to unlink twin')
+    toast.error(e?.message || tr('Failed to unlink twin'))
   } finally {
     twinBusy.value = false
   }

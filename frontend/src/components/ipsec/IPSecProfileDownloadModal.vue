@@ -172,6 +172,7 @@
  * server's reason when a profile is refused, and the password of the PKCS#12
  * bundle, which only comes with the download.
  */
+import { tr } from '@/i18n'
 import { ref, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
 import { ArrowDownTrayIcon, XMarkIcon } from '@heroicons/vue/24/outline'
@@ -224,7 +225,7 @@ function save(blob, filename) {
   a.click()
   document.body.removeChild(a)
   window.URL.revokeObjectURL(url)
-  showToast(`Downloaded ${filename}`, 'success')
+  showToast(tr('Downloaded {0}', [filename]), 'success')
 }
 
 async function download(type) {
@@ -245,7 +246,7 @@ async function download(type) {
     }
   } catch (err) {
     console.error(`Failed to download IPSec ${type} profile:`, err)
-    failure.value = (err?.message || 'The profile could not be downloaded').replace(/^HTTP \d+: /, '')
+    failure.value = (err?.message || tr('The profile could not be downloaded')).replace(/^HTTP \d+: /, '')
   } finally {
     downloading.value = null
   }
@@ -254,9 +255,9 @@ async function download(type) {
 async function copyPassword() {
   try {
     await navigator.clipboard.writeText(p12Password.value)
-    showToast('Password copied', 'success')
+    showToast(tr('Password copied'), 'success')
   } catch {
-    showToast('Copying is not possible here. Select the password and copy it by hand.', 'warning')
+    showToast(tr('Copying is not possible here. Select the password and copy it by hand.'), 'warning')
   }
 }
 </script>

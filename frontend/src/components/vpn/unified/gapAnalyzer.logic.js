@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 /**
  * Gap-Analyzer pure logic — protocol-aware.
  *
@@ -189,7 +190,7 @@ export const netStrings = (resp, expectedType = '') => {
       const cidr = String(x?.network || x?.cidr || x?.destination || x?.network_cidr || '').trim()
       if (!cidr) return ''
       // `enabled` defaults to true when the endpoint omits it.
-      return x?.enabled === false ? `${cidr} (disabled)` : cidr
+      return x?.enabled === false ? tr('{0} (disabled)', [cidr]) : cidr
     })
     .filter(Boolean)
 }
@@ -218,20 +219,20 @@ export const vipRow = (ctx, peer, label, pVip, cVip, isV6, opts = {}) => {
   let note = ''
   if (!pVip || !cVip) {
     gap = true
-    note = `VIP missing on ${!pVip ? 'parent' : 'clone'} side`
+    note = tr('VIP missing on {0} side', [!pVip ? tr('parent') : tr('clone')])
   } else if (host(pVip) !== host(cVip)) {
     gap = true
-    note = `host ${isV6 ? 'suffix' : 'octet'} differs (parent ${host(pVip) || '?'} / clone ${host(cVip) || '?'})`
+    note = tr('host {0} differs (parent {1} / clone {2})', [isV6 ? tr('suffix') : tr('octet'), host(pVip) || '?', host(cVip) || '?'])
   } else {
     const pIn = pIf ? prefix(pVip) === prefix(pIf) : true
     const cIn = cIf ? prefix(cVip) === prefix(cIf) : true
     if (!pIn || !cIn) {
       gap = true
-      note = `VIP outside its interface subnet (${[!pIn ? 'parent' : null, !cIn ? 'clone' : null]
+      note = tr('VIP outside its interface subnet ({0})', [[!pIn ? tr('parent') : null, !cIn ? tr('clone') : null]
         .filter(Boolean)
-        .join(' & ')})`
+        .join(' & ')])
     } else if (prefix(pVip) !== prefix(cVip)) {
-      note = 'subnet-shifted (twin OK)'
+      note = tr('subnet-shifted (twin OK)')
     } else {
       note = 'match'
     }
@@ -284,7 +285,7 @@ const listRow = (peer, field, p, c, opts = {}) => {
     peer, field, parent: fmt(pl), clone: fmt(cl),
     parentItems: pl, cloneItems: cl,
     gap: !eq,
-    note: eq ? 'match' : (opts.note || 'definition differs'),
+    note: eq ? 'match' : (opts.note || tr('definition differs')),
   }
 }
 
@@ -301,7 +302,7 @@ const scalarRow = (peer, field, p, c, opts = {}) => {
     cloneItems: ct ? [ct] : [],
     gap: !eq && !opts.info,
     ...(opts.info ? { info: true } : {}),
-    note: eq ? 'match' : (opts.note || 'setting differs (synced by the reconciler)'),
+    note: eq ? 'match' : (opts.note || tr('setting differs (synced by the reconciler)')),
   }
 }
 
@@ -439,12 +440,12 @@ const wgRows = (ctx, pPeer, cPeer, bypassMap, excludedMap) => {
   // --- Absolute network definitions: copied verbatim by the sync.
   const pRouted = asList(pPeer.allowed_ips).filter((x) => !isHostCidr(x))
   const cRouted = asList(cPeer.allowed_ips).filter((x) => !isHostCidr(x))
-  rows.push(listRow(label, 'AllowedIPs (routed nets)', pRouted, cRouted, { note: 'routed nets differ' }))
-  rows.push(listRow(label, 'Networks behind peers', pPeer.peer_networks, cPeer.peer_networks))
-  rows.push(listRow(label, 'Networks behind server', pPeer.server_networks, cPeer.server_networks))
-  rows.push(listRow(label, 'Bypass Networks',
+  rows.push(listRow(label, tr('AllowedIPs (routed nets)'), pRouted, cRouted, { note: tr('routed nets differ') }))
+  rows.push(listRow(label, tr('Networks behind peers'), pPeer.peer_networks, cPeer.peer_networks))
+  rows.push(listRow(label, tr('Networks behind server'), pPeer.server_networks, cPeer.server_networks))
+  rows.push(listRow(label, tr('Bypass Networks'),
     netStrings(bypassMap[pPeer.id], 'bypass'), netStrings(bypassMap[cPeer.id], 'bypass')))
-  rows.push(listRow(label, 'Excluded Networks',
+  rows.push(listRow(label, tr('Excluded Networks'),
     netStrings(excludedMap[pPeer.id], 'excluded'), netStrings(excludedMap[cPeer.id], 'excluded')))
 
   // --- Plain settings columns: copied verbatim by the sync.
@@ -458,11 +459,11 @@ const wgRows = (ctx, pPeer, cPeer, bypassMap, excludedMap) => {
   // --- Differs by design: never a gap.
   rows.push(listRow(label, 'client_allowed_ips', pPeer.client_allowed_ips, cPeer.client_allowed_ips, {
     info: true,
-    note: 'derived from the interface address at response time — not a column, never synced',
+    note: tr('derived from the interface address at response time — not a column, never synced'),
   }))
   rows.push(scalarRow(label, 'endpoint', pPeer.endpoint, cPeer.endpoint, {
     info: true,
-    note: 'reclaimed from the agent wg-show report — each twin sees its own NAT mapping, never synced',
+    note: tr('reclaimed from the agent wg-show report — each twin sees its own NAT mapping, never synced'),
   }))
   return rows
 }
@@ -497,7 +498,7 @@ const ipsecRows = (ctx, pConn, cConn, bypassMap, excludedMap) => {
 
   // The IPSec VIP is pool-assigned on the clone's own agent. It is expected to
   // differ; it is never synced. Informational only.
-  const vipNote = 'assigned from the clone virtual_ip_pool — re-homed by design, never synced'
+  const vipNote = tr('assigned from the clone virtual_ip_pool — re-homed by design, never synced')
   const r4 = vipRow(ctx, label, 'VIP (IPv4)', firstV4(pConn.virtual_ip), firstV4(cConn.virtual_ip),
     false, { info: true, note: vipNote })
   if (r4) rows.push(r4)
@@ -512,17 +513,17 @@ const ipsecRows = (ctx, pConn, cConn, bypassMap, excludedMap) => {
   // onto the clone's own FQDN — a different column, on a different table).
   // A difference here is therefore a real, closable gap.
   rows.push(scalarRow(label, 'remote_id (IKE identity)', pConn.remote_id, cConn.remote_id, {
-    note: 'IKE identity differs — copied verbatim by the sync',
+    note: tr('IKE identity differs — copied verbatim by the sync'),
   }))
 
   // --- Absolute network definitions: copied verbatim by the sync.
-  rows.push(listRow(label, 'local_ts (server TS)', pConn.local_ts, cConn.local_ts))
-  rows.push(listRow(label, 'remote_ts (client TS)', pConn.remote_ts, cConn.remote_ts))
-  rows.push(listRow(label, 'Networks behind peers', pConn.peer_networks, cConn.peer_networks))
-  rows.push(listRow(label, 'Networks behind server', pConn.server_networks, cConn.server_networks))
-  rows.push(listRow(label, 'Bypass Networks',
+  rows.push(listRow(label, tr('local_ts (server TS)'), pConn.local_ts, cConn.local_ts))
+  rows.push(listRow(label, tr('remote_ts (client TS)'), pConn.remote_ts, cConn.remote_ts))
+  rows.push(listRow(label, tr('Networks behind peers'), pConn.peer_networks, cConn.peer_networks))
+  rows.push(listRow(label, tr('Networks behind server'), pConn.server_networks, cConn.server_networks))
+  rows.push(listRow(label, tr('Bypass Networks'),
     netStrings(bypassMap[pConn.id], 'bypass'), netStrings(bypassMap[cConn.id], 'bypass')))
-  rows.push(listRow(label, 'Excluded Networks',
+  rows.push(listRow(label, tr('Excluded Networks'),
     netStrings(excludedMap[pConn.id], 'excluded'), netStrings(excludedMap[cConn.id], 'excluded')))
 
   // --- Plain settings columns: copied verbatim by the sync.
@@ -540,7 +541,7 @@ const ipsecRows = (ctx, pConn, cConn, bypassMap, excludedMap) => {
   // --- Differs by design: never a gap.
   rows.push(scalarRow(label, 'remote_address', pConn.remote_address, cConn.remote_address, {
     info: true,
-    note: 'observed by each twin\'s own agent from the live SA — agent-derived, never synced',
+    note: tr('observed by each twin\'s own agent from the live SA — agent-derived, never synced'),
   }))
   return rows
 }
@@ -571,7 +572,7 @@ const openvpnRows = (ctx, pClient, cClient, bypassMap, excludedMap) => {
     '(unnamed)'
   const rows = []
 
-  const vipNote = 'assigned from the clone IP pool — re-homed by design, never synced'
+  const vipNote = tr('assigned from the clone IP pool — re-homed by design, never synced')
   const r4 = vipRow(ctx, label, 'VIP (IPv4)', firstV4(pClient.assigned_ip), firstV4(cClient.assigned_ip),
     false, { info: true, note: vipNote })
   if (r4) rows.push(r4)
@@ -581,15 +582,15 @@ const openvpnRows = (ctx, pClient, cClient, bypassMap, excludedMap) => {
   if (r6) rows.push(r6)
 
   // --- Absolute network definitions: copied verbatim by the sync.
-  rows.push(listRow(label, 'Push Routes', pClient.push_routes, cClient.push_routes))
-  rows.push(listRow(label, 'iroutes (client-side nets)', pClient.iroutes, cClient.iroutes))
+  rows.push(listRow(label, tr('Push Routes'), pClient.push_routes, cClient.push_routes))
+  rows.push(listRow(label, tr('iroutes (client-side nets)'), pClient.iroutes, cClient.iroutes))
   // OpenVPN per-client bypass/excluded live in the same peer_bypass_networks
   // table as WireGuard, keyed on openvpn_client_id instead of peer_id — the
   // overlay routing endpoint auto-detects the client type, so the maps arrive
   // in the identical shape and are compared identically (per network_type).
-  rows.push(listRow(label, 'Bypass Networks',
+  rows.push(listRow(label, tr('Bypass Networks'),
     netStrings(bypassMap[pClient.id], 'bypass'), netStrings(bypassMap[cClient.id], 'bypass')))
-  rows.push(listRow(label, 'Excluded Networks',
+  rows.push(listRow(label, tr('Excluded Networks'),
     netStrings(excludedMap[pClient.id], 'excluded'), netStrings(excludedMap[cClient.id], 'excluded')))
 
   // --- Plain settings columns: copied verbatim by the sync.
@@ -613,7 +614,7 @@ export const PROTOCOLS = {
     nameOf: (e) => e?.peer_name || '',
     idOf: (e) => e?.id,
     label: (e) =>
-      e?.peer_name || (e?.public_key || '').slice(0, 16) || `peer ${e?.id}`,
+      e?.peer_name || (e?.public_key || '').slice(0, 16) || tr('peer {0}', [e?.id]),
     rows: wgRows,
   },
   ipsec: {
@@ -621,7 +622,7 @@ export const PROTOCOLS = {
     matchKey: (e) => e?.remote_id || '',
     nameOf: (e) => e?.connection_name || '',
     idOf: (e) => e?.id,
-    label: (e) => e?.connection_name || e?.remote_id || `connection ${e?.id}`,
+    label: (e) => e?.connection_name || e?.remote_id || tr('connection {0}', [e?.id]),
     rows: ipsecRows,
   },
   openvpn: {
@@ -635,7 +636,7 @@ export const PROTOCOLS = {
     nameOf: (e) => e?.client_name || '',
     idOf: (e) => e?.id,
     label: (e) =>
-      e?.client_name || e?.certificate_serial || `client ${e?.id}`,
+      e?.client_name || e?.certificate_serial || tr('client {0}', [e?.id]),
     rows: openvpnRows,
   },
 }
@@ -706,13 +707,13 @@ export const buildRows = (spec, ctx, pEnt, cEnt, bypassMap = {}, excludedMap = {
     return [
       {
         peer: label,
-        field: 'peer presence',
+        field: tr('peer presence'),
         parent: pEnt ? 'present' : '—',
         clone: cEnt ? 'present' : '—',
         parentItems: pEnt ? ['present'] : [],
         cloneItems: cEnt ? ['present'] : [],
         gap: true,
-        note: !pEnt ? 'only in clone' : 'only in parent',
+        note: !pEnt ? tr('only in clone') : tr('only in parent'),
       },
     ]
   }

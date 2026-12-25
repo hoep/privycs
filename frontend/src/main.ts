@@ -1,40 +1,4 @@
-// Privycs - Main Application Entry
-// Clean initialization with theme support
+import { loadLanguage } from './i18n'
 
-import { createApp } from 'vue'
-import { createPinia } from 'pinia'
-import App from './App.vue'
-import router from './router'
-
-// Import styles
-import './styles/main.css'
-// Shared console "expert dialog" design system (.dlg modal kit) — global so it
-// reaches Headless-UI panels rendered at the app root.
-import './assets/dlg-kit.css'
-
-// Register ECharts Wonderland themes globally
-import { registerWonderlandThemes } from './utils/echarts-theme'
-registerWonderlandThemes()
-
-// Create Vue application
-const app = createApp(App)
-
-// Initialize Pinia store
-const pinia = createPinia()
-app.use(pinia)
-
-// Initialize router
-app.use(router)
-
-// Global directives
-import { scrollHint } from './directives/scrollHint'
-app.directive('scroll-hint', scrollHint)
-import floatMenu from './directives/floatMenu'
-app.directive('float-menu', floatMenu)
-
-// Mount application
-app.mount('#app')
-
-// Development helpers
-if (import.meta.env.DEV) {
-}
+// The texts first: constants of the app use them as soon as it is loaded.
+loadLanguage().then(() => import('./app'))

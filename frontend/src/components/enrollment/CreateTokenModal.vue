@@ -91,6 +91,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, reactive, computed } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { TicketIcon, XMarkIcon } from '@heroicons/vue/24/outline'
@@ -115,28 +116,28 @@ const form = reactive({
 })
 
 const expiryOptions = [
-  { value: 1, label: '1 hour' },
-  { value: 12, label: '12 hours' },
-  { value: 24, label: '24 hours' },
-  { value: 168, label: '7 days' },
-  { value: 720, label: '30 days' }
+  { value: 1, label: tr('1 hour') },
+  { value: 12, label: tr('12 hours') },
+  { value: 24, label: tr('24 hours') },
+  { value: 168, label: tr('7 days') },
+  { value: 720, label: tr('30 days') }
 ]
 
 const maxUsesOptions = [
-  { value: 1, label: 'Single use (1)' },
-  { value: 5, label: '5 uses' },
-  { value: 10, label: '10 uses' },
-  { value: 100, label: 'Unlimited (100)' }
+  { value: 1, label: tr('Single use (1)') },
+  { value: 5, label: tr('5 uses') },
+  { value: 10, label: tr('10 uses') },
+  { value: 100, label: tr('Unlimited (100)') }
 ]
 
 const selectedExpiryLabel = computed(() => {
   const opt = expiryOptions.find(o => o.value === form.expiry_hours)
-  return opt ? opt.label : '24 hours'
+  return opt ? opt.label : tr('24 hours')
 })
 
 const selectedMaxUsesLabel = computed(() => {
   const opt = maxUsesOptions.find(o => o.value === form.max_uses)
-  return opt ? opt.label : 'Single use (1)'
+  return opt ? opt.label : tr('Single use (1)')
 })
 
 const handleSubmit = async () => {
@@ -159,7 +160,7 @@ const handleSubmit = async () => {
       }
     })
 
-    addToast('Enrollment token created successfully', 'success')
+    addToast(tr('Enrollment token created successfully'), 'success')
     emit('created', result)
 
     // Reset form
@@ -169,7 +170,7 @@ const handleSubmit = async () => {
     form.max_uses = 1
     form.tagsInput = ''
   } catch (err) {
-    addToast(`Failed to create token: ${err.message}`, 'error')
+    addToast(tr('Failed to create token: {0}', [err.message]), 'error')
   } finally {
     submitting.value = false
   }

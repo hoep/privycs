@@ -165,6 +165,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, onMounted } from 'vue'
 import {
   DocumentTextIcon,
@@ -202,74 +203,74 @@ const currentMode = ref<'help' | 'docs'>('help')
 const helpDocuments = ref<DocumentItem[]>([
   {
     file: '00_START.md',
-    title: 'Welcome & Getting Started',
-    description: 'Introduction to Privycs - What the system can do',
+    title: tr('Welcome & Getting Started'),
+    description: tr('Introduction to Privycs - What the system can do'),
     icon: HomeIcon
   },
   {
     file: '01_DASHBOARD.md',
-    title: 'Understanding Dashboard',
-    description: 'Metrics, live status and monitoring',
+    title: tr('Understanding Dashboard'),
+    description: tr('Metrics, live status and monitoring'),
     icon: ChartBarIcon
   },
   {
     file: '02_SERVERS.md',
-    title: 'Server Management',
-    description: 'Add, configure and monitor servers',
+    title: tr('Server Management'),
+    description: tr('Add, configure and monitor servers'),
     icon: ServerIcon
   },
   {
     file: '03_VPN_INTERFACES.md',
-    title: 'VPN Interfaces',
-    description: 'Create and manage WireGuard interfaces',
+    title: tr('VPN Interfaces'),
+    description: tr('Create and manage WireGuard interfaces'),
     icon: GlobeAltIcon
   },
   {
     file: '04_VPN_PEERS.md',
-    title: 'VPN Clients (Peers)',
-    description: 'Connect and manage clients',
+    title: tr('VPN Clients (Peers)'),
+    description: tr('Connect and manage clients'),
     icon: UsersIcon
   },
   {
     file: '05_ROUTING.md',
-    title: 'Network Routing',
-    description: '4-layer routing system explained',
+    title: tr('Network Routing'),
+    description: tr('4-layer routing system explained'),
     icon: ArrowsRightLeftIcon
   },
   {
     file: '06_SECURITY.md',
-    title: 'Security',
-    description: 'Threat monitoring and protection measures',
+    title: tr('Security'),
+    description: tr('Threat monitoring and protection measures'),
     icon: ShieldCheckIcon
   },
   {
     file: '07_ALERTS.md',
-    title: 'Notifications',
-    description: 'Understand and manage alerts',
+    title: tr('Notifications'),
+    description: tr('Understand and manage alerts'),
     icon: BellIcon
   },
   {
     file: '08_USERS.md',
-    title: 'User Management',
-    description: 'Users, roles and permissions',
+    title: tr('User Management'),
+    description: tr('Users, roles and permissions'),
     icon: UserGroupIcon
   },
   {
     file: '09_SETTINGS.md',
-    title: 'System Settings',
-    description: 'SSL, Email, OAuth and Tools',
+    title: tr('System Settings'),
+    description: tr('SSL, Email, OAuth and Tools'),
     icon: Cog6ToothIcon
   },
   {
     file: '10_TROUBLESHOOTING.md',
-    title: 'Troubleshooting',
-    description: 'Common problems and solutions',
+    title: tr('Troubleshooting'),
+    description: tr('Common problems and solutions'),
     icon: WrenchScrewdriverIcon
   },
   {
     file: '11_BEST_PRACTICES.md',
-    title: 'Best Practices',
-    description: 'Recommendations and optimizations',
+    title: tr('Best Practices'),
+    description: tr('Recommendations and optimizations'),
     icon: LightBulbIcon
   }
 ])
@@ -278,58 +279,58 @@ const helpDocuments = ref<DocumentItem[]>([
 const technicalDocuments = ref<DocumentItem[]>([
   {
     file: 'INDEX.md',
-    title: 'Documentation Index',
-    description: 'Complete navigation and overview'
+    title: tr('Documentation Index'),
+    description: tr('Complete navigation and overview')
   },
   {
     file: 'PLATFORM_OVERVIEW.md',
-    title: 'Platform Overview',
-    description: 'Complete system architecture and capabilities'
+    title: tr('Platform Overview'),
+    description: tr('Complete system architecture and capabilities')
   },
   {
     file: 'ROUTING_CONCEPTS.md',
-    title: 'Routing Architecture',
-    description: '4-layer routing system design'
+    title: tr('Routing Architecture'),
+    description: tr('4-layer routing system design')
   },
   {
     file: 'WIREGUARD_MANAGEMENT.md',
-    title: 'WireGuard Management',
-    description: 'Interface and peer management'
+    title: tr('WireGuard Management'),
+    description: tr('Interface and peer management')
   },
   {
     file: 'WIREGUARD_INTERFACE_TYPES.md',
-    title: 'Interface Types',
-    description: 'Full-Tunnel, Site-to-Site, Overlay'
+    title: tr('Interface Types'),
+    description: tr('Full-Tunnel, Site-to-Site, Overlay')
   },
   {
     file: 'THREAT_DETECTION.md',
-    title: 'Threat Detection',
-    description: 'Suricata IDS and CrowdSec integration'
+    title: tr('Threat Detection'),
+    description: tr('Suricata IDS and CrowdSec integration')
   },
   {
     file: 'API_REFERENCE.md',
-    title: 'API Reference',
-    description: 'Complete REST API documentation'
+    title: tr('API Reference'),
+    description: tr('Complete REST API documentation')
   },
   {
     file: 'VPN_FEATURES_ROADMAP.md',
-    title: 'VPN Features Roadmap',
-    description: 'Planned VPN enhancements'
+    title: tr('VPN Features Roadmap'),
+    description: tr('Planned VPN enhancements')
   },
   {
     file: 'INSTALLATION_GUIDE.md',
-    title: 'Installation Guide',
-    description: 'System installation and setup'
+    title: tr('Installation Guide'),
+    description: tr('System installation and setup')
   },
   {
     file: 'DATABASE_SCHEMA.md',
-    title: 'Database Schema',
-    description: 'Complete database documentation'
+    title: tr('Database Schema'),
+    description: tr('Complete database documentation')
   },
   {
     file: 'WEBSOCKET_PROTOCOL.md',
-    title: 'WebSocket Protocol',
-    description: 'Agent-Gateway communication'
+    title: tr('WebSocket Protocol'),
+    description: tr('Agent-Gateway communication')
   }
 ])
 
@@ -381,7 +382,7 @@ const loadDocument = async (doc: DocumentItem) => {
     const response = await fetch(`/${currentFolder.value}/${doc.file}`)
 
     if (!response.ok) {
-      throw new Error(`Failed to load document: ${response.statusText}`)
+      throw new Error(tr('Failed to load document: {0}', [response.statusText]))
     }
 
     const markdown = await response.text()
@@ -395,7 +396,7 @@ const loadDocument = async (doc: DocumentItem) => {
     loading.value = false
   } catch (err) {
     console.error('Error loading documentation:', err)
-    error.value = err instanceof Error ? err.message : 'Unknown error occurred'
+    error.value = err instanceof Error ? err.message : tr('Unknown error occurred')
     loading.value = false
   }
 }

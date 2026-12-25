@@ -42,6 +42,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import {
@@ -84,33 +85,33 @@ interface NavItem {
 
 const groups: { name: string; items: NavItem[] }[] = [
   {
-    name: 'Network',
+    name: tr('Network'),
     items: [
-      { id: 'endpoints', name: 'Endpoints', icon: GlobeAltIcon, keywords: ['public ip', 'ipv4', 'ipv6', 'fqdn', 'endpoint', 'wireguard peer', 'domain'] },
-      { id: 'dns', name: 'DNS Configuration', icon: ServerStackIcon, keywords: ['coredns', 'upstream', 'dnssec', 'cache', 'bind mode', 'bypass', 'doh', 'dot', 'resolver', 'forwarder'] },
-      { id: 'nat-traversal', name: 'NAT Traversal', icon: SignalIcon, keywords: ['tcp tunnel', 'stun', 'turn', 'udp', 'fallback', 'relay'] },
-      { id: 'overlay', name: 'Overlay', icon: ShareIcon, keywords: ['veth', 'subnet', 'namespace', 'exit', 'cidr'] },
-      { id: 'routing', name: 'IP Rules', icon: ArrowsRightLeftIcon, keywords: ['ip rules', 'policy routing', 'fwmark', 'blackhole', 'source routing', 'priority', 'table'] },
-      { id: 'port-forwards', name: 'Published Services', icon: GlobeAltIcon, keywords: ['port forward', 'ingress', 'dnat', 'expose', 'publish', 'inbound', 'nat', 'reverse tunnel', 'public service'] },
+      { id: 'endpoints', name: tr('Endpoints'), icon: GlobeAltIcon, keywords: ['public ip', 'ipv4', 'ipv6', 'fqdn', 'endpoint', 'wireguard peer', 'domain'] },
+      { id: 'dns', name: tr('DNS Configuration'), icon: ServerStackIcon, keywords: ['coredns', 'upstream', 'dnssec', 'cache', 'bind mode', 'bypass', 'doh', 'dot', 'resolver', 'forwarder'] },
+      { id: 'nat-traversal', name: tr('NAT Traversal'), icon: SignalIcon, keywords: ['tcp tunnel', 'stun', 'turn', 'udp', 'fallback', 'relay'] },
+      { id: 'overlay', name: tr('Overlay'), icon: ShareIcon, keywords: ['veth', 'subnet', 'namespace', 'exit', 'cidr'] },
+      { id: 'routing', name: tr('IP Rules'), icon: ArrowsRightLeftIcon, keywords: ['ip rules', 'policy routing', 'fwmark', 'blackhole', 'source routing', 'priority', 'table'] },
+      { id: 'port-forwards', name: tr('Published Services'), icon: GlobeAltIcon, keywords: ['port forward', 'ingress', 'dnat', 'expose', 'publish', 'inbound', 'nat', 'reverse tunnel', 'public service'] },
     ],
   },
   {
-    name: 'VPN & Security',
+    name: tr('VPN & Security'),
     items: [
-      { id: 'vpn-software', name: 'VPN Software', icon: WrenchScrewdriverIcon, keywords: ['wireguard', 'amneziawg', 'openvpn', 'strongswan', 'ipsec', 'install', 'package', 'service'] },
-      { id: 'firewall', name: 'Firewall', icon: ShieldCheckIcon, keywords: ['iptables', 'ip6tables', 'chain', 'masquerade', 'rules', 'nat', 'accept', 'drop'] },
-      { id: 'security', name: 'Security', icon: ShieldExclamationIcon, keywords: ['crowdsec', 'suricata', 'ids', 'ips', 'ban', 'whitelist', 'scenarios', 'collections', 'auto-ban', 'severity'] },
-      { id: 'drift', name: 'Drift Detection', icon: ExclamationTriangleIcon, keywords: ['drift', 'revert', 'accept', 'ignore', 'desired state', 'actual state'] },
+      { id: 'vpn-software', name: tr('VPN Software'), icon: WrenchScrewdriverIcon, keywords: ['wireguard', 'amneziawg', 'openvpn', 'strongswan', 'ipsec', 'install', 'package', 'service'] },
+      { id: 'firewall', name: tr('Firewall'), icon: ShieldCheckIcon, keywords: ['iptables', 'ip6tables', 'chain', 'masquerade', 'rules', 'nat', 'accept', 'drop'] },
+      { id: 'security', name: tr('Security'), icon: ShieldExclamationIcon, keywords: ['crowdsec', 'suricata', 'ids', 'ips', 'ban', 'whitelist', 'scenarios', 'collections', 'auto-ban', 'severity'] },
+      { id: 'drift', name: tr('Drift Detection'), icon: ExclamationTriangleIcon, keywords: ['drift', 'revert', 'accept', 'ignore', 'desired state', 'actual state'] },
     ],
   },
   {
-    name: 'System',
+    name: tr('System'),
     items: [
-      { id: 'system', name: 'System Settings', icon: ServerIcon, keywords: ['sysctl', 'performance profile', 'metrics', 'tuning', 'kernel', 'parameters'] },
-      { id: 'monitoring', name: 'Monitoring Intervals', icon: ChartBarIcon, keywords: ['intervals', 'collection', 'health check', 'crowdsec report', 'traffic metrics'] },
-      { id: 'log-rotation', name: 'Log Rotation', icon: ArrowPathIcon, keywords: ['logrotate', 'retention', 'compress', 'postrotate', 'log paths'] },
-      { id: 'logging', name: 'Logging & Debug', icon: CommandLineIcon, keywords: ['log level', 'debug', 'remote logging', 'verbosity'] },
-      { id: 'history', name: 'History', icon: ClockIcon, keywords: ['audit', 'drift history', 'resolved', 'timeline'] },
+      { id: 'system', name: tr('System Settings'), icon: ServerIcon, keywords: ['sysctl', 'performance profile', 'metrics', 'tuning', 'kernel', 'parameters'] },
+      { id: 'monitoring', name: tr('Monitoring Intervals'), icon: ChartBarIcon, keywords: ['intervals', 'collection', 'health check', 'crowdsec report', 'traffic metrics'] },
+      { id: 'log-rotation', name: tr('Log Rotation'), icon: ArrowPathIcon, keywords: ['logrotate', 'retention', 'compress', 'postrotate', 'log paths'] },
+      { id: 'logging', name: tr('Logging & Debug'), icon: CommandLineIcon, keywords: ['log level', 'debug', 'remote logging', 'verbosity'] },
+      { id: 'history', name: tr('History'), icon: ClockIcon, keywords: ['audit', 'drift history', 'resolved', 'timeline'] },
     ],
   },
 ]
@@ -120,7 +121,7 @@ interface FilteredItem extends NavItem { to: string; matches: string[] }
 function entriesFor(id: string, kw: string[] | undefined): string[] {
   const seen = new Set<string>()
   const out: string[] = []
-  for (const p of [...(autoSearchIndex[id] || []), ...(kw || [])]) {
+  for (const p of [...(autoSearchIndex[id] || []).map((p) => tr(p)), ...(kw || [])]) {
     const k = p.toLowerCase()
     if (seen.has(k)) continue
     seen.add(k)

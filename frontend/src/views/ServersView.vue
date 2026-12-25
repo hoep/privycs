@@ -235,6 +235,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import {
@@ -325,9 +326,9 @@ watch(() => route.path, () => {
 })
 
 const siteTabs = computed(() => [
-  { id: 'overview', name: 'Overview', icon: ServerIcon },
-  { id: 'health', name: 'Health', icon: HeartIcon },
-  { id: 'enrollment', name: 'Enrollment', icon: KeyIcon }
+  { id: 'overview', name: tr('Overview'), icon: ServerIcon },
+  { id: 'health', name: tr('Health'), icon: HeartIcon },
+  { id: 'enrollment', name: tr('Enrollment'), icon: KeyIcon }
 ])
 
 // Disk usage from health ranking API (includes disk_usage_percent per agent)
@@ -501,7 +502,7 @@ const triggerAgentUpdate = async (agentId: string) => {
   } catch (error: any) {
     console.error('Failed to trigger agent update:', error)
     delete updatingAgents.value[agentId]
-    showToast(`Update not started: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Update not started: {0}', [apiErrorText(error)]), 'error')
   }
 }
 
@@ -533,7 +534,7 @@ const triggerBulkUpdate = async () => {
     }
   } catch (error) {
     console.error('Failed to trigger bulk update:', error)
-    showToast(`Updates not started: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Updates not started: {0}', [apiErrorText(error)]), 'error')
   }
 }
 

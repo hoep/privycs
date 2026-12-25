@@ -365,6 +365,7 @@
 </template>
 
 <script>
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import {
@@ -527,7 +528,7 @@ export default {
         }
       } catch (error) {
         console.error('Failed to fetch Suricata status:', error)
-        showToast('Failed to load Suricata status', 'error')
+        showToast(tr('Failed to load Suricata status'), 'error')
       }
     }
 
@@ -535,13 +536,14 @@ export default {
       isRefreshing.value = true
       try {
         await fetchStatus()
-        showToast('Status refreshed successfully', 'success')
+        showToast(tr('Status refreshed successfully'), 'success')
       } finally {
         isRefreshing.value = false
       }
     }
 
-    const SERVICE_DONE = { start: 'Suricata is running', stop: 'Suricata is stopped', restart: 'Suricata was restarted' }
+    const SERVICE_DONE = { start: tr('Suricata is running'), stop: tr('Suricata is stopped'), restart: tr('Suricata was restarted') }
+    const SERVICE_FAILED = { start: tr('Failed to start service'), stop: tr('Failed to stop service'), restart: tr('Failed to restart service') }
     const serviceControl = async (action) => {
       isControlling.value = true
       try {
@@ -552,7 +554,7 @@ export default {
           showToast(SERVICE_DONE[action], 'success')
         }
       } catch (error) {
-        showToast(apiErrorText(error) || `Failed to ${action} service`, 'error')
+        showToast(apiErrorText(error) || SERVICE_FAILED[action], 'error')
       } finally {
         isControlling.value = false
       }
@@ -565,7 +567,7 @@ export default {
     const handleDeployed = () => {
       showDeploymentModal.value = false
       fetchStatus()
-      showToast('Suricata deployed successfully', 'success')
+      showToast(tr('Suricata deployed successfully'), 'success')
     }
 
     const saveConfiguration = async () => {
@@ -573,10 +575,10 @@ export default {
       try {
         const response = await updateSuricataConfig(props.serverId, config.value)
         if (response.status === 'success') {
-          showToast('Configuration saved successfully', 'success')
+          showToast(tr('Configuration saved successfully'), 'success')
         }
       } catch (error) {
-        showToast(apiErrorText(error) || 'Failed to save configuration', 'error')
+        showToast(apiErrorText(error) || tr('Failed to save configuration'), 'error')
       } finally {
         isSaving.value = false
       }
@@ -594,10 +596,10 @@ export default {
           auto_update_minute: config.value.auto_update_minute
         })
         if (response.status === 'success') {
-          showToast('Auto-update settings saved', 'success')
+          showToast(tr('Auto-update settings saved'), 'success')
         }
       } catch (error) {
-        showToast(apiErrorText(error) || 'Failed to save auto-update settings', 'error')
+        showToast(apiErrorText(error) || tr('Failed to save auto-update settings'), 'error')
       } finally {
         isSavingAutoUpdate.value = false
       }
@@ -629,7 +631,7 @@ export default {
         const result = data.result || {}
 
         if (result.success === false) {
-          showToast(result.error || 'Failed to check for updates', 'error')
+          showToast(result.error || tr('Failed to check for updates'), 'error')
           return
         }
 
@@ -638,9 +640,9 @@ export default {
         updateInfo.value.engine.availableVersion = checkResult.available_version || null
 
         if (checkResult.update_available) {
-          showToast(`Update available: ${checkResult.current_version} → ${checkResult.available_version}`, 'success')
+          showToast(tr('Update available: {0} → {1}', [checkResult.current_version, checkResult.available_version]), 'success')
         } else {
-          showToast(`No update available - already on version ${checkResult.current_version || 'latest'}`, 'success')
+          showToast(tr('No update available - already on version {0}', [checkResult.current_version || tr('latest')]), 'success')
         }
       })
 
@@ -651,7 +653,7 @@ export default {
         const result = data.result || {}
 
         if (result.success === false) {
-          showToast(result.error || 'Failed to check ruleset updates', 'error')
+          showToast(result.error || tr('Failed to check ruleset updates'), 'error')
           return
         }
 
@@ -659,9 +661,9 @@ export default {
         updateInfo.value.ruleset.updateAvailable = checkResult.update_available || false
 
         if (checkResult.update_available) {
-          showToast(`Ruleset update available - current: ${checkResult.current_version || 'unknown'}`, 'success')
+          showToast(tr('Ruleset update available - current: {0}', [checkResult.current_version || tr('unknown')]), 'success')
         } else {
-          showToast(`No ruleset update available - current: ${checkResult.current_version || 'up to date'}`, 'success')
+          showToast(tr('No ruleset update available - current: {0}', [checkResult.current_version || tr('up to date')]), 'success')
         }
       })
 
@@ -672,15 +674,15 @@ export default {
         const result = data.result || {}
 
         if (result.success === false) {
-          showToast(result.error || 'Failed to update rulesets', 'error')
+          showToast(result.error || tr('Failed to update rulesets'), 'error')
           return
         }
 
         const updateResult = result.result || {}
         if (updateResult.files_updated) {
-          showToast(`Rulesets updated: ${updateResult.old_version || '?'} → ${updateResult.new_version || '?'} (rules reloaded)`, 'success')
+          showToast(tr('Rulesets updated: {0} → {1} (rules reloaded)', [updateResult.old_version || '?', updateResult.new_version || '?']), 'success')
         } else {
-          showToast(`Rulesets already up to date (${updateResult.new_version || 'latest'})`, 'success')
+          showToast(tr('Rulesets already up to date ({0})', [updateResult.new_version || tr('latest')]), 'success')
         }
 
         // Refresh status to show new version
@@ -699,13 +701,13 @@ export default {
       try {
         const response = await apiRequest(`/api/v1/admin/suricata/check-update?agent_id=${props.serverId}`)
         if (response.status !== 'success') {
-          showToast('Failed to send check update command', 'error')
+          showToast(tr('Failed to send check update command'), 'error')
           isCheckingEngineUpdates.value = false
         }
         // Result will be received via WebSocket
       } catch (error) {
         console.error('Failed to check for updates:', error)
-        showToast(`Failed to check for updates: ${error.message}`, 'error')
+        showToast(tr('Failed to check for updates: {0}', [error.message]), 'error')
         isCheckingEngineUpdates.value = false
       }
     }
@@ -716,13 +718,13 @@ export default {
       try {
         const response = await apiRequest(`/api/v1/admin/suricata/check-ruleset-update?agent_id=${props.serverId}`)
         if (response.status !== 'success') {
-          showToast('Failed to send check ruleset update command', 'error')
+          showToast(tr('Failed to send check ruleset update command'), 'error')
           isCheckingRulesetUpdates.value = false
         }
         // Result will be received via WebSocket
       } catch (error) {
         console.error('Failed to check ruleset updates:', error)
-        showToast(`Failed to check ruleset updates: ${error.message}`, 'error')
+        showToast(tr('Failed to check ruleset updates: {0}', [error.message]), 'error')
         isCheckingRulesetUpdates.value = false
       }
     }
@@ -736,7 +738,7 @@ export default {
           body: JSON.stringify({ agent_id: props.serverId })
         })
         if (response.status === 'success') {
-          showToast('Suricata engine update started', 'success')
+          showToast(tr('Suricata engine update started'), 'success')
           // Reset update info
           updateInfo.value.engine.updateAvailable = false
           updateInfo.value.engine.availableVersion = null
@@ -747,7 +749,7 @@ export default {
         }
       } catch (error) {
         console.error('Failed to update Suricata:', error)
-        showToast(`Failed to update engine: ${apiErrorText(error)}`, 'error')
+        showToast(tr('Failed to update engine: {0}', [apiErrorText(error)]), 'error')
       } finally {
         isUpdatingEngine.value = false
       }
@@ -762,13 +764,13 @@ export default {
           body: JSON.stringify({ agent_id: props.serverId })
         })
         if (response.status === 'success') {
-          showToast('Downloading rulesets and reloading Suricata...', 'info')
+          showToast(tr('Downloading rulesets and reloading Suricata...'), 'info')
           updateInfo.value.ruleset.updateAvailable = false
           // isUpdatingRuleset will be reset by WebSocket suricata_update_rules_result handler
         }
       } catch (error) {
         console.error('Failed to update rulesets:', error)
-        showToast(`Failed to download rulesets: ${apiErrorText(error)}`, 'error')
+        showToast(tr('Failed to download rulesets: {0}', [apiErrorText(error)]), 'error')
         isUpdatingRuleset.value = false
       }
     }

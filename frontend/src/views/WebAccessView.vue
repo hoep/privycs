@@ -263,6 +263,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { showDate } from '@/utils/dateTime'
 import { useToast } from '@/composables/useToast'
 import { ref, computed, onMounted, watch } from 'vue'
@@ -311,13 +312,13 @@ const currentPage = ref(1)
 const pageSize = 20
 
 const statusOptions = [
-  { value: '', label: 'All Status' },
-  { value: 'active', label: 'Active' },
-  { value: 'inactive', label: 'Inactive' },
-  { value: 'healthy', label: 'Healthy' },
-  { value: 'unhealthy', label: 'Unhealthy' },
+  { value: '', label: tr('All Status') },
+  { value: 'active', label: tr('Active') },
+  { value: 'inactive', label: tr('Inactive') },
+  { value: 'healthy', label: tr('Healthy') },
+  { value: 'unhealthy', label: tr('Unhealthy') },
 ]
-const statusLabel = computed(() => statusOptions.find(o => o.value === statusFilter.value)?.label || 'All Status')
+const statusLabel = computed(() => statusOptions.find(o => o.value === statusFilter.value)?.label || tr('All Status'))
 
 // KPI cards drive the same statusFilter as the toolbar dropdown; a filtered
 // list can be shorter than the current page, so rewind pagination.
@@ -385,7 +386,7 @@ const loadData = async () => {
     loadAccessGroups()
   } catch (error) {
     console.error('Failed to load web access data:', error)
-    showToast('Failed to load Web Access', errText(error), 'error')
+    showToast(tr('Failed to load Web Access'), errText(error), 'error')
   } finally {
     loading.value = false
   }
@@ -433,7 +434,7 @@ const openEditDialog = async (resource: WebAccessResource) => {
 }
 
 const { showToast } = useToast()
-const errText = (e: any) => e?.message || 'Unknown error'
+const errText = (e: any) => e?.message || tr('Unknown error')
 
 // Receives the built payload from WebAccessResourceDialog
 const handleSaveFromDialog = async (payload: Record<string, unknown>) => {
@@ -449,7 +450,7 @@ const handleSaveFromDialog = async (payload: Record<string, unknown>) => {
     window.dispatchEvent(new CustomEvent('web-access-changed'))
   } catch (error) {
     console.error('Failed to save resource:', error)
-    showToast('Failed to save resource', errText(error), 'error')
+    showToast(tr('Failed to save resource'), errText(error), 'error')
   } finally {
     saving.value = false
   }
@@ -477,7 +478,7 @@ const handleDeleteResource = async () => {
     window.dispatchEvent(new CustomEvent('web-access-changed'))
   } catch (error) {
     console.error('Failed to delete resource:', error)
-    showToast('Failed to delete resource', errText(error), 'error')
+    showToast(tr('Failed to delete resource'), errText(error), 'error')
   }
 }
 
@@ -491,7 +492,7 @@ const handleHealthCheckInDialog = async () => {
     if (idx !== -1) resources.value[idx].health_status = status
   } catch (error) {
     console.error('Failed to trigger health check:', error)
-    showToast('Health check failed', errText(error), 'error')
+    showToast(tr('Health check failed'), errText(error), 'error')
   } finally {
     dialogHealthChecking.value = false
   }
@@ -508,7 +509,7 @@ const handleHealthCheck = async (resource: WebAccessResource) => {
     stats.value = await getStats()
   } catch (error) {
     console.error('Failed to trigger health check:', error)
-    showToast('Health check failed', errText(error), 'error')
+    showToast(tr('Health check failed'), errText(error), 'error')
   }
 }
 

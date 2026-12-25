@@ -3,6 +3,7 @@
  * Unified VPN Interface Detail View
  * Protocol-agnostic interface detail that dispatches to protocol-specific logic
  */
+import { tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -99,7 +100,7 @@ const fetchInterface = async () => {
     interfaceData.value = response.data || response
   } catch (err) {
     console.error('Failed to fetch interface:', err)
-    error.value = err.response?.data?.error || 'Failed to load interface details'
+    error.value = err.response?.data?.error || tr('Failed to load interface details')
   } finally {
     loading.value = false
   }
@@ -124,7 +125,7 @@ const handleStart = async () => {
     await fetchInterface()
   } catch (err) {
     console.error('Failed to start interface:', err)
-    error.value = err.response?.data?.error || 'Failed to start interface'
+    error.value = err.response?.data?.error || tr('Failed to start interface')
   } finally {
     actionLoading.value = false
   }
@@ -137,7 +138,7 @@ const handleStop = async () => {
     await fetchInterface()
   } catch (err) {
     console.error('Failed to stop interface:', err)
-    error.value = err.response?.data?.error || 'Failed to stop interface'
+    error.value = err.response?.data?.error || tr('Failed to stop interface')
   } finally {
     actionLoading.value = false
   }
@@ -150,7 +151,7 @@ const handleRestart = async () => {
     await fetchInterface()
   } catch (err) {
     console.error('Failed to restart interface:', err)
-    error.value = err.response?.data?.error || 'Failed to restart interface'
+    error.value = err.response?.data?.error || tr('Failed to restart interface')
   } finally {
     actionLoading.value = false
   }
@@ -165,7 +166,7 @@ const viewConnection = (conn) => {
 }
 
 const formatDate = (dateStr) => {
-  if (!dateStr) return 'Never'
+  if (!dateStr) return tr('Never')
   return showDateTime(dateStr)
 }
 

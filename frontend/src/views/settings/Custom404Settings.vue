@@ -145,6 +145,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { reactive, ref, onMounted, watch } from 'vue'
 import { apiRequest, buildApiUrl } from '@/config/api'
 import { useToast } from '@/composables/useToast'
@@ -186,7 +187,7 @@ async function load() {
     const data = await apiRequest('/api/v1/admin/branding/error-page')
     if (data) Object.assign(form, data)
   } catch (e) {
-    showError('Failed to load 404 config', e?.message || '')
+    showError(tr('Failed to load 404 config'), e?.message || '')
   } finally {
     loading.value = false
   }
@@ -200,9 +201,9 @@ async function save() {
       method: 'PUT',
       body: JSON.stringify({ ...form }),
     })
-    showSuccess('404 page saved', 'Live on every surface now.')
+    showSuccess(tr('404 page saved'), tr('Live on every surface now.'))
   } catch (e) {
-    showError('Save failed', e?.message || '')
+    showError(tr('Save failed'), e?.message || '')
   } finally {
     saving.value = false
   }
@@ -212,7 +213,7 @@ async function onImage(ev) {
   const file = ev.target.files?.[0]
   if (!file) return
   if (file.size > maxImageKB * 1024) {
-    showError('Image too large', `Max ${maxImageKB} KB.`)
+    showError(tr('Image too large'), tr('Max {0} KB.', [maxImageKB]))
     ev.target.value = ''
     return
   }
@@ -231,9 +232,9 @@ async function onImage(ev) {
     if (!res.ok) throw new Error((await res.json().catch(() => ({})))?.message || `HTTP ${res.status}`)
     const data = await res.json()
     form.image_data_uri = data.image_data_uri
-    showSuccess('Image embedded')
+    showSuccess(tr('Image embedded'))
   } catch (e) {
-    showError('Upload failed', e?.message || '')
+    showError(tr('Upload failed'), e?.message || '')
   } finally {
     uploading.value = false
     ev.target.value = ''

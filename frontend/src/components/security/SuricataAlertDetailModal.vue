@@ -50,7 +50,7 @@
                       <div class="bg-surface-tertiary rounded-lg p-3">
                         <label class="block text-xs font-medium text-text-secondary mb-1">Severity</label>
                         <span :class="severityBadgeClass" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold">
-                          {{ alert.severity ? alert.severity.charAt(0).toUpperCase() + alert.severity.slice(1) : 'Unknown' }}
+                          {{ alert.severity ? wordTitle(alert.severity) : 'Unknown' }}
                         </span>
                       </div>
                       <div v-if="alert.threat_category_name" class="bg-surface-secondary rounded-lg p-3">
@@ -252,6 +252,7 @@
 </template>
 
 <script>
+import { tr, wordTitle } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, computed } from 'vue'
 import {
@@ -388,9 +389,9 @@ export default {
     const copyToClipboard = async (text) => {
       try {
         await navigator.clipboard.writeText(text)
-        showToast('Copied to clipboard', 'success')
+        showToast(tr('Copied to clipboard'), 'success')
       } catch (error) {
-        showToast('Failed to copy', 'error')
+        showToast(tr('Failed to copy'), 'error')
       }
     }
 
@@ -398,9 +399,9 @@ export default {
       try {
         const json = JSON.stringify(props.alert, null, 2)
         await navigator.clipboard.writeText(json)
-        showToast('Alert JSON copied to clipboard', 'success')
+        showToast(tr('Alert JSON copied to clipboard'), 'success')
       } catch (error) {
-        showToast('Failed to copy JSON', 'error')
+        showToast(tr('Failed to copy JSON'), 'error')
       }
     }
 
@@ -409,6 +410,7 @@ export default {
     }
 
     return {
+      wordTitle,
       isBanning,
       severityIcon,
       severityBgClass,

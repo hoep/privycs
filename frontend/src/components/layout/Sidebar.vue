@@ -284,6 +284,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -739,165 +740,165 @@ const loadConnectClientCount = async () => {
 }
 
 const navigationItems = computed(() => [
-  { type: 'group', name: 'OVERVIEW' },
+  { type: 'group', name: tr('OVERVIEW') },
   {
-    name: 'Dashboard',
+    name: tr('Dashboard'),
     to: '/dashboard',
     icon: HomeIcon,
   },
   {
-    name: 'Sites',
+    name: tr('Sites'),
     to: '/sites',
     icon: ServerIcon,
     badge: serverCount.value > 0 ? serverCount.value.toString() : null,
   },
-  { type: 'group', name: 'VPN' },
+  { type: 'group', name: tr('VPN') },
   {
-    name: 'VPN',
+    name: tr('VPN'),
     to: '/vpn',
     icon: KeyIcon,
     children: [
       {
-        name: 'All Interfaces',
+        name: tr('All Interfaces'),
         to: '/vpn/unified/interfaces',
         icon: GlobeAltIcon,
         badge: unifiedInterfaceCount.value > 0 ? unifiedInterfaceCount.value.toString() : null,
       },
       {
-        name: 'All Connections',
+        name: tr('All Connections'),
         to: '/vpn/unified/connections',
         icon: UsersIcon,
         badge: unifiedConnectionCount.value > 0 ? unifiedConnectionCount.value.toString() : null,
       },
       {
-        name: 'Exit Points',
+        name: tr('Exit Points'),
         to: '/vpn/unified/exits',
         icon: GlobeAltIcon,
         badge: unifiedExitPointCount.value > 0 ? unifiedExitPointCount.value.toString() : null,
       },
       {
-        name: 'Site-to-Site',
+        name: tr('Site-to-Site'),
         to: '/vpn/unified/connections/site-to-site',
         icon: LinkIcon,
         badge: s2sLinkCount.value > 0 ? s2sLinkCount.value.toString() : null,
       },
       {
-        name: 'Connect Clients',
+        name: tr('Connect Clients'),
         to: '/vpn/unified/connections/connect',
         icon: DevicePhoneMobileIcon,
         badge: connectClientCount.value > 0 ? connectClientCount.value.toString() : null,
       },
       {
-        name: 'Certificates',
+        name: tr('Certificates'),
         to: '/vpn/certificates',
         icon: LockClosedIcon,
         badge: pkiCount.value > 0 ? pkiCount.value.toString() : null,
       },
       {
-        name: 'WG Interfaces',
+        name: tr('WG Interfaces'),
         to: '/vpn/wireguard/interfaces',
         icon: GlobeAltIcon,
         badge: interfaceCount.value > 0 ? interfaceCount.value.toString() : null,
       },
       {
-        name: 'WG Peers',
+        name: tr('WG Peers'),
         to: '/vpn/wireguard/peers',
         icon: UsersIcon,
         badge: peerCount.value > 0 ? peerCount.value.toString() : null,
       },
       {
-        name: 'OpenVPN Interfaces',
+        name: tr('OpenVPN Interfaces'),
         to: '/vpn/openvpn/interfaces',
         icon: GlobeAltIcon,
         badge: openVPNInterfaceCount.value > 0 ? openVPNInterfaceCount.value.toString() : null,
       },
       {
-        name: 'OpenVPN Clients',
+        name: tr('OpenVPN Clients'),
         to: '/vpn/openvpn/clients',
         icon: UsersIcon,
         badge: openVPNClientCount.value > 0 ? openVPNClientCount.value.toString() : null,
       },
       {
-        name: 'IPSec Interfaces',
+        name: tr('IPSec Interfaces'),
         to: '/vpn/ipsec/interfaces',
         icon: StrongSwanIcon,
         badge: ipsecInterfaceCount.value > 0 ? ipsecInterfaceCount.value.toString() : null,
       },
       {
-        name: 'IPSec Clients',
+        name: tr('IPSec Clients'),
         to: '/vpn/ipsec/clients',
         icon: ArrowsRightLeftIcon,
         badge: ipsecConnectionCount.value > 0 ? ipsecConnectionCount.value.toString() : null,
       },
     ],
   },
-  { type: 'group', name: 'ACCESS' },
+  { type: 'group', name: tr('ACCESS') },
   {
-    name: 'Users',
+    name: tr('Users'),
     to: '/users',
     icon: UserGroupIcon,
     badge: userCount.value > 0 ? userCount.value.toString() : null,
   },
   {
-    name: 'Access Control',
+    name: tr('Access Control'),
     to: '/access',
     icon: ShieldCheckIcon,
     badge: accessControlMatrixCount.value.toString(),
   },
   {
-    name: 'Connectivity',
+    name: tr('Connectivity'),
     to: '/connectivity',
     icon: ArrowsRightLeftIcon,
     badge: networksCount.value.toString(),
   },
   {
-    name: 'Web Access',
+    name: tr('Web Access'),
     to: '/web-access',
     icon: ComputerDesktopIcon,
     badge: webAccessCount.value > 0 ? webAccessCount.value.toString() : null,
   },
-  { type: 'group', name: 'SECURITY' },
+  { type: 'group', name: tr('SECURITY') },
   {
-    name: 'Security',
+    name: tr('Security'),
     to: '/security',
     icon: ShieldCheckIcon,
     badge: securityNetChange.value !== 0 ? formatNetChange(securityNetChange.value) : null,
     badgeClass: securityNetChange.value > 0 ? 'badge-danger' : (securityNetChange.value < 0 ? 'badge-success' : ''),
   },
   {
-    name: 'Alerts',
+    name: tr('Alerts'),
     to: '/alerts',
     icon: BellIcon,
     badge: securityAlertsCount.value > 0 ? securityAlertsCount.value.toString() : null,
   },
   {
-    name: 'Notifications',
+    name: tr('Notifications'),
     to: '/notifications',
     icon: InboxArrowDownIcon,
   },
   {
-    name: 'Audit Log',
+    name: tr('Audit Log'),
     to: '/audit-log',
     icon: ClipboardDocumentListIcon,
   },
-  { type: 'group', name: 'SYSTEM' },
+  { type: 'group', name: tr('SYSTEM') },
   {
-    name: 'Analytics',
+    name: tr('Analytics'),
     to: '/analytics',
     icon: ChartBarIcon,
   },
   {
-    name: 'Maintenance',
+    name: tr('Maintenance'),
     to: '/maintenance',
     icon: WrenchScrewdriverIcon,
   },
   {
-    name: 'Tools',
+    name: tr('Tools'),
     to: '/tools/subnet-calculator',
     icon: CalculatorIcon,
   },
   {
-    name: 'Documentation',
+    name: tr('Documentation'),
     href: 'https://www.privycs.com/docs/overview',
     icon: DocumentTextIcon,
     external: true,
@@ -907,7 +908,7 @@ const navigationItems = computed(() => [
 // User info from auth store
 const userName = computed(() => {
   const user = authStore.user
-  if (!user) return 'User'
+  if (!user) return tr('User')
 
   // Try different naming conventions (camelCase and snake_case)
   const firstName = user.firstName || user.first_name || ''
@@ -922,7 +923,7 @@ const userName = computed(() => {
   } else if (user.username) {
     return user.username
   } else {
-    return 'User'
+    return tr('User')
   }
 })
 const userEmail = computed(() => {

@@ -81,6 +81,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiRequest } from '@/config/api'
@@ -97,11 +98,11 @@ const done = ref(false)
 const handleSubmit = async () => {
   errorMsg.value = ''
   if (newPassword.value !== confirmPassword.value) {
-    errorMsg.value = 'Passwords do not match.'
+    errorMsg.value = tr('Passwords do not match.')
     return
   }
   if (!token.value) {
-    errorMsg.value = 'This reset link is missing its token.'
+    errorMsg.value = tr('This reset link is missing its token.')
     return
   }
 
@@ -114,7 +115,7 @@ const handleSubmit = async () => {
     done.value = true
   } catch (error: any) {
     // Surface the backend message (invalid/expired token, weak password).
-    errorMsg.value = error?.message || 'Could not reset your password. The link may have expired.'
+    errorMsg.value = error?.message || tr('Could not reset your password. The link may have expired.')
     console.error('Reset password error:', error)
   } finally {
     isLoading.value = false

@@ -6,6 +6,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showTime } from '@/utils/dateTime'
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import * as echarts from 'echarts'
@@ -169,7 +170,7 @@ const chartOption = computed(() => ({
       }
 
       params.forEach(param => {
-        const color = param.seriesName === 'Upload' ? colors.value.tx : colors.value.rx
+        const color = param.seriesName === tr('Upload') ? colors.value.tx : colors.value.rx
         const absoluteValue = Math.abs(param.value)
         const formattedValue = formatBandwidth(absoluteValue)
 
@@ -185,7 +186,7 @@ const chartOption = computed(() => ({
   },
   series: [
     {
-      name: 'Upload',
+      name: tr('Upload'),
       type: 'line',
       data: processedData.value.tx,
       smooth: true,
@@ -221,7 +222,7 @@ const chartOption = computed(() => ({
       animationEasing: 'cubicOut'
     },
     {
-      name: 'Download',
+      name: tr('Download'),
       type: 'line',
       data: processedData.value.rx,
       smooth: true,
@@ -297,11 +298,11 @@ const fetchBandwidthHistory = async () => {
       historyData.value = data.data
       updateChart()
     } else {
-      throw new Error('Invalid response format')
+      throw new Error(tr('Invalid response format'))
     }
   } catch (err) {
     console.error('Failed to fetch bandwidth history:', err)
-    error.value = `Failed to load bandwidth data: ${err.message}`
+    error.value = tr('Failed to load bandwidth data: {0}', [err.message])
     historyData.value = []
   } finally {
     isLoading.value = false

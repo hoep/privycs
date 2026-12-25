@@ -164,6 +164,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, nextTick } from 'vue'
 import { ShieldCheckIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
 
@@ -226,11 +227,11 @@ const canSubmit = computed(() => {
 const getMethodLabel = (method: string): string => {
   switch (method) {
     case 'totp':
-      return 'Authenticator App'
+      return tr('Authenticator App')
     case 'backup-code':
-      return 'Backup Code'
+      return tr('Backup Code')
     case 'passkey':
-      return 'Passkey'
+      return tr('Passkey')
     default:
       return method
   }
@@ -259,7 +260,7 @@ const handleSubmit = () => {
   const code = selectedMethod.value === 'totp' ? totpCode.value : backupCode.value
 
   if (!code) {
-    emit('error', 'Please enter a code')
+    emit('error', tr('Please enter a code'))
     return
   }
 
@@ -280,7 +281,7 @@ const handlePasskeyAuth = async () => {
     })
   } catch (error) {
     console.error('Passkey MFA error:', error)
-    emit('error', error.message || 'Passkey authentication failed')
+    emit('error', error.message || tr('Passkey authentication failed'))
   }
 }
 

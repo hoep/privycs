@@ -10,6 +10,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { showTime } from '@/utils/dateTime'
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { use } from 'echarts/core'
@@ -197,7 +198,7 @@ const chartOption = computed(() => {
         type: 'value',
         show: false,
         splitLine: { show: false },
-        name: 'Throughput',
+        name: tr('Throughput'),
         position: 'left',
         min: function (value: any) {
           return value.min > 0 ? Math.max(0, value.min * 0.9) : 0
@@ -210,7 +211,7 @@ const chartOption = computed(() => {
         type: 'value',
         show: false,
         splitLine: { show: false },
-        name: 'Latency',
+        name: tr('Latency'),
         position: 'right',
         min: function (value: any) {
           return value.min > 0 ? Math.max(0, value.min * 0.9) : 0

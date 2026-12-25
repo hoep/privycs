@@ -800,6 +800,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, toRef, watch, onMounted, onUnmounted } from 'vue'
 import { useToast } from '@/composables/useToast'
 import { useStatCardFilter } from '@/composables/useStatCardFilter.js'
@@ -866,10 +867,10 @@ const toggleTwinAutosync = async ({ protocol, cloneId, next }) => {
       method: 'POST',
       data: { protocol, clone_interface_id: cloneId, autosync: next }
     })
-    toast.success(`Autosync ${next ? 'enabled' : 'disabled'} for this twin`)
+    toast.success(tr('Autosync {0} for this twin', [next ? tr('enabled') : tr('disabled')]))
     await refreshTwinLinks()
   } catch (e) {
-    toast.error(e?.message || 'Failed to change autosync')
+    toast.error(e?.message || tr('Failed to change autosync'))
   }
 }
 // v0.9.0.15 Headless-UI sweep: confirm via ConfirmationModal.
@@ -888,10 +889,10 @@ const executeUnlinkTwin = async () => {
       method: 'POST',
       data: { protocol: t.protocol, clone_interface_id: t.cloneId }
     })
-    toast.success('Twin unlinked — clone released and kept intact')
+    toast.success(tr('Twin unlinked — clone released and kept intact'))
     await refreshTwinLinks()
   } catch (e) {
-    toast.error(e?.message || 'Failed to unlink twin')
+    toast.error(e?.message || tr('Failed to unlink twin'))
   } finally {
     unlinkTwinTarget.value = null
   }
@@ -1042,7 +1043,7 @@ async function fetchInterfaces() {
     refreshTwinLinks()
   } catch (error) {
     console.error('Failed to fetch interfaces:', error)
-    toast.error('Failed to load IPSec interfaces')
+    toast.error(tr('Failed to load IPSec interfaces'))
   } finally {
     loading.value = false
   }
@@ -1061,22 +1062,22 @@ function sortBy(column) {
 async function startInterface(iface) {
   try {
     await startIPSecInterface(iface.id)
-    toast.success(`Interface ${iface.interface_name} started`)
+    toast.success(tr('Interface {0} started', [iface.interface_name]))
     fetchInterfaces()
   } catch (error) {
     console.error('Failed to start interface:', error)
-    toast.error(`Failed to start interface: ${error.message}`)
+    toast.error(tr('Failed to start interface: {0}', [error.message]))
   }
 }
 
 async function stopInterface(iface) {
   try {
     await stopIPSecInterface(iface.id)
-    toast.success(`Interface ${iface.interface_name} stopped`)
+    toast.success(tr('Interface {0} stopped', [iface.interface_name]))
     fetchInterfaces()
   } catch (error) {
     console.error('Failed to stop interface:', error)
-    toast.error(`Failed to stop interface: ${error.message}`)
+    toast.error(tr('Failed to stop interface: {0}', [error.message]))
   }
 }
 
@@ -1084,11 +1085,11 @@ async function restartInterface(iface) {
   try {
     await stopIPSecInterface(iface.id)
     await startIPSecInterface(iface.id)
-    toast.success(`Interface ${iface.interface_name} restarted`)
+    toast.success(tr('Interface {0} restarted', [iface.interface_name]))
     fetchInterfaces()
   } catch (error) {
     console.error('Failed to restart interface:', error)
-    toast.error(`Failed to restart interface: ${error.message}`)
+    toast.error(tr('Failed to restart interface: {0}', [error.message]))
   }
 }
 
@@ -1102,10 +1103,10 @@ async function toggleAutostart(iface) {
     const { setIPSecInterfaceAutostart } = await import('@/services/ipsecApi')
     await setIPSecInterfaceAutostart(iface.id, newAutostart)
     iface.autostart = newAutostart
-    toast.success(`Autostart ${newAutostart ? 'enabled' : 'disabled'} for ${iface.interface_name}`)
+    toast.success(tr('Autostart {0} for {1}', [newAutostart ? tr('enabled') : tr('disabled'), iface.interface_name]))
   } catch (error) {
     console.error('Failed to toggle autostart:', error)
-    toast.error(`Failed to toggle autostart: ${error.message}`)
+    toast.error(tr('Failed to toggle autostart: {0}', [error.message]))
   } finally {
     autostartLoading.value[iface.id] = false
   }
@@ -1125,7 +1126,7 @@ async function deleteInterface() {
   deleting.value = true
   try {
     await deleteIPSecInterface(iface.id)
-    toast.success(`Interface ${iface.interface_name} deleted`)
+    toast.success(tr('Interface {0} deleted', [iface.interface_name]))
     showDeleteModal.value = false
     interfaceToDelete.value = null
     fetchInterfaces()
@@ -1138,16 +1139,16 @@ async function deleteInterface() {
       if (await confirmConsoleOnly(iface.interface_name)) {
         try {
           await deleteIPSecInterface(iface.id, { force: true })
-          toast.warning(`Interface ${iface.interface_name} removed from the console. It still runs on its site.`)
+          toast.warning(tr('Interface {0} removed from the console. It still runs on its site.', [iface.interface_name]))
           fetchInterfaces()
         } catch (err) {
-          toast.error(`Failed to delete interface: ${err.message}`)
+          toast.error(tr('Failed to delete interface: {0}', [err.message]))
         }
       }
       return
     }
     console.error('Failed to delete interface:', error)
-    toast.error(`Failed to delete interface: ${error.message}`)
+    toast.error(tr('Failed to delete interface: {0}', [error.message]))
   } finally {
     deleting.value = false
   }
@@ -1166,28 +1167,28 @@ function handleEditSaved() {
 // Helper functions
 function getStatusLabel(status) {
   const labels = {
-    all: 'All Status',
-    active: 'Active',
-    inactive: 'Inactive',
-    establishing: 'Establishing',
-    error: 'Error'
+    all: tr('All Status'),
+    active: tr('Active'),
+    inactive: tr('Inactive'),
+    establishing: tr('Establishing'),
+    error: tr('Error')
   }
   return labels[status] || status
 }
 
 function getTypeLabel(type) {
   const labels = {
-    all: 'All Types',
-    roadwarrior: 'Road Warrior',
-    site_to_site: 'Site-to-Site'
+    all: tr('All Types'),
+    roadwarrior: tr('Road Warrior'),
+    site_to_site: tr('Site-to-Site')
   }
   return labels[type] || type
 }
 
 function getTypeDisplayName(type) {
   const names = {
-    roadwarrior: 'Road Warrior',
-    site_to_site: 'Site-to-Site'
+    roadwarrior: tr('Road Warrior'),
+    site_to_site: tr('Site-to-Site')
   }
   return names[type] || type
 }
@@ -1202,21 +1203,21 @@ function getTypeBadgeClass(type) {
 
 function getAuthDisplayName(method) {
   const names = {
-    psk: 'Pre-Shared Key',
-    pubkey: 'Certificate',
-    'eap-mschapv2': 'EAP-MSCHAPv2',
-    'eap-tls': 'EAP-TLS',
-    'eap-radius': 'EAP-RADIUS'
+    psk: tr('Pre-Shared Key'),
+    pubkey: tr('Certificate'),
+    'eap-mschapv2': tr('EAP-MSCHAPv2'),
+    'eap-tls': tr('EAP-TLS'),
+    'eap-radius': tr('EAP-RADIUS')
   }
   return names[method] || method
 }
 
 function getStatusDisplayName(status) {
   const names = {
-    active: 'Active',
-    inactive: 'Inactive',
-    establishing: 'Establishing',
-    error: 'Error'
+    active: tr('Active'),
+    inactive: tr('Inactive'),
+    establishing: tr('Establishing'),
+    error: tr('Error')
   }
   return names[status] || status
 }

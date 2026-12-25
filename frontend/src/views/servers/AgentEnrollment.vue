@@ -139,10 +139,10 @@
               <td class="ip">{{ token.use_count }}/{{ token.max_uses }}</td>
               <td>
                 <span class="pill" :class="{
-                  'on':   getStatus(token) === 'Active',
-                  'warn': getStatus(token) === 'Expired',
-                  'err':  getStatus(token) === 'Revoked',
-                  'used': getStatus(token) === 'Used'
+                  'on':   getStatus(token) === tr('Active'),
+                  'warn': getStatus(token) === tr('Expired'),
+                  'err':  getStatus(token) === tr('Revoked'),
+                  'used': getStatus(token) === tr('Used')
                 }">
                   <i class="pdot"></i>{{ getStatus(token) }}
                 </span>
@@ -150,14 +150,14 @@
               <td style="text-align:right">
                 <div class="rowact" style="justify-content:flex-end">
                   <button
-                    v-if="getStatus(token) === 'Active'"
+                    v-if="getStatus(token) === tr('Active')"
                     @click="revokeToken(token.id)"
                     title="Revoke token"
                   >
                     <NoSymbolIcon />
                   </button>
                   <button
-                    v-if="getStatus(token) !== 'Active'"
+                    v-if="getStatus(token) !== tr('Active')"
                     @click="deleteToken(token.id)"
                     title="Delete token permanently"
                   >
@@ -223,6 +223,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, reactive, computed, onMounted } from 'vue'
 import {
   KeyIcon,
@@ -324,10 +325,10 @@ const onTokenCreated = (token) => {
 const revokeToken = async (id) => {
   try {
     await apiRequest(`/api/v1/admin/enrollment-tokens/${id}`, { method: 'DELETE' })
-    addToast('Token revoked successfully', 'success')
+    addToast(tr('Token revoked successfully'), 'success')
     loadTokens()
   } catch (err) {
-    addToast(`Failed to revoke token: ${err.message}`, 'error')
+    addToast(tr('Failed to revoke token: {0}', [err.message]), 'error')
   }
 }
 
@@ -343,44 +344,44 @@ const confirmDeleteToken = async () => {
   showDeleteConfirm.value = false
   try {
     await apiRequest(`/api/v1/admin/enrollment-tokens/${deleteTargetId.value}?purge=true`, { method: 'DELETE' })
-    addToast('Token permanently deleted', 'success')
+    addToast(tr('Token permanently deleted'), 'success')
     loadTokens()
   } catch (err) {
-    addToast(`Failed to delete token: ${err.message}`, 'error')
+    addToast(tr('Failed to delete token: {0}', [err.message]), 'error')
   }
 }
 
 const getStatus = (token) => {
-  if (token.is_revoked) return 'Revoked'
-  if (new Date(token.expires_at) < new Date()) return 'Expired'
-  if (token.use_count >= token.max_uses) return 'Used'
-  return 'Active'
+  if (token.is_revoked) return tr('Revoked')
+  if (new Date(token.expires_at) < new Date()) return tr('Expired')
+  if (token.use_count >= token.max_uses) return tr('Used')
+  return tr('Active')
 }
 
 const getStatusClasses = (token) => {
   const status = getStatus(token)
   switch (status) {
-    case 'Active': return 'bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-400'
-    case 'Used': return 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-    case 'Expired': return 'bg-warning-100 text-warning-700 dark:bg-warning-900/30 dark:text-warning-400'
-    case 'Revoked': return 'bg-error-100 text-error-700 dark:bg-error-900/30 dark:text-error-400'
+    case tr('Active'): return 'bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-400'
+    case tr('Used'): return 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
+    case tr('Expired'): return 'bg-warning-100 text-warning-700 dark:bg-warning-900/30 dark:text-warning-400'
+    case tr('Revoked'): return 'bg-error-100 text-error-700 dark:bg-error-900/30 dark:text-error-400'
     default: return 'bg-surface-tertiary text-text-secondary'
   }
 }
 
 const formatExpiry = (dateStr) => {
-  if (!dateStr) return 'Unknown'
+  if (!dateStr) return tr('Unknown')
   const date = new Date(dateStr)
   const now = new Date()
   const diff = date.getTime() - now.getTime()
   const hours = Math.floor(diff / (1000 * 60 * 60))
   const days = Math.floor(hours / 24)
 
-  if (diff <= 0) return 'Expired'
-  if (days > 0) return `${days}d ${hours % 24}h left`
-  if (hours > 0) return `${hours}h left`
+  if (diff <= 0) return tr('Expired')
+  if (days > 0) return tr('{0}d {1}h left', [days, hours % 24])
+  if (hours > 0) return tr('{0}h left', [hours])
   const mins = Math.floor(diff / (1000 * 60))
-  return `${mins}m left`
+  return tr('{0}m left', [mins])
 }
 
 onMounted(loadTokens)

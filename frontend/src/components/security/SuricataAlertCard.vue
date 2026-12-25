@@ -69,6 +69,7 @@
 </template>
 
 <script>
+import { tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { computed } from 'vue'
 import {
@@ -122,10 +123,10 @@ export default {
   emits: ['click', 'ban', 'details'],
   setup(props) {
     const severityMap = {
-      critical: { label: 'Critical', cls: 'crit', icon: ExclamationCircleIcon },
-      high: { label: 'High', cls: 'high', icon: ExclamationTriangleIcon },
-      medium: { label: 'Medium', cls: 'med', icon: InformationCircleIcon },
-      low: { label: 'Low', cls: 'low', icon: InformationCircleIcon }
+      critical: { label: tr('Critical'), cls: 'crit', icon: ExclamationCircleIcon },
+      high: { label: tr('High'), cls: 'high', icon: ExclamationTriangleIcon },
+      medium: { label: tr('Medium'), cls: 'med', icon: InformationCircleIcon },
+      low: { label: tr('Low'), cls: 'low', icon: InformationCircleIcon }
     }
 
     const severityInfo = computed(() => severityMap[props.alert.severity] || severityMap.medium)
@@ -139,13 +140,13 @@ export default {
       const diff = now - date
 
       if (diff < 60000) {
-        return 'Just now'
+        return tr('Just now')
       } else if (diff < 3600000) {
         const minutes = Math.floor(diff / 60000)
-        return `${minutes}m ago`
+        return tr('{0}m ago', [minutes])
       } else if (diff < 86400000) {
         const hours = Math.floor(diff / 3600000)
-        return `${hours}h ago`
+        return tr('{0}h ago', [hours])
       } else {
         return showDateTime(date)
       }

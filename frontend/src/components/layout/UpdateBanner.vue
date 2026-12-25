@@ -38,6 +38,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, watch } from 'vue'
 import { XMarkIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
@@ -61,7 +62,7 @@ const notes = computed(() => {
 // Public update path: update.sh and every artifact come from the latest
 // GitHub release, no download token needed (update.sh without --token).
 const updateCommand = computed(() =>
-  'curl -fsSL https://github.com/hoep/privycs/releases/latest/download/update.sh | sudo bash'
+  tr('curl -fsSL https://github.com/hoep/privycs/releases/latest/download/update.sh | sudo bash')
 )
 
 const dismissKey = computed(() => `privycs_update_dismissed_${release.value?.latestVersion || ''}`)

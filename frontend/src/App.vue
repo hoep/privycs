@@ -16,6 +16,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import DefaultLayout from '@/layouts/DefaultLayout.vue'
@@ -130,7 +131,7 @@ const layoutComponent = computed(() => {
 watch(
   () => route.meta.title,
   (title) => {
-    document.title = title ? `${title} - Privycs` : 'Privycs - Secure.Private.Simple.'
+    document.title = title ? tr('{0} - Privycs', [title]) : tr('Privycs - Secure.Private.Simple.')
   },
   { immediate: true }
 )

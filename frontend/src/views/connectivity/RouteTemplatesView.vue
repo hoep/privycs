@@ -435,6 +435,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, onMounted } from 'vue'
 import {
   listRouteTemplates,
@@ -548,8 +549,8 @@ const networksCoveredCount = computed(() => {
 // "3 networks selected" (>3 abbreviates to a count to keep the button compact).
 const getNetworksLabel = computed(() => {
   const ids = formData.value.network_ids || []
-  if (!ids.length) return 'Select networks...'
-  if (ids.length > 3) return `${ids.length} networks selected`
+  if (!ids.length) return tr('Select networks...')
+  if (ids.length > 3) return tr('{0} networks selected', [ids.length])
   return ids
     .map(id => {
       const n = networks.value.find(x => x.id === id)
@@ -561,12 +562,12 @@ const getNetworksLabel = computed(() => {
 // IP validation computed properties
 const gatewayError = computed(() => {
   if (!formData.value.gateway || formData.value.gateway.trim() === '') return ''
-  return isValidIP(formData.value.gateway) ? '' : 'Invalid IP address (IPv4 or IPv6)'
+  return isValidIP(formData.value.gateway) ? '' : tr('Invalid IP address (IPv4 or IPv6)')
 })
 
 const failoverGatewayError = computed(() => {
   if (!formData.value.failover_gateway || formData.value.failover_gateway.trim() === '') return ''
-  return isValidIP(formData.value.failover_gateway) ? '' : 'Invalid IP address (IPv4 or IPv6)'
+  return isValidIP(formData.value.failover_gateway) ? '' : tr('Invalid IP address (IPv4 or IPv6)')
 })
 
 function showValidationModal(message: string) {
@@ -586,7 +587,7 @@ async function loadTemplates() {
     templates.value = await listRouteTemplates()
   } catch (error) {
     console.error('Failed to load templates:', error)
-    showToast(`Failed to load templates: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to load templates: {0}', [apiErrorText(error)]), 'error')
   } finally {
     loading.value = false
   }
@@ -662,7 +663,7 @@ function closeModal() {
 async function handleSubmit() {
   // Validate template name
   if (!formData.value.template_name) {
-    showValidationModal('Please fill in Template Name')
+    showValidationModal(tr('Please fill in Template Name'))
     return
   }
 
@@ -672,14 +673,14 @@ async function handleSubmit() {
   const hasCidr = !!formData.value.destination_cidr && formData.value.destination_cidr.trim() !== ''
 
   if (!hasNetworks && !hasCidr) {
-    showValidationModal('Please pick one or more Networks, or enter a Custom Destination CIDR.\n\nThe template needs at least one destination.')
+    showValidationModal(tr('Please pick one or more Networks, or enter a Custom Destination CIDR.\n\nThe template needs at least one destination.'))
     return
   }
 
   // Validate Gateway IP if provided
   if (formData.value.gateway && formData.value.gateway.trim() !== '') {
     if (!isValidIP(formData.value.gateway)) {
-      showValidationModal('Invalid Gateway IP address.\n\nPlease enter a valid IPv4 or IPv6 address.')
+      showValidationModal(tr('Invalid Gateway IP address.\n\nPlease enter a valid IPv4 or IPv6 address.'))
       return
     }
   }
@@ -687,7 +688,7 @@ async function handleSubmit() {
   // Validate Failover Gateway IP if provided
   if (formData.value.failover_gateway && formData.value.failover_gateway.trim() !== '') {
     if (!isValidIP(formData.value.failover_gateway)) {
-      showValidationModal('Invalid Failover Gateway IP address.\n\nPlease enter a valid IPv4 or IPv6 address.')
+      showValidationModal(tr('Invalid Failover Gateway IP address.\n\nPlease enter a valid IPv4 or IPv6 address.'))
       return
     }
   }
@@ -730,7 +731,7 @@ async function handleSubmit() {
     closeModal()
   } catch (error) {
     console.error('Failed to save template:', error)
-    showValidationModal(`Failed to ${isEditMode.value ? 'update' : 'create'} template.\n\n${apiErrorText(error)}`)
+    showValidationModal(`${isEditMode.value ? tr('Failed to update template.') : tr('Failed to create template.')}\n\n${apiErrorText(error)}`)
   } finally {
     isSaving.value = false
   }
@@ -738,10 +739,10 @@ async function handleSubmit() {
 
 async function confirmDelete(template: RouteTemplateExtended) {
   const confirmed = await showConfirm({
-    title: 'Delete Template',
-    message: `Are you sure you want to delete template "${template.template_name}"? This action cannot be undone.`,
-    confirmText: 'Delete',
-    cancelText: 'Cancel',
+    title: tr('Delete Template'),
+    message: tr('Are you sure you want to delete template "{0}"? This action cannot be undone.', [template.template_name]),
+    confirmText: tr('Delete'),
+    cancelText: tr('Cancel'),
     danger: true
   })
   if (!confirmed) return
@@ -751,7 +752,7 @@ async function confirmDelete(template: RouteTemplateExtended) {
     await loadTemplates()
   } catch (error) {
     console.error('Failed to delete template:', error)
-    showToast(`Failed to delete template: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to delete template: {0}', [apiErrorText(error)]), 'error')
   }
 }
 

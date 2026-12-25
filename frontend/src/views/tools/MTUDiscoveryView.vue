@@ -398,6 +398,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { Menu, MenuButton, MenuItem, MenuItems, Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
 import { ServerIcon, ChevronUpDownIcon, CheckIcon, MagnifyingGlassIcon, SignalIcon, LightBulbIcon } from '@heroicons/vue/24/outline'
@@ -471,8 +472,8 @@ function calcOptimalMTU(result) {
 // Human-readable label for the optimal MTU column
 function optimalMTULabel(result) {
   const role = result.interface_role || 'server'
-  if (role === 'overlay_providers') return 'Shielded Client MTU'
-  return 'Recommended MTU'
+  if (role === 'overlay_providers') return tr('Shielded Client MTU')
+  return tr('Recommended MTU')
 }
 
 // Recommendation based on lowest discovered MTU across all results
@@ -488,7 +489,7 @@ const recommendation = computed(() => {
   if (providerPeers.length > 0 && clientPeers.length === 0) {
     const lowestProvider = Math.min(...providerPeers.map(r => r.discovered_mtu))
     const clientMTU = Math.max(1280, lowestProvider - 80)
-    return { mtu: clientMTU, reason: `Lowest provider tunnel MTU is ${lowestProvider}. Recommended shielded client MTU: ${clientMTU} (${lowestProvider} - 60 inner WG - 20 safety). Provider interface MTU ${lowestProvider} is correct.` }
+    return { mtu: clientMTU, reason: tr('Lowest provider tunnel MTU is {0}. Recommended shielded client MTU: {1} ({2} - 60 inner WG - 20 safety). Provider interface MTU {3} is correct.', [lowestProvider, clientMTU, lowestProvider, lowestProvider]) }
   }
 
   // For client peers: discovered tunnel MTU IS the correct client MTU
@@ -496,12 +497,12 @@ const recommendation = computed(() => {
   const currentConfig = (clientPeers.length > 0 ? clientPeers[0] : completed[0])?.config_mtu || 1420
 
   if (lowestPath === currentConfig) {
-    return { mtu: lowestPath, reason: `Tunnel MTU ${lowestPath} matches client configuration (${currentConfig}). No changes needed.` }
+    return { mtu: lowestPath, reason: tr('Tunnel MTU {0} matches client configuration ({1}). No changes needed.', [lowestPath, currentConfig]) }
   }
   if (lowestPath < currentConfig) {
-    return { mtu: lowestPath, reason: `Tunnel supports max ${lowestPath} bytes but client config is ${currentConfig}. Reduce client MTU to ${lowestPath} to avoid fragmentation.` }
+    return { mtu: lowestPath, reason: tr('Tunnel supports max {0} bytes but client config is {1}. Reduce client MTU to {2} to avoid fragmentation.', [lowestPath, currentConfig, lowestPath]) }
   }
-  return { mtu: currentConfig, reason: `Tunnel supports ${lowestPath} bytes, client config is ${currentConfig}. Configuration is safe (${lowestPath - currentConfig} bytes headroom).` }
+  return { mtu: currentConfig, reason: tr('Tunnel supports {0} bytes, client config is {1}. Configuration is safe ({2} bytes headroom).', [lowestPath, currentConfig, lowestPath - currentConfig]) }
 })
 
 function matchesSearch(peer) {
@@ -603,11 +604,11 @@ async function fixMTU(rec) {
       method: 'PUT',
       data: { interface_name: rec.interface_name, new_mtu: rec.recommended_mtu }
     })
-    showToast(`MTU of ${rec.interface_name} set to ${rec.recommended_mtu}`, 'success')
+    showToast(tr('MTU of {0} set to {1}', [rec.interface_name, rec.recommended_mtu]), 'success')
     await loadInterfaces()
   } catch (e) {
     console.error('MTU fix failed:', e)
-    showToast(apiErrorText(e) || 'The MTU was not changed', 'error')
+    showToast(apiErrorText(e) || tr('The MTU was not changed'), 'error')
   } finally {
     fixingMTU.value = ''
   }
@@ -639,7 +640,7 @@ function watchForSilence() {
     running.value = false
     results.value = results.value.map(r =>
       r.discovered_mtu || UNMEASURED.includes(r.status) ? r : { ...r, progress: 100, status: 'no answer' })
-    showToast('The site stopped answering; the measurement was ended', 'error')
+    showToast(tr('The site stopped answering; the measurement was ended'), 'error')
   }, SILENCE_LIMIT_MS)
 }
 
@@ -666,7 +667,7 @@ async function startDiscovery() {
     running.value = false
     results.value = []
     console.error('MTU Discovery failed:', e)
-    showToast(apiErrorText(e) || 'The measurement could not be started', 'error')
+    showToast(apiErrorText(e) || tr('The measurement could not be started'), 'error')
   }
 }
 

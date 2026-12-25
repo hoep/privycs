@@ -464,6 +464,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, watch, onMounted, Teleport } from 'vue'
 import { apiRequest } from '@/config/api.js'
@@ -579,9 +580,9 @@ const updateProfileRecommendation = () => {
     const recommended = getRecommendedProfile(expectedUserCount.value)
     const profile = SYSCTL_PROFILES[selectedProfile.value]
     if (recommended !== selectedProfile.value) {
-      profileRecommendation.value = `⚠️ Recommended: ${SYSCTL_PROFILES[recommended].name}`
+      profileRecommendation.value = tr('⚠️ Recommended: {0}', [SYSCTL_PROFILES[recommended].name])
     } else {
-      profileRecommendation.value = `✓ Optimal profile for ${expectedUserCount.value} users`
+      profileRecommendation.value = tr('✓ Optimal profile for {0} users', [expectedUserCount.value])
     }
   }
 }
@@ -600,7 +601,7 @@ const loadProfileTemplate = () => {
 
   // Show confirmation
   const paramCount = systemConfigData.value.sysctl.length
-  toast.success(`Loaded ${profile.name} - ${paramCount} sysctl parameters configured`)
+  toast.success(tr('Loaded {0} - {1} sysctl parameters configured', [profile.name, paramCount]))
 }
 
 // Watch user count changes for auto-recommendation
@@ -624,7 +625,7 @@ const removeSysctlParam = (index: number) => {
 
 const clearSysctlParams = () => {
   systemConfigData.value.sysctl = []
-  toast.success('Cleared all sysctl parameters')
+  toast.success(tr('Cleared all sysctl parameters'))
 }
 
 // Row copies, so v-model edits in the table never reach the saved original.
@@ -636,7 +637,7 @@ const resetConfiguration = () => {
     interval_sec: originalConfig.value.security_metrics_interval_sec || 10,
     enabled: originalConfig.value.metrics_collection_enabled !== false
   }
-  toast.success('Reset to original configuration')
+  toast.success(tr('Reset to original configuration'))
 }
 
 // Load agent configuration
@@ -696,7 +697,7 @@ const loadConfiguration = async () => {
     })
   } catch (error) {
     console.error('Failed to load agent configuration:', error)
-    toast.error('Failed to load configuration')
+    toast.error(tr('Failed to load configuration'))
   }
 }
 
@@ -753,17 +754,17 @@ const parseParameterStatus = (errorMessage: string, sysctlParams: Record<string,
       failedParams.add(paramName)
 
       // Determine error type and icon
-      let errorType = 'Unknown error'
+      let errorType = tr('Unknown error')
       let errorIcon = 'exclamation'
 
       if (error.includes('permission denied')) {
-        errorType = 'Permission denied - requires elevated privileges'
+        errorType = tr('Permission denied - requires elevated privileges')
         errorIcon = 'lock'
       } else if (error.includes('No such file or directory') || error.includes('cannot stat')) {
-        errorType = 'Kernel module not available on this system'
+        errorType = tr('Kernel module not available on this system')
         errorIcon = 'warning'
       } else if (error.includes('Invalid argument')) {
-        errorType = 'Invalid value for this parameter'
+        errorType = tr('Invalid value for this parameter')
         errorIcon = 'error'
       } else {
         errorType = error.substring(0, 80) + '...'
@@ -795,7 +796,7 @@ const saveSecurityMetricsConfig = async () => {
   try {
     // Validate interval range
     if (securityMetricsConfig.value.interval_sec < 5 || securityMetricsConfig.value.interval_sec > 300) {
-      toast.error('Interval must be between 5 and 300 seconds')
+      toast.error(tr('Interval must be between 5 and 300 seconds'))
       return
     }
 
@@ -817,10 +818,10 @@ const saveSecurityMetricsConfig = async () => {
     originalConfig.value.security_metrics_interval_sec = securityMetricsConfig.value.interval_sec
     originalConfig.value.metrics_collection_enabled = securityMetricsConfig.value.enabled
 
-    toast.success(`Security metrics configuration saved! Collection interval: ${securityMetricsConfig.value.interval_sec}s`)
+    toast.success(tr('Security metrics configuration saved! Collection interval: {0}s', [securityMetricsConfig.value.interval_sec]))
   } catch (error) {
     console.error('Failed to save security metrics configuration:', error)
-    toast.error('Failed to save security metrics configuration: ' + (error.message || 'Unknown error'))
+    toast.error(tr('Failed to save security metrics configuration: {0}', [(error.message || tr('Unknown error'))]))
   } finally {
     isSavingMetrics.value = false
   }
@@ -835,11 +836,11 @@ const saveConfiguration = async () => {
       .map(p => ({ key: String(p.key ?? '').trim(), value: String(p.value ?? '').trim() }))
       .filter(p => p.key !== '' || p.value !== '')
     if (rows.some(p => p.key === '' || p.value === '')) {
-      toast.error('Every sysctl parameter needs a key and a value')
+      toast.error(tr('Every sysctl parameter needs a key and a value'))
       return
     }
     if (rows.length === 0) {
-      toast.error('No sysctl parameters to apply. Load a profile template or add parameters.')
+      toast.error(tr('No sysctl parameters to apply. Load a profile template or add parameters.'))
       return
     }
 
@@ -871,15 +872,15 @@ const saveConfiguration = async () => {
     const failedCount = Object.values(parameterStatus.value).filter(s => s.status === 'failed').length
 
     if (failedCount > 0) {
-      toast.warning(`Applied: ${successCount} succeeded, ${failedCount} failed (hover for details)`)
+      toast.warning(tr('Applied: {0} succeeded, {1} failed (hover for details)', [successCount, failedCount]))
     } else if (result?.warning) {
-      toast.warning(`Configuration applied with warnings: ${result.warning}`)
+      toast.warning(tr('Configuration applied with warnings: {0}', [result.warning]))
     } else {
-      toast.success(`All ${successCount} parameters applied successfully`)
+      toast.success(tr('All {0} parameters applied successfully', [successCount]))
     }
   } catch (error) {
     console.error('Failed to save configuration:', error)
-    toast.error('Failed to save configuration: ' + (error.message || 'Unknown error'))
+    toast.error(tr('Failed to save configuration: {0}', [(error.message || tr('Unknown error'))]))
   } finally {
     isSaving.value = false
   }

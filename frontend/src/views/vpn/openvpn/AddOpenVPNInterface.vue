@@ -506,6 +506,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
@@ -532,17 +533,17 @@ const { showToast } = useToast()
 
 // Select options
 const protocolOptions = [
-  { value: 'udp', label: 'UDP (Recommended)' },
-  { value: 'tcp', label: 'TCP' }
+  { value: 'udp', label: tr('UDP (Recommended)') },
+  { value: 'tcp', label: tr('TCP') }
 ]
 
 const router = useRouter()
 
 // Steps
 const steps = [
-  { name: 'Role & Mode', number: 1 },
-  { name: 'Configuration', number: 2 },
-  { name: 'Review', number: 3 }
+  { name: tr('Role & Mode'), number: 1 },
+  { name: tr('Configuration'), number: 2 },
+  { name: tr('Review'), number: 3 }
 ]
 
 const currentStep = ref(1)
@@ -584,10 +585,10 @@ const agentSupportsV2 = ref(true)
 // agent's OpenVPN is below 2.5.
 const tlsModeOptions = computed(() => {
   const opts = [
-    { value: 'none', label: 'None' },
-    { value: 'tls-auth', label: 'TLS-Auth' },
-    { value: 'tls-crypt', label: 'TLS-Crypt' },
-    { value: 'tls-crypt-v2', label: 'TLS-Crypt-v2' }
+    { value: 'none', label: tr('None') },
+    { value: 'tls-auth', label: tr('TLS-Auth') },
+    { value: 'tls-crypt', label: tr('TLS-Crypt') },
+    { value: 'tls-crypt-v2', label: tr('TLS-Crypt-v2') }
   ]
   return agentSupportsV2.value ? opts : opts.filter(o => o.value !== 'tls-crypt-v2')
 })
@@ -662,7 +663,7 @@ const checkPortConflict = () => {
     .find(iface => iface.listen_port === port)
   if (conflictingInterface) {
     const suggestedPort = suggestAvailablePort()
-    portConflictWarning.value = `Port ${port} is already in use by "${conflictingInterface.interface_name}". Suggested: ${suggestedPort}`
+    portConflictWarning.value = tr('Port {0} is already in use by "{1}". Suggested: {2}', [port, conflictingInterface.interface_name, suggestedPort])
   } else {
     portConflictWarning.value = ''
   }
@@ -680,7 +681,7 @@ const checkNameConflict = () => {
 
   if (usedNames.value.includes(name)) {
     const suggestedName = suggestAvailableInterfaceName()
-    nameConflictWarning.value = `Name "${name}" is already in use. Suggested: ${suggestedName}`
+    nameConflictWarning.value = tr('Name "{0}" is already in use. Suggested: {1}', [name, suggestedName])
   } else {
     nameConflictWarning.value = ''
   }
@@ -707,10 +708,10 @@ const fetchExistingInterfaces = async () => {
 
 // Overlay routing policies (same as WireGuard for consistency)
 const overlayRoutingPolicies = [
-  { id: 'lowest_latency', name: 'Lowest Latency', description: 'Route through provider with lowest latency' },
-  { id: 'round_robin', name: 'Round Robin', description: 'Rotate between healthy providers' },
-  { id: 'geo_nearest', name: 'Geo Nearest', description: 'Route based on client country' },
-  { id: 'manual', name: 'Manual', description: 'Use specific provider peer' }
+  { id: 'lowest_latency', name: tr('Lowest Latency'), description: tr('Route through provider with lowest latency') },
+  { id: 'round_robin', name: tr('Round Robin'), description: tr('Rotate between healthy providers') },
+  { id: 'geo_nearest', name: tr('Geo Nearest'), description: tr('Route based on client country') },
+  { id: 'manual', name: tr('Manual'), description: tr('Use specific provider peer') }
 ]
 
 // Computed options for ThemedSelect
@@ -792,7 +793,7 @@ const parseServerNetwork = () => {
   // Parse IP/CIDR format
   const match = input.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/(\d{1,2})$/)
   if (!match) {
-    serverNetworkError.value = 'Invalid format. Use IP/CIDR notation (e.g., 10.8.0.254/24)'
+    serverNetworkError.value = tr('Invalid format. Use IP/CIDR notation (e.g., 10.8.0.254/24)')
     return
   }
 
@@ -801,13 +802,13 @@ const parseServerNetwork = () => {
 
   // Validate octets
   if (octets.some(o => o < 0 || o > 255)) {
-    serverNetworkError.value = 'Invalid IP address. Each octet must be 0-255'
+    serverNetworkError.value = tr('Invalid IP address. Each octet must be 0-255')
     return
   }
 
   // Validate prefix
   if (prefix < 8 || prefix > 30) {
-    serverNetworkError.value = 'Prefix must be between /8 and /30'
+    serverNetworkError.value = tr('Prefix must be between /8 and /30')
     return
   }
 
@@ -853,7 +854,7 @@ const parseServerNetwork = () => {
   } else if (interfaceIPInt > firstHost && interfaceIPInt < lastHost) {
     clientRange = `${formatIP(firstHost)} - ${formatIP(interfaceIPInt - 1)}, ${formatIP(interfaceIPInt + 1)} - ${formatIP(lastHost)}`
   } else {
-    serverNetworkError.value = 'Interface IP must be within the network range'
+    serverNetworkError.value = tr('Interface IP must be within the network range')
     return
   }
 
@@ -879,7 +880,7 @@ const parseServerNetworkIPv6 = () => {
   // Basic IPv6/prefix validation
   const match = input.match(/^([a-fA-F0-9:]+)\/(\d{1,3})$/)
   if (!match) {
-    serverNetworkIPv6Error.value = 'Invalid format. Use IPv6/prefix notation (e.g., fd00:vpn::1/64)'
+    serverNetworkIPv6Error.value = tr('Invalid format. Use IPv6/prefix notation (e.g., fd00:vpn::1/64)')
     return
   }
 
@@ -888,13 +889,13 @@ const parseServerNetworkIPv6 = () => {
 
   // Validate prefix
   if (prefix < 48 || prefix > 126) {
-    serverNetworkIPv6Error.value = 'Prefix must be between /48 and /126 for VPN use'
+    serverNetworkIPv6Error.value = tr('Prefix must be between /48 and /126 for VPN use')
     return
   }
 
   // Basic IPv6 format check (simplified)
   if (!ipv6.includes(':')) {
-    serverNetworkIPv6Error.value = 'Invalid IPv6 address format'
+    serverNetworkIPv6Error.value = tr('Invalid IPv6 address format')
     return
   }
 
@@ -924,32 +925,32 @@ const initNetworkInfo = () => {
 const roles = [
   {
     id: 'server',
-    name: 'VPN Server',
-    description: 'Standard OpenVPN server for remote client access',
+    name: tr('VPN Server'),
+    description: tr('Standard OpenVPN server for remote client access'),
     icon: ServerIcon,
     iconBg: 'bg-primary-100 dark:bg-primary-900/30',
     iconColor: 'text-primary-600 dark:text-primary-400'
   },
   {
     id: 'routing',
-    name: 'Site-to-Site',
-    description: 'Connect remote networks and offices with transparent routing',
+    name: tr('Site-to-Site'),
+    description: tr('Connect remote networks and offices with transparent routing'),
     icon: ShareIcon,
     iconBg: 'bg-primary-100 dark:bg-primary-900/30',
     iconColor: 'text-primary-600 dark:text-primary-400'
   },
   {
     id: 'overlay_providers',
-    name: 'VPN Provider',
-    description: 'Interface for external VPN provider connections. Configure port and network for exit routing.',
+    name: tr('VPN Provider'),
+    description: tr('Interface for external VPN provider connections. Configure port and network for exit routing.'),
     icon: GlobeAltIcon,
     iconBg: 'bg-warning-100 dark:bg-warning-900/30',
     iconColor: 'text-warning-600 dark:text-warning-400'
   },
   {
     id: 'overlay_clients',
-    name: 'Overlay Clients',
-    description: 'Server for clients that route through external VPN providers. Link to provider interface.',
+    name: tr('Overlay Clients'),
+    description: tr('Server for clients that route through external VPN providers. Link to provider interface.'),
     icon: CloudIcon,
     iconBg: 'bg-primary-100 dark:bg-primary-900/30',
     iconColor: 'text-primary-600 dark:text-primary-400'
@@ -963,8 +964,8 @@ const modes = [
   // connection to a remote OpenVPN server is an OpenVPN exit (.ovpn import).
   {
     id: 'server',
-    name: 'Server Mode',
-    description: 'Listen for incoming connections. To connect to a remote OpenVPN server, add it as an OpenVPN exit.'
+    name: tr('Server Mode'),
+    description: tr('Listen for incoming connections. To connect to a remote OpenVPN server, add it as an OpenVPN exit.')
   }
 ]
 
@@ -1005,21 +1006,21 @@ const getRoleModeDescription = computed(() => {
   const { interface_role, interface_mode } = formData.value
 
   const descriptions = {
-    'server-server': 'OpenVPN server listening for client connections. Clients route all traffic through the VPN.',
-    'server-client': 'OpenVPN client connecting to a remote server. Unusual configuration for server role.',
-    'server-hybrid': 'OpenVPN server that also acts as client to another server. Useful for cascading VPNs.',
-    'routing-server': 'Site-to-site VPN listening for connections. Routes between local and remote networks.',
-    'routing-client': 'Site-to-site VPN connecting to remote site. Establishes network-to-network tunnel.',
-    'routing-hybrid': 'Site-to-site VPN with bidirectional connections. Both sites can initiate the tunnel.',
-    'overlay_providers-server': 'VPN Provider server listening for connections from external VPN services. Routes traffic through configured exit points.',
-    'overlay_providers-client': 'VPN Provider client connecting to external VPN services. Establishes outbound tunnels to provider endpoints.',
-    'overlay_providers-hybrid': 'VPN Provider with bidirectional connectivity. Both accepts and initiates connections to external providers.',
-    'overlay_clients-server': 'Server for end-users whose traffic routes through overlay providers.',
-    'overlay_clients-client': 'Client connecting to overlay routing infrastructure.',
-    'overlay_clients-hybrid': 'Overlay client with hybrid connectivity to provider interfaces.'
+    'server-server': tr('OpenVPN server listening for client connections. Clients route all traffic through the VPN.'),
+    'server-client': tr('OpenVPN client connecting to a remote server. Unusual configuration for server role.'),
+    'server-hybrid': tr('OpenVPN server that also acts as client to another server. Useful for cascading VPNs.'),
+    'routing-server': tr('Site-to-site VPN listening for connections. Routes between local and remote networks.'),
+    'routing-client': tr('Site-to-site VPN connecting to remote site. Establishes network-to-network tunnel.'),
+    'routing-hybrid': tr('Site-to-site VPN with bidirectional connections. Both sites can initiate the tunnel.'),
+    'overlay_providers-server': tr('VPN Provider server listening for connections from external VPN services. Routes traffic through configured exit points.'),
+    'overlay_providers-client': tr('VPN Provider client connecting to external VPN services. Establishes outbound tunnels to provider endpoints.'),
+    'overlay_providers-hybrid': tr('VPN Provider with bidirectional connectivity. Both accepts and initiates connections to external providers.'),
+    'overlay_clients-server': tr('Server for end-users whose traffic routes through overlay providers.'),
+    'overlay_clients-client': tr('Client connecting to overlay routing infrastructure.'),
+    'overlay_clients-hybrid': tr('Overlay client with hybrid connectivity to provider interfaces.')
   }
 
-  return descriptions[`${interface_role}-${interface_mode}`] || 'Select a role and mode to see configuration details.'
+  return descriptions[`${interface_role}-${interface_mode}`] || tr('Select a role and mode to see configuration details.')
 })
 
 // Helper function to map interface_role to valid interface_type
@@ -1093,7 +1094,7 @@ watch(agentSupportsV2, (supported) => {
 const createInterface = async () => {
   // Validate network config for non-client modes only
   if (!isClientMode.value && serverNetworkError.value) {
-    showToast('Please fix the server network configuration', 'error')
+    showToast(tr('Please fix the server network configuration'), 'error')
     return
   }
 
@@ -1161,7 +1162,7 @@ const createInterface = async () => {
     router.push('/vpn/openvpn/interfaces')
   } catch (error) {
     console.error('Failed to create OpenVPN interface:', error)
-    showToast('Failed to create interface: ' + (error.message || 'Unknown error'), 'error')
+    showToast(tr('Failed to create interface: {0}', [(error.message || tr('Unknown error'))]), 'error')
   } finally {
     creating.value = false
   }

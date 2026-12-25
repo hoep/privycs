@@ -1195,6 +1195,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, onBeforeUnmount, reactive, watch, nextTick } from 'vue'
 import {
   Switch,
@@ -1579,7 +1580,7 @@ const loadGroups = async ({ quiet = false } = {}) => {
     }
   } catch (err) {
     console.error('Failed to load groups:', err)
-    if (!quiet) addToast('Error', apiErrorText(err) || 'Failed to load domain routing groups', 'error')
+    if (!quiet) addToast(tr('Error'), apiErrorText(err) || tr('Failed to load domain routing groups'), 'error')
   } finally {
     loading.value = false
   }
@@ -1595,9 +1596,9 @@ const recheckGroups = () => {
 // savedToast confirms a change, and says so if the site gets it only later.
 const savedToast = (message, response) => {
   if (response?.site_offline) {
-    addToast('Saved', `${message}. The site is offline and gets the change when it reconnects.`, 'warning')
+    addToast(tr('Saved'), tr('{0}. The site is offline and gets the change when it reconnects.', [message]), 'warning')
   } else {
-    addToast('Success', message, 'success')
+    addToast(tr('Success'), message, 'success')
   }
   recheckGroups()
 }
@@ -1620,7 +1621,7 @@ const loadExits = async (agentId) => {
     console.error('Failed to load exits:', err)
     if (request !== exitsRequest) return
     availableExits.value = []
-    addToast('Error', apiErrorText(err) || 'Failed to load the exits of this site', 'error')
+    addToast(tr('Error'), apiErrorText(err) || tr('Failed to load the exits of this site'), 'error')
   }
 }
 
@@ -1672,7 +1673,7 @@ const toggleGroup = async (group) => {
     savedToast(`${group.group_name} ${group.enabled ? 'enabled' : 'disabled'}`, response)
   } catch (err) {
     console.error('Failed to toggle group:', err)
-    addToast('Error', apiErrorText(err) || 'Failed to toggle group', 'error')
+    addToast(tr('Error'), apiErrorText(err) || tr('Failed to toggle group'), 'error')
   }
 }
 
@@ -1692,10 +1693,10 @@ const addDomainToGroup = async (groupId) => {
     const response = await domainRoutingApi.addRule(groupId, domain)
     newDomainInputs[groupId] = ''
     await loadGroups({ quiet: true })
-    savedToast(`Added ${response?.rule?.domain_pattern || domain}`, response)
+    savedToast(tr('Added {0}', [response?.rule?.domain_pattern || domain]), response)
   } catch (err) {
     console.error('Failed to add domain:', err)
-    addToast('Error', apiErrorText(err) || 'Failed to add domain rule', 'error')
+    addToast(tr('Error'), apiErrorText(err) || tr('Failed to add domain rule'), 'error')
   }
 }
 
@@ -1703,21 +1704,21 @@ const removeDomainRule = async (ruleId) => {
   try {
     const response = await domainRoutingApi.removeRule(ruleId)
     await loadGroups({ quiet: true })
-    savedToast('Domain rule removed', response)
+    savedToast(tr('Domain rule removed'), response)
   } catch (err) {
     console.error('Failed to remove rule:', err)
-    addToast('Error', apiErrorText(err) || 'Failed to remove domain rule', 'error')
+    addToast(tr('Error'), apiErrorText(err) || tr('Failed to remove domain rule'), 'error')
   }
 }
 
 const syncGroupToAgent = async (groupId) => {
   try {
     await domainRoutingApi.syncGroup(groupId)
-    addToast('Success', 'Rules sent to the site', 'success')
+    addToast(tr('Success'), tr('Rules sent to the site'), 'success')
     recheckGroups()
   } catch (err) {
     console.error('Failed to sync:', err)
-    addToast('Error', apiErrorText(err) || 'Failed to sync group', 'error')
+    addToast(tr('Error'), apiErrorText(err) || tr('Failed to sync group'), 'error')
   }
 }
 
@@ -1730,11 +1731,11 @@ const syncLearnedForGroup = async (group) => {
   try {
     const res = await domainRoutingApi.syncLearnedIPs(group.id)
     const merged = res?.merged ?? res?.merged_count ?? res?.count ?? 0
-    addToast('Learned IPs synced', `${merged} IP(s) merged into "${group.group_name}"`, 'success')
+    addToast(tr('Learned IPs synced'), tr('{0} IP(s) merged into "{1}"', [merged, group.group_name]), 'success')
     await loadGroups()
   } catch (err) {
     console.error('Failed to sync learned IPs:', err)
-    addToast('Error', apiErrorText(err) || 'Failed to sync learned IPs', 'error')
+    addToast(tr('Error'), apiErrorText(err) || tr('Failed to sync learned IPs'), 'error')
   } finally {
     syncingLearnedGroupId.value = null
   }
@@ -1801,29 +1802,29 @@ const buildLocalCheckPlan = (group) => {
   const domainCount = Math.min(domains.length, 3)
 
   const plan = []
-  plan.push({ label: 'Routing table', status: 'running', result: null })
+  plan.push({ label: tr('Routing table'), status: 'running', result: null })
 
   for (let i = 0; i < cidrCount; i++) {
     const src = cidrs[i]
     const label = src && src.domain_pattern
-      ? `IP rule for ${src.domain_pattern}`
-      : `IP rule (${i + 1}/${cidrCount})`
+      ? tr('IP rule for {0}', [src.domain_pattern])
+      : tr('IP rule ({0}/{1})', [i + 1, cidrCount])
     plan.push({ label, status: 'pending', result: null })
   }
 
   for (let i = 0; i < domainCount; i++) {
     const src = domains[i]
     const label = src && src.domain_pattern
-      ? `DNS resolve ${src.domain_pattern}`
-      : `DNS resolve (${i + 1}/${domainCount})`
+      ? tr('DNS resolve {0}', [src.domain_pattern])
+      : tr('DNS resolve ({0}/{1})', [i + 1, domainCount])
     plan.push({ label, status: 'pending', result: null })
   }
 
-  plan.push({ label: 'Exit gateway reachable', status: 'pending', result: null })
+  plan.push({ label: tr('Exit gateway reachable'), status: 'pending', result: null })
   if (domainCount > 0) {
-    plan.push({ label: 'Addresses of the domains', status: 'pending', result: null })
+    plan.push({ label: tr('Addresses of the domains'), status: 'pending', result: null })
   }
-  plan.push({ label: 'Route through the exit', status: 'pending', result: null })
+  plan.push({ label: tr('Route through the exit'), status: 'pending', result: null })
 
   return plan
 }
@@ -1876,7 +1877,7 @@ const runTestGroup = async (group) => {
     httpResponse = await domainRoutingApi.testGroup(group.id)
   } catch (err) {
     console.error('Failed to test group:', err)
-    addToast('Error', apiErrorText(err) || 'Failed to test routing rules', 'error')
+    addToast(tr('Error'), apiErrorText(err) || tr('Failed to test routing rules'), 'error')
   }
 
   unsubPlan()
@@ -1906,7 +1907,7 @@ const runTestGroup = async (group) => {
   // Mark any remaining non-done checks (e.g., traceroute skipped)
   testChecks.value = testChecks.value.map(c =>
     c.status !== 'done'
-      ? { ...c, status: 'done', result: c.result || { passed: false, status: 'skipped', label: c.label, detail: 'Skipped' } }
+      ? { ...c, status: 'done', result: c.result || { passed: false, status: 'skipped', label: c.label, detail: tr('Skipped') } }
       : c
   )
 
@@ -1992,7 +1993,7 @@ const saveRule = async () => {
         auto_resolve_enabled: ruleForm.value.autoResolveEnabled,
         conntrack_discovery_enabled: ruleForm.value.conntrackDiscoveryEnabled
       })
-      message = 'Routing rule updated'
+      message = tr('Routing rule updated')
     } else if (ruleForm.value.templateId > 0) {
       // Create from template
       response = await domainRoutingApi.createFromPreset(ruleForm.value.agentId, {
@@ -2005,7 +2006,7 @@ const saveRule = async () => {
         auto_resolve_enabled: ruleForm.value.autoResolveEnabled,
         conntrack_discovery_enabled: ruleForm.value.conntrackDiscoveryEnabled
       })
-      message = 'Routing rule created from template'
+      message = tr('Routing rule created from template')
     } else {
       // Create custom group
       response = await domainRoutingApi.createGroup(ruleForm.value.agentId, {
@@ -2018,7 +2019,7 @@ const saveRule = async () => {
         auto_resolve_enabled: ruleForm.value.autoResolveEnabled,
         conntrack_discovery_enabled: ruleForm.value.conntrackDiscoveryEnabled
       })
-      message = `Routing rule "${ruleForm.value.groupName}" created`
+      message = tr('Routing rule "{0}" created', [ruleForm.value.groupName])
     }
 
     showRuleModal.value = false
@@ -2026,7 +2027,7 @@ const saveRule = async () => {
     savedToast(message, response)
   } catch (err) {
     console.error('Failed to save rule:', err)
-    addToast('Error', apiErrorText(err) || 'Failed to save routing rule', 'error')
+    addToast(tr('Error'), apiErrorText(err) || tr('Failed to save routing rule'), 'error')
   } finally {
     savingRule.value = false
   }
@@ -2119,11 +2120,11 @@ const executeCopy = async () => {
       const response = await domainRoutingApi.copyGroupToAgent(copyForm.value.sourceGroupId, payload)
       showCopyModal.value = false
       await loadGroups({ quiet: true })
-      savedToast(`Routing rule "${copyForm.value.sourceGroupName}" copied to ${copyForm.value.targetAgentId}`, response)
+      savedToast(tr('Routing rule "{0}" copied to {1}', [copyForm.value.sourceGroupName, copyForm.value.targetAgentId]), response)
     }
   } catch (err) {
     console.error('Failed to copy rule:', err)
-    addToast('Error', apiErrorText(err) || 'Failed to copy routing rule', 'error')
+    addToast(tr('Error'), apiErrorText(err) || tr('Failed to copy routing rule'), 'error')
   } finally {
     copying.value = false
   }
@@ -2166,12 +2167,12 @@ const executeBulkCopy = async (payload) => {
   )
   await Promise.all(workers)
 
-  const parts = [`Copied ${copied}/${ids.length} groups`]
-  if (skipped > 0) parts.push(`${skipped} already existed`)
-  if (failed > 0) parts.push(`${failed} failed${failure ? ` (${failure})` : ''}`)
+  const parts = [tr('Copied {0}/{1} groups', [copied, ids.length])]
+  if (skipped > 0) parts.push(tr('{0} already existed', [skipped]))
+  if (failed > 0) parts.push(tr('{0} failed{1}', [failed, failure ? ` (${failure})` : '']))
   const summary = parts.join('; ')
   const toastType = failed > 0 ? (copied > 0 ? 'warning' : 'error') : 'success'
-  addToast(failed > 0 ? 'Bulk copy completed with errors' : 'Bulk copy complete', `${summary} to ${payload.target_agent_id}`, toastType)
+  addToast(failed > 0 ? tr('Bulk copy completed with errors') : tr('Bulk copy complete'), tr('{0} to {1}', [summary, payload.target_agent_id]), toastType)
 
   showCopyModal.value = false
   clearGroupSelection()
@@ -2211,7 +2212,7 @@ const saveTemplate = async () => {
         icon: templateForm.value.icon,
         category: templateForm.value.category
       })
-      addToast('Success', 'Template updated', 'success')
+      addToast(tr('Success'), tr('Template updated'), 'success')
     } else {
       await domainRoutingApi.createTemplate({
         name: templateForm.value.name,
@@ -2220,13 +2221,13 @@ const saveTemplate = async () => {
         icon: templateForm.value.icon,
         category: templateForm.value.category
       })
-      addToast('Success', `Template "${templateForm.value.name}" created`, 'success')
+      addToast(tr('Success'), tr('Template "{0}" created', [templateForm.value.name]), 'success')
     }
     showTemplateModal.value = false
     await loadTemplates()
   } catch (err) {
     console.error('Failed to save template:', err)
-    addToast('Error', apiErrorText(err) || 'Failed to save template', 'error')
+    addToast(tr('Error'), apiErrorText(err) || tr('Failed to save template'), 'error')
   } finally {
     savingTemplate.value = false
   }
@@ -2244,10 +2245,10 @@ const addDomainToTemplate = async (templateId) => {
     await domainRoutingApi.addTemplateDomain(templateId, domain)
     newTemplateDomainInputs[templateId] = ''
     await loadTemplates()
-    addToast('Success', `Added ${domain} to template`, 'success')
+    addToast(tr('Success'), tr('Added {0} to template', [domain]), 'success')
   } catch (err) {
     console.error('Failed to add template domain:', err)
-    addToast('Error', apiErrorText(err) || 'Failed to add domain to template', 'error')
+    addToast(tr('Error'), apiErrorText(err) || tr('Failed to add domain to template'), 'error')
   }
 }
 
@@ -2255,10 +2256,10 @@ const removeTemplateDomainEntry = async (domainId) => {
   try {
     await domainRoutingApi.removeTemplateDomain(domainId)
     await loadTemplates()
-    addToast('Success', 'Domain removed from template', 'success')
+    addToast(tr('Success'), tr('Domain removed from template'), 'success')
   } catch (err) {
     console.error('Failed to remove template domain:', err)
-    addToast('Error', apiErrorText(err) || 'Failed to remove domain from template', 'error')
+    addToast(tr('Error'), apiErrorText(err) || tr('Failed to remove domain from template'), 'error')
   }
 }
 
@@ -2285,16 +2286,16 @@ const executeDelete = async () => {
     if (deleteType.value === 'group') {
       const response = await domainRoutingApi.deleteGroup(deleteTargetId.value)
       await loadGroups({ quiet: true })
-      savedToast(`"${deleteTargetName.value}" deleted`, response)
+      savedToast(tr('"{0}" deleted', [deleteTargetName.value]), response)
     } else {
       await domainRoutingApi.deleteTemplate(deleteTargetId.value)
       await loadTemplates()
-      addToast('Success', `Template "${deleteTargetName.value}" deleted`, 'success')
+      addToast(tr('Success'), tr('Template "{0}" deleted', [deleteTargetName.value]), 'success')
     }
     showDeleteModal.value = false
   } catch (err) {
     console.error('Failed to delete:', err)
-    addToast('Error', apiErrorText(err) || 'Failed to delete', 'error')
+    addToast(tr('Error'), apiErrorText(err) || tr('Failed to delete'), 'error')
   }
 }
 
@@ -2352,21 +2353,21 @@ const resolveExit = (group) => {
 }
 
 const formatRouteThrough = (group) => {
-  if (group.exit_protocol === 'default') return 'Default Gateway'
+  if (group.exit_protocol === 'default') return tr('Default Gateway')
 
   const exit = resolveExit(group)
   if (exit) return exit.exit_name
-  return `${group.exit_protocol} exit #${group.exit_id}`
+  return tr('{0} exit #{1}', [group.exit_protocol, group.exit_id])
 }
 
 // What keeps a switched-on rule from routing, or '' if nothing is known to.
 const groupProblem = (group) => {
   if (!group.enabled) return ''
   if (group.exit_protocol !== 'default' && agentsWithExits.value.has(group.agent_id) && !resolveExit(group)) {
-    return 'The exit no longer exists. Edit the rule and choose another one.'
+    return tr('The exit no longer exists. Edit the rule and choose another one.')
   }
   if (group.apply_state && !group.apply_state.success) {
-    return `Not in place: ${group.apply_state.error || 'the site reported an error'}`
+    return tr('Not in place: {0}', [group.apply_state.error || tr('the site reported an error')])
   }
   return ''
 }
@@ -2399,11 +2400,11 @@ const exitDotClass = (exit) => {
 
 // Human-readable tooltip for the status dot — shown on hover.
 const exitDotTitle = (exit) => {
-  if (!exit) return 'Exit not found'
+  if (!exit) return tr('Exit not found')
   const state = exitConnectionState(exit)
-  const parts = [state === 'connected' ? 'Connected' : state === 'disconnected' ? 'Disconnected' : 'Status unknown']
-  if (exit.dns_only) parts.push('DNS-only')
-  if (exit.health_status && exit.health_status !== 'healthy') parts.push(`health: ${exit.health_status}`)
+  const parts = [state === 'connected' ? tr('Connected') : state === 'disconnected' ? tr('Disconnected') : tr('Status unknown')]
+  if (exit.dns_only) parts.push(tr('DNS-only'))
+  if (exit.health_status && exit.health_status !== 'healthy') parts.push(tr('health: {0}', [exit.health_status]))
   return parts.join(' · ')
 }
 

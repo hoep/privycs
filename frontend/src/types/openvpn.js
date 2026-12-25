@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 /**
  * OpenVPN Type Definitions
  * Matches backend OpenVPN types from Gateway
@@ -453,7 +454,7 @@ export function validatePort(port) {
  * @returns {string} Formatted string
  */
 export function formatBytes(bytes, decimals = 2) {
-  if (!bytes || bytes === 0) return '0 Bytes'
+  if (!bytes || bytes === 0) return tr('0 Bytes')
 
   const k = 1024
   const dm = decimals < 0 ? 0 : decimals
@@ -472,7 +473,7 @@ export function formatBytes(bytes, decimals = 2) {
 export function formatStatus(status) {
   const statusMap = {
     active: {
-      label: 'Active',
+      label: tr('Active'),
       color: 'success',
       bgColor: 'bg-success/10',
       textColor: 'text-success-600 dark:text-success-400',
@@ -480,7 +481,7 @@ export function formatStatus(status) {
       ringColor: 'ring-success/20'
     },
     inactive: {
-      label: 'Inactive',
+      label: tr('Inactive'),
       color: 'secondary',
       bgColor: 'bg-secondary/10',
       textColor: 'text-secondary-600 dark:text-secondary-400',
@@ -488,7 +489,7 @@ export function formatStatus(status) {
       ringColor: 'ring-secondary/20'
     },
     error: {
-      label: 'Error',
+      label: tr('Error'),
       color: 'error',
       bgColor: 'bg-error/10',
       textColor: 'text-error-600 dark:text-error-400',
@@ -496,7 +497,7 @@ export function formatStatus(status) {
       ringColor: 'ring-error/20'
     },
     starting: {
-      label: 'Starting',
+      label: tr('Starting'),
       color: 'warning',
       bgColor: 'bg-warning/10',
       textColor: 'text-warning-600 dark:text-warning-400',
@@ -504,7 +505,7 @@ export function formatStatus(status) {
       ringColor: 'ring-warning/20'
     },
     stopping: {
-      label: 'Stopping',
+      label: tr('Stopping'),
       color: 'warning',
       bgColor: 'bg-warning/10',
       textColor: 'text-warning-600 dark:text-warning-400',
@@ -522,7 +523,7 @@ export function formatStatus(status) {
  * @returns {string} Formatted protocol
  */
 export function formatProtocol(protocol) {
-  if (!protocol) return 'UDP'
+  if (!protocol) return tr('UDP')
   return protocol.toUpperCase()
 }
 

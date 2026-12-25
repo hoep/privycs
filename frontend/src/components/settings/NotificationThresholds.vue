@@ -400,6 +400,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, reactive, onMounted } from 'vue'
 import {
   AdjustmentsHorizontalIcon,
@@ -424,9 +425,9 @@ import { apiRequest } from '@/config/api'
 
 // Severity options for dropdown
 const severityOptions = [
-  { value: 'info', label: 'Info (all notifications)', icon: InformationCircleIcon },
-  { value: 'warning', label: 'Warning and above', icon: ExclamationTriangleIcon },
-  { value: 'critical', label: 'Critical only', icon: ExclamationCircleIcon }
+  { value: 'info', label: tr('Info (all notifications)'), icon: InformationCircleIcon },
+  { value: 'warning', label: tr('Warning and above'), icon: ExclamationTriangleIcon },
+  { value: 'critical', label: tr('Critical only'), icon: ExclamationCircleIcon }
 ]
 
 const { showToast } = useToast()
@@ -480,21 +481,21 @@ const thresholds = ref({
 const presets = [
   {
     name: 'relaxed',
-    label: 'Relaxed',
+    label: tr('Relaxed'),
     icon: MoonIcon,
-    description: 'Fewer notifications'
+    description: tr('Fewer notifications')
   },
   {
     name: 'balanced',
-    label: 'Balanced',
+    label: tr('Balanced'),
     icon: ScaleIcon,
-    description: 'Recommended'
+    description: tr('Recommended')
   },
   {
     name: 'aggressive',
-    label: 'Aggressive',
+    label: tr('Aggressive'),
     icon: BellAlertIcon,
-    description: 'More alerts'
+    description: tr('More alerts')
   }
 ]
 
@@ -522,7 +523,7 @@ const loadThresholds = async () => {
     Object.assign(thresholds.value, data)
   } catch (error) {
     console.error('Failed to load thresholds:', error)
-    showToast('Failed to load notification thresholds', 'error')
+    showToast(tr('Failed to load notification thresholds'), 'error')
   } finally {
     isLoading.value = false
   }
@@ -537,10 +538,10 @@ const saveThresholds = async () => {
       body: JSON.stringify(thresholds.value)
     })
     Object.assign(thresholds.value, data)
-    showToast('Notification thresholds saved', 'success')
+    showToast(tr('Notification thresholds saved'), 'success')
   } catch (error) {
     console.error('Failed to save thresholds:', error)
-    showToast('Failed to save thresholds: ' + error.message, 'error')
+    showToast(tr('Failed to save thresholds: {0}', [error.message]), 'error')
   } finally {
     isSaving.value = false
   }
@@ -555,10 +556,10 @@ const applyPreset = async (presetName) => {
       body: JSON.stringify({ preset: presetName })
     })
     Object.assign(thresholds.value, data)
-    showToast(`Applied "${presetName}" preset`, 'success')
+    showToast(tr('Applied "{0}" preset', [presetName]), 'success')
   } catch (error) {
     console.error('Failed to apply preset:', error)
-    showToast('Failed to apply preset', 'error')
+    showToast(tr('Failed to apply preset'), 'error')
   } finally {
     isApplyingPreset.value = false
   }
@@ -572,10 +573,10 @@ const resetToDefaults = async () => {
       method: 'POST'
     })
     Object.assign(thresholds.value, data)
-    showToast('Thresholds reset to defaults', 'success')
+    showToast(tr('Thresholds reset to defaults'), 'success')
   } catch (error) {
     console.error('Failed to reset thresholds:', error)
-    showToast('Failed to reset thresholds', 'error')
+    showToast(tr('Failed to reset thresholds'), 'error')
   } finally {
     isSaving.value = false
   }

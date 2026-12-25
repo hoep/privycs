@@ -1,11 +1,13 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
+import i18nTemplates from './plugins/i18n-templates.mjs'
 import settingsSearchIndex from './plugins/settings-search-index.mjs'
 import configSearchIndex from './plugins/config-search-index.mjs'
 
 export default defineConfig({
-  plugins: [vue({
+  // The tests read the English texts of the source.
+  plugins: [process.env.VITEST ? null : i18nTemplates(), vue({
     template: {
       compilerOptions: {
         isCustomElement: (tag) => false
@@ -47,8 +49,6 @@ export default defineConfig({
           'ui': ['@headlessui/vue', '@heroicons/vue'],
           // Map libraries optimization
           'leaflet': ['leaflet'],
-          // Date utilities
-          'date-utils': ['date-fns'],
           // Markdown and sanitization
           'markdown': ['marked', 'dompurify']
         },

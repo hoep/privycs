@@ -60,6 +60,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, onMounted } from 'vue'
 import {
   ShieldExclamationIcon,
@@ -80,13 +81,13 @@ const status = ref<ThreatIntelStatus | null>(null)
 const isConfigured = computed(() => threatIntelConfigured.value)
 
 const statusText = computed(() => {
-  if (isLoading.value) return 'Checking service status...'
-  if (!isConfigured.value) return 'Configure API keys for AbuseIPDB, GreyNoise, OTX'
+  if (isLoading.value) return tr('Checking service status...')
+  if (!isConfigured.value) return tr('Configure API keys for AbuseIPDB, GreyNoise, OTX')
 
   const count = status.value?.enabled_services?.length || 0
-  if (count === 0) return 'No services enabled'
-  if (count === 1) return '1 service active'
-  return `${count} services active`
+  if (count === 0) return tr('No services enabled')
+  if (count === 1) return tr('1 service active')
+  return tr('{0} services active', [count])
 })
 
 const hasRateLimitWarning = computed(() => {
@@ -111,7 +112,7 @@ const formatServiceName = (service: string): string => {
     case 'greynoise':
       return 'GreyNoise'
     case 'otx':
-      return 'OTX'
+      return tr('OTX')
     default:
       return service
   }

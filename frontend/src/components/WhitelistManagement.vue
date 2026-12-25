@@ -378,6 +378,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
@@ -522,7 +523,7 @@ async function loadAllEntries() {
         }
       } catch (error) {
         console.error(`Failed to load whitelist for agent ${props.agentFilter}:`, error)
-        addToast('Error', 'Failed to load whitelist data', 'error')
+        addToast(tr('Error'), tr('Failed to load whitelist data'), 'error')
       }
     } else {
       // Load entries for all agents
@@ -539,7 +540,7 @@ async function loadAllEntries() {
     }
   } catch (error) {
     console.error('Failed to load whitelist data:', error)
-    addToast('Error', 'Failed to load whitelist data', 'error')
+    addToast(tr('Error'), tr('Failed to load whitelist data'), 'error')
   } finally {
     loading.value = false
   }
@@ -629,7 +630,7 @@ async function saveEntry() {
 
   // Validate agent selection for add mode
   if (!isEditMode.value && !formData.value.agent_id) {
-    validationError.value = 'Please select a target agent'
+    validationError.value = tr('Please select a target agent')
     return
   }
 
@@ -645,17 +646,17 @@ async function saveEntry() {
 
     if (isEditMode.value) {
       await updateWhitelistEntry(agentId, formData.value.id, payload)
-      addToast('Success', 'Whitelist entry updated', 'success')
+      addToast(tr('Success'), tr('Whitelist entry updated'), 'success')
     } else {
       await addWhitelistEntry(agentId, payload)
-      addToast('Success', 'Whitelist entry added', 'success')
+      addToast(tr('Success'), tr('Whitelist entry added'), 'success')
     }
 
     closeEntryModal()
     await loadAllEntries()
   } catch (error) {
     console.error('Failed to save entry:', error)
-    addToast('Error', apiErrorText(error), 'error')
+    addToast(tr('Error'), apiErrorText(error), 'error')
     // Stored without the site having taken it over: a second try would add it again.
     if (/NOT applied/.test(error.message)) closeEntryModal()
     await loadAllEntries()
@@ -670,13 +671,13 @@ async function confirmDelete() {
   deleting.value = true
   try {
     await deleteWhitelistEntry(entryToDelete.value.agent_id, entryToDelete.value.id)
-    addToast('Success', 'Whitelist entry deleted', 'success')
+    addToast(tr('Success'), tr('Whitelist entry deleted'), 'success')
     showDeleteModal.value = false
     entryToDelete.value = null
     await loadAllEntries()
   } catch (error) {
     console.error('Failed to delete entry:', error)
-    addToast('Error', apiErrorText(error), 'error')
+    addToast(tr('Error'), apiErrorText(error), 'error')
     await loadAllEntries()
     if (!allEntries.value.some(entry => entry.id === entryToDelete.value?.id)) {
       showDeleteModal.value = false
@@ -713,7 +714,7 @@ function exportWhitelist() {
   a.download = `whitelist-${props.agentFilter || 'all'}-${new Date().toISOString().slice(0, 10)}.json`
   a.click()
   URL.revokeObjectURL(url)
-  addToast('Exported', `${exportData.entries.length} whitelist entries exported`, 'success')
+  addToast(tr('Exported'), tr('{0} whitelist entries exported', [exportData.entries.length]), 'success')
 }
 
 async function importWhitelist(event) {
@@ -725,13 +726,13 @@ async function importWhitelist(event) {
     const data = JSON.parse(text)
 
     if (!data.entries || !Array.isArray(data.entries)) {
-      addToast('Import failed', 'Invalid whitelist JSON format (missing entries array)', 'error')
+      addToast(tr('Import failed'), tr('Invalid whitelist JSON format (missing entries array)'), 'error')
       return
     }
 
     const agentId = props.agentFilter
     if (!agentId) {
-      addToast('Import failed', 'No agent selected for import', 'error')
+      addToast(tr('Import failed'), tr('No agent selected for import'), 'error')
       return
     }
 
@@ -743,7 +744,7 @@ async function importWhitelist(event) {
     for (const entry of data.entries) {
       const cidr = typeof entry?.cidr_notation === 'string' ? entry.cidr_notation.trim() : ''
       if (!validateIPOrCIDR(cidr).valid) {
-        failed.push(cidr || '(entry without address)')
+        failed.push(cidr || tr('(entry without address)'))
         continue
       }
       if (existingCIDRs.has(cidr)) {
@@ -764,7 +765,7 @@ async function importWhitelist(event) {
       }
     }
 
-    const summary = [`${imported} imported`, `${skipped} already there`]
+    const summary = [tr('{0} imported', [imported]), tr('{0} already there', [skipped])]
     let applied = true
     if (imported > 0) {
       try {
@@ -772,18 +773,18 @@ async function importWhitelist(event) {
       } catch (e) {
         console.error('Failed to apply the imported whitelist:', e)
         applied = false
-        summary.push('not yet active: the site did not take the whitelist over')
+        summary.push(tr('not yet active: the site did not take the whitelist over'))
       }
     }
     if (failed.length > 0) {
-      const more = failed.length > 5 ? ` and ${failed.length - 5} more` : ''
-      summary.push(`${failed.length} failed: ${failed.slice(0, 5).join(', ')}${more}`)
+      const more = failed.length > 5 ? tr(' and {0} more', [failed.length - 5]) : ''
+      summary.push(`${tr('{0} failed', [failed.length])}: ${failed.slice(0, 5).join(', ')}${more}`)
     }
     const incomplete = failed.length > 0 || !applied
-    addToast(incomplete ? 'Import incomplete' : 'Import complete', summary.join(', '), incomplete ? 'warning' : 'success')
+    addToast(incomplete ? tr('Import incomplete') : tr('Import complete'), summary.join(', '), incomplete ? 'warning' : 'success')
     await refreshData()
   } catch (e) {
-    addToast('Import failed', `Invalid JSON file: ${e.message}`, 'error')
+    addToast(tr('Import failed'), tr('Invalid JSON file: {0}', [e.message]), 'error')
   } finally {
     // Reset file input
     if (fileInput.value) fileInput.value.value = ''

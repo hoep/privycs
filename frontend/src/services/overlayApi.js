@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { apiRequest } from '../config/api'
 
 /**
@@ -195,7 +196,7 @@ export const deactivatePeerNamespace = async (peerId) => {
  */
 export const importProvider = async () => {
   console.warn('importProvider is deprecated. Use standard peer import instead.')
-  return { success: false, message: 'Use standard peer import' }
+  return { success: false, message: tr('Use standard peer import') }
 }
 
 /**
@@ -203,7 +204,7 @@ export const importProvider = async () => {
  */
 export const importOverlayInterface = async () => {
   console.warn('importOverlayInterface is deprecated. Use standard interface import instead.')
-  return { success: false, message: 'Use standard interface import' }
+  return { success: false, message: tr('Use standard interface import') }
 }
 
 /**
@@ -211,7 +212,7 @@ export const importOverlayInterface = async () => {
  */
 export const setRoutingPolicy = async (data) => {
   console.warn('setRoutingPolicy is deprecated. Use setRoutingRule instead.')
-  return { success: false, message: 'Use setRoutingRule instead' }
+  return { success: false, message: tr('Use setRoutingRule instead') }
 }
 
 /**
@@ -279,7 +280,7 @@ export const cleanupOrphanedNamespaces = async () => {
  */
 export const deleteProvider = async (providerId) => {
   console.warn('deleteProvider is deprecated. Delete the peer through standard peer API.')
-  return { success: false, message: 'Use standard peer delete' }
+  return { success: false, message: tr('Use standard peer delete') }
 }
 
 /**

@@ -69,6 +69,7 @@
 .qa .ic svg{width:20px;height:20px}
 .qa .t{font-size:14px;font-weight:600;color:var(--fg)}
 .qa .d{font-size:11.5px;color:var(--fg-3);margin-top:1px}
+.qa>div{min-width:0;overflow-wrap:anywhere;hyphens:auto}
 .qa .arr{margin-left:auto;color:var(--fg-4);transition:.2s}
 .qa:hover .arr{color:var(--teal);transform:translateX(3px)}
 

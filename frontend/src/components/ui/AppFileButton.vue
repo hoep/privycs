@@ -31,13 +31,14 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref } from 'vue'
 import { ArrowUpTrayIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
   accept: { type: String, default: '' },
   multiple: { type: Boolean, default: false },
-  label: { type: String, default: 'Choose file' },
+  label: { type: String, default: tr('Choose file') },
   disabled: { type: Boolean, default: false },
 })
 
@@ -51,7 +52,7 @@ const open = () => input.value?.click()
 const onChange = (e) => {
   const files = e.target.files
   if (files && files.length) {
-    fileName.value = files.length > 1 ? `${files.length} files` : files[0].name
+    fileName.value = files.length > 1 ? tr('{0} files', [files.length]) : files[0].name
   } else {
     fileName.value = ''
   }

@@ -150,6 +150,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import {
@@ -247,9 +248,9 @@ const executeDelete = async () => {
     // the operator may delete anyway, e.g. for a site that is gone for good.
     if (err?.status === 409) {
       const force = await showConfirm({
-        title: 'Site offline',
-        message: `${apiErrorText(err)} Delete the link anyway?`,
-        confirmText: 'Delete anyway',
+        title: tr('Site offline'),
+        message: tr('{0} Delete the link anyway?', [apiErrorText(err)]),
+        confirmText: tr('Delete anyway'),
         danger: true
       })
       if (force) {
@@ -257,11 +258,11 @@ const executeDelete = async () => {
           await deleteLink(t.id, true)
           await fetchLinks()
         } catch (e2: any) {
-          showToast(`Failed to delete the link: ${apiErrorText(e2)}`, 'error')
+          showToast(tr('Failed to delete the link: {0}', [apiErrorText(e2)]), 'error')
         }
       }
     } else {
-      showToast(`Failed to delete the link: ${apiErrorText(err)}`, 'error')
+      showToast(tr('Failed to delete the link: {0}', [apiErrorText(err)]), 'error')
     }
   } finally {
     deleteTarget.value = null

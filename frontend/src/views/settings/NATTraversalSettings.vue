@@ -208,6 +208,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, onMounted } from 'vue'
 import {
   ArrowPathIcon,
@@ -258,7 +259,7 @@ async function loadData() {
     sessions.value = sessionsData.sessions || []
   } catch (err) {
     console.error('Failed to load NAT traversal data:', err)
-    showToast('Failed to load NAT traversal configuration', 'error')
+    showToast(tr('Failed to load NAT traversal configuration'), 'error')
   } finally {
     loading.value = false
   }
@@ -284,9 +285,9 @@ async function saveConfig() {
     const { warning, ...saved } = result
     config.value = saved
     if (warning) {
-      showToast('Saved with a problem', warning, 'warning')
+      showToast(tr('Saved with a problem'), warning, 'warning')
     } else {
-      showToast('NAT traversal configuration saved', 'success')
+      showToast(tr('NAT traversal configuration saved'), 'success')
     }
 
     // Refresh status after config change
@@ -294,7 +295,7 @@ async function saveConfig() {
     status.value = statusData
   } catch (err) {
     console.error('Failed to save config:', err)
-    showToast('Failed to save configuration', err?.message || 'Unknown error', 'error')
+    showToast(tr('Failed to save configuration'), err?.message || tr('Unknown error'), 'error')
     // The settings may be saved even when the server could not start.
     try {
       config.value = await natTraversalApi.getConfig()
@@ -311,9 +312,9 @@ async function closeSession(sessionId) {
   try {
     await natTraversalApi.closeSession(sessionId)
     sessions.value = sessions.value.filter(s => s.id !== sessionId)
-    showToast('Session closed', 'success')
+    showToast(tr('Session closed'), 'success')
   } catch (err) {
-    showToast('Failed to close session', 'error')
+    showToast(tr('Failed to close session'), 'error')
   }
 }
 
@@ -338,27 +339,27 @@ function formatDuration(startedAt) {
   if (!startedAt) return '-'
   const ms = Date.now() - new Date(startedAt).getTime()
   const minutes = Math.floor(ms / 60000)
-  if (minutes < 60) return `${minutes}m ago`
+  if (minutes < 60) return tr('{0}m ago', [minutes])
   const hours = Math.floor(minutes / 60)
-  return `${hours}h ${minutes % 60}m ago`
+  return tr('{0}h {1}m ago', [hours, minutes % 60])
 }
 
 function formatNATType(type) {
   const labels = {
-    full_cone: 'Full Cone',
-    restricted_cone: 'Restricted',
-    port_restricted: 'Port Restricted',
-    symmetric: 'Symmetric'
+    full_cone: tr('Full Cone'),
+    restricted_cone: tr('Restricted'),
+    port_restricted: tr('Port Restricted'),
+    symmetric: tr('Symmetric')
   }
-  return labels[type] || 'Unknown'
+  return labels[type] || tr('Unknown')
 }
 
 function formatMethod(method) {
   const labels = {
-    direct: 'Direct',
-    stun_assisted: 'STUN',
-    turn_relay: 'TURN Relay',
-    tcp_tunnel: 'TCP Tunnel'
+    direct: tr('Direct'),
+    stun_assisted: tr('STUN'),
+    turn_relay: tr('TURN Relay'),
+    tcp_tunnel: tr('TCP Tunnel')
   }
   return labels[method] || method || '-'
 }

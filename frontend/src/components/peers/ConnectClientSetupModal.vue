@@ -281,6 +281,7 @@ sudo mv privycs-connect-* /usr/local/bin/privycs-connect</pre>
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
@@ -319,9 +320,9 @@ const natTraversal = ref(null)
 const activeTab = ref('connect')
 
 const tabs = [
-  { id: 'connect', label: 'Quick Connect', icon: CommandLineIcon },
-  { id: 'download', label: 'Download Binary', icon: ArrowDownTrayIcon },
-  { id: 'config', label: 'WireGuard Config', icon: ComputerDesktopIcon }
+  { id: 'connect', label: tr('Quick Connect'), icon: CommandLineIcon },
+  { id: 'download', label: tr('Download Binary'), icon: ArrowDownTrayIcon },
+  { id: 'config', label: tr('WireGuard Config'), icon: ComputerDesktopIcon }
 ]
 
 // Client credential for the connect command. We no longer expose the admin's
@@ -332,7 +333,7 @@ const connectToken = ref('')
 const generatingToken = ref(false)
 const tokenPreview = computed(() => {
   const t = connectToken.value
-  if (!t) return 'Click "Generate token" to create a revocable API key'
+  if (!t) return tr('Click "Generate token" to create a revocable API key')
   return t.substring(0, 12) + '…' + t.substring(t.length - 6)
 })
 
@@ -351,10 +352,10 @@ async function generateConnectToken() {
     if (res?.key) {
       connectToken.value = res.key
     } else {
-      showToast('Token generation returned no value', 'error')
+      showToast(tr('Token generation returned no value'), 'error')
     }
   } catch (e) {
-    showToast('Failed to generate connect token', 'error')
+    showToast(tr('Failed to generate connect token'), 'error')
   } finally {
     generatingToken.value = false
   }
@@ -377,12 +378,12 @@ const latestVersion = ref('')
 const downloadPlatforms = computed(() => {
   const base = `https://github.com/hoep/privycs/releases/latest/download`
   return [
-    { key: 'linux-amd64', label: 'Linux', arch: 'x86_64 (amd64)', icon: ComputerDesktopIcon, url: `${base}/privycs-connect_linux_amd64.tar.gz` },
-    { key: 'linux-arm64', label: 'Linux', arch: 'ARM64 (aarch64)', icon: ComputerDesktopIcon, url: `${base}/privycs-connect_linux_arm64.tar.gz` },
+    { key: 'linux-amd64', label: tr('Linux'), arch: 'x86_64 (amd64)', icon: ComputerDesktopIcon, url: `${base}/privycs-connect_linux_amd64.tar.gz` },
+    { key: 'linux-arm64', label: tr('Linux'), arch: 'ARM64 (aarch64)', icon: ComputerDesktopIcon, url: `${base}/privycs-connect_linux_arm64.tar.gz` },
     { key: 'darwin-amd64', label: 'macOS', arch: 'Intel (x86_64)', icon: ComputerDesktopIcon, url: `${base}/privycs-connect_darwin_amd64.tar.gz` },
-    { key: 'darwin-arm64', label: 'macOS', arch: 'Apple Silicon (M1/M2/M3)', icon: ComputerDesktopIcon, url: `${base}/privycs-connect_darwin_arm64.tar.gz` },
-    { key: 'windows-amd64', label: 'Windows', arch: 'x86_64 (amd64)', icon: ComputerDesktopIcon, url: `${base}/privycs-connect_windows_amd64.zip` },
-    { key: 'windows-arm64', label: 'Windows', arch: 'ARM64', icon: ComputerDesktopIcon, url: `${base}/privycs-connect_windows_arm64.zip` }
+    { key: 'darwin-arm64', label: 'macOS', arch: tr('Apple Silicon (M1/M2/M3)'), icon: ComputerDesktopIcon, url: `${base}/privycs-connect_darwin_arm64.tar.gz` },
+    { key: 'windows-amd64', label: tr('Windows'), arch: 'x86_64 (amd64)', icon: ComputerDesktopIcon, url: `${base}/privycs-connect_windows_amd64.zip` },
+    { key: 'windows-arm64', label: tr('Windows'), arch: 'ARM64', icon: ComputerDesktopIcon, url: `${base}/privycs-connect_windows_arm64.zip` }
   ]
 })
 
@@ -461,7 +462,7 @@ function copyText(text, message) {
   if (!text) return
   if (navigator.clipboard && window.isSecureContext) {
     navigator.clipboard.writeText(text)
-      .then(() => showToast(message || 'Copied to clipboard', 'success'))
+      .then(() => showToast(message || tr('Copied to clipboard'), 'success'))
       .catch(() => fallbackCopy(text, message))
   } else {
     fallbackCopy(text, message)
@@ -477,9 +478,9 @@ function fallbackCopy(text, message) {
   textArea.select()
   try {
     document.execCommand('copy')
-    showToast(message || 'Copied to clipboard', 'success')
+    showToast(message || tr('Copied to clipboard'), 'success')
   } catch {
-    showToast('Failed to copy', 'error')
+    showToast(tr('Failed to copy'), 'error')
   }
   document.body.removeChild(textArea)
 }
@@ -496,6 +497,6 @@ function downloadConf() {
   link.click()
   document.body.removeChild(link)
   URL.revokeObjectURL(url)
-  showToast(`Downloaded: ${filename}`, 'success')
+  showToast(tr('Downloaded: {0}', [filename]), 'success')
 }
 </script>

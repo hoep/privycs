@@ -400,6 +400,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useChartTheme } from '@/composables/useChartTheme'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
@@ -448,12 +449,12 @@ const newThemeColors = ref({
 
 // Semantic color definitions with labels and hints
 const semanticColorDefs = [
-  { name: 'primary', label: 'Primary', hint: 'Main brand colour' },
-  { name: 'secondary', label: 'Secondary', hint: 'Secondary accent' },
-  { name: 'success', label: 'Success', hint: 'Positive actions' },
-  { name: 'error', label: 'Error', hint: 'Errors & alerts' },
-  { name: 'warning', label: 'Warning', hint: 'Warnings & cautions' },
-  { name: 'info', label: 'Info', hint: 'Information & hints' }
+  { name: 'primary', label: tr('Primary'), hint: tr('Main brand colour') },
+  { name: 'secondary', label: tr('Secondary'), hint: tr('Secondary accent') },
+  { name: 'success', label: tr('Success'), hint: tr('Positive actions') },
+  { name: 'error', label: tr('Error'), hint: tr('Errors & alerts') },
+  { name: 'warning', label: tr('Warning'), hint: tr('Warnings & cautions') },
+  { name: 'info', label: tr('Info'), hint: tr('Information & hints') }
 ]
 
 const allThemes = computed(() => {

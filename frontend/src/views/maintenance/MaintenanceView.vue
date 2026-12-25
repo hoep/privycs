@@ -97,7 +97,7 @@
                 </span>
               </div>
               <div class="v" :style="workerStatus?.overall_health === 'healthy' ? 'color:var(--teal)' : workerStatus?.overall_health === 'degraded' ? 'color:var(--warn-fg)' : 'color:var(--danger-fg)'">
-                {{ workerStatus?.overall_health ? workerStatus.overall_health.charAt(0).toUpperCase() + workerStatus.overall_health.slice(1) : 'Unknown' }}
+                {{ workerStatus?.overall_health ? wordTitle(workerStatus.overall_health) : 'Unknown' }}
               </div>
               <div class="d">{{ workerStatus?.enabled ? 'Worker running' : 'Worker disabled' }}</div>
               <div class="accent" :style="workerStatus?.overall_health === 'healthy' ? 'background:linear-gradient(90deg,var(--teal),transparent)' : workerStatus?.overall_health === 'degraded' ? 'background:linear-gradient(90deg,var(--warn-fg),transparent)' : 'background:linear-gradient(90deg,var(--danger-fg),transparent)'"></div>
@@ -912,6 +912,7 @@
 </template>
 
 <script setup>
+import { tr, wordTitle } from '@/i18n'
 import { showDate, showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -964,17 +965,17 @@ const { addToast } = useToast()
 const maintenanceTabs = [
   {
     id: 'aggregation',
-    name: 'Data Aggregation',
+    name: tr('Data Aggregation'),
     icon: ChartBarIcon,
   },
   {
     id: 'database',
-    name: 'DB Maintenance',
+    name: tr('DB Maintenance'),
     icon: CircleStackIcon,
   },
   {
     id: 'backup',
-    name: 'Backups',
+    name: tr('Backups'),
     icon: ArchiveBoxIcon,
   },
 ]
@@ -1328,7 +1329,7 @@ const loadWorkerStatus = async () => {
     workerStatus.value = await getWorkerStatus()
   } catch (error) {
     console.error('Failed to load worker status:', error)
-    addToast('Failed to load worker status', 'error')
+    addToast(tr('Failed to load worker status'), 'error')
   }
 }
 
@@ -1337,7 +1338,7 @@ const loadCompleteness = async () => {
     completeness.value = await getAggregationCompleteness()
   } catch (error) {
     console.error('Failed to load completeness:', error)
-    addToast('Failed to load aggregation completeness', 'error')
+    addToast(tr('Failed to load aggregation completeness'), 'error')
   }
 }
 
@@ -1366,7 +1367,7 @@ const backfillAll = async () => {
   })
 
   if (allGaps.length === 0) {
-    addToast('No backfillable gaps found', 'info')
+    addToast(tr('No backfillable gaps found'), 'info')
     return
   }
 
@@ -1394,9 +1395,9 @@ const backfillAll = async () => {
 
     // Show summary
     if (successCount > 0) {
-      addToast(`Backfilled ${successCount} gaps (${totalRows} total rows)${failCount > 0 ? `, ${failCount} failed` : ''}`, 'success')
+      addToast(tr('Backfilled {0} gaps ({1} total rows){2}', [successCount, totalRows, failCount > 0 ? tr(', {0} failed', [failCount]) : '']), 'success')
     } else {
-      addToast(`Failed to backfill all ${failCount} gaps`, 'error')
+      addToast(tr('Failed to backfill all {0} gaps', [failCount]), 'error')
     }
 
     // Reload data
@@ -1412,7 +1413,7 @@ const showGaps = (table) => {
 
 const confirmBackfill = (tableName, gap, gapIndex) => {
   if (!gap.is_backfillable) {
-    addToast(`Cannot backfill gap: ${gap.gap_reason || 'No source data available'}`, 'error')
+    addToast(tr('Cannot backfill gap: {0}', [gap.gap_reason || tr('No source data available')]), 'error')
     return
   }
 
@@ -1437,9 +1438,9 @@ const executeBackfill = async () => {
     if (result.success) {
       // Check if any rows were actually aggregated
       if (result.rows_aggregated > 0) {
-        addToast(`Gap backfilled: ${result.rows_aggregated} rows in ${result.execution_time_ms}ms`, 'success')
+        addToast(tr('Gap backfilled: {0} rows in {1}ms', [result.rows_aggregated, result.execution_time_ms]), 'success')
       } else {
-        addToast('Backfill completed but no rows aggregated (no source data available)', 'warning')
+        addToast(tr('Backfill completed but no rows aggregated (no source data available)'), 'warning')
       }
 
       // Reload data immediately and update selectedTable if still open
@@ -1453,10 +1454,10 @@ const executeBackfill = async () => {
         }
       }
     } else {
-      addToast(result.message || 'Gap backfill failed', 'error')
+      addToast(result.message || tr('Gap backfill failed'), 'error')
     }
   } catch (error) {
-    addToast(error.message || 'Gap backfill operation failed', 'error')
+    addToast(error.message || tr('Gap backfill operation failed'), 'error')
   } finally {
     delete gapBackfillLoading.value[gapKey]
   }
@@ -1468,7 +1469,7 @@ const backfillAllGaps = async () => {
   const backfillableGaps = selectedTable.value.gaps.filter(g => g.is_backfillable)
 
   if (backfillableGaps.length === 0) {
-    addToast('No backfillable gaps found', 'warning')
+    addToast(tr('No backfillable gaps found'), 'warning')
     return
   }
 
@@ -1512,15 +1513,15 @@ const backfillAllGaps = async () => {
 
   // Show detailed summary toast
   if (successCount > 0 && failCount === 0 && noDataCount === 0) {
-    addToast(`All ${successCount} gaps backfilled successfully (${totalRowsAggregated} rows)`, 'success')
+    addToast(tr('All {0} gaps backfilled successfully ({1} rows)', [successCount, totalRowsAggregated]), 'success')
   } else if (successCount > 0 || noDataCount > 0) {
     const parts = []
-    if (successCount > 0) parts.push(`${successCount} backfilled (${totalRowsAggregated} rows)`)
-    if (noDataCount > 0) parts.push(`${noDataCount} no source data`)
-    if (failCount > 0) parts.push(`${failCount} failed`)
+    if (successCount > 0) parts.push(tr('{0} backfilled ({1} rows)', [successCount, totalRowsAggregated]))
+    if (noDataCount > 0) parts.push(tr('{0} no source data', [noDataCount]))
+    if (failCount > 0) parts.push(tr('{0} failed', [failCount]))
     addToast(parts.join(', '), noDataCount > 0 ? 'warning' : 'success')
   } else {
-    addToast(`All ${failCount} gap backfills failed`, 'error')
+    addToast(tr('All {0} gap backfills failed', [failCount]), 'error')
   }
 }
 
@@ -1541,7 +1542,7 @@ const loadDBHealth = async () => {
     dbHealth.value = await getDBHealth()
   } catch (error) {
     console.error('Failed to load DB health:', error)
-    addToast('Failed to load database health', 'error')
+    addToast(tr('Failed to load database health'), 'error')
   }
 }
 
@@ -1551,7 +1552,7 @@ const loadAutovacuumConfig = async () => {
     syncAvEditFromConfig()
   } catch (error) {
     console.error('Failed to load autovacuum config:', error)
-    addToast('Failed to load autovacuum configuration', 'error')
+    addToast(tr('Failed to load autovacuum configuration'), 'error')
   }
 }
 
@@ -1569,10 +1570,10 @@ const saveAutovacuum = async () => {
       autovacuum_analyze_scale_factor: Math.min(1, Math.max(0, (avEdit.value.analyze_scale_factor_pct || 0) / 100)),
       autovacuum_naptime: Math.max(1, Math.round(avEdit.value.naptime_seconds || 1))
     })
-    addToast('Autovacuum updated and reloaded', 'success')
+    addToast(tr('Autovacuum updated and reloaded'), 'success')
     await loadAutovacuumConfig()
   } catch (error) {
-    addToast('Failed to update autovacuum: ' + (error?.message || error), 'error')
+    addToast(tr('Failed to update autovacuum: {0}', [(error?.message || error)]), 'error')
   } finally {
     avSaving.value = false
   }
@@ -1591,11 +1592,11 @@ const shownOperationToasts = ref(new Set())
 
 // Operation display names
 const operationDisplayNames = {
-  'vacuum': 'VACUUM',
-  'vacuum_full': 'VACUUM FULL',
-  'analyze': 'ANALYZE',
-  'repack': 'REPACK',
-  'reindex': 'REINDEX'
+  'vacuum': tr('VACUUM'),
+  'vacuum_full': tr('VACUUM FULL'),
+  'analyze': tr('ANALYZE'),
+  'repack': tr('REPACK'),
+  'reindex': tr('REINDEX')
 }
 
 // Load running maintenance operations status
@@ -1618,18 +1619,18 @@ const loadMaintenanceOperations = async (isInitialLoad = false) => {
           operationLoading.value[opKey] = true
           // Show toast on initial page load if operation is running
           if (isInitialLoad && !shownOperationToasts.value.has(`${opKey}-running`)) {
-            addToast(`${displayName} is currently running in background...`, 'info')
+            addToast(tr('{0} is currently running in background...', [displayName]), 'info')
             shownOperationToasts.value.add(`${opKey}-running`)
           }
         } else if (op.status === 'completed' && !shownOperationToasts.value.has(op.id)) {
           shownOperationToasts.value.add(op.id)
-          addToast(`${displayName} completed successfully: ${op.message}`, 'success')
+          addToast(tr('{0} completed successfully: {1}', [displayName, op.message]), 'success')
           // Refresh DB health to show updated stats
           await loadDBHealth()
           clearOperationLoading(opKey)
         } else if (op.status === 'failed' && !shownOperationToasts.value.has(op.id)) {
           shownOperationToasts.value.add(op.id)
-          addToast(`${displayName} failed: ${op.error}`, 'error')
+          addToast(tr('{0} failed: {1}', [displayName, op.error]), 'error')
           clearOperationLoading(opKey)
         }
       } else {
@@ -1683,7 +1684,7 @@ const getBloatBadgeClass = (percent) => {
 }
 
 const formatRelativeTime = (timestamp) => {
-  if (!timestamp) return 'Never'
+  if (!timestamp) return tr('Never')
   const date = new Date(timestamp)
   const now = new Date()
   const diffMs = now - date
@@ -1691,10 +1692,10 @@ const formatRelativeTime = (timestamp) => {
   const diffHours = Math.floor(diffMins / 60)
   const diffDays = Math.floor(diffHours / 24)
 
-  if (diffMins < 1) return 'Just now'
-  if (diffMins < 60) return `${diffMins}m ago`
-  if (diffHours < 24) return `${diffHours}h ago`
-  if (diffDays < 7) return `${diffDays}d ago`
+  if (diffMins < 1) return tr('Just now')
+  if (diffMins < 60) return tr('{0}m ago', [diffMins])
+  if (diffHours < 24) return tr('{0}h ago', [diffHours])
+  if (diffDays < 7) return tr('{0}d ago', [diffDays])
   return showDate(date)
 }
 
@@ -1710,11 +1711,11 @@ const confirmOperation = (operation, tableName = null, warning = null) => {
 const getOperationWarning = (operation) => {
   switch (operation) {
     case 'vacuum_full':
-      return 'VACUUM FULL requires an exclusive lock and will block all operations on the affected tables. This can take a significant amount of time for large tables.'
+      return tr('VACUUM FULL requires an exclusive lock and will block all operations on the affected tables. This can take a significant amount of time for large tables.')
     case 'repack':
-      return 'pg_repack will reorganize tables online with minimal locking. This is recommended over VACUUM FULL for production systems.'
+      return tr('pg_repack will reorganize tables online with minimal locking. This is recommended over VACUUM FULL for production systems.')
     case 'reindex':
-      return 'REINDEX CONCURRENTLY will rebuild indexes without blocking other operations. This may take time for large indexes.'
+      return tr('REINDEX CONCURRENTLY will rebuild indexes without blocking other operations. This may take time for large indexes.')
     default:
       return null
   }
@@ -1764,27 +1765,27 @@ const executeOperation = async () => {
     if (result?.async) {
       runsInBackground = true
       const opNames = {
-        'vacuum': 'VACUUM',
-        'vacuum_full': 'VACUUM FULL',
-        'vacuum_analyze': 'VACUUM ANALYZE',
-        'analyze': 'ANALYZE',
-        'repack': 'REPACK',
-        'reindex': 'REINDEX'
+        'vacuum': tr('VACUUM'),
+        'vacuum_full': tr('VACUUM FULL'),
+        'vacuum_analyze': tr('VACUUM ANALYZE'),
+        'analyze': tr('ANALYZE'),
+        'repack': tr('REPACK'),
+        'reindex': tr('REINDEX')
       }
-      addToast(`${opNames[operation] || operation} started in background...`, 'info')
+      addToast(tr('{0} started in background...', [opNames[operation] || operation]), 'info')
       startOperationsPolling()
       // Keep loading state on - it will be cleared by polling
       return
     }
 
     if (result?.success) {
-      addToast(result.message || `${operation} completed successfully`, 'success')
+      addToast(result.message || tr('{0} completed successfully', [operation]), 'success')
       await loadDBHealth()
     } else {
-      addToast(result?.message || `${operation} failed`, 'error')
+      addToast(result?.message || tr('{0} failed', [operation]), 'error')
     }
   } catch (error) {
-    addToast(error.message || `${operation} failed`, 'error')
+    addToast(error.message || tr('{0} failed', [operation]), 'error')
   } finally {
     // A running operation is cleared by polling
     if (!runsInBackground) {
@@ -1803,7 +1804,7 @@ const runQuickVacuum = async (tableName = null) => {
     // VACUUM now runs asynchronously
     if (result?.async) {
       runsInBackground = true
-      addToast('VACUUM ANALYZE started in background...', 'info')
+      addToast(tr('VACUUM ANALYZE started in background...'), 'info')
       startOperationsPolling()
       return
     }
@@ -1811,10 +1812,10 @@ const runQuickVacuum = async (tableName = null) => {
       addToast(result.message, 'success')
       await loadDBHealth()
     } else {
-      addToast(result?.message || 'VACUUM failed', 'error')
+      addToast(result?.message || tr('VACUUM failed'), 'error')
     }
   } catch (error) {
-    addToast(error.message || 'VACUUM failed', 'error')
+    addToast(error.message || tr('VACUUM failed'), 'error')
   } finally {
     // A running operation is cleared by polling
     if (!runsInBackground) {
@@ -1833,7 +1834,7 @@ const runQuickAnalyze = async (tableName = null) => {
     // ANALYZE now runs asynchronously
     if (result?.async) {
       runsInBackground = true
-      addToast('ANALYZE started in background...', 'info')
+      addToast(tr('ANALYZE started in background...'), 'info')
       startOperationsPolling()
       return
     }
@@ -1841,10 +1842,10 @@ const runQuickAnalyze = async (tableName = null) => {
       addToast(result.message, 'success')
       await loadDBHealth()
     } else {
-      addToast(result?.message || 'ANALYZE failed', 'error')
+      addToast(result?.message || tr('ANALYZE failed'), 'error')
     }
   } catch (error) {
-    addToast(error.message || 'ANALYZE failed', 'error')
+    addToast(error.message || tr('ANALYZE failed'), 'error')
   } finally {
     // A running operation is cleared by polling
     if (!runsInBackground) {
@@ -1862,10 +1863,10 @@ const handleInstallPgRepack = async () => {
       addToast(result.message, 'success')
       await loadPgRepackStatus()
     } else {
-      addToast(result?.error || result?.message || 'Installation failed', 'error')
+      addToast(result?.error || result?.message || tr('Installation failed'), 'error')
     }
   } catch (error) {
-    addToast(error.message || 'Installation failed', 'error')
+    addToast(error.message || tr('Installation failed'), 'error')
   } finally {
     delete operationLoading.value['install-pgrepack']
   }
@@ -1885,9 +1886,9 @@ const copyToClipboard = async (text) => {
       document.execCommand('copy')
       document.body.removeChild(textArea)
     }
-    addToast('Copied to clipboard', 'success')
+    addToast(tr('Copied to clipboard'), 'success')
   } catch (error) {
-    addToast('Failed to copy', 'error')
+    addToast(tr('Failed to copy'), 'error')
   }
 }
 
@@ -1946,7 +1947,7 @@ onUnmounted(() => {
 /* tier grid */
 .tiers{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
 .tier{border:1px solid var(--line);border-radius:14px;background:var(--surface-2);padding:18px}
-.tier .th{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.tier .th{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;justify-content:space-between;margin-bottom:4px}
 .tier .tn{font-family:var(--mono);font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--teal)}
 .tier .hp{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;color:var(--ok-fg)}
 .tier .hp .pdot{width:6px;height:6px;border-radius:50%;background:var(--ok-fg);box-shadow:0 0 6px var(--ok-fg)}
@@ -2045,7 +2046,7 @@ onUnmounted(() => {
 .bkname .fi svg{width:14px;height:14px}
 .agtag{font-family:var(--mono);font-size:11px;color:var(--teal);background:rgba(0,205,171,.08);border:1px solid var(--line-teal);border-radius:7px;padding:4px 9px}
 
-@media(max-width:1100px){.dx-kpis{grid-template-columns:1fr 1fr}.tiers{grid-template-columns:1fr 1fr}.av-grid{grid-template-columns:1fr 1fr}.row2,.kvg,.qa2{grid-template-columns:1fr}}
+@media(max-width:1100px){.dx-kpis{grid-template-columns:1fr 1fr}.tiers{grid-template-columns:repeat(2,minmax(0,1fr))}.av-grid{grid-template-columns:1fr 1fr}.row2,.kvg,.qa2{grid-template-columns:1fr}}
 
 /* DB operations rows */
 .ops{display:flex;flex-direction:column}

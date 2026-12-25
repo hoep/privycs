@@ -95,6 +95,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { computed, reactive, watch } from 'vue'
 import { Disclosure, DisclosureButton, DisclosurePanel } from '@headlessui/vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
@@ -140,7 +141,7 @@ const hasActiveOverride = computed(
 function parentPlaceholder(field) {
   const v = props.parentDefaults?.[field]
   if (v === undefined || v === null) return ''
-  return `inherit (${v})`
+  return tr('inherit ({0})', [v])
 }
 
 function updateField(field, raw) {

@@ -195,7 +195,7 @@
                   <div class="mx-sev-rows mx-pop-legend">
                     <div class="mx-sev-row" v-for="r in attackSeverityMix.rows" :key="r.severity">
                       <span class="mx-sev-dot" :style="{ background: r.color }"></span>
-                      <b>{{ r.severity.charAt(0).toUpperCase() + r.severity.slice(1) }}</b>
+                      <b>{{ wordTitle(r.severity) }}</b>
                       <span class="mx-sev-v" :style="{ color: r.color }">{{ formatNumber(r.count) }}</span>
                       <span class="mx-sev-p">{{ r.pct.toFixed(0) }}%</span>
                     </div>
@@ -437,7 +437,7 @@
                   :key="sev"
                   :class="[sev === 'critical' ? 'crit' : sev === 'medium' ? 'med' : sev, { off: !selectedSeverities.includes(sev) }]"
                   @click="toggleSeverity(sev)"
-                >{{ sev.charAt(0).toUpperCase() + sev.slice(1) }}</i>
+                >{{ wordTitle(sev) }}</i>
               </span>
               <div class="timeseg">
                 <button
@@ -1111,6 +1111,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr, wordTitle } from '@/i18n'
 import { showDate, showDayMonth, showTime } from '@/utils/dateTime'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
@@ -1281,7 +1282,7 @@ const metricsWindowHours = computed(() => (
   { '1h': 1, '1d': 24, '1W': 168, '1M': 720, '1Y': 8760 }[selectedTimeRangeMetrics.value] || 24
 ))
 const metricsRangeLabel = computed(() => (
-  { '1h': 'last hour', '1d': 'last 24h', '1W': 'last 7d', '1M': 'last 30d', '1Y': 'last year' }[selectedTimeRangeMetrics.value] || 'last 24h'
+  { '1h': tr('last hour'), '1d': tr('last 24h'), '1W': tr('last 7d'), '1M': tr('last 30d'), '1Y': tr('last year') }[selectedTimeRangeMetrics.value] || tr('last 24h')
 ))
 // The Suricata statistics API takes its own token set, so the picker's value is
 // translated rather than passed through. Without this the Total Alerts KPI asked
@@ -1401,12 +1402,12 @@ const validateIPOrCIDR = () => {
 
 // Duration options for ban selection
 const durationOptions = [
-  { value: '1h', label: '1 Hour', icon: ClockIcon },
-  { value: '4h', label: '4 Hours', icon: ClockIcon },
-  { value: '24h', label: '24 Hours', icon: ClockIcon },
-  { value: '168h', label: '7 Days', icon: ClockIcon },
-  { value: '720h', label: '30 Days', icon: ClockIcon },
-  { value: '0', label: 'Permanent', icon: ShieldCheckIcon }
+  { value: '1h', label: tr('1 Hour'), icon: ClockIcon },
+  { value: '4h', label: tr('4 Hours'), icon: ClockIcon },
+  { value: '24h', label: tr('24 Hours'), icon: ClockIcon },
+  { value: '168h', label: tr('7 Days'), icon: ClockIcon },
+  { value: '720h', label: tr('30 Days'), icon: ClockIcon },
+  { value: '0', label: tr('Permanent'), icon: ShieldCheckIcon }
 ]
 
 const selectedDurationOption = computed(() => {
@@ -1424,16 +1425,16 @@ const durationListboxOptions = computed(() =>
 // Security tabs with conditional Geo tab
 const securityTabs = computed(() => {
   const tabs = [
-    { id: 'metrics', name: 'Metrics', icon: ChartBarIcon },
-    { id: 'bans', name: 'Bans', icon: ShieldExclamationIcon },
-    { id: 'intrusion', name: 'Intrusion', icon: ExclamationTriangleIcon },
-    { id: 'analytics', name: 'Analytics', icon: ChartPieIcon },
-    { id: 'audit', name: 'Audit', icon: ClipboardDocumentListIcon }
+    { id: 'metrics', name: tr('Metrics'), icon: ChartBarIcon },
+    { id: 'bans', name: tr('Bans'), icon: ShieldExclamationIcon },
+    { id: 'intrusion', name: tr('Intrusion'), icon: ExclamationTriangleIcon },
+    { id: 'analytics', name: tr('Analytics'), icon: ChartPieIcon },
+    { id: 'audit', name: tr('Audit'), icon: ClipboardDocumentListIcon }
   ]
 
   // Only show Geo tab if geolocation database is installed
   if (geolocationAvailable.value) {
-    tabs.push({ id: 'geo', name: 'Geo', icon: GlobeAltIcon })
+    tabs.push({ id: 'geo', name: tr('Geo'), icon: GlobeAltIcon })
   }
 
   return tabs
@@ -1443,12 +1444,12 @@ const securityTabs = computed(() => {
 // counts. Pure presentation of existing stats; no fabricated values.
 // Analytics threat-category mini-charts (drives the 6 mini-cards per data source)
 const securityCategories = [
-  { field: 'reconnaissance', title: 'Reconnaissance', colorKey: 'reconnaissance' },
-  { field: 'unauthorized_access', title: 'Unauthorized Access', colorKey: 'unauthorizedAccess' },
-  { field: 'execution_exploitation', title: 'Execution & Exploitation', colorKey: 'executionExploitation' },
-  { field: 'command_control', title: 'Command & Control', colorKey: 'commandControl' },
-  { field: 'exfiltration_impact', title: 'Exfiltration & Impact', colorKey: 'exfiltrationImpact' },
-  { field: 'policy_reputation', title: 'Policy & Reputation', colorKey: 'policyReputation' },
+  { field: 'reconnaissance', title: tr('Reconnaissance'), colorKey: 'reconnaissance' },
+  { field: 'unauthorized_access', title: tr('Unauthorized Access'), colorKey: 'unauthorizedAccess' },
+  { field: 'execution_exploitation', title: tr('Execution & Exploitation'), colorKey: 'executionExploitation' },
+  { field: 'command_control', title: tr('Command & Control'), colorKey: 'commandControl' },
+  { field: 'exfiltration_impact', title: tr('Exfiltration & Impact'), colorKey: 'exfiltrationImpact' },
+  { field: 'policy_reputation', title: tr('Policy & Reputation'), colorKey: 'policyReputation' },
 ]
 
 // (The old blocklist-vs-banlist donut `protectionOverview` was removed in the
@@ -1600,7 +1601,7 @@ const loadAttackComposition = async () => {
     try {
       const r = await apiRequest(`/api/v1/admin/agent/${agent.id}/taxonomy/top-categories?source=consolidated&hours=${metricsWindowHours.value}`)
       for (const c of (r?.categories || [])) {
-        const key = c.category_name || c.category_id || 'Unknown'
+        const key = c.category_name || c.category_id || tr('Unknown')
         const cur = merged.get(key) || { label: key, domain: c.domain || '', count: 0, severity: c.severity }
         cur.count += Number(c.count) || 0
         merged.set(key, cur)
@@ -1903,7 +1904,7 @@ const loadSuricataData = async () => {
     if (current !== suricataRequest) return
     // The old page stays: an empty feed would read as "no attacks".
     console.error('Failed to load Suricata data:', error)
-    suricataError.value = `The alerts could not be loaded: ${apiErrorText(error) || 'unknown error'}`
+    suricataError.value = tr('The alerts could not be loaded: {0}', [apiErrorText(error) || tr('unknown error')])
   }
 }
 
@@ -1954,12 +1955,12 @@ const loadBanDomains = async () => {
   // Helper function to convert UPPERCASE domain names to normal case
   const formatDomainName = (name: string) => {
     const nameMap = {
-      'RECONNAISSANCE': 'Reconnaissance',
-      'UNAUTHORIZED ACCESS': 'Unauthorized Access',
-      'EXECUTION & EXPLOITATION': 'Execution & Exploitation',
-      'COMMAND & CONTROL': 'Command & Control',
-      'EXFILTRATION & IMPACT': 'Exfiltration & Impact',
-      'POLICY & REPUTATION': 'Policy & Reputation'
+      'RECONNAISSANCE': tr('Reconnaissance'),
+      'UNAUTHORIZED ACCESS': tr('Unauthorized Access'),
+      'EXECUTION & EXPLOITATION': tr('Execution & Exploitation'),
+      'COMMAND & CONTROL': tr('Command & Control'),
+      'EXFILTRATION & IMPACT': tr('Exfiltration & Impact'),
+      'POLICY & REPUTATION': tr('Policy & Reputation')
     }
     return nameMap[name] || name
   }
@@ -2082,11 +2083,11 @@ const selectTimeRange = async (range: string) => {
 
   // Show warning for large time ranges
   if (range === '1W') {
-    showToast('Large time range selected - Loading data for 1 week may take a moment...', 'warning', 7000)
+    showToast(tr('Large time range selected - Loading data for 1 week may take a moment...'), 'warning', 7000)
   } else if (range === '1M') {
-    showToast('Large time range selected - Loading data for 1 month may take longer...', 'warning', 7000)
+    showToast(tr('Large time range selected - Loading data for 1 month may take longer...'), 'warning', 7000)
   } else if (range === '1Y') {
-    showToast('Very large time range selected - Loading data for 1 year may take significant time...', 'warning', 10000)
+    showToast(tr('Very large time range selected - Loading data for 1 year may take significant time...'), 'warning', 10000)
   }
 
   await loadHistory()
@@ -2155,13 +2156,13 @@ const consolidatedData = computed(() => {
 // Granularity label for charts
 const timeGranularityLabel = computed(() => {
   const labels = {
-    '1h': '30-second intervals',
-    '1d': '15-minute intervals',
-    '1W': '2-hour intervals',
-    '1M': '12-hour intervals',
-    '1Y': '~3.65-day intervals'
+    '1h': tr('30-second intervals'),
+    '1d': tr('15-minute intervals'),
+    '1W': tr('2-hour intervals'),
+    '1M': tr('12-hour intervals'),
+    '1Y': tr('~3.65-day intervals')
   }
-  return labels[selectedTimeRange.value] || 'time intervals'
+  return labels[selectedTimeRange.value] || tr('time intervals')
 })
 
 // Refresh all data
@@ -2201,10 +2202,10 @@ const formatDate = (dateString) => {
   const hours = Math.floor(minutes / 60)
   const days = Math.floor(hours / 24)
 
-  if (days > 0) return `${days}d ago`
-  if (hours > 0) return `${hours}h ago`
-  if (minutes > 0) return `${minutes}m ago`
-  return 'Just now'
+  if (days > 0) return tr('{0}d ago', [days])
+  if (hours > 0) return tr('{0}h ago', [hours])
+  if (minutes > 0) return tr('{0}m ago', [minutes])
+  return tr('Just now')
 }
 
 const getAgentName = (agentId) => {
@@ -2234,20 +2235,20 @@ const getOriginClass = (origin) => {
 }
 
 const formatExpiry = (expiresAt) => {
-  if (!expiresAt) return 'Permanent'
+  if (!expiresAt) return tr('Permanent')
 
   const date = new Date(expiresAt)
   const now = new Date()
   const diff = date - now
 
-  if (diff < 0) return 'Expired'
+  if (diff < 0) return tr('Expired')
 
   const hours = Math.floor(diff / (1000 * 60 * 60))
   const days = Math.floor(hours / 24)
   const years = Math.floor(days / 365)
 
   // If expiry is more than 20 years in the future, consider it permanent
-  if (years > 20) return 'Permanent'
+  if (years > 20) return tr('Permanent')
 
   if (days > 0) return `${days}d ${hours % 24}h`
   if (hours > 0) return `${hours}h`
@@ -2316,8 +2317,8 @@ const handleBanFromAlert = async (alert) => {
   if (existingBan) {
     // IP is already banned - show notification instead of opening dialog
     showToast(
-      'IP Already Banned',
-      `${alert.src_ip} is already banned by hand on all sites`,
+      tr('IP Already Banned'),
+      tr('{0} is already banned by hand on all sites', [alert.src_ip]),
       'warning'
     )
     return
@@ -2347,7 +2348,7 @@ const handleBanFromAlert = async (alert) => {
 // Add manual ban
 const addManualBan = async () => {
   if (!manualBan.value.agentId) {
-    showToast('No Agent Selected', 'Please select an agent to apply the ban', 'error')
+    showToast(tr('No Agent Selected'), tr('Please select an agent to apply the ban'), 'error')
     return
   }
 
@@ -2369,20 +2370,20 @@ const addManualBan = async () => {
       }
     })
     if (!data.success && !data.already_banned) {
-      throw new Error(data.message || 'The ban was not applied')
+      throw new Error(data.message || tr('The ban was not applied'))
     }
 
     showAddBanModal.value = false
     const result = banResult(data)
     if (data.success) {
-      showToast('IP Banned', result.message, result.type)
+      showToast(tr('IP Banned'), result.message, result.type)
     } else {
-      showToast('IP Already Banned', result.message, 'warning')
+      showToast(tr('IP Already Banned'), result.message, 'warning')
     }
     await loadSecurityData()
   } catch (error) {
     console.error('Failed to add ban:', error)
-    showToast('Ban Failed', apiErrorText(error) || 'Could not add ban', 'error')
+    showToast(tr('Ban Failed'), apiErrorText(error) || tr('Could not add ban'), 'error')
   } finally {
     isSubmitting.value = false
   }
@@ -2399,8 +2400,8 @@ const bannedPrefix = (decision) => {
 }
 
 const manualBanLabel = (decision) => {
-  if (decision.origin === 'manual') return decision.reason || 'Manual ban'
-  return decision.scenario || 'Manual ban'
+  if (decision.origin === 'manual') return decision.reason || tr('Manual ban')
+  return decision.scenario || tr('Manual ban')
 }
 
 const deleteManualBan = (decision) => {
@@ -2423,14 +2424,14 @@ const confirmDeleteBan = async () => {
 
     if (data.success) {
       const result = banResult(data)
-      showToast('Ban Deleted', result.message, result.type)
+      showToast(tr('Ban Deleted'), result.message, result.type)
       await loadSecurityData()
     } else {
-      throw new Error(data.message || 'Failed to delete ban')
+      throw new Error(data.message || tr('Failed to delete ban'))
     }
   } catch (error) {
     console.error('Failed to delete ban:', error)
-    showToast('Delete Failed', apiErrorText(error) || 'Could not delete ban', 'error')
+    showToast(tr('Delete Failed'), apiErrorText(error) || tr('Could not delete ban'), 'error')
   } finally {
     banToDelete.value = null
   }
@@ -2508,11 +2509,11 @@ const runSecurityAudit = async () => {
       banned: coverage.banned
     })
     auditData.value = { ...result, lastRun: new Date().toISOString() }
-    showToast('Audit Complete', `Security score: ${result.overallScore}/100`, result.overallScore >= 70 ? 'success' : 'warning')
+    showToast(tr('Audit Complete'), tr('Security score: {0}/100', [result.overallScore]), result.overallScore >= 70 ? 'success' : 'warning')
   } catch (error) {
     // The last result stays; a score from missing data would be made up.
     console.error('Security audit failed:', error)
-    showToast('Audit Failed', apiErrorText(error) || 'Could not complete security audit', 'error')
+    showToast(tr('Audit Failed'), apiErrorText(error) || tr('Could not complete security audit'), 'error')
   } finally {
     auditRunning.value = false
   }
@@ -2525,16 +2526,16 @@ const allDetecting = computed(() => {
 
 // Format audit timestamp
 const formatAuditTime = (isoString) => {
-  if (!isoString) return 'Never'
+  if (!isoString) return tr('Never')
   const date = new Date(isoString)
   const now = new Date()
   const diffMs = now - date
   const diffMins = Math.floor(diffMs / 60000)
   const diffHours = Math.floor(diffMs / 3600000)
 
-  if (diffMins < 1) return 'Just now'
-  if (diffMins < 60) return `${diffMins}m ago`
-  if (diffHours < 24) return `${diffHours}h ago`
+  if (diffMins < 1) return tr('Just now')
+  if (diffMins < 60) return tr('{0}m ago', [diffMins])
+  if (diffHours < 24) return tr('{0}h ago', [diffHours])
   return showDate(date)
 }
 
@@ -2554,11 +2555,11 @@ const getScoreTextClass = (score) => {
 }
 
 const getScoreLabel = (score) => {
-  if (score >= 90) return 'Excellent'
-  if (score >= 80) return 'Good'
-  if (score >= 60) return 'Fair'
-  if (score >= 40) return 'Poor'
-  return 'Critical'
+  if (score >= 90) return tr('Excellent')
+  if (score >= 80) return tr('Good')
+  if (score >= 60) return tr('Fair')
+  if (score >= 40) return tr('Poor')
+  return tr('Critical')
 }
 
 const getScoreIcon = (score) => {

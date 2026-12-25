@@ -1,6 +1,7 @@
 // Auth Store - Privycs
 // Centralized authentication state management
 
+import { tr } from '@/i18n'
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
@@ -117,7 +118,7 @@ export const useAuthStore = defineStore('auth', () => {
       await completeLogin(response)
       return response
     } catch (err: any) {
-      error.value = err.message || 'Login failed'
+      error.value = err.message || tr('Login failed')
       throw err
     } finally {
       isLoading.value = false
@@ -154,7 +155,7 @@ export const useAuthStore = defineStore('auth', () => {
         }
 
         if (!userIdentifier) {
-          throw new Error('Invalid token - unable to extract user identifier')
+          throw new Error(tr('Invalid token - unable to extract user identifier'))
         }
 
         // Perform passkey authentication
@@ -163,7 +164,7 @@ export const useAuthStore = defineStore('auth', () => {
         // If successful, return the passkey response
         response = passkeyResponse
       } else {
-        throw new Error('Unsupported MFA method')
+        throw new Error(tr('Unsupported MFA method'))
       }
 
       if (!response.success) {
@@ -187,7 +188,7 @@ export const useAuthStore = defineStore('auth', () => {
 
       return response
     } catch (err: any) {
-      error.value = err.message || 'MFA verification failed'
+      error.value = err.message || tr('MFA verification failed')
       throw err
     } finally {
       isLoading.value = false
@@ -203,7 +204,7 @@ export const useAuthStore = defineStore('auth', () => {
       await completeLogin(loginData)
       return loginData
     } catch (err: any) {
-      error.value = err.message || 'Passkey login failed'
+      error.value = err.message || tr('Passkey login failed')
       throw err
     } finally {
       isLoading.value = false
@@ -336,7 +337,7 @@ export const useAuthStore = defineStore('auth', () => {
       // const response = await grpcAuthService.register(userData)
 
       // For now, just throw an error
-      throw new Error('Registration not yet implemented')
+      throw new Error(tr('Registration not yet implemented'))
 
       // Auto-login after registration
       // await login({
@@ -346,7 +347,7 @@ export const useAuthStore = defineStore('auth', () => {
 
       // return response
     } catch (err: any) {
-      error.value = err.message || 'Registration failed'
+      error.value = err.message || tr('Registration failed')
       throw err
     } finally {
       isLoading.value = false
@@ -356,7 +357,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function refreshAccessToken() {
     if (!await renewSession()) {
       await logout()
-      throw new Error('The session could not be renewed')
+      throw new Error(tr('The session could not be renewed'))
     }
     return { token: token.value, refresh_token: refreshToken.value }
   }
@@ -373,7 +374,7 @@ export const useAuthStore = defineStore('auth', () => {
 
       return true
     } catch (err: any) {
-      error.value = err.message || 'Profile update failed'
+      error.value = err.message || tr('Profile update failed')
       throw err
     } finally {
       isLoading.value = false
@@ -386,12 +387,12 @@ export const useAuthStore = defineStore('auth', () => {
 
     try {
       // TODO: Implement ChangePassword gRPC call
-      throw new Error('Password change not yet implemented')
+      throw new Error(tr('Password change not yet implemented'))
 
       // await grpcAuthService.changePassword(oldPassword, newPassword, token.value!)
       // return true
     } catch (err: any) {
-      error.value = err.message || 'Password change failed'
+      error.value = err.message || tr('Password change failed')
       throw err
     } finally {
       isLoading.value = false
@@ -424,14 +425,14 @@ export const useAuthStore = defineStore('auth', () => {
     const data = await fetchMe()
     if (!data) {
       user.value = null
-      throw new Error('Not authenticated (no valid auth-token cookie)')
+      throw new Error(tr('Not authenticated (no valid auth-token cookie)'))
     }
     if (data?.user) {
       user.value = data.user
       isInitialized.value = true
       loadUserAvatar().catch(() => {})
     } else {
-      throw new Error('Failed to load user')
+      throw new Error(tr('Failed to load user'))
     }
   }
 

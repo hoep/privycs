@@ -168,6 +168,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDateTime, showDayMonth, showTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, watch } from 'vue'
 import { usePersistedRef } from '@/composables/usePersistedRef'
@@ -238,7 +239,7 @@ async function loadData() {
         table_type: response.table.includes('hourly') ? 'hourly' : response.table.includes('5min') ? '5min' : 'raw',
         granularity: response.table.includes('hourly') ? '1 hour' : response.table.includes('5min') ? '5 minutes' : '1 minute',
         rows_returned: response.data_points || 0,
-        reason: `${(response.data_points || 0).toLocaleString()} data points`
+        reason: tr('{0} data points', [(response.data_points || 0).toLocaleString()])
       }
     }
   } catch (e) {
@@ -311,12 +312,12 @@ const fragChartOption = computed(() => {
         return r
       }
     },
-    legend: { data: ['Frag Fails', 'Frag Creates'], textStyle: { color: tooltipColors.value.axisLabelColor } },
+    legend: { data: [tr('Frag Fails'), tr('Frag Creates')], textStyle: { color: tooltipColors.value.axisLabelColor } },
     xAxis: { type: 'time', axisLabel: { color: tooltipColors.value.axisLabelColor, formatter: formatTimeAxis } },
     yAxis: { type: 'value', axisLabel: { color: tooltipColors.value.axisLabelColor, formatter: formatNumber } },
     series: [
-      { name: 'Frag Fails', type: 'line', data: failsData, smooth: true, symbolSize: 4, lineStyle: { width: 2, color: themeColors.value[3] }, itemStyle: { color: themeColors.value[3] }, areaStyle: { color: themeColors.value[3], opacity: 0.1 } },
-      { name: 'Frag Creates', type: 'line', data: createsData, smooth: true, symbolSize: 4, lineStyle: { width: 2, color: themeColors.value[0] }, itemStyle: { color: themeColors.value[0] } }
+      { name: tr('Frag Fails'), type: 'line', data: failsData, smooth: true, symbolSize: 4, lineStyle: { width: 2, color: themeColors.value[3] }, itemStyle: { color: themeColors.value[3] }, areaStyle: { color: themeColors.value[3], opacity: 0.1 } },
+      { name: tr('Frag Creates'), type: 'line', data: createsData, smooth: true, symbolSize: 4, lineStyle: { width: 2, color: themeColors.value[0] }, itemStyle: { color: themeColors.value[0] } }
     ]
   }
 })
@@ -340,7 +341,7 @@ const txDroppedChartOption = computed(() => {
     },
     legend: { data: filteredInterfaces.value, textStyle: { color: tooltipColors.value.axisLabelColor } },
     xAxis: { type: 'time', axisLabel: { color: tooltipColors.value.axisLabelColor, formatter: formatTimeAxis } },
-    yAxis: { type: 'value', name: 'TX Dropped', nameTextStyle: { color: tooltipColors.value.axisLabelColor }, axisLabel: { color: tooltipColors.value.axisLabelColor, formatter: formatNumber } },
+    yAxis: { type: 'value', name: tr('TX Dropped'), nameTextStyle: { color: tooltipColors.value.axisLabelColor }, axisLabel: { color: tooltipColors.value.axisLabelColor, formatter: formatNumber } },
     series: filteredInterfaces.value.map((iface, idx) => ({
       name: iface,
       type: 'line',
@@ -372,7 +373,7 @@ const txErrorsChartOption = computed(() => {
     },
     legend: { data: filteredInterfaces.value, textStyle: { color: tooltipColors.value.axisLabelColor } },
     xAxis: { type: 'time', axisLabel: { color: tooltipColors.value.axisLabelColor, formatter: formatTimeAxis } },
-    yAxis: { type: 'value', name: 'TX Errors', nameTextStyle: { color: tooltipColors.value.axisLabelColor }, axisLabel: { color: tooltipColors.value.axisLabelColor, formatter: formatNumber } },
+    yAxis: { type: 'value', name: tr('TX Errors'), nameTextStyle: { color: tooltipColors.value.axisLabelColor }, axisLabel: { color: tooltipColors.value.axisLabelColor, formatter: formatNumber } },
     series: filteredInterfaces.value.map((iface, idx) => ({
       name: iface,
       type: 'line',

@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { ref } from 'vue'
 import { useToast } from './useToast'
 import { useAuthStore } from '@/stores/auth'
@@ -14,14 +15,14 @@ export function useAvatar() {
     // Validate file type
     const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp']
     if (!allowedTypes.includes(file.type)) {
-      showToast('Invalid file type', 'Please select a valid image file (JPEG, PNG, GIF, WebP)', 'error')
+      showToast(tr('Invalid file type'), tr('Please select a valid image file (JPEG, PNG, GIF, WebP)'), 'error')
       return null
     }
 
     // Validate file size (max 5MB)
     const maxSize = 5 * 1024 * 1024 // 5MB
     if (file.size > maxSize) {
-      showToast('File too large', 'Please select an image smaller than 5MB', 'error')
+      showToast(tr('File too large'), tr('Please select an image smaller than 5MB'), 'error')
       return null
     }
 
@@ -45,14 +46,14 @@ export function useAvatar() {
         if (authStore.user) {
           authStore.user.avatar = base64        }
 
-        showToast('Avatar updated', 'Your profile picture has been updated successfully', 'success')
+        showToast(tr('Avatar updated'), tr('Your profile picture has been updated successfully'), 'success')
         return base64
       } else {
-        throw new Error(data.message || 'Failed to update avatar')
+        throw new Error(data.message || tr('Failed to update avatar'))
       }
     } catch (error) {
       console.error('Avatar upload error:', error)
-      showToast('Upload failed', 'Failed to upload avatar. Please try again.', 'error')
+      showToast(tr('Upload failed'), tr('Failed to upload avatar. Please try again.'), 'error')
       return null
     } finally {
       isUploading.value = false
@@ -70,12 +71,12 @@ export function useAvatar() {
         // Update auth store
         if (authStore.user) {
           authStore.user.avatar = null        }
-        showToast('Avatar removed', 'Your profile picture has been removed', 'success')
+        showToast(tr('Avatar removed'), tr('Your profile picture has been removed'), 'success')
         return true
       }
     } catch (error) {
       console.error('Avatar removal error:', error)
-      showToast('Removal failed', 'Failed to remove avatar. Please try again.', 'error')
+      showToast(tr('Removal failed'), tr('Failed to remove avatar. Please try again.'), 'error')
       return false
     }
   }

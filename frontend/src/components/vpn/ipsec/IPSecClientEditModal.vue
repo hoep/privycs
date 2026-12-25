@@ -217,6 +217,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDate } from '@/utils/dateTime'
 import AccessUntilField from '@/components/vpn/AccessUntilField.vue'
 import { expiryChange, toLocalInput } from '@/utils/accessUntil.js'
@@ -292,12 +293,12 @@ async function rotatePPK() {
   try {
     const result = await rotateIPSecConnectionPPK(ppkConnectionId.value)
     if (result?.apply_error) {
-      showToast(`New key stored but not applied yet: ${result.apply_error}`, 'warning')
+      showToast(tr('New key stored but not applied yet: {0}', [result.apply_error]), 'warning')
     } else {
-      showToast('New key issued. The client needs a fresh profile.', 'success')
+      showToast(tr('New key issued. The client needs a fresh profile.'), 'success')
     }
   } catch (e) {
-    showToast(e?.message || 'Failed to issue a new key', 'error')
+    showToast(e?.message || tr('Failed to issue a new key'), 'error')
   } finally {
     ppkRotating.value = false
   }
@@ -319,7 +320,7 @@ const formData = ref({
 const identityChanged = computed(() =>
   !!originalData.value?.remote_id && formData.value.remote_id.trim() !== originalData.value.remote_id)
 function certificateLabel(cert) {
-  return `${cert.common_name} (valid until ${showDate(cert.expires_at)})`
+  return tr('{0} (valid until {1})', [cert.common_name, showDate(cert.expires_at)])
 }
 
 watch(() => props.open, async (isOpen) => {
@@ -371,7 +372,7 @@ watch(() => props.open, async (isOpen) => {
     } catch (err) {
       console.error('Failed to load client data:', err)
       originalData.value = null
-      formError.value = `Failed to load client data: ${err.message || err}`
+      formError.value = tr('Failed to load client data: {0}', [err.message || err])
     } finally {
       loading.value = false
     }
@@ -413,7 +414,7 @@ async function syncIPSecNetworkType(connectionId, networkType, desiredString) {
       await deleteIPSecBypassNetwork(connectionId, entry.id)
     } catch (e) {
       console.error(`Failed to delete ${networkType} network ${entry.network}:`, e)
-      failed.push(`${entry.network} (${e.message || 'not removed'})`)
+      failed.push(`${entry.network} (${e.message || tr('not removed')})`)
     }
   }
   const stored = new Set(current.map(e => e.network))
@@ -460,11 +461,11 @@ async function handleSubmit() {
     if (Object.keys(payload).length > 0) {
       const result = await updateIPSecConnection(props.client.id, payload)
       if (result?.warning) {
-        showToast(`Client "${formData.value.connection_name}" updated, but: ${result.warning}`, 'warning', 10000)
+        showToast(tr('Client "{0}" updated, but: {1}', [formData.value.connection_name, result.warning]), 'warning', 10000)
       } else if (payload.remote_id !== undefined || payload.remote_cert_id !== undefined) {
-        showToast(`Client "${formData.value.connection_name}" updated. It needs a fresh profile.`, 'success')
+        showToast(tr('Client "{0}" updated. It needs a fresh profile.', [formData.value.connection_name]), 'success')
       } else {
-        showToast(`Client "${formData.value.connection_name}" updated`, 'success')
+        showToast(tr('Client "{0}" updated', [formData.value.connection_name]), 'success')
       }
     }
 
@@ -479,14 +480,14 @@ async function handleSubmit() {
     if (failed.length > 0) {
       // Keep the dialog open; what was saved is the new starting point.
       originalData.value = { ...formData.value, bypass_networks_string: null, excluded_networks_string: null }
-      throw new Error(`Not all networks were saved: ${failed.join(', ')}`)
+      throw new Error(tr('Not all networks were saved: {0}', [failed.join(', ')]))
     }
 
     emit('updated')
   } catch (error) {
     console.error('Failed to update IPSec client:', error)
-    formError.value = error.message || 'Failed to update client'
-    showToast(`Failed to update: ${formError.value}`, 'error')
+    formError.value = error.message || tr('Failed to update client')
+    showToast(tr('Failed to update: {0}', [formError.value]), 'error')
   } finally {
     saving.value = false
   }

@@ -1595,6 +1595,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDate } from '@/utils/dateTime'
 import { ref, reactive, toRef, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -1879,17 +1880,17 @@ function toggleSelectAll() {
 async function bulkDeleteSelected() {
   if (selectedConnections.value.length === 0) return
   const confirmed = await showConfirm({
-    title: 'Delete Connections',
-    message: `Delete ${selectedConnections.value.length} connection(s)? This cannot be undone.`,
-    confirmText: 'Delete',
-    cancelText: 'Cancel',
+    title: tr('Delete Connections'),
+    message: tr('Delete {0} connection(s)? This cannot be undone.', [selectedConnections.value.length]),
+    confirmText: tr('Delete'),
+    cancelText: tr('Cancel'),
     danger: true
   })
   if (!confirmed) return
 
   bulkDeleting.value = true
   const attempted = selectedConnections.value.length
-  showToast(`Deleting ${attempted} connection(s)...`, 'info')
+  showToast(tr('Deleting {0} connection(s)...', [attempted]), 'info')
   try {
     const { apiRequest } = await import('@/config/api')
     const result = await apiRequest('/api/v1/vpn/connections/bulk-delete', {
@@ -1904,17 +1905,17 @@ async function bulkDeleteSelected() {
     selectedConnections.value = []
     await fetchConnections()
     if (failed === 0) {
-      showToast(`Deleted ${succeeded} connection(s)`, 'success')
+      showToast(tr('Deleted {0} connection(s)', [succeeded]), 'success')
     } else if (succeeded === 0) {
-      const firstErr = result?.results?.find(r => !r.success)?.error || 'unknown error'
-      showToast(`Failed to delete ${failed} connection(s): ${firstErr}`, 'error')
+      const firstErr = result?.results?.find(r => !r.success)?.error || tr('unknown error')
+      showToast(tr('Failed to delete {0} connection(s): {1}', [failed, firstErr]), 'error')
     } else {
-      showToast(`Deleted ${succeeded}, failed ${failed} — see console for details`, 'warning')
+      showToast(tr('Deleted {0}, failed {1} — see console for details', [succeeded, failed]), 'warning')
       console.warn('[bulkDelete] partial failure:', result?.results?.filter(r => !r.success))
     }
   } catch (e) {
     console.error('Bulk delete failed:', e)
-    showToast(`Bulk delete failed: ${e?.response?.data?.message || e?.message || 'unknown error'}`, 'error')
+    showToast(tr('Bulk delete failed: {0}', [e?.response?.data?.message || e?.message || tr('unknown error')]), 'error')
   } finally {
     bulkDeleting.value = false
   }
@@ -1967,8 +1968,8 @@ const { statCard: templateCard } = useStatCardFilter(templateProtocolFilter, { a
 
 // Add Connection state
 const showProtocolSelector = ref(false)
-const protocolSelectorTitle = ref('Select Protocol')
-const protocolSelectorSubtitle = ref('Choose the VPN protocol for the new connection')
+const protocolSelectorTitle = ref(tr('Select Protocol'))
+const protocolSelectorSubtitle = ref(tr('Choose the VPN protocol for the new connection'))
 const pendingAddMode = ref(null) // 'simple', 'manual', 'template'
 const showAddSimplePeerModal = ref(false)
 const showAddSimpleClientModal = ref(false)
@@ -2052,11 +2053,11 @@ const templateStats = computed(() => ({
 }))
 
 const templateProtocolLabel = computed(() => {
-  if (!templateProtocolFilter.value) return 'All Protocols'
-  if (templateProtocolFilter.value === 'wireguard') return 'WireGuard'
-  if (templateProtocolFilter.value === 'openvpn') return 'OpenVPN'
-  if (templateProtocolFilter.value === 'ipsec') return 'IPSec/IKEv2'
-  return 'All Protocols'
+  if (!templateProtocolFilter.value) return tr('All Protocols')
+  if (templateProtocolFilter.value === 'wireguard') return tr('WireGuard')
+  if (templateProtocolFilter.value === 'openvpn') return tr('OpenVPN')
+  if (templateProtocolFilter.value === 'ipsec') return tr('IPSec/IKEv2')
+  return tr('All Protocols')
 })
 
 // Template sorting
@@ -2111,17 +2112,17 @@ const selectedTemplate = ref(null)
 // Template type formatters
 const formatTemplateType = (template) => {
   if (template.protocol === 'wireguard') {
-    const types = { client: 'Client', server: 'Server', other: 'Other' }
-    return types[template.peer_type] || 'Client'
+    const types = { client: tr('Client'), server: tr('Server'), other: tr('Other') }
+    return types[template.peer_type] || tr('Client')
   } else {
     const types = {
-      standard: 'Standard',
-      'site-to-site': 'Site-to-Site',
-      mobile: 'Mobile',
-      server: 'Server',
-      router: 'Router'
+      standard: tr('Standard'),
+      'site-to-site': tr('Site-to-Site'),
+      mobile: tr('Mobile'),
+      server: tr('Server'),
+      router: tr('Router')
     }
-    return types[template.client_type] || 'Standard'
+    return types[template.client_type] || tr('Standard')
   }
 }
 
@@ -2205,10 +2206,10 @@ const handleTemplateSaved = () => {
 
 const confirmDeleteTemplate = async (template) => {
   const confirmed = await showConfirm({
-    title: 'Delete Template',
-    message: `Are you sure you want to delete template "${template.template_name}"?`,
-    confirmText: 'Delete',
-    cancelText: 'Cancel',
+    title: tr('Delete Template'),
+    message: tr('Are you sure you want to delete template "{0}"?', [template.template_name]),
+    confirmText: tr('Delete'),
+    cancelText: tr('Cancel'),
     danger: true
   })
   if (!confirmed) return
@@ -2221,11 +2222,11 @@ const confirmDeleteTemplate = async (template) => {
     } else if (template.protocol === 'ipsec') {
       await deleteIPSecTemplate(template.id)
     }
-    showToast('Template deleted successfully', 'success')
+    showToast(tr('Template deleted successfully'), 'success')
     fetchTemplates()
   } catch (error) {
     console.error('Failed to delete template:', error)
-    showToast(error.response?.data?.message || 'Failed to delete template', 'error')
+    showToast(error.response?.data?.message || tr('Failed to delete template'), 'error')
   }
 }
 
@@ -2257,32 +2258,32 @@ const availableInterfaces = computed(() => {
   const names = new Set(connections.value.map(c => c.interface_name).filter(Boolean))
   return Array.from(names).sort((a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base', numeric: true }))
 })
-const interfaceLabel = computed(() => filters.interface_name || 'All Interfaces')
+const interfaceLabel = computed(() => filters.interface_name || tr('All Interfaces'))
 
 // Helper function to get protocol display name
 const getProtocolDisplayName = (protocol, obfuscationEnabled = false) => {
   switch (protocol) {
     case 'wireguard':
-      return obfuscationEnabled ? 'AmneziaWG' : 'WireGuard'
+      return obfuscationEnabled ? 'AmneziaWG' : tr('WireGuard')
     case 'amneziawg':
       return 'AmneziaWG'
     case 'openvpn':
-      return 'OpenVPN'
+      return tr('OpenVPN')
     case 'ipsec':
-      return 'IPSec'
+      return tr('IPSec')
     default:
-      return protocol || 'Unknown'
+      return protocol || tr('Unknown')
   }
 }
 
 const protocolLabel = computed(() => {
-  if (!filters.protocol) return 'All Protocols'
+  if (!filters.protocol) return tr('All Protocols')
   return getProtocolDisplayName(filters.protocol)
 })
 
 const statusLabel = computed(() => {
-  if (filters.is_connected === null) return 'All Status'
-  return filters.is_connected ? 'Connected' : 'Disconnected'
+  if (filters.is_connected === null) return tr('All Status')
+  return filters.is_connected ? tr('Connected') : tr('Disconnected')
 })
 
 // Sorted connections
@@ -2383,19 +2384,19 @@ const formatNetworksSummary = (networks) => {
   const networkList = networks.split(',').map(n => n.trim()).filter(n => n)
   if (networkList.length === 0) return '-'
   if (networkList.length === 1) return networkList[0]
-  return `${networkList[0]} +${networkList.length - 1} more`
+  return tr('{0} +{1} more', [networkList[0], networkList.length - 1])
 }
 
 // Get tooltip text for tunnel networks
 const getTunnelNetworksTooltip = (conn) => {
   const parts = []
   if (conn.peer_networks) {
-    parts.push(`Networks behind peer: ${conn.peer_networks}`)
+    parts.push(tr('Networks behind peer: {0}', [conn.peer_networks]))
   }
   if (conn.server_networks) {
-    parts.push(`Networks behind server: ${conn.server_networks}`)
+    parts.push(tr('Networks behind server: {0}', [conn.server_networks]))
   }
-  return parts.join('\n') || 'Split Tunnel'
+  return parts.join('\n') || tr('Split Tunnel')
 }
 
 // Format endpoint - remove protocol prefix, abbreviate IPv6, extract IP:port
@@ -2446,9 +2447,9 @@ const formatDate = (dateStr) => {
   const diffMs = now - date
   const diffMins = Math.floor(diffMs / 60000)
 
-  if (diffMins < 1) return 'Just now'
-  if (diffMins < 60) return `${diffMins}m ago`
-  if (diffMins < 1440) return `${Math.floor(diffMins / 60)}h ago`
+  if (diffMins < 1) return tr('Just now')
+  if (diffMins < 60) return tr('{0}m ago', [diffMins])
+  if (diffMins < 1440) return tr('{0}h ago', [Math.floor(diffMins / 60)])
   return showDate(date)
 }
 
@@ -2475,13 +2476,13 @@ const getStatusBadge = (isConnected) => {
 const getConnectionMethodBadge = (method) => {
   switch (method) {
     case 'direct':
-      return { label: 'Direct', classes: 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-400/10 dark:text-success-400 dark:ring-success-400/30' }
+      return { label: tr('Direct'), classes: 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-400/10 dark:text-success-400 dark:ring-success-400/30' }
     case 'stun_assisted':
-      return { label: 'STUN', classes: 'bg-info-50 text-info-700 ring-info-600/20 dark:bg-info-400/10 dark:text-info-400 dark:ring-info-400/30' }
+      return { label: tr('STUN'), classes: 'bg-info-50 text-info-700 ring-info-600/20 dark:bg-info-400/10 dark:text-info-400 dark:ring-info-400/30' }
     case 'turn_relay':
-      return { label: 'TURN Relay', classes: 'bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30' }
+      return { label: tr('TURN Relay'), classes: 'bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30' }
     case 'tcp_tunnel':
-      return { label: 'TCP Tunnel', classes: 'bg-error-50 text-error-700 ring-error-600/20 dark:bg-error-400/10 dark:text-error-400 dark:ring-error-400/30' }
+      return { label: tr('TCP Tunnel'), classes: 'bg-error-50 text-error-700 ring-error-600/20 dark:bg-error-400/10 dark:text-error-400 dark:ring-error-400/30' }
     default:
       return null
   }
@@ -2526,7 +2527,7 @@ const fetchConnections = async () => {
     }
   } catch (err) {
     console.error('Failed to fetch connections:', err)
-    error.value = err.message || 'Failed to load connections'
+    error.value = err.message || tr('Failed to load connections')
   } finally {
     loading.value = false
   }
@@ -2557,10 +2558,10 @@ const fetchTemplates = async () => {
 const disconnectConnection = async (conn) => {
   try {
     await unifiedVpnApi.disconnectConnection(conn.protocol, conn.id)
-    showToast(`Disconnecting ${conn.connection_name}...`, 'success')
+    showToast(tr('Disconnecting {0}...', [conn.connection_name]), 'success')
     setTimeout(fetchConnections, 2000)
   } catch (err) {
-    showToast(`Failed to disconnect ${conn.connection_name}`, 'error')
+    showToast(tr('Failed to disconnect {0}', [conn.connection_name]), 'error')
   }
 }
 
@@ -2603,9 +2604,9 @@ const downloadConfig = async (conn) => {
     } catch (err) {
       console.error('Failed to load OpenVPN config:', err)
       // Show the reason, e.g. that the site has no public address yet.
-      const reason = err.message || 'Failed to load configuration'
-      openVPNConfigContent.value = 'Error: ' + reason
-      showToast('Failed to load config: ' + reason, 'error')
+      const reason = err.message || tr('Failed to load configuration')
+      openVPNConfigContent.value = tr('Error: {0}', [reason])
+      showToast(tr('Failed to load config: {0}', [reason]), 'error')
     } finally {
       openVPNConfigLoading.value = false
     }
@@ -2645,12 +2646,12 @@ const copyOpenVPNConfig = async () => {
       document.body.removeChild(textArea)
     }
     openVPNConfigCopied.value = true
-    showToast('Config copied to clipboard', 'success')
+    showToast(tr('Config copied to clipboard'), 'success')
     setTimeout(() => {
       openVPNConfigCopied.value = false
     }, 2000)
   } catch (err) {
-    showToast('Failed to copy config', 'error')
+    showToast(tr('Failed to copy config'), 'error')
   }
 }
 
@@ -2665,7 +2666,7 @@ const downloadOpenVPNConfigFromModal = () => {
   a.click()
   document.body.removeChild(a)
   window.URL.revokeObjectURL(url)
-  showToast('Config downloaded', 'success')
+  showToast(tr('Config downloaded'), 'success')
 }
 
 // Open edit modal for connection
@@ -2741,7 +2742,7 @@ const executeDelete = async () => {
       await unifiedVpnApi.deleteConnection(conn.protocol, conn.id)
     }
 
-    showToast(`${conn.connection_name} deleted successfully`, 'success')
+    showToast(tr('{0} deleted successfully', [conn.connection_name]), 'success')
     closeDeleteModal()
 
     // Wait for backend to process before refreshing.
@@ -2756,13 +2757,13 @@ const executeDelete = async () => {
     // since-removed client kept producing the same 404 toast forever.
     const status = err?.status || err?.response?.status
     if (status === 404) {
-      showToast(`${conn.connection_name} was already removed; refreshing list`, 'info')
+      showToast(tr('{0} was already removed; refreshing list', [conn.connection_name]), 'info')
       closeDeleteModal()
       connections.value = connections.value.filter(c => !(c.protocol === conn.protocol && c.id === conn.id))
       setTimeout(fetchConnections, 500)
       return
     }
-    showToast(`Failed to delete ${conn.connection_name}: ${err.response?.data?.message || err.message}`, 'error')
+    showToast(tr('Failed to delete {0}: {1}', [conn.connection_name, err.response?.data?.message || err.message]), 'error')
     deleteLoading.value = false
   }
 }
@@ -2772,25 +2773,25 @@ const regenerateCertificate = async (conn) => {
   if (conn.protocol !== 'openvpn') return
 
   const confirmed = await showConfirm({
-    title: 'Regenerate Certificate',
-    message: `Are you sure you want to regenerate the certificate for "${conn.connection_name}"? The old certificate will be revoked and the client will need to download a new configuration.`,
-    confirmText: 'Regenerate',
-    cancelText: 'Cancel',
+    title: tr('Regenerate Certificate'),
+    message: tr('Are you sure you want to regenerate the certificate for "{0}"? The old certificate will be revoked and the client will need to download a new configuration.', [conn.connection_name]),
+    confirmText: tr('Regenerate'),
+    cancelText: tr('Cancel'),
     danger: true
   })
 
   if (!confirmed) return
 
   regeneratingCert.value = true
-  showToast('Regenerating certificate...', 'info')
+  showToast(tr('Regenerating certificate...'), 'info')
 
   try {
     await regenerateOpenVPNClientCert(conn.id)
-    showToast('Certificate regenerated successfully', 'success')
+    showToast(tr('Certificate regenerated successfully'), 'success')
     fetchConnections()
   } catch (err) {
     console.error('Failed to regenerate certificate:', err)
-    showToast(`Failed to regenerate certificate: ${err.response?.data?.message || err.message}`, 'error')
+    showToast(tr('Failed to regenerate certificate: {0}', [err.response?.data?.message || err.message]), 'error')
   } finally {
     regeneratingCert.value = false
   }
@@ -2831,7 +2832,7 @@ const closeRoutingConfig = () => {
 }
 
 const handleRoutingSaved = () => {
-  showToast('Routing configuration saved', 'success')
+  showToast(tr('Routing configuration saved'), 'success')
   closeRoutingConfig()
 }
 
@@ -2849,14 +2850,14 @@ const fetchWireguardInterfaces = async () => {
 const startAddConnection = (mode) => {
   pendingAddMode.value = mode
   if (mode === 'simple') {
-    protocolSelectorTitle.value = 'Add Connection'
-    protocolSelectorSubtitle.value = 'Choose the VPN protocol for the new connection'
+    protocolSelectorTitle.value = tr('Add Connection')
+    protocolSelectorSubtitle.value = tr('Choose the VPN protocol for the new connection')
   } else if (mode === 'manual') {
-    protocolSelectorTitle.value = 'Add Connection Manually'
-    protocolSelectorSubtitle.value = 'Select protocol for manual configuration'
+    protocolSelectorTitle.value = tr('Add Connection Manually')
+    protocolSelectorSubtitle.value = tr('Select protocol for manual configuration')
   } else if (mode === 'template') {
-    protocolSelectorTitle.value = 'Add from Template'
-    protocolSelectorSubtitle.value = 'Select protocol to choose a template'
+    protocolSelectorTitle.value = tr('Add from Template')
+    protocolSelectorSubtitle.value = tr('Select protocol to choose a template')
   }
   showProtocolSelector.value = true
 }
@@ -2923,7 +2924,7 @@ const handleConnectionCreated = () => {
   showAddExtendedIPSecConnectionModal.value = false
   templateFirstMode.value = false
   fetchConnections()
-  showToast('Connection created successfully', 'success')
+  showToast(tr('Connection created successfully'), 'success')
 }
 
 // Load users for peer/client assignment
@@ -2977,19 +2978,19 @@ const handleConnectClientEdit = (peer) => {
 
 const handleConnectClientDelete = async (peer) => {
   const confirmed = await showConfirm({
-    title: 'Delete Connect Client',
-    message: `Are you sure you want to delete "${peer.peer_name}"? This cannot be undone.`,
-    confirmText: 'Delete',
-    cancelText: 'Cancel',
+    title: tr('Delete Connect Client'),
+    message: tr('Are you sure you want to delete "{0}"? This cannot be undone.', [peer.peer_name]),
+    confirmText: tr('Delete'),
+    cancelText: tr('Cancel'),
     danger: true
   })
   if (!confirmed) return
   try {
     await deleteWireguardPeer(peer.id)
-    showToast('Connect client deleted', 'success')
+    showToast(tr('Connect client deleted'), 'success')
     fetchConnections()
   } catch (err) {
-    showToast('Failed to delete connect client', 'error')
+    showToast(tr('Failed to delete connect client'), 'error')
   }
 }
 

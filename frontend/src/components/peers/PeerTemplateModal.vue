@@ -284,6 +284,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, watch } from 'vue'
 import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
 import AppSlider from '@/components/ui/AppSlider.vue'
@@ -317,21 +318,21 @@ import { useToast } from '../../composables/useToast'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const regionOptions = [
-  { value: 'all', label: 'All Regions' },
-  { value: 'europe', label: 'Europe' },
-  { value: 'americas', label: 'Americas' },
-  { value: 'asia', label: 'Asia' },
-  { value: 'oceania', label: 'Oceania' },
-  { value: 'africa', label: 'Africa' }
+  { value: 'all', label: tr('All Regions') },
+  { value: 'europe', label: tr('Europe') },
+  { value: 'americas', label: tr('Americas') },
+  { value: 'asia', label: tr('Asia') },
+  { value: 'oceania', label: tr('Oceania') },
+  { value: 'africa', label: tr('Africa') }
 ]
 
 const rotationIntervalOptions = [
-  { value: 300, label: '5 minutes' },
-  { value: 600, label: '10 minutes' },
-  { value: 1800, label: '30 minutes' },
-  { value: 3600, label: '1 hour' },
-  { value: 21600, label: '6 hours' },
-  { value: 86400, label: '24 hours' }
+  { value: 300, label: tr('5 minutes') },
+  { value: 600, label: tr('10 minutes') },
+  { value: 1800, label: tr('30 minutes') },
+  { value: 3600, label: tr('1 hour') },
+  { value: 21600, label: tr('6 hours') },
+  { value: 86400, label: tr('24 hours') }
 ]
 
 const props = defineProps({
@@ -372,10 +373,10 @@ const formData = ref({
 
 // Routing policies for overlay clients
 const routingPolicies = [
-  { value: 'geo_nearest', name: 'Geographic', description: 'Closest to client location' },
-  { value: 'lowest_latency', name: 'Lowest Latency', description: 'Best performance' },
-  { value: 'round_robin', name: 'Round Robin', description: 'Rotate between exits' },
-  { value: 'manual', name: 'Manual', description: 'Select specific exit' }
+  { value: 'geo_nearest', name: tr('Geographic'), description: tr('Closest to client location') },
+  { value: 'lowest_latency', name: tr('Lowest Latency'), description: tr('Best performance') },
+  { value: 'round_robin', name: tr('Round Robin'), description: tr('Rotate between exits') },
+  { value: 'manual', name: tr('Manual'), description: tr('Select specific exit') }
 ]
 
 // Check if selected interface is overlay_clients
@@ -407,9 +408,9 @@ const selectedInterfaceName = computed(() => {
 
 const keepaliveDescription = computed(() => {
   const value = formData.value.persistent_keepalive
-  if (value === 0) return 'Disabled (no keepalive packets)'
-  if (value <= 25) return `${value}s (recommended for mobile devices and NAT traversal)`
-  return `${value}s (custom keepalive interval)`
+  if (value === 0) return tr('Disabled (no keepalive packets)')
+  if (value <= 25) return tr('{0}s (recommended for mobile devices and NAT traversal)', [value])
+  return tr('{0}s (custom keepalive interval)', [value])
 })
 
 const isFormValid = computed(() => {
@@ -442,7 +443,7 @@ const loadInterfaces = async () => {
 
     if (interfaceList.length === 0) {
       console.warn('[PeerTemplateModal] No interfaces available')
-      toast.warning('No interfaces available. Please create an interface first.')
+      toast.warning(tr('No interfaces available. Please create an interface first.'))
     }
   } catch (error) {
     console.error('[PeerTemplateModal] Failed to load interfaces:', error)
@@ -451,7 +452,7 @@ const loadInterfaces = async () => {
       status: error.status,
       isAuthError: error.isAuthError
     })
-    toast.error(`Failed to load interfaces: ${error.message}`)
+    toast.error(tr('Failed to load interfaces: {0}', [error.message]))
   }
 }
 
@@ -518,16 +519,16 @@ const handleSubmit = async () => {
 
     if (isEditMode.value) {
       await updatePeerTemplate(props.template.id, payload)
-      toast.success('Template updated successfully')
+      toast.success(tr('Template updated successfully'))
     } else {
       await createPeerTemplate(payload)
-      toast.success('Template created successfully')
+      toast.success(tr('Template created successfully'))
     }
     emit('saved')
     closeModal()
   } catch (error) {
     console.error('Failed to save template:', error)
-    toast.error(error.message || 'Failed to save template')
+    toast.error(error.message || tr('Failed to save template'))
   } finally {
     isSubmitting.value = false
   }

@@ -258,6 +258,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, watch, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { ChevronDownIcon, ExclamationCircleIcon, SparklesIcon, XMarkIcon, DocumentDuplicateIcon } from '@heroicons/vue/24/outline'
@@ -341,9 +342,9 @@ const isRoutingLikeInterface = computed(() => {
 
 const keepaliveDescription = computed(() => {
   const value = formData.value.persistent_keepalive
-  if (value === 0) return 'Disabled (no keepalive packets)'
-  if (value <= 25) return `${value}s (recommended for mobile devices and NAT traversal)`
-  return `${value}s (custom keepalive interval)`
+  if (value === 0) return tr('Disabled (no keepalive packets)')
+  if (value <= 25) return tr('{0}s (recommended for mobile devices and NAT traversal)', [value])
+  return tr('{0}s (custom keepalive interval)', [value])
 })
 
 const isFormValid = computed(() => {
@@ -389,7 +390,7 @@ const loadInterfaces = async () => {
     interfaces.value = interfaceList
   } catch (error) {
     console.error('Failed to load interfaces:', error)
-    toast.error('Failed to load interfaces')
+    toast.error(tr('Failed to load interfaces'))
   }
 }
 
@@ -426,7 +427,7 @@ const saveTemplate = async () => {
       ? [...new Set([...pattern, ...splitNetworks(isRoutingLikeInterface.value ? formData.value.server_networks : '')])]
       : []
     if (split && !serverNetworksArray.length) {
-      formError.value = 'Split tunnel needs at least one network'
+      formError.value = tr('Split tunnel needs at least one network')
       return
     }
 
@@ -454,14 +455,14 @@ const saveTemplate = async () => {
     const result = await createPeerTemplate(templateData)
 
     if (result.success) {
-      toast.success('Template created successfully')
+      toast.success(tr('Template created successfully'))
       emit('created')
     } else {
-      formError.value = result.error || 'Failed to create template'
+      formError.value = result.error || tr('Failed to create template')
     }
   } catch (error: any) {
     console.error('Save template failed:', error)
-    formError.value = error.message || 'Failed to create template'
+    formError.value = error.message || tr('Failed to create template')
   } finally {
     saving.value = false
   }

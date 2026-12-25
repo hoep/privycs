@@ -21,6 +21,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed } from 'vue'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -186,11 +187,11 @@ const chartOption = computed(() => {
           <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
             <span style="width: 10px; height: 10px; border-radius: 3px; background: linear-gradient(135deg, ${barColor.start}, ${barColor.end});"></span>
             <span style="color: ${colors.textMuted}; font-size: 12px;">
-              Peers: <span style="font-weight: 600; color: ${colors.text};">${count}</span>
+              ${tr('Peers:')} <span style="font-weight: 600; color: ${colors.text};">${count}</span>
             </span>
           </div>
           <div style="color: ${colors.textMuted}; font-size: 12px;">
-            Percentage: <span style="font-weight: 600; color: ${colors.text};">${percentage}%</span>
+            ${tr('Percentage:')} <span style="font-weight: 600; color: ${colors.text};">${percentage}%</span>
           </div>`
       }
     },
@@ -217,7 +218,7 @@ const chartOption = computed(() => {
     },
     yAxis: {
       type: 'value',
-      name: 'Peers',
+      name: tr('Peers'),
       nameLocation: 'middle',
       nameGap: 35,
       nameTextStyle: {
@@ -245,7 +246,7 @@ const chartOption = computed(() => {
     },
     series: [
       {
-        name: 'Peers',
+        name: tr('Peers'),
         type: 'bar',
         data: bucketCounts.value.map((count, idx) => ({
           value: count,

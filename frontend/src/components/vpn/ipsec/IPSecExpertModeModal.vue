@@ -374,6 +374,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, watch, onMounted } from 'vue'
 import { Dialog, DialogPanel, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import {
@@ -421,10 +422,10 @@ const { showToast } = useToast()
 
 // Tab Navigation
 const tabs = [
-  { id: 'basic', name: 'Basic & Identity' },
-  { id: 'network', name: 'Network' },
-  { id: 'auth', name: 'Authentication' },
-  { id: 'security', name: 'Security & Options' }
+  { id: 'basic', name: tr('Basic & Identity') },
+  { id: 'network', name: tr('Network') },
+  { id: 'auth', name: tr('Authentication') },
+  { id: 'security', name: tr('Security & Options') }
 ]
 
 const activeTab = ref('basic')
@@ -511,41 +512,41 @@ const agentOptions = computed(() => {
 })
 
 const interfaceTypeOptions = [
-  { value: 'roadwarrior', label: 'Road Warrior (Remote Access)' },
-  { value: 'site_to_site', label: 'Site-to-Site' },
-  { value: 'overlay_providers', label: 'Overlay Provider' },
-  { value: 'overlay_clients', label: 'Overlay Client' }
+  { value: 'roadwarrior', label: tr('Road Warrior (Remote Access)') },
+  { value: 'site_to_site', label: tr('Site-to-Site') },
+  { value: 'overlay_providers', label: tr('Overlay Provider') },
+  { value: 'overlay_clients', label: tr('Overlay Client') }
 ]
 
 const ikeVersionOptions = [
-  { value: 2, label: 'IKEv2 (Recommended)' },
-  { value: 1, label: 'IKEv1 (Legacy)' }
+  { value: 2, label: tr('IKEv2 (Recommended)') },
+  { value: 1, label: tr('IKEv1 (Legacy)') }
 ]
 
 const authMethodOptions = [
-  { value: 'psk', label: 'Pre-Shared Key (PSK)' },
-  { value: 'pubkey', label: 'X.509 Certificate' },
-  { value: 'eap-mschapv2', label: 'EAP-MSCHAPv2' },
-  { value: 'eap-tls', label: 'EAP-TLS' }
+  { value: 'psk', label: tr('Pre-Shared Key (PSK)') },
+  { value: 'pubkey', label: tr('X.509 Certificate') },
+  { value: 'eap-mschapv2', label: tr('EAP-MSCHAPv2') },
+  { value: 'eap-tls', label: tr('EAP-TLS') }
 ]
 
 const dpdActionOptions = [
-  { value: 'restart', label: 'Restart' },
-  { value: 'clear', label: 'Clear' },
-  { value: 'trap', label: 'Trap' },
-  { value: 'none', label: 'None' }
+  { value: 'restart', label: tr('Restart') },
+  { value: 'clear', label: tr('Clear') },
+  { value: 'trap', label: tr('Trap') },
+  { value: 'none', label: tr('None') }
 ]
 
 const startActionOptions = [
-  { value: 'none', label: 'None' },
-  { value: 'trap', label: 'Trap (on-demand)' },
-  { value: 'start', label: 'Start (immediate)' }
+  { value: 'none', label: tr('None') },
+  { value: 'trap', label: tr('Trap (on-demand)') },
+  { value: 'start', label: tr('Start (immediate)') }
 ]
 
 const closeActionOptions = [
-  { value: 'none', label: 'None' },
-  { value: 'trap', label: 'Trap' },
-  { value: 'restart', label: 'Restart' }
+  { value: 'none', label: tr('None') },
+  { value: 'trap', label: tr('Trap') },
+  { value: 'restart', label: tr('Restart') }
 ]
 
 // CA / certificate choice limited to the selected site (shared with the wizard)
@@ -607,7 +608,7 @@ const swanctlHtml = computed(() => {
   const kv = (pad, k, v, tail) => `${pad}<span class="key">${esc(k)}</span> = <span class="val">${esc(v)}</span>${tail ? '  ' + cmt(tail) : ''}`
 
   const L = []
-  L.push(cmt(`# ${getTypeLabel(formData.value.interface_type)} · IKEv${ike}${pq ? ' · PQ-safe' : ''}`))
+  L.push(cmt(`# ${getTypeLabel(formData.value.interface_type)} · IKEv${ike}${pq ? tr(' · PQ-safe') : ''}`))
   L.push(sect('connections {'))
   L.push('  ' + sect(`${name} {`))
   L.push(kv('    ', 'version', ike))
@@ -784,12 +785,12 @@ const createInterface = async () => {
 
     const response = await createIPSecInterface(payload)
 
-    showToast(`IPSec interface "${formData.value.interface_name}" created successfully`, 'success')
+    showToast(tr('IPSec interface "{0}" created successfully', [formData.value.interface_name]), 'success')
     emit('complete', response)
     closeModal()
   } catch (error) {
     console.error('Failed to create IPSec interface:', error)
-    showToast('Failed to create interface: ' + (error.message || 'Unknown error'), 'error')
+    showToast(tr('Failed to create interface: {0}', [(error.message || tr('Unknown error'))]), 'error')
   } finally {
     creating.value = false
   }
@@ -860,11 +861,11 @@ const vpnTypeBadgeStyle = (vpnType) => {
 const getVpnTypeShort = (vpnType) => {
   switch (vpnType) {
     case 'wireguard':
-      return 'WG'
+      return tr('WG')
     case 'openvpn':
-      return 'OV'
+      return tr('OV')
     case 'ipsec':
-      return 'IP'
+      return tr('IP')
     default:
       return '?'
   }
@@ -873,13 +874,13 @@ const getVpnTypeShort = (vpnType) => {
 const getVpnTypeName = (vpnType) => {
   switch (vpnType) {
     case 'wireguard':
-      return 'WireGuard Overlay Provider'
+      return tr('WireGuard Overlay Provider')
     case 'openvpn':
-      return 'OpenVPN Overlay Provider'
+      return tr('OpenVPN Overlay Provider')
     case 'ipsec':
-      return 'IPSec Overlay Provider'
+      return tr('IPSec Overlay Provider')
     default:
-      return 'Unknown Type'
+      return tr('Unknown Type')
   }
 }
 

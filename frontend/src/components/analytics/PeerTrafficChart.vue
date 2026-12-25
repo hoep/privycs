@@ -11,6 +11,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDateTime, showTime } from '@/utils/dateTime'
 import { ref, computed } from 'vue'
 import { use } from 'echarts/core'
@@ -121,7 +122,7 @@ const chartOption = computed(() => {
       }
     },
     legend: {
-      data: ['RX (Received)', 'TX (Transmitted)'],
+      data: [tr('RX (Received)'), tr('TX (Transmitted)')],
       top: 6,
       right: 10
     },
@@ -153,7 +154,7 @@ const chartOption = computed(() => {
     ],
     series: [
       {
-        name: 'RX (Received)',
+        name: tr('RX (Received)'),
         type: 'bar',
         stack: 'traffic',
         data: timestamps.value.map((ts, idx) => [ts, rxTraffic.value[idx]]),
@@ -164,7 +165,7 @@ const chartOption = computed(() => {
         barMaxWidth: 20
       },
       {
-        name: 'TX (Transmitted)',
+        name: tr('TX (Transmitted)'),
         type: 'bar',
         stack: 'traffic',
         data: timestamps.value.map((ts, idx) => [ts, txTraffic.value[idx]]),

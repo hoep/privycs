@@ -223,6 +223,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed } from 'vue'
 import {
   Dialog,
@@ -260,14 +261,14 @@ const selectedMode = ref(null)
 const currentStepDescription = computed(() => {
   switch (currentStep.value) {
     case 'protocol':
-      return 'Choose the VPN protocol for your template'
+      return tr('Choose the VPN protocol for your template')
     case 'mode':
       const protocolNames = {
-        wireguard: 'WireGuard',
-        openvpn: 'OpenVPN',
-        ipsec: 'IPSec/IKEv2'
+        wireguard: tr('WireGuard'),
+        openvpn: tr('OpenVPN'),
+        ipsec: tr('IPSec/IKEv2')
       }
-      return `Configure ${protocolNames[selectedProtocol.value] || ''} template settings`
+      return tr('Configure {0} template settings', [protocolNames[selectedProtocol.value] || ''])
     default:
       return ''
   }

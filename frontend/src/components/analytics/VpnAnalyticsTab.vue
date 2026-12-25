@@ -244,6 +244,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { usePersistedRef } from '@/composables/usePersistedRef'
 import {
@@ -408,8 +409,8 @@ const sortedPeers = computed(() => {
 
     switch (sortColumn.value) {
       case 'name':
-        aVal = a.peer_name || 'Unnamed Peer'
-        bVal = b.peer_name || 'Unnamed Peer'
+        aVal = a.peer_name || tr('Unnamed Peer')
+        bVal = b.peer_name || tr('Unnamed Peer')
         break
       case 'endpoint':
         aVal = a.endpoint || ''

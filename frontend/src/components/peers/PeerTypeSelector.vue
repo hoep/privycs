@@ -64,6 +64,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { computed } from 'vue'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { ChevronDownIcon, CheckIcon } from '@heroicons/vue/24/outline'
@@ -77,7 +78,7 @@ const props = defineProps({
   },
   label: {
     type: String,
-    default: 'Device Type'
+    default: tr('Device Type')
   },
   showPreview: {
     type: Boolean,

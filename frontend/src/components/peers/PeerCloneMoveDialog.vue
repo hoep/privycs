@@ -294,6 +294,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, watch } from 'vue'
 import {
   Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot,
@@ -342,7 +343,7 @@ const resultData = ref(null)
 const executing = ref(false)
 
 const protocolLabel = computed(() => {
-  const labels = { wireguard: 'WireGuard', openvpn: 'OpenVPN', ipsec: 'IPSec' }
+  const labels = { wireguard: tr('WireGuard'), openvpn: tr('OpenVPN'), ipsec: tr('IPSec') }
   return labels[props.protocol] || props.protocol
 })
 
@@ -405,7 +406,7 @@ async function loadPreview() {
       allow_reassign: allowReassign.value
     })
   } catch (e) {
-    previewData.value = { peers: [{ peer_id: 0, peer_name: 'Error', source_ip: '', target_ip: '', status: 'error', error: e.message || String(e) }] }
+    previewData.value = { peers: [{ peer_id: 0, peer_name: tr('Error'), source_ip: '', target_ip: '', status: 'error', error: e.message || String(e) }] }
   } finally {
     previewLoading.value = false
   }
@@ -424,7 +425,7 @@ async function execute() {
     })
   } catch (e) {
     resultData.value = {
-      results: [{ source_peer_id: 0, peer_name: 'Error', source_ip: '', target_ip: '', status: 'error', error: e.message || String(e) }],
+      results: [{ source_peer_id: 0, peer_name: tr('Error'), source_ip: '', target_ip: '', status: 'error', error: e.message || String(e) }],
       summary: { total: props.peerIds.length, success: 0, failed: props.peerIds.length }
     }
   } finally {

@@ -107,6 +107,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import NumberInput from '@/components/ui/NumberInput.vue'
@@ -139,27 +140,26 @@ const hasChanges = computed(() => {
 const calculatedSubnets = computed(() => {
   try {
     const baseParts = config.overlay_veth_base_subnet.split('/')
-    if (baseParts.length !== 2) return 'Invalid subnet'
+    if (baseParts.length !== 2) return tr('Invalid subnet')
     const basePrefixLength = parseInt(baseParts[1])
     const vethPrefixLength = config.overlay_veth_prefix_length || 30
-    if (vethPrefixLength <= basePrefixLength) return 'Invalid configuration'
+    if (vethPrefixLength <= basePrefixLength) return tr('Invalid configuration')
     // The allocator uses the first /16 of a wider base (first two octets).
     const usedPrefixLength = Math.max(basePrefixLength, 16)
     const numSubnets = Math.pow(2, vethPrefixLength - usedPrefixLength)
-    return numSubnets.toLocaleString() + ' subnets' +
-      (basePrefixLength < 16 ? ' (first /16 of the base is used)' : '')
+    return tr('{0} subnets{1}', [numSubnets.toLocaleString(), (basePrefixLength < 16 ? tr(' (first /16 of the base is used)') : '')])
   } catch {
-    return 'Invalid subnet'
+    return tr('Invalid subnet')
   }
 })
 
 const exampleVethIPs = computed(() => {
   try {
     const baseParts = config.overlay_veth_base_subnet.split('/')[0].split('.')
-    if (baseParts.length !== 4) return 'Invalid'
+    if (baseParts.length !== 4) return tr('Invalid')
     return `${baseParts[0]}.${baseParts[1]}.1.1 / ${baseParts[0]}.${baseParts[1]}.1.2`
   } catch {
-    return 'Invalid'
+    return tr('Invalid')
   }
 })
 
@@ -179,7 +179,7 @@ async function loadConfig() {
     }
   } catch (err) {
     console.error('Failed to load overlay config:', err)
-    showMessage('Failed to load configuration', 'error')
+    showMessage(tr('Failed to load configuration'), 'error')
   } finally {
     isLoading.value = false
   }
@@ -200,10 +200,10 @@ async function saveConfig() {
       }
     })
     originalConfig.value = { ...config }
-    showMessage('Configuration saved. It applies to exits created from now on; existing exits keep their subnets.', 'success')
+    showMessage(tr('Configuration saved. It applies to exits created from now on; existing exits keep their subnets.'), 'success')
   } catch (err) {
     console.error('Failed to save overlay config:', err)
-    showMessage(err.message || 'Failed to save configuration', 'error')
+    showMessage(err.message || tr('Failed to save configuration'), 'error')
   } finally {
     isSaving.value = false
   }

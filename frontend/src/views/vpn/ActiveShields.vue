@@ -561,6 +561,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import {
   ArrowLeftIcon,
@@ -696,7 +697,7 @@ async function loadShields() {
     connections.value = response.shields || []
   } catch (err) {
     console.error('Failed to load shields:', err)
-    error.value = err.message || 'Unknown error occurred'
+    error.value = err.message || tr('Unknown error occurred')
   } finally {
     loading.value = false
   }
@@ -861,11 +862,11 @@ onMounted(async () => {
 // Helper functions for formatting
 function formatRoutingPolicy(policy) {
   const policies = {
-    manual: 'Manual',
-    geo: 'Geographic',
-    geo_nearest: 'Geographic',  // OpenVPN uses geo_nearest, same display as WireGuard's geo
-    lowest_latency: 'Lowest Latency',
-    round_robin: 'Round Robin'
+    manual: tr('Manual'),
+    geo: tr('Geographic'),
+    geo_nearest: tr('Geographic'),  // OpenVPN uses geo_nearest, same display as WireGuard's geo
+    lowest_latency: tr('Lowest Latency'),
+    round_robin: tr('Round Robin')
   }
   return policies[policy] || policy
 }
@@ -893,11 +894,11 @@ function getLatencyBadge(quality) {
 
 function formatProtocol(protocol) {
   const protocols = {
-    wireguard: 'WireGuard',
-    openvpn: 'OpenVPN',
-    ipsec: 'IPSec/IKEv2'
+    wireguard: tr('WireGuard'),
+    openvpn: tr('OpenVPN'),
+    ipsec: tr('IPSec/IKEv2')
   }
-  return protocols[protocol] || protocol || 'Unknown'
+  return protocols[protocol] || protocol || tr('Unknown')
 }
 
 function getProtocolBadge(protocol) {

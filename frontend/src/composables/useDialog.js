@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { ref } from 'vue'
 
 // Global dialog state
@@ -6,15 +7,15 @@ const dialog = ref({
   type: 'confirm', // 'confirm', 'alert', 'error', 'success'
   title: '',
   message: '',
-  confirmText: 'Confirm',
-  cancelText: 'Cancel',
+  confirmText: tr('Confirm'),
+  cancelText: tr('Cancel'),
   onConfirm: null,
   onCancel: null,
   confirmButtonClass: 'bg-primary-600 hover:bg-primary-500 text-white',
 })
 
 export function useDialog() {
-  const showConfirm = ({ title, message, confirmText = 'Confirm', cancelText = 'Cancel', danger = false }) => {
+  const showConfirm = ({ title, message, confirmText = tr('Confirm'), cancelText = tr('Cancel'), danger = false }) => {
     return new Promise((resolve) => {
       dialog.value = {
         show: true,
@@ -49,7 +50,7 @@ export function useDialog() {
         type: 'alert',
         title,
         message,
-        confirmText: 'OK',
+        confirmText: tr('OK'),
         confirmButtonClass: buttonClass,
         onConfirm: () => {
           dialog.value.show = false

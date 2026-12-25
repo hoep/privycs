@@ -36,6 +36,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref } from 'vue'
 import {
   ShieldCheckIcon,
@@ -55,19 +56,19 @@ const activeTab = ref('crowdsec')
 const securityTabs = [
   {
     id: 'crowdsec',
-    name: 'CrowdSec',
+    name: tr('CrowdSec'),
     icon: ShieldCheckIcon,
     badge: null
   },
   {
     id: 'suricata',
-    name: 'Suricata IDS',
+    name: tr('Suricata IDS'),
     icon: EyeIcon,
     badge: null
   },
   {
     id: 'whitelist',
-    name: 'Manage Whitelist',
+    name: tr('Manage Whitelist'),
     icon: CheckCircleIcon,
     badge: null
   }

@@ -39,7 +39,7 @@
           class="text-sm text-[var(--teal)] hover:opacity-80 flex items-center gap-1"
         >
           <PlusIcon class="h-4 w-4" />
-          <span>{{ showSelector ? 'Hide' : 'Add' }} Bypass Networks</span>
+          <span>{{ showSelector ? 'Hide Bypass Networks' : 'Add Bypass Networks' }}</span>
         </button>
       </div>
 
@@ -76,6 +76,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, watch, onMounted } from 'vue'
 import { NoSymbolIcon, PlusIcon, PlusCircleIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api.js'
@@ -87,11 +88,11 @@ const props = defineProps({
   },
   label: {
     type: String,
-    default: 'Bypass Networks'
+    default: tr('Bypass Networks')
   },
   helpText: {
     type: String,
-    default: 'Networks that bypass the overlay exit tunnel. Traffic flow: Client -> VPN Tunnel -> Agent -> eth0 (standard interface) instead of Agent -> Overlay Exit. Used for local resources or geo-dependent content.'
+    default: tr('Networks that bypass the overlay exit tunnel. Traffic flow: Client -> VPN Tunnel -> Agent -> eth0 (standard interface) instead of Agent -> Overlay Exit. Used for local resources or geo-dependent content.')
   },
   required: {
     type: Boolean,

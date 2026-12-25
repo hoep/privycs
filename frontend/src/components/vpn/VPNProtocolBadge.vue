@@ -51,6 +51,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { computed } from 'vue'
 
 const props = defineProps({
@@ -80,7 +81,7 @@ const normalizedProtocol = computed(() => props.protocol.toLowerCase())
 const protocolConfig = computed(() => {
   const configs = {
     wireguard: {
-      label: 'WireGuard',
+      label: tr('WireGuard'),
       // WireGuard brand color: rgb(var(--color-proto-wireguard)) (dark red)
       colorClasses: {
         default: 'bg-proto-wireguard/10 text-proto-wireguard ring-proto-wireguard/20',
@@ -89,7 +90,7 @@ const protocolConfig = computed(() => {
       }
     },
     openvpn: {
-      label: 'OpenVPN',
+      label: tr('OpenVPN'),
       // OpenVPN brand color: rgb(var(--color-proto-openvpn)) (orange)
       colorClasses: {
         default: 'bg-proto-openvpn/10 text-proto-openvpn ring-proto-openvpn/20',
@@ -98,7 +99,7 @@ const protocolConfig = computed(() => {
       }
     },
     ipsec: {
-      label: 'IPSec',
+      label: tr('IPSec'),
       // strongSwan/IPSec brand color: rgb(var(--color-proto-ipsec)) (blue)
       colorClasses: {
         default: 'bg-proto-ipsec/10 text-proto-ipsec ring-proto-ipsec/20',
@@ -107,7 +108,7 @@ const protocolConfig = computed(() => {
       }
     },
     ikev2: {
-      label: 'IKEv2',
+      label: tr('IKEv2'),
       // Same as IPSec
       colorClasses: {
         default: 'bg-proto-ipsec/10 text-proto-ipsec ring-proto-ipsec/20',
@@ -116,7 +117,7 @@ const protocolConfig = computed(() => {
       }
     },
     l2tp: {
-      label: 'L2TP',
+      label: tr('L2TP'),
       colorClasses: {
         default: 'bg-surface-tertiary dark:bg-surface-tertiary text-text-secondary dark:text-text-tertiary ring-border/10',
         outline: 'bg-transparent text-text-secondary dark:text-text-tertiary ring-border dark:ring-border-secondary',

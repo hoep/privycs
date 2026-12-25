@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import {
   DevicePhoneMobileIcon,
   ComputerDesktopIcon,
@@ -17,73 +18,73 @@ import LaptopIcon from '@/components/icons/LaptopIcon.vue'
 export const PEER_TYPES = {
   mobile: {
     value: 'mobile',
-    label: 'Mobile',
+    label: tr('Mobile'),
     icon: DevicePhoneMobileIcon,
     color: 'blue',
-    description: 'Smartphone or Tablet'
+    description: tr('Smartphone or Tablet')
   },
   laptop: {
     value: 'laptop',
-    label: 'Laptop',
+    label: tr('Laptop'),
     icon: LaptopIcon,
     color: 'indigo',
-    description: 'Laptop Computer'
+    description: tr('Laptop Computer')
   },
   desktop: {
     value: 'desktop',
-    label: 'Desktop',
+    label: tr('Desktop'),
     icon: ComputerDesktopIcon,
     color: 'purple',
-    description: 'Desktop PC'
+    description: tr('Desktop PC')
   },
   server: {
     value: 'server',
-    label: 'Server',
+    label: tr('Server'),
     icon: ServerIcon,
     color: 'green',
-    description: 'Server or VM'
+    description: tr('Server or VM')
   },
   router: {
     value: 'router',
-    label: 'Router',
+    label: tr('Router'),
     icon: GlobeAltIcon,
     color: 'orange',
-    description: 'Router or Gateway'
+    description: tr('Router or Gateway')
   },
   iot: {
     value: 'iot',
-    label: 'IoT Device',
+    label: tr('IoT Device'),
     icon: SignalIcon,
     color: 'cyan',
-    description: 'IoT or Sensor Device'
+    description: tr('IoT or Sensor Device')
   },
   vpn_exit: {
     value: 'vpn_exit',
-    label: 'VPN Exit Node',
+    label: tr('VPN Exit Node'),
     icon: ShieldCheckIcon,
     color: 'emerald',
-    description: 'VPN Exit Node / Provider'
+    description: tr('VPN Exit Node / Provider')
   },
   connect_client: {
     value: 'connect_client',
-    label: 'Connect Client',
+    label: tr('Connect Client'),
     icon: CommandLineIcon,
     color: 'teal',
-    description: 'NAT Traversal CLI Client (privycs-connect)'
+    description: tr('NAT Traversal CLI Client (privycs-connect)')
   },
   openvpn_client: {
     value: 'openvpn_client',
-    label: 'OpenVPN Client',
+    label: tr('OpenVPN Client'),
     icon: UserIcon,
     color: 'orange',
-    description: 'OpenVPN Client Connection'
+    description: tr('OpenVPN Client Connection')
   },
   other: {
     value: 'other',
-    label: 'Other',
+    label: tr('Other'),
     icon: QuestionMarkCircleIcon,
     color: 'gray',
-    description: 'Other Device Type'
+    description: tr('Other Device Type')
   }
 }
 

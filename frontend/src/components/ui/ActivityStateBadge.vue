@@ -19,6 +19,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { computed } from 'vue'
 
 const props = defineProps({
@@ -51,10 +52,10 @@ const state = computed(() => {
 const label = computed(() => {
   if (props.compact) return ''
   switch (state.value) {
-    case 'active': return 'Active'
-    case 'idle': return 'Idle'
-    case 'stale': return 'Stale'
-    default: return 'Offline'
+    case 'active': return tr('Active')
+    case 'idle': return tr('Idle')
+    case 'stale': return tr('Stale')
+    default: return tr('Offline')
   }
 })
 
@@ -85,13 +86,13 @@ const dotClass = computed(() => {
 
 const tooltip = computed(() => {
   const age = ageSeconds.value
-  if (!props.isConnected) return 'Disconnected — server has no active session'
-  if (age === null) return 'Connected, but no byte-counter delta tracked yet'
+  if (!props.isConnected) return tr('Disconnected — server has no active session')
+  if (age === null) return tr('Connected, but no byte-counter delta tracked yet')
   const formatted = formatAge(age)
   switch (state.value) {
-    case 'active': return `Active — last data ${formatted} ago`
-    case 'idle': return `Idle — last data ${formatted} ago (tunnel up, no recent user-traffic)`
-    case 'stale': return `Stale — last data ${formatted} ago. Tunnel may be a phantom (app keepalives only).`
+    case 'active': return tr('Active — last data {0} ago', [formatted])
+    case 'idle': return tr('Idle — last data {0} ago (tunnel up, no recent user-traffic)', [formatted])
+    case 'stale': return tr('Stale — last data {0} ago. Tunnel may be a phantom (app keepalives only).', [formatted])
     default: return ''
   }
 })

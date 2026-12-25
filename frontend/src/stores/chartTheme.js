@@ -8,6 +8,7 @@
  * Provides semantic color mappings for global UI theming.
  */
 
+import { tr } from '@/i18n'
 import { defineStore } from 'pinia'
 import { ref, computed, watch } from 'vue'
 import { generatePalette, applyPaletteToCssVars } from '@/utils/colorPalette'
@@ -23,7 +24,7 @@ export const CHART_THEMES = {
   privycs: {
     id: 'privycs',
     name: 'Privycs',
-    description: 'Teal command-console brand colors',
+    description: tr('Teal command-console brand colors'),
     colors: ['#00cdab', '#16e0be', '#00a389', '#ffc107', '#ee423d', '#0f766e'],
     semantic: {
       primary: 0,    // #00cdab - Teal (--teal, main brand)
@@ -39,7 +40,7 @@ export const CHART_THEMES = {
   techy: {
     id: 'techy',
     name: 'Techy',
-    description: 'Teal + blue accent mix (formerly Privycs)',
+    description: tr('Teal + blue accent mix (formerly Privycs)'),
     colors: ['#00cdab', '#1f8efa', '#00a389', '#ffc107', '#ee423d', '#7bd9a5'],
     semantic: {
       primary: 0,    // #00cdab - Teal
@@ -54,7 +55,7 @@ export const CHART_THEMES = {
   custom: {
     id: 'custom',
     name: 'Custom',
-    description: 'Your custom color scheme',
+    description: tr('Your custom color scheme'),
     colors: ['#6366f1', '#8b5cf6', '#22c55e', '#ef4444', '#f59e0b', '#3b82f6'],
     semantic: {
       primary: 0,
@@ -69,7 +70,7 @@ export const CHART_THEMES = {
   wonderland: {
     id: 'wonderland',
     name: 'Wonderland',
-    description: 'Soft teal and pink tones',
+    description: tr('Soft teal and pink tones'),
     colors: ['#4ea397', '#22c3aa', '#7bd9a5', '#d0648a', '#f58db2', '#f2b3c9'],
     semantic: {
       primary: 0,    // #4ea397 - teal (main accent)
@@ -83,7 +84,7 @@ export const CHART_THEMES = {
   macarons: {
     id: 'macarons',
     name: 'Macarons',
-    description: 'Vibrant pastel colors',
+    description: tr('Vibrant pastel colors'),
     colors: ['#2ec7c9', '#b6a2de', '#5ab1ef', '#ffb980', '#d87a80', '#8d98b3'],
     semantic: {
       primary: 0,
@@ -97,7 +98,7 @@ export const CHART_THEMES = {
   roma: {
     id: 'roma',
     name: 'Roma',
-    description: 'Classic warm palette',
+    description: tr('Classic warm palette'),
     colors: ['#e01f54', '#001852', '#f5e8c8', '#b8d2c7', '#c6b38e', '#a4d8c2'],
     semantic: {
       primary: 1,
@@ -111,7 +112,7 @@ export const CHART_THEMES = {
   shine: {
     id: 'shine',
     name: 'Shine',
-    description: 'Bold primary colors',
+    description: tr('Bold primary colors'),
     colors: ['#c12e34', '#e6b600', '#0098d9', '#2b821d', '#005eaa', '#339ca8'],
     semantic: {
       primary: 2,
@@ -125,7 +126,7 @@ export const CHART_THEMES = {
   vintage: {
     id: 'vintage',
     name: 'Vintage',
-    description: 'Muted retro tones',
+    description: tr('Muted retro tones'),
     colors: ['#d87c7c', '#919e8b', '#d7ab82', '#6e7074', '#61a0a8', '#efa18d'],
     semantic: {
       primary: 4,
@@ -139,7 +140,7 @@ export const CHART_THEMES = {
   walden: {
     id: 'walden',
     name: 'Walden',
-    description: 'Nature-inspired greens',
+    description: tr('Nature-inspired greens'),
     colors: ['#3fb1e3', '#6be6c1', '#626c91', '#a0a7e6', '#c4ebad', '#96dee8'],
     semantic: {
       primary: 0,
@@ -153,7 +154,7 @@ export const CHART_THEMES = {
   chalk: {
     id: 'chalk',
     name: 'Chalk',
-    description: 'Soft chalk pastels',
+    description: tr('Soft chalk pastels'),
     colors: ['#fc97af', '#87f7cf', '#f7f494', '#72ccff', '#f7c5a0', '#d4a4eb'],
     semantic: {
       primary: 3,
@@ -167,7 +168,7 @@ export const CHART_THEMES = {
   infographic: {
     id: 'infographic',
     name: 'Infographic',
-    description: 'Professional business colors',
+    description: tr('Professional business colors'),
     colors: ['#c1232b', '#27727b', '#fcce10', '#e87c25', '#b5c334', '#fe8463'],
     semantic: {
       primary: 1,
@@ -182,7 +183,7 @@ export const CHART_THEMES = {
   essos: {
     id: 'essos',
     name: 'Essos',
-    description: 'Warm earth tones',
+    description: tr('Warm earth tones'),
     colors: ['#893448', '#d95850', '#eb8146', '#ffb248', '#f2d643', '#ebdba4'],
     semantic: {
       primary: 2,
@@ -196,7 +197,7 @@ export const CHART_THEMES = {
   westeros: {
     id: 'westeros',
     name: 'Westeros',
-    description: 'Cool blue tones',
+    description: tr('Cool blue tones'),
     colors: ['#516b91', '#59c4e6', '#edafda', '#93b7e3', '#a5e7f0', '#cbb0e3'],
     semantic: {
       primary: 0,
@@ -210,7 +211,7 @@ export const CHART_THEMES = {
   purplePassion: {
     id: 'purplePassion',
     name: 'Purple Passion',
-    description: 'Rich purple gradients',
+    description: tr('Rich purple gradients'),
     colors: ['#9b8bba', '#e098c7', '#8fd3e8', '#71669e', '#cc70af', '#7cb4cc'],
     semantic: {
       primary: 3,
@@ -224,7 +225,7 @@ export const CHART_THEMES = {
   techBlue: {
     id: 'techBlue',
     name: 'Tech Blue',
-    description: 'Modern tech aesthetic',
+    description: tr('Modern tech aesthetic'),
     colors: ['#4992ff', '#7cffb2', '#fddd60', '#ff6e76', '#58d9f9', '#05c091'],
     semantic: {
       primary: 0,
@@ -238,7 +239,7 @@ export const CHART_THEMES = {
   monochrome: {
     id: 'monochrome',
     name: 'Monochrome',
-    description: 'Clean grayscale',
+    description: tr('Clean grayscale'),
     colors: ['#212121', '#424242', '#616161', '#757575', '#9E9E9E', '#BDBDBD'],
     semantic: {
       primary: 0,
@@ -562,7 +563,7 @@ export const useChartThemeStore = defineStore('chartTheme', () => {
     const newTheme = {
       id,
       name,
-      description: description || `Custom theme: ${name}`,
+      description: description || tr('Custom theme: {0}', [name]),
       colors: themeColors,
       semantic: {
         primary: 0,

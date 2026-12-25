@@ -69,6 +69,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
@@ -91,7 +92,7 @@ const { isDark, toggleTheme } = useTheme()
 // User info from auth store with reactive access
 const userName = computed(() => {
   const user = authStore.user
-  if (!user) return 'User'
+  if (!user) return tr('User')
 
   // Try different naming conventions (camelCase and snake_case)
   const firstName = user.firstName || user.first_name || ''
@@ -106,7 +107,7 @@ const userName = computed(() => {
   } else if (user.username) {
     return user.username
   } else {
-    return 'User'
+    return tr('User')
   }
 })
 const userEmail = computed(() => authStore.user?.email || 'user@example.com')

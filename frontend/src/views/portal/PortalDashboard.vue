@@ -72,6 +72,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDate } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
@@ -94,17 +95,17 @@ const connectedCount = computed(() => (devices.value || []).filter(d => d.is_con
 
 // Map raw auth-audit action keys to human labels.
 const ACTION_LABELS = {
-  login: 'Signed in',
-  failed_login: 'Failed sign-in attempt',
-  logout: 'Signed out',
-  password_change: 'Password changed',
-  token_refresh: 'Session refreshed',
-  mfa_verified: 'Two-factor verified',
-  mfa_login: 'Signed in with two-factor code',
-  device_removed: 'Device removed',
+  login: tr('Signed in'),
+  failed_login: tr('Failed sign-in attempt'),
+  logout: tr('Signed out'),
+  password_change: tr('Password changed'),
+  token_refresh: tr('Session refreshed'),
+  mfa_verified: tr('Two-factor verified'),
+  mfa_login: tr('Signed in with two-factor code'),
+  device_removed: tr('Device removed'),
 }
 function actionLabel(a) {
-  return ACTION_LABELS[a.action] || (a.action || 'Activity').replace(/_/g, ' ')
+  return ACTION_LABELS[a.action] || (a.action || tr('Activity')).replace(/_/g, ' ')
 }
 
 function relTime(ts) {
@@ -112,10 +113,10 @@ function relTime(ts) {
   const t = new Date(ts).getTime()
   if (Number.isNaN(t)) return ''
   const s = Math.floor((Date.now() - t) / 1000)
-  if (s < 60) return 'now'
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`
-  if (s < 604800) return `${Math.floor(s / 86400)}d ago`
+  if (s < 60) return tr('now')
+  if (s < 3600) return tr('{0}m ago', [Math.floor(s / 60)])
+  if (s < 86400) return tr('{0}h ago', [Math.floor(s / 3600)])
+  if (s < 604800) return tr('{0}d ago', [Math.floor(s / 86400)])
   return showDate(ts)
 }
 

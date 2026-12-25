@@ -216,6 +216,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
 import { XMarkIcon, ArrowPathIcon, ExclamationCircleIcon, ArrowsRightLeftIcon } from '@heroicons/vue/24/outline'
@@ -360,15 +361,15 @@ const submitCreate = async () => {
     }
 
     if (failedNetworks.length > 0) {
-      showToast(`IPSec connection "${formData.connection_name}" was created without these networks: ${failedNetworks.join(', ')}`, 'warning', 10000)
+      showToast(tr('IPSec connection "{0}" was created without these networks: {1}', [formData.connection_name, failedNetworks.join(', ')]), 'warning', 10000)
     } else {
-      showToast(`IPSec connection "${formData.connection_name}" created successfully`, 'success')
+      showToast(tr('IPSec connection "{0}" created successfully', [formData.connection_name]), 'success')
     }
     emit('created', response)
     handleClose()
   } catch (err) {
     console.error('Failed to create IPSec connection:', err)
-    errorMessage.value = err.message || 'Failed to create IPSec connection'
+    errorMessage.value = err.message || tr('Failed to create IPSec connection')
     showToast(errorMessage.value, 'error')
   } finally {
     isSubmitting.value = false

@@ -63,6 +63,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { ShieldExclamationIcon, CheckCircleIcon } from '@heroicons/vue/24/outline'
 import { usePersistedRef } from '@/composables/usePersistedRef'
@@ -81,7 +82,7 @@ const timeRanges = [
   { label: '1h', value: '1h' },
   { label: '24h', value: '24h' },
   { label: '7d', value: '7d' },
-  { label: 'All', value: 'all' }
+  { label: tr('All'), value: 'all' }
 ]
 
 function severityBgClass(severity) {
@@ -108,10 +109,10 @@ function relativeTime(timestamp) {
   const now = Date.now()
   const then = new Date(timestamp).getTime()
   const diff = Math.floor((now - then) / 1000)
-  if (diff < 60) return `${diff}s ago`
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`
-  return `${Math.floor(diff / 86400)}d ago`
+  if (diff < 60) return tr('{0}s ago', [diff])
+  if (diff < 3600) return tr('{0}m ago', [Math.floor(diff / 60)])
+  if (diff < 86400) return tr('{0}h ago', [Math.floor(diff / 3600)])
+  return tr('{0}d ago', [Math.floor(diff / 86400)])
 }
 
 function mapSeverity(decision) {
@@ -143,16 +144,16 @@ function filterEvents() {
 // Human labels for system security audit event types (the unified endpoint
 // returns the raw event_type as the title for source=system).
 const SYSTEM_EVENT_LABELS = {
-  suricata_threat_blocked: 'Repeat alert (already on blocklist)',
-  security_ban_created: 'IP banned',
-  security_ban_expired: 'Ban expired',
-  suricata_auto_ban: 'Auto-banned (Suricata)',
-  suricata_tuning_applied: 'Suricata tuning applied',
+  suricata_threat_blocked: tr('Repeat alert (already on blocklist)'),
+  security_ban_created: tr('IP banned'),
+  security_ban_expired: tr('Ban expired'),
+  suricata_auto_ban: tr('Auto-banned (Suricata)'),
+  suricata_tuning_applied: tr('Suricata tuning applied'),
 }
 
 function reasonFor(e) {
   if (e.source === 'system') return SYSTEM_EVENT_LABELS[e.event_type] || e.title
-  return e.title || e.event_type || 'Security event'
+  return e.title || e.event_type || tr('Security event')
 }
 
 // Load the persistent, unified security-events feed (Suricata + CrowdSec
@@ -168,7 +169,7 @@ async function loadEvents() {
       id: e.id,
       source: e.source,
       event_type: e.event_type,
-      ip: e.ip || 'Unknown',
+      ip: e.ip || tr('Unknown'),
       reason: reasonFor(e),
       severity: e.severity || 'low',
       timestamp: e.timestamp,
@@ -200,12 +201,12 @@ function prependEvent(item) {
 
 function handleSystemWS(data) {
   if (data.event_type !== 'suricata_threat_blocked') return
-  const ip = data.target_name || (data.metadata && data.metadata.ip_address) || 'Unknown'
+  const ip = data.target_name || (data.metadata && data.metadata.ip_address) || tr('Unknown')
   const sig = (data.metadata && data.metadata.signature) || data.signature || ''
   prependEvent({
     id: `blocked-ws-${data.event_id || (ip + '-' + data.event_timestamp)}`,
     ip,
-    reason: sig || 'Repeat alert (already on blocklist)',
+    reason: sig || tr('Repeat alert (already on blocklist)'),
     severity: 'low',
     timestamp: data.event_timestamp ? new Date(data.event_timestamp * 1000).toISOString() : new Date().toISOString(),
     agent_name: data.actor_id || '',
@@ -218,11 +219,11 @@ function handleBanCreatedWS(data) {
   const scenario = data.scenario || (data.metadata && data.metadata.scenario) || ''
   const origin = (data.metadata && data.metadata.origin) || data.origin || 'crowdsec'
   if (origin === 'suricata' || (origin === 'cscli' && scenario.includes('Suricata'))) return
-  const ip = data.ip_address || data.value || (data.metadata && data.metadata.ip_address) || 'Unknown'
+  const ip = data.ip_address || data.value || (data.metadata && data.metadata.ip_address) || tr('Unknown')
   prependEvent({
     id: `banned-ws-${data.decision_id || (ip + '-' + (data.created_at || Date.now()))}`,
     ip,
-    reason: scenario || data.decision_type || 'Security event',
+    reason: scenario || data.decision_type || tr('Security event'),
     severity: data.severity || mapSeverity({ decision_type: data.decision_type }),
     timestamp: data.created_at || new Date().toISOString(),
     agent_name: data.agent_id || '',

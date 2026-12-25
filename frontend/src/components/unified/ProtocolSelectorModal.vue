@@ -87,6 +87,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
 import { XMarkIcon, ShieldCheckIcon } from '@heroicons/vue/24/outline'
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
@@ -98,11 +99,11 @@ defineProps({
   },
   title: {
     type: String,
-    default: 'Select Protocol'
+    default: tr('Select Protocol')
   },
   subtitle: {
     type: String,
-    default: 'Choose the VPN protocol for the new connection'
+    default: tr('Choose the VPN protocol for the new connection')
   }
 })
 

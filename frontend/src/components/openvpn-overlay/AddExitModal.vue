@@ -286,6 +286,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, onMounted } from 'vue'
 import {
   Dialog,
@@ -437,26 +438,26 @@ function validateExitName() {
   }
 
   if (name.length < 2) {
-    exitNameError.value = 'Exit name must be at least 2 characters'
+    exitNameError.value = tr('Exit name must be at least 2 characters')
     return false
   }
 
   if (name.length > 64) {
-    exitNameError.value = 'Exit name must be at most 64 characters'
+    exitNameError.value = tr('Exit name must be at most 64 characters')
     return false
   }
 
   // Only allow alphanumeric, hyphens, and underscores (namespace-safe)
   const validPattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/
   if (!validPattern.test(name)) {
-    exitNameError.value = 'Exit name can only contain letters, numbers, hyphens, and underscores'
+    exitNameError.value = tr('Exit name can only contain letters, numbers, hyphens, and underscores')
     return false
   }
 
   // Detect placeholder patterns
   const placeholderPattern = /^(insert|your|placeholder|example|xxx|replace|todo|fixme|change_me|edit_this|test|exit|name)$/i
   if (placeholderPattern.test(name)) {
-    exitNameError.value = 'Please provide a meaningful exit name (not a placeholder)'
+    exitNameError.value = tr('Please provide a meaningful exit name (not a placeholder)')
     return false
   }
 
@@ -476,7 +477,7 @@ async function handleSubmit() {
   try {
     const resolvedProvider = activeProvider.value
     if (!resolvedProvider) {
-      error.value = 'No provider selected'
+      error.value = tr('No provider selected')
       submitting.value = false
       return
     }
@@ -517,7 +518,7 @@ async function handleSubmit() {
       emit('created')
     }
   } catch (err) {
-    error.value = err.message || (isEditing.value ? 'Failed to update exit' : 'Failed to create exit')
+    error.value = err.message || (isEditing.value ? tr('Failed to update exit') : tr('Failed to create exit'))
   } finally {
     submitting.value = false
   }

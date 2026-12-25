@@ -79,7 +79,7 @@
           <div class="pm">
             <b>{{ passkey.name }}</b>
             <span>
-              Created {{ passkey.createdAt }}<template v-if="passkey.lastUsed !== 'Never'"> · Last used {{ passkey.lastUsed }}</template>
+              Created {{ passkey.createdAt }}<template v-if="passkey.lastUsed !== tr('Never')"> · Last used {{ passkey.lastUsed }}</template>
             </span>
           </div>
           <span class="st active">{{ passkey.deviceType.label }}</span>
@@ -224,6 +224,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, onMounted, computed, watch } from 'vue'
 import { passkeyApi } from '../../services/passkeyApi.js'
 import { useToast } from '../../composables/useToast.js'
@@ -259,8 +260,8 @@ async function loadPasskeys() {
     console.error('Failed to load passkeys:', error)
     addToast({
       type: 'error',
-      title: 'Error Loading Passkeys',
-      message: error.message || 'Failed to load your passkeys',
+      title: tr('Error Loading Passkeys'),
+      message: error.message || tr('Failed to load your passkeys'),
       duration: 5000
     })
   } finally {
@@ -273,18 +274,18 @@ async function loadPasskeys() {
 // Add passkey
 async function addPasskey() {
   if (!newPasskeyName.value.trim()) {
-    registrationError.value = 'Please enter a name for your passkey'
+    registrationError.value = tr('Please enter a name for your passkey')
     return
   }
 
   // Validate passkey name
   if (newPasskeyName.value.trim().length < 2) {
-    registrationError.value = 'Passkey name must be at least 2 characters long'
+    registrationError.value = tr('Passkey name must be at least 2 characters long')
     return
   }
 
   if (newPasskeyName.value.trim().length > 50) {
-    registrationError.value = 'Passkey name must be less than 50 characters'
+    registrationError.value = tr('Passkey name must be less than 50 characters')
     return
   }
 
@@ -296,8 +297,8 @@ async function addPasskey() {
 
     addToast({
       type: 'success',
-      title: 'Passkey Added',
-      message: `"${newPasskeyName.value}" has been successfully added to your account`,
+      title: tr('Passkey Added'),
+      message: tr('"{0}" has been successfully added to your account', [newPasskeyName.value]),
       duration: 5000
     })
 
@@ -311,18 +312,18 @@ async function addPasskey() {
       stack: error.stack
     })
 
-    let errorMessage = 'Failed to register passkey'
+    let errorMessage = tr('Failed to register passkey')
 
     if (error.message.includes('cancelled by user')) {
-      errorMessage = 'Passkey registration was cancelled. Please try again.'
+      errorMessage = tr('Passkey registration was cancelled. Please try again.')
     } else if (error.message.includes('not supported')) {
-      errorMessage = 'This device does not support passkeys. Please use a compatible device.'
+      errorMessage = tr('This device does not support passkeys. Please use a compatible device.')
     } else if (error.message.includes('security restrictions')) {
-      errorMessage = 'Registration failed due to security restrictions. Please check your device settings.'
+      errorMessage = tr('Registration failed due to security restrictions. Please check your device settings.')
     } else if (error.message.includes('timeout')) {
-      errorMessage = 'Registration timed out. Please try again.'
+      errorMessage = tr('Registration timed out. Please try again.')
     } else if (error.message.includes('network')) {
-      errorMessage = 'Network error. Please check your connection and try again.'
+      errorMessage = tr('Network error. Please check your connection and try again.')
     } else if (error.message) {
       errorMessage = error.message
     }
@@ -330,7 +331,7 @@ async function addPasskey() {
     registrationError.value = errorMessage
     addToast({
       type: 'error',
-      title: 'Registration Failed',
+      title: tr('Registration Failed'),
       message: errorMessage,
       duration: 5000
     })
@@ -369,8 +370,8 @@ async function confirmDelete() {
 
     addToast({
       type: 'success',
-      title: 'Passkey Deleted',
-      message: `"${passkeyToDelete.value.name}" has been removed from your account`,
+      title: tr('Passkey Deleted'),
+      message: tr('"{0}" has been removed from your account', [passkeyToDelete.value.name]),
       duration: 5000
     })
 
@@ -380,8 +381,8 @@ async function confirmDelete() {
     console.error('Failed to delete passkey:', error)
     addToast({
       type: 'error',
-      title: 'Error Deleting Passkey',
-      message: error.message || 'Failed to delete passkey',
+      title: tr('Error Deleting Passkey'),
+      message: error.message || tr('Failed to delete passkey'),
       duration: 5000
     })
   } finally {

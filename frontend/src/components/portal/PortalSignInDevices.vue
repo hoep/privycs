@@ -55,6 +55,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, watch, onMounted } from 'vue'
 import { apiRequest } from '@/config/api'
@@ -78,14 +79,14 @@ watch(asked, (a) => {
   if (!a) return
   shown.value = a.kind === 'tv'
     ? {
-        title: 'Unlink TV',
-        message: `"${a.name}" can no longer load your connections. A connection that is already set up on it keeps working until you remove it under My Devices.`,
-        confirm: 'Unlink'
+        title: tr('Unlink TV'),
+        message: tr('"{0}" can no longer load your connections. A connection that is already set up on it keeps working until you remove it under My Devices.', [a.name]),
+        confirm: tr('Unlink')
       }
     : {
-        title: 'Remove passkey',
-        message: `You can no longer sign in with "${a.name}". Delete it in your browser or password manager as well.`,
-        confirm: 'Remove'
+        title: tr('Remove passkey'),
+        message: tr('You can no longer sign in with "{0}". Delete it in your browser or password manager as well.', [a.name]),
+        confirm: tr('Remove')
       }
 })
 
@@ -95,14 +96,14 @@ async function loadPasskeys() {
   try {
     passkeys.value = (await passkeyApi.listPasskeys())?.passkeys || []
     passkeyError.value = ''
-  } catch (e) { passkeyError.value = `Your passkeys could not be loaded: ${apiErrorText(e)}` }
+  } catch (e) { passkeyError.value = tr('Your passkeys could not be loaded: {0}', [apiErrorText(e)]) }
 }
 
 async function loadTVs() {
   try {
     tvs.value = (await apiRequest('/api/v1/self/tvs'))?.tvs || []
     tvError.value = ''
-  } catch (e) { tvError.value = `Your TVs could not be loaded: ${apiErrorText(e)}` }
+  } catch (e) { tvError.value = tr('Your TVs could not be loaded: {0}', [apiErrorText(e)]) }
 }
 
 async function remove() {
@@ -119,8 +120,8 @@ async function remove() {
       emit('passkeys-changed')
     }
   } catch (e) {
-    if (kind === 'tv') tvError.value = `The TV could not be unlinked: ${apiErrorText(e)}`
-    else passkeyError.value = `The passkey could not be removed: ${apiErrorText(e)}`
+    if (kind === 'tv') tvError.value = tr('The TV could not be unlinked: {0}', [apiErrorText(e)])
+    else passkeyError.value = tr('The passkey could not be removed: {0}', [apiErrorText(e)])
   } finally { busy.value = false }
 }
 
@@ -135,5 +136,7 @@ defineExpose({ loadPasskeys })
 <style scoped>
 .pf-scope .psess .sm .meta{word-break:normal;overflow-wrap:break-word}
 .none{padding:18px 0;color:var(--fg-3);font-size:13px}
+.pcard-h:has(.link-tv){flex-wrap:wrap}
+.pcard-h:has(.link-tv)>div{flex:1 1 140px}
 .link-tv{margin-left:auto;font-size:13px;padding:9px 16px;white-space:nowrap}
 </style>

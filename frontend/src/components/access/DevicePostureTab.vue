@@ -484,6 +484,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
@@ -647,50 +648,50 @@ const addRule = () => {
 
 // --- Dropdown options ---
 const actionOptions = [
-  { value: 'warn', label: 'Warn', icon: ExclamationTriangleIcon },
-  { value: 'block', label: 'Block', icon: NoSymbolIcon }
+  { value: 'warn', label: tr('Warn'), icon: ExclamationTriangleIcon },
+  { value: 'block', label: tr('Block'), icon: NoSymbolIcon }
 ]
 
 const checkTypeOptions = [
   // Security services
-  { value: 'firewall_enabled', label: 'Firewall Enabled', icon: FireIcon },
-  { value: 'disk_encryption', label: 'Disk Encryption', icon: LockClosedIcon },
-  { value: 'antivirus_active', label: 'Antivirus Active', icon: ShieldCheckIcon },
-  { value: 'crowdsec_enabled', label: 'CrowdSec Enabled', icon: ShieldExclamationIcon },
-  { value: 'suricata_enabled', label: 'Suricata Enabled', icon: SignalIcon },
-  { value: 'auditd_enabled', label: 'Audit Daemon Active', icon: DocumentMagnifyingGlassIcon },
+  { value: 'firewall_enabled', label: tr('Firewall Enabled'), icon: FireIcon },
+  { value: 'disk_encryption', label: tr('Disk Encryption'), icon: LockClosedIcon },
+  { value: 'antivirus_active', label: tr('Antivirus Active'), icon: ShieldCheckIcon },
+  { value: 'crowdsec_enabled', label: tr('CrowdSec Enabled'), icon: ShieldExclamationIcon },
+  { value: 'suricata_enabled', label: tr('Suricata Enabled'), icon: SignalIcon },
+  { value: 'auditd_enabled', label: tr('Audit Daemon Active'), icon: DocumentMagnifyingGlassIcon },
   // Installed VPN tooling
-  { value: 'wireguard_installed', label: 'WireGuard Installed', icon: ServerStackIcon },
-  { value: 'openvpn_installed', label: 'OpenVPN Installed', icon: ServerStackIcon },
-  { value: 'strongswan_installed', label: 'strongSwan Installed', icon: LockClosedIcon },
+  { value: 'wireguard_installed', label: tr('WireGuard Installed'), icon: ServerStackIcon },
+  { value: 'openvpn_installed', label: tr('OpenVPN Installed'), icon: ServerStackIcon },
+  { value: 'strongswan_installed', label: tr('strongSwan Installed'), icon: LockClosedIcon },
   // Patch + update compliance
-  { value: 'auto_updates_enabled', label: 'Auto Updates Enabled', icon: ArrowPathIcon },
-  { value: 'security_updates_pending', label: 'Pending Security Updates (count)', icon: ExclamationCircleIcon },
-  { value: 'reboot_required', label: 'Reboot Required', icon: ArrowPathIcon },
-  { value: 'days_since_last_update', label: 'Days Since Last Update', icon: ClockIcon },
+  { value: 'auto_updates_enabled', label: tr('Auto Updates Enabled'), icon: ArrowPathIcon },
+  { value: 'security_updates_pending', label: tr('Pending Security Updates (count)'), icon: ExclamationCircleIcon },
+  { value: 'reboot_required', label: tr('Reboot Required'), icon: ArrowPathIcon },
+  { value: 'days_since_last_update', label: tr('Days Since Last Update'), icon: ClockIcon },
   // Hardening
-  { value: 'mac_mode', label: 'SELinux / AppArmor Mode', icon: ShieldCheckIcon },
-  { value: 'ssh_root_login_disabled', label: 'SSH Root Login Disabled', icon: KeyIcon },
+  { value: 'mac_mode', label: tr('SELinux / AppArmor Mode'), icon: ShieldCheckIcon },
+  { value: 'ssh_root_login_disabled', label: tr('SSH Root Login Disabled'), icon: KeyIcon },
   // Network + runtime
-  { value: 'ip_forwarding_enabled', label: 'IP Forwarding Enabled', icon: GlobeAltIcon },
-  { value: 'time_synced', label: 'Time Synchronised (NTP)', icon: ClockIcon },
-  { value: 'disk_free_percent_root', label: 'Disk Free % on /', icon: CircleStackIcon },
-  { value: 'crowdsec_decision_count', label: 'CrowdSec Active Decisions (count)', icon: BoltIcon },
-  { value: 'ssh_bouncer_active', label: 'SSH Bouncer Chain Active', icon: KeyIcon },
+  { value: 'ip_forwarding_enabled', label: tr('IP Forwarding Enabled'), icon: GlobeAltIcon },
+  { value: 'time_synced', label: tr('Time Synchronised (NTP)'), icon: ClockIcon },
+  { value: 'disk_free_percent_root', label: tr('Disk Free % on /'), icon: CircleStackIcon },
+  { value: 'crowdsec_decision_count', label: tr('CrowdSec Active Decisions (count)'), icon: BoltIcon },
+  { value: 'ssh_bouncer_active', label: tr('SSH Bouncer Chain Active'), icon: KeyIcon },
   // System identity
-  { value: 'os_version', label: 'OS Version', icon: CpuChipIcon },
-  { value: 'os_name', label: 'OS Name', icon: DevicePhoneMobileIcon },
-  { value: 'kernel_version', label: 'Kernel Version', icon: CommandLineIcon },
-  { value: 'client_version', label: 'Client Version', icon: CpuChipIcon }
+  { value: 'os_version', label: tr('OS Version'), icon: CpuChipIcon },
+  { value: 'os_name', label: tr('OS Name'), icon: DevicePhoneMobileIcon },
+  { value: 'kernel_version', label: tr('Kernel Version'), icon: CommandLineIcon },
+  { value: 'client_version', label: tr('Client Version'), icon: CpuChipIcon }
 ]
 
 const operatorOptions = [
-  { value: 'equals', label: 'Equals', symbol: '=' },
-  { value: 'not_equals', label: 'Not Equals', symbol: '!=' },
-  { value: 'gte', label: 'At Least', symbol: '>=' },
-  { value: 'lte', label: 'At Most', symbol: '<=' },
-  { value: 'contains', label: 'Contains', symbol: '~' },
-  { value: 'regex', label: 'Regex', symbol: '.*' }
+  { value: 'equals', label: tr('Equals'), symbol: '=' },
+  { value: 'not_equals', label: tr('Not Equals'), symbol: '!=' },
+  { value: 'gte', label: tr('At Least'), symbol: '>=' },
+  { value: 'lte', label: tr('At Most'), symbol: '<=' },
+  { value: 'contains', label: tr('Contains'), symbol: '~' },
+  { value: 'regex', label: tr('Regex'), symbol: '.*' }
 ]
 
 const checkTypeLabel = (val: string) => checkTypeOptions.find(c => c.value === val)?.label || val
@@ -708,7 +709,7 @@ const actionBadgeClass = (action: string) => {
 }
 
 const formatStatus = (s: string) => {
-  const labels: Record<string, string> = { compliant: 'Compliant', non_compliant: 'Non-compliant', unknown: 'Unknown' }
+  const labels: Record<string, string> = { compliant: tr('Compliant'), non_compliant: tr('Non-compliant'), unknown: tr('Unknown') }
   return labels[s] || s
 }
 
@@ -720,7 +721,7 @@ const formatTime = (t: string) => {
 const formatCheckType = (ct: string) => ct.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
 
 const formatValue = (v: any) => {
-  if (typeof v === 'boolean') return v ? 'Yes' : 'No'
+  if (typeof v === 'boolean') return v ? tr('Yes') : tr('No')
   return String(v)
 }
 
@@ -752,7 +753,7 @@ const triggerCheck = async (agentId: string) => {
     }, 3000)
   } catch (err: any) {
     console.error('Failed to trigger posture check:', err)
-    showToast(`Failed to start the posture check: ${apiErrorText(err)}`, 'error')
+    showToast(tr('Failed to start the posture check: {0}', [apiErrorText(err)]), 'error')
     checkingAgents.value.delete(agentId)
   }
 }
@@ -805,7 +806,7 @@ const savePolicy = async () => {
     await fetchData()
   } catch (err: any) {
     console.error('Failed to save policy:', err)
-    showToast(`Failed to save the policy: ${apiErrorText(err)}`, 'error')
+    showToast(tr('Failed to save the policy: {0}', [apiErrorText(err)]), 'error')
   }
 }
 
@@ -815,7 +816,7 @@ const togglePolicy = async (policy: PosturePolicy) => {
     policy.enabled = !policy.enabled
   } catch (err: any) {
     console.error('Failed to toggle policy:', err)
-    showToast(`Failed to switch the policy: ${apiErrorText(err)}`, 'error')
+    showToast(tr('Failed to switch the policy: {0}', [apiErrorText(err)]), 'error')
   }
 }
 
@@ -835,7 +836,7 @@ const executeDeletePolicy = async () => {
     await fetchData()
   } catch (err: any) {
     console.error('Failed to delete policy:', err)
-    showToast(`Failed to delete the policy: ${apiErrorText(err)}`, 'error')
+    showToast(tr('Failed to delete the policy: {0}', [apiErrorText(err)]), 'error')
   } finally {
     deletePolicyTarget.value = null
   }

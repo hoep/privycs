@@ -318,6 +318,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import {
   Dialog,
@@ -411,12 +412,12 @@ const isFormValid = computed(() =>
 
 // What the site made of a service: enabled only says what was asked for.
 function forwardState(fwd: PortForward) {
-  if (!fwd.enabled) return { kind: 'off', label: 'Off', reason: '' }
+  if (!fwd.enabled) return { kind: 'off', label: tr('Off'), reason: '' }
   const state = fwd.apply_state
-  if (!state) return { kind: 'off', label: 'Waiting for the site', reason: '' }
-  if (!state.success) return { kind: 'err', label: 'Not published', reason: state.error || '' }
-  if (state.note) return { kind: 'warn', label: 'Check', reason: state.note }
-  return { kind: 'on', label: 'Published', reason: '' }
+  if (!state) return { kind: 'off', label: tr('Waiting for the site'), reason: '' }
+  if (!state.success) return { kind: 'err', label: tr('Not published'), reason: state.error || '' }
+  if (state.note) return { kind: 'warn', label: tr('Check'), reason: state.note }
+  return { kind: 'on', label: tr('Published'), reason: '' }
 }
 
 let recheckTimer: ReturnType<typeof setTimeout> | undefined
@@ -425,7 +426,7 @@ onUnmounted(() => clearTimeout(recheckTimer))
 // Tells what a change means and looks at the answer of the site shortly after.
 async function changed(resp: { site_offline?: boolean } | undefined, message: string) {
   if (resp?.site_offline) {
-    showToast(`${message}. The site is offline, it takes effect when it reconnects.`, 'warning')
+    showToast(tr('{0}. The site is offline, it takes effect when it reconnects.', [message]), 'warning')
   } else {
     showToast(message, 'success')
     clearTimeout(recheckTimer)
@@ -445,7 +446,7 @@ async function loadForwards(quiet = false) {
     console.error('Failed to load port-forwards:', error)
     if (quiet) return
     forwards.value = []
-    showToast(`Failed to load published services: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to load published services: {0}', [apiErrorText(error)]), 'error')
   } finally {
     loading.value = false
   }
@@ -506,15 +507,15 @@ async function handleSave() {
     if (isEditing.value && editingId.value !== null) {
       const resp = await updatePortForward(props.serverId, editingId.value, buildPayload())
       closeModal()
-      await changed(resp, 'Published service updated')
+      await changed(resp, tr('Published service updated'))
     } else {
       const resp = await createPortForward(props.serverId, buildPayload())
       closeModal()
-      await changed(resp, 'Service saved')
+      await changed(resp, tr('Service saved'))
     }
   } catch (error: any) {
     console.error('Failed to save port-forward:', error)
-    showToast(`Failed to save published service: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to save published service: {0}', [apiErrorText(error)]), 'error')
   } finally {
     isSaving.value = false
   }
@@ -524,10 +525,10 @@ async function toggleEnabled(fwd: PortForward, val: boolean) {
   togglingId.value = fwd.id
   try {
     const resp = await setPortForwardEnabled(props.serverId, fwd.id, val)
-    await changed(resp, val ? 'Service enabled' : 'Service disabled')
+    await changed(resp, val ? tr('Service enabled') : tr('Service disabled'))
   } catch (error: any) {
     console.error('Failed to toggle port-forward:', error)
-    showToast(`Failed to update service: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to update service: {0}', [apiErrorText(error)]), 'error')
     // Reload to resync the toggle with the true server state.
     await loadForwards()
   } finally {
@@ -537,20 +538,20 @@ async function toggleEnabled(fwd: PortForward, val: boolean) {
 
 async function removeForward(fwd: PortForward) {
   const confirmed = await showConfirm({
-    title: 'Remove Published Service',
-    message: `Remove the ${fwd.protocol.toUpperCase()} forward on port ${fwd.listen_port} to ${fwd.dest_ip}:${fwd.dest_port}? This tears down the ingress rules on the agent.`,
-    confirmText: 'Remove',
-    cancelText: 'Cancel',
+    title: tr('Remove Published Service'),
+    message: tr('Remove the {0} forward on port {1} to {2}:{3}? This tears down the ingress rules on the agent.', [fwd.protocol.toUpperCase(), fwd.listen_port, fwd.dest_ip, fwd.dest_port]),
+    confirmText: tr('Remove'),
+    cancelText: tr('Cancel'),
     danger: true
   })
   if (!confirmed) return
 
   try {
     const resp = await deletePortForward(props.serverId, fwd.id)
-    await changed(resp, 'Published service removed')
+    await changed(resp, tr('Published service removed'))
   } catch (error: any) {
     console.error('Failed to delete port-forward:', error)
-    showToast(`Failed to remove service: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to remove service: {0}', [apiErrorText(error)]), 'error')
   }
 }
 

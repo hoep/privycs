@@ -390,6 +390,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import CrowdSecDeploymentModal from '@/components/security/CrowdSecDeploymentModal.vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
@@ -434,9 +435,9 @@ const whitelistSyncStatus = computed(() => {
   return whitelistAgentCount.value === whitelistDbCount.value ? 'synced' : 'out_of_sync'
 })
 const whitelistSyncTitle = computed(() => {
-  if (whitelistSyncStatus.value === 'synced') return `Whitelist synced (${whitelistDbCount.value} entries)`
-  if (whitelistSyncStatus.value === 'out_of_sync') return `Whitelist out of sync: agent has ${whitelistAgentCount.value}, DB has ${whitelistDbCount.value}`
-  return 'Whitelist status unknown'
+  if (whitelistSyncStatus.value === 'synced') return tr('Whitelist synced ({0} entries)', [whitelistDbCount.value])
+  if (whitelistSyncStatus.value === 'out_of_sync') return tr('Whitelist out of sync: agent has {0}, DB has {1}', [whitelistAgentCount.value, whitelistDbCount.value])
+  return tr('Whitelist status unknown')
 })
 const isServiceControlling = ref(false)
 const isDeploying = ref(false)
@@ -488,35 +489,35 @@ const isSavingSettings = ref(false)
 // Helper function to get ban duration label
 const getBanDurationLabel = (duration: string) => {
   const labels = {
-    '1h': '1 hour (lenient)',
-    '2h': '2 hours',
-    '4h': '4 hours (recommended)',
-    '8h': '8 hours',
-    '12h': '12 hours',
-    '24h': '24 hours (strict)',
-    '72h': '72 hours (3 days)',
-    '168h': '168 hours (7 days)'
+    '1h': tr('1 hour (lenient)'),
+    '2h': tr('2 hours'),
+    '4h': tr('4 hours (recommended)'),
+    '8h': tr('8 hours'),
+    '12h': tr('12 hours'),
+    '24h': tr('24 hours (strict)'),
+    '72h': tr('72 hours (3 days)'),
+    '168h': tr('168 hours (7 days)')
   }
   return labels[duration] || duration
 }
 
 // Options for the Standard Ban Duration AppListbox (value/label pairs)
 const banDurationOptions = [
-  { value: '1h', label: '1 hour (lenient)' },
-  { value: '2h', label: '2 hours' },
-  { value: '4h', label: '4 hours (recommended)' },
-  { value: '8h', label: '8 hours' },
-  { value: '12h', label: '12 hours' },
-  { value: '24h', label: '24 hours (strict)' },
-  { value: '72h', label: '72 hours (3 days)' },
-  { value: '168h', label: '168 hours (7 days)' }
+  { value: '1h', label: tr('1 hour (lenient)') },
+  { value: '2h', label: tr('2 hours') },
+  { value: '4h', label: tr('4 hours (recommended)') },
+  { value: '8h', label: tr('8 hours') },
+  { value: '12h', label: tr('12 hours') },
+  { value: '24h', label: tr('24 hours (strict)') },
+  { value: '72h', label: tr('72 hours (3 days)') },
+  { value: '168h', label: tr('168 hours (7 days)') }
 ]
 
 // Options for the Escalation Multiplier radio-card group
 const multiplierOptions = [
-  { value: 2, label: '2× · Mild', description: 'Slower escalation' },
-  { value: 3, label: '3× · Recommended', description: 'Balanced' },
-  { value: 4, label: '4× · Aggressive', description: 'Fast escalation' }
+  { value: 2, label: tr('2× · Mild'), description: tr('Slower escalation') },
+  { value: 3, label: tr('3× · Recommended'), description: tr('Balanced') },
+  { value: 4, label: tr('4× · Aggressive'), description: tr('Fast escalation') }
 ]
 
 // Check if CrowdSec is installed
@@ -590,9 +591,9 @@ const refreshAll = async () => {
   isRefreshing.value = true
   try {
     await Promise.all([loadStats(), loadAlerts()])
-    showToast('Refreshed', 'All CrowdSec data updated', 'success')
+    showToast(tr('Refreshed'), tr('All CrowdSec data updated'), 'success')
   } catch (error) {
-    showToast('Refresh Failed', 'Could not refresh data', 'error')
+    showToast(tr('Refresh Failed'), tr('Could not refresh data'), 'error')
   } finally {
     isRefreshing.value = false
   }
@@ -616,11 +617,11 @@ const syncWhitelist = async () => {
   isSyncingWhitelist.value = true
   try {
     await apiRequest(`/api/v1/admin/agent/${props.serverId}/crowdsec/whitelist/sync`, { method: 'POST' })
-    showToast('Whitelist Synced', 'Whitelist pushed to agent', 'success')
+    showToast(tr('Whitelist Synced'), tr('Whitelist pushed to agent'), 'success')
     // Reload status after sync
     setTimeout(loadWhitelistStatus, 3000)
   } catch (err) {
-    showToast('Sync Failed', err.message || 'Could not sync whitelist', 'error')
+    showToast(tr('Sync Failed'), err.message || tr('Could not sync whitelist'), 'error')
   } finally {
     isSyncingWhitelist.value = false
   }
@@ -630,9 +631,9 @@ const refreshAlerts = async () => {
   isRefreshing.value = true
   try {
     await loadAlerts()
-    showToast('Refreshed', 'Security alerts updated', 'success')
+    showToast(tr('Refreshed'), tr('Security alerts updated'), 'success')
   } catch (error) {
-    showToast('Refresh Failed', 'Could not refresh alerts', 'error')
+    showToast(tr('Refresh Failed'), tr('Could not refresh alerts'), 'error')
   } finally {
     isRefreshing.value = false
   }
@@ -668,13 +669,13 @@ const getOriginClass = (origin) => {
 }
 
 const formatExpiry = (expiresAt) => {
-  if (!expiresAt) return 'Permanent'
+  if (!expiresAt) return tr('Permanent')
 
   const date = new Date(expiresAt)
   const now = new Date()
   const diff = date - now
 
-  if (diff < 0) return 'Expired'
+  if (diff < 0) return tr('Expired')
 
   const hours = Math.floor(diff / (1000 * 60 * 60))
   const days = Math.floor(hours / 24)
@@ -694,10 +695,10 @@ const formatDate = (dateString) => {
   const hours = Math.floor(minutes / 60)
   const days = Math.floor(hours / 24)
 
-  if (days > 0) return `${days}d ago`
-  if (hours > 0) return `${hours}h ago`
-  if (minutes > 0) return `${minutes}m ago`
-  return 'Just now'
+  if (days > 0) return tr('{0}d ago', [days])
+  if (hours > 0) return tr('{0}h ago', [hours])
+  if (minutes > 0) return tr('{0}m ago', [minutes])
+  return tr('Just now')
 }
 
 // Sort alerts by column (3-state: asc → desc → none)
@@ -786,15 +787,15 @@ const serviceStart = async () => {
       method: 'POST'
     })
     if (data.success) {
-      showToast('Service Started', 'CrowdSec service has been started', 'success')
+      showToast(tr('Service Started'), tr('CrowdSec service has been started'), 'success')
       // Poll for status change (wait for agent to report new metrics)
       await pollForStatusChange(true, 10000) // Wait up to 10 seconds for status to become "running"
     } else {
-      throw new Error(data.message || 'Failed to start service')
+      throw new Error(data.message || tr('Failed to start service'))
     }
   } catch (error) {
     console.error('Failed to start CrowdSec service:', error)
-    showToast('Start Failed', apiErrorText(error) || 'Could not start CrowdSec service', 'error')
+    showToast(tr('Start Failed'), apiErrorText(error) || tr('Could not start CrowdSec service'), 'error')
   } finally {
     isServiceControlling.value = false
   }
@@ -807,15 +808,15 @@ const serviceStop = async () => {
       method: 'POST'
     })
     if (data.success) {
-      showToast('Service Stopped', 'CrowdSec service has been stopped', 'success')
+      showToast(tr('Service Stopped'), tr('CrowdSec service has been stopped'), 'success')
       // Poll for status change (wait for agent to report new metrics)
       await pollForStatusChange(false, 10000) // Wait up to 10 seconds for status to become "not running"
     } else {
-      throw new Error(data.message || 'Failed to stop service')
+      throw new Error(data.message || tr('Failed to stop service'))
     }
   } catch (error) {
     console.error('Failed to stop CrowdSec service:', error)
-    showToast('Stop Failed', apiErrorText(error) || 'Could not stop CrowdSec service', 'error')
+    showToast(tr('Stop Failed'), apiErrorText(error) || tr('Could not stop CrowdSec service'), 'error')
   } finally {
     isServiceControlling.value = false
   }
@@ -828,15 +829,15 @@ const serviceRestart = async () => {
       method: 'POST'
     })
     if (data.success) {
-      showToast('Service Restarted', 'CrowdSec service has been restarted', 'success')
+      showToast(tr('Service Restarted'), tr('CrowdSec service has been restarted'), 'success')
       // Poll for status change (wait for agent to report new metrics)
       await pollForStatusChange(true, 10000) // Wait up to 10 seconds for status to become "running"
     } else {
-      throw new Error(data.message || 'Failed to restart service')
+      throw new Error(data.message || tr('Failed to restart service'))
     }
   } catch (error) {
     console.error('Failed to restart CrowdSec service:', error)
-    showToast('Restart Failed', apiErrorText(error) || 'Could not restart CrowdSec service', 'error')
+    showToast(tr('Restart Failed'), apiErrorText(error) || tr('Could not restart CrowdSec service'), 'error')
   } finally {
     isServiceControlling.value = false
   }
@@ -844,7 +845,7 @@ const serviceRestart = async () => {
 
 // Handle deployment completed from modal
 const onDeployCompleted = async () => {
-  showToast('Deployment Successful', 'CrowdSec installed and configured', 'success')
+  showToast(tr('Deployment Successful'), tr('CrowdSec installed and configured'), 'success')
   // Refresh stats after deployment
   setTimeout(async () => {
     await loadStats()
@@ -866,15 +867,15 @@ const checkForUpdates = async (silent = false) => {
 
     if (data.success) {
       if (!silent) {
-        showToast('Checking for updates...', 'info')
+        showToast(tr('Checking for updates...'), 'info')
       }
     } else {
-      throw new Error(data.message || 'Failed to initiate update check')
+      throw new Error(data.message || tr('Failed to initiate update check'))
     }
   } catch (error) {
     console.error('Failed to check for CrowdSec updates:', error)
     if (!silent) {
-      showToast(`Failed to check for updates: ${error.message}`, 'error')
+      showToast(tr('Failed to check for updates: {0}', [error.message]), 'error')
     }
     isCheckingUpdates.value = false
     isSilentCheck.value = false
@@ -890,15 +891,15 @@ const performUpdate = async () => {
     })
 
     if (data.success) {
-      showToast('CrowdSec update started', 'success')
+      showToast(tr('CrowdSec update started'), 'success')
       updateInfo.value.updateAvailable = false
       updateInfo.value.availableVersion = null
     } else {
-      throw new Error(data.message || 'Failed to initiate update')
+      throw new Error(data.message || tr('Failed to initiate update'))
     }
   } catch (error) {
     console.error('Failed to update CrowdSec:', error)
-    showToast(`Failed to update: ${error.message}`, 'error')
+    showToast(tr('Failed to update: {0}', [error.message]), 'error')
     isUpdating.value = false
   }
 }
@@ -941,13 +942,13 @@ const saveSettings = async () => {
     })
 
     if (data.success) {
-      showToast('Settings Sent', 'Applying settings on agent... Please wait.', 'info', 4000)
+      showToast(tr('Settings Sent'), tr('Applying settings on agent... Please wait.'), 'info', 4000)
     } else {
-      throw new Error(data.message || 'Failed to save settings')
+      throw new Error(data.message || tr('Failed to save settings'))
     }
   } catch (error) {
     console.error('Failed to save CrowdSec settings:', error)
-    showToast('Save Failed', error.message || 'Could not save settings', 'error')
+    showToast(tr('Save Failed'), error.message || tr('Could not save settings'), 'error')
   } finally {
     isSavingSettings.value = false
   }
@@ -994,7 +995,7 @@ onMounted(async () => {
     }
   } catch (error) {
     console.error('Failed to load CrowdSec data:', error)
-    showToast('Load Failed', 'Could not load CrowdSec configuration', 'error')
+    showToast(tr('Load Failed'), tr('Could not load CrowdSec configuration'), 'error')
   } finally {
     isLoading.value = false
   }
@@ -1003,7 +1004,7 @@ onMounted(async () => {
 // WebSocket listeners registered OUTSIDE onMounted to prevent duplicates
 const unsubscribeSuccess = on('crowdsec_settings_update_success', (data) => {
   if (data.agent_id === props.serverId) {
-    showToast('Settings Applied', data.message || 'CrowdSec settings updated successfully', 'success', 4000)
+    showToast(tr('Settings Applied'), data.message || tr('CrowdSec settings updated successfully'), 'success', 4000)
     loadSettings()
   }
 })
@@ -1011,7 +1012,7 @@ const unsubscribeSuccess = on('crowdsec_settings_update_success', (data) => {
 const unsubscribeError = on('crowdsec_settings_update_error', (data) => {
   if (data.agent_id === props.serverId) {
     console.error('[CrowdSec] Settings update error:', data)
-    showToast('Settings Failed', data.error || 'Failed to apply settings on agent', 'error', 6000)
+    showToast(tr('Settings Failed'), data.error || tr('Failed to apply settings on agent'), 'error', 6000)
   }
 })
 
@@ -1025,7 +1026,7 @@ const unsubscribeCheckUpdate = on('crowdsec_check_update_result', (data) => {
 
   if (result.success === false) {
     if (!wasSilent) {
-      showToast(result.error || 'Failed to check for updates', 'error')
+      showToast(result.error || tr('Failed to check for updates'), 'error')
     }
     return
   }
@@ -1038,9 +1039,9 @@ const unsubscribeCheckUpdate = on('crowdsec_check_update_result', (data) => {
   // Only show toast if this was not a silent check
   if (!wasSilent) {
     if (checkResult.update_available) {
-      showToast(`Update available: ${checkResult.current_version} → ${checkResult.available_version}`, 'success')
+      showToast(tr('Update available: {0} → {1}', [checkResult.current_version, checkResult.available_version]), 'success')
     } else {
-      showToast(`No update available - already on version ${checkResult.current_version || 'latest'}`, 'success')
+      showToast(tr('No update available - already on version {0}', [checkResult.current_version || tr('latest')]), 'success')
     }
   }
 })
@@ -1051,7 +1052,7 @@ const unsubscribePerformUpdate = on('crowdsec_perform_update_result', (data) => 
   isUpdating.value = false
 
   if (!data.success) {
-    showToast(data.error || 'Failed to update CrowdSec', 'error')
+    showToast(data.error || tr('Failed to update CrowdSec'), 'error')
     return
   }
 
@@ -1059,7 +1060,7 @@ const unsubscribePerformUpdate = on('crowdsec_perform_update_result', (data) => 
   const newVersion = result.new_version || 'unknown'
   crowdsecVersion.value = newVersion
 
-  showToast(`CrowdSec updated successfully to version ${newVersion}`, 'success')
+  showToast(tr('CrowdSec updated successfully to version {0}', [newVersion]), 'success')
 
   setTimeout(() => loadStats(), 2000)
 })

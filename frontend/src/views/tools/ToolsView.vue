@@ -45,6 +45,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, watch, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { WrenchScrewdriverIcon, CalculatorIcon, SignalIcon } from '@heroicons/vue/24/outline'
@@ -56,8 +57,8 @@ const route = useRoute()
 const router = useRouter()
 
 const toolsTabs = [
-  { id: 'subnet-calculator', name: 'Subnet Calculator', icon: CalculatorIcon },
-  { id: 'mtu-discovery', name: 'MTU Discovery', icon: SignalIcon },
+  { id: 'subnet-calculator', name: tr('Subnet Calculator'), icon: CalculatorIcon },
+  { id: 'mtu-discovery', name: tr('MTU Discovery'), icon: SignalIcon },
 ]
 
 const activeTab = ref(route.params.tab || 'subnet-calculator')

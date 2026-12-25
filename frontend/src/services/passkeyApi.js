@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { showDate } from '@/utils/dateTime'
 import { apiRequest } from '../config/api.js'
 
@@ -62,13 +63,13 @@ class PasskeyAPI {
     } else if (userAgent.includes('Android')) {
       return 'Android'
     } else if (platform.includes('Win')) {
-      return 'Windows'
+      return tr('Windows')
     } else if (platform.includes('Mac')) {
       return 'macOS'
     } else if (platform.includes('Linux')) {
       return 'Linux'
     }
-    return 'Unknown'
+    return tr('Unknown')
   }
 
   // Begin passkey registration
@@ -217,7 +218,7 @@ class PasskeyAPI {
       const beginResponse = await this.beginRegistration()
 
       if (!beginResponse.success) {
-        throw new Error(beginResponse.message || 'Failed to start passkey registration')
+        throw new Error(beginResponse.message || tr('Failed to start passkey registration'))
       }
 
       const options = beginResponse.options
@@ -265,7 +266,7 @@ class PasskeyAPI {
       const finishResponse = await this.finishRegistration(sessionId, name, credentialData)
 
       if (!finishResponse.success) {
-        throw new Error(finishResponse.message || 'Failed to complete passkey registration')
+        throw new Error(finishResponse.message || tr('Failed to complete passkey registration'))
       }
 
       return finishResponse
@@ -293,7 +294,7 @@ class PasskeyAPI {
       // Step 1: Begin usernameless login
       const beginResponse = await this.beginUsernamelessLogin()
       if (!beginResponse.success) {
-        throw new Error(beginResponse.message || 'Failed to begin usernameless passkey authentication')
+        throw new Error(beginResponse.message || tr('Failed to begin usernameless passkey authentication'))
       }
 
       const { session_id, options } = beginResponse
@@ -333,7 +334,7 @@ class PasskeyAPI {
       const finishResponse = await this.finishUsernamelessLogin(session_id, credentialData)
 
       if (!finishResponse.success) {
-        throw new Error(finishResponse.message || 'Usernameless passkey authentication failed')
+        throw new Error(finishResponse.message || tr('Usernameless passkey authentication failed'))
       }
 
       return finishResponse
@@ -354,7 +355,7 @@ class PasskeyAPI {
       const beginResponse = await this.beginLogin(userIdOrEmail)
 
       if (!beginResponse.success) {
-        throw new Error(beginResponse.message || 'Failed to start passkey authentication')
+        throw new Error(beginResponse.message || tr('Failed to start passkey authentication'))
       }
 
       const options = beginResponse.options
@@ -403,7 +404,7 @@ class PasskeyAPI {
       const finishResponse = await this.finishLogin(sessionId, userIdOrEmail, credentialData)
 
       if (!finishResponse.success) {
-        throw new Error(finishResponse.message || 'Passkey authentication failed')
+        throw new Error(finishResponse.message || tr('Passkey authentication failed'))
       }
 
       return finishResponse
@@ -462,7 +463,7 @@ class PasskeyAPI {
       id: passkey.id,
       name: passkey.name,
       createdAt: showDate(passkey.created_at),
-      lastUsed: passkey.last_used ? showDate(passkey.last_used) : 'Never',
+      lastUsed: passkey.last_used ? showDate(passkey.last_used) : tr('Never'),
       signCount: passkey.sign_count,
       deviceType: this.guessDeviceType(passkey.name, passkey.aaguid)
     }
@@ -475,15 +476,15 @@ class PasskeyAPI {
     if (nameLower.includes('yubikey')) {
       return { type: 'security-key', icon: 'key', label: 'YubiKey' }
     } else if (nameLower.includes('touch') || nameLower.includes('face')) {
-      return { type: 'biometric', icon: 'fingerprint', label: 'Biometric' }
+      return { type: 'biometric', icon: 'fingerprint', label: tr('Biometric') }
     } else if (nameLower.includes('windows')) {
-      return { type: 'platform', icon: 'computer', label: 'Windows Hello' }
+      return { type: 'platform', icon: 'computer', label: tr('Windows Hello') }
     } else if (nameLower.includes('iphone') || nameLower.includes('ipad')) {
-      return { type: 'platform', icon: 'device-phone', label: 'Touch/Face ID' }
+      return { type: 'platform', icon: 'device-phone', label: tr('Touch/Face ID') }
     } else if (nameLower.includes('android')) {
       return { type: 'platform', icon: 'device-phone', label: 'Android' }
     } else {
-      return { type: 'unknown', icon: 'shield-check', label: 'Passkey' }
+      return { type: 'unknown', icon: 'shield-check', label: tr('Passkey') }
     }
   }
 }

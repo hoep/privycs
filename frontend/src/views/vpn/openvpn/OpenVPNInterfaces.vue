@@ -150,7 +150,7 @@
         <!-- Status Filter -->
         <Menu as="div" class="relative inline-block">
           <MenuButton class="if-sel">
-            {{ filters.status !== 'all' ? filters.status.charAt(0).toUpperCase() + filters.status.slice(1) : 'All Status' }}
+            {{ filters.status !== 'all' ? wordTitle(filters.status) : 'All Status' }}
             <ChevronDownIcon aria-hidden="true" />
           </MenuButton>
           <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
@@ -1171,6 +1171,7 @@
 </template>
 
 <script setup>
+import { tr, wordTitle } from '@/i18n'
 import { ref, computed, onMounted, watch, toRef } from 'vue'
 import { GlobeAltIcon, UsersIcon, PlusIcon, XMarkIcon, ChevronUpIcon, ChevronDownIcon, ChevronUpDownIcon, ChevronLeftIcon, ChevronRightIcon, PlayIcon, StopIcon, ArrowPathIcon, PencilIcon, TrashIcon, ServerIcon, CheckCircleIcon, CheckIcon, ExclamationTriangleIcon, MapIcon, ShareIcon, CalculatorIcon, EyeIcon, SignalIcon } from '@heroicons/vue/24/outline'
 import { useRouter } from 'vue-router'
@@ -1221,10 +1222,10 @@ const toggleTwinAutosync = async ({ protocol, cloneId, next }) => {
       method: 'POST',
       data: { protocol, clone_interface_id: cloneId, autosync: next }
     })
-    showToast(`Autosync ${next ? 'enabled' : 'disabled'} for this twin`, 'success')
+    showToast(tr('Autosync {0} for this twin', [next ? tr('enabled') : tr('disabled')]), 'success')
     await refreshTwinLinks()
   } catch (e) {
-    showToast(e?.message || 'Failed to change autosync', 'error')
+    showToast(e?.message || tr('Failed to change autosync'), 'error')
   }
 }
 // v0.9.0.15 Headless-UI sweep: confirm via ConfirmationModal.
@@ -1243,10 +1244,10 @@ const executeUnlinkTwin = async () => {
       method: 'POST',
       data: { protocol: t.protocol, clone_interface_id: t.cloneId }
     })
-    showToast('Twin unlinked — clone released and kept intact', 'success')
+    showToast(tr('Twin unlinked — clone released and kept intact'), 'success')
     await refreshTwinLinks()
   } catch (e) {
-    showToast(e?.message || 'Failed to unlink twin', 'error')
+    showToast(e?.message || tr('Failed to unlink twin'), 'error')
   } finally {
     unlinkTwinTarget.value = null
   }
@@ -1456,10 +1457,10 @@ const wireguardInterfaces = ref([])
 const autostartLoading = ref({})
 
 const protocolOptions = [
-  { value: 'udp', label: 'UDP', description: 'Faster, recommended for most use cases' },
-  { value: 'tcp', label: 'TCP', description: 'More reliable, works through restrictive firewalls' },
-  { value: 'udp6', label: 'UDP6', description: 'UDP over IPv6' },
-  { value: 'tcp6', label: 'TCP6', description: 'TCP over IPv6' }
+  { value: 'udp', label: tr('UDP'), description: tr('Faster, recommended for most use cases') },
+  { value: 'tcp', label: tr('TCP'), description: tr('More reliable, works through restrictive firewalls') },
+  { value: 'udp6', label: tr('UDP6'), description: tr('UDP over IPv6') },
+  { value: 'tcp6', label: tr('TCP6'), description: tr('TCP over IPv6') }
 ]
 
 const formData = ref({
@@ -1665,9 +1666,9 @@ const checkSubnetConflict = () => {
   )
 
   if (openvpnConflict) {
-    subnetConflict.value = `OpenVPN ${openvpnConflict.interface_name}`
+    subnetConflict.value = tr('OpenVPN {0}', [openvpnConflict.interface_name])
   } else if (wireguardConflict) {
-    subnetConflict.value = `WireGuard ${wireguardConflict.interface_name}`
+    subnetConflict.value = tr('WireGuard {0}', [wireguardConflict.interface_name])
   } else {
     subnetConflict.value = null
   }
@@ -1750,19 +1751,19 @@ const startInterface = async (iface) => {
 
     if (response && response.success) {
       await loadInterfaces()
-      showToast(response.message || `Interface "${iface.interface_name}" started`, 'success')
+      showToast(response.message || tr('Interface "{0}" started', [iface.interface_name]), 'success')
     } else {
       showAlert({
-        title: 'Failed to Start',
-        message: response?.message || `Could not start interface "${iface.interface_name}"`,
+        title: tr('Failed to Start'),
+        message: response?.message || tr('Could not start interface "{0}"', [iface.interface_name]),
         type: 'error'
       })
     }
   } catch (error) {
     console.error('Failed to start interface:', error)
     showAlert({
-      title: 'Failed to Start',
-      message: `Could not start interface "${iface.interface_name}":\n${error.message || 'Unknown error'}`,
+      title: tr('Failed to Start'),
+      message: tr("Could not start interface \"{0}\":\n{1}", [iface.interface_name, error.message || tr('Unknown error')]),
       type: 'error'
     })
   }
@@ -1774,19 +1775,19 @@ const stopInterface = async (iface) => {
 
     if (response && response.success) {
       await loadInterfaces()
-      showToast(response.message || `Interface "${iface.interface_name}" stopped`, 'success')
+      showToast(response.message || tr('Interface "{0}" stopped', [iface.interface_name]), 'success')
     } else {
       showAlert({
-        title: 'Failed to Stop',
-        message: response?.message || `Could not stop interface "${iface.interface_name}"`,
+        title: tr('Failed to Stop'),
+        message: response?.message || tr('Could not stop interface "{0}"', [iface.interface_name]),
         type: 'error'
       })
     }
   } catch (error) {
     console.error('Failed to stop interface:', error)
     showAlert({
-      title: 'Failed to Stop',
-      message: `Could not stop interface "${iface.interface_name}":\n${error.message || 'Unknown error'}`,
+      title: tr('Failed to Stop'),
+      message: tr("Could not stop interface \"{0}\":\n{1}", [iface.interface_name, error.message || tr('Unknown error')]),
       type: 'error'
     })
   }
@@ -1798,19 +1799,19 @@ const restartInterface = async (iface) => {
 
     if (response && response.success) {
       await loadInterfaces()
-      showToast(response.message || `Interface "${iface.interface_name}" restarted`, 'success')
+      showToast(response.message || tr('Interface "{0}" restarted', [iface.interface_name]), 'success')
     } else {
       showAlert({
-        title: 'Failed to Restart',
-        message: response?.message || `Could not restart interface "${iface.interface_name}"`,
+        title: tr('Failed to Restart'),
+        message: response?.message || tr('Could not restart interface "{0}"', [iface.interface_name]),
         type: 'error'
       })
     }
   } catch (error) {
     console.error('Failed to restart interface:', error)
     showAlert({
-      title: 'Failed to Restart',
-      message: `Could not restart interface "${iface.interface_name}":\n${error.message || 'Unknown error'}`,
+      title: tr('Failed to Restart'),
+      message: tr("Could not restart interface \"{0}\":\n{1}", [iface.interface_name, error.message || tr('Unknown error')]),
       type: 'error'
     })
   }
@@ -1832,8 +1833,8 @@ const toggleAutostart = async (iface) => {
     if (response && response.success) {
       showToast(
         newAutostart
-          ? `Autostart enabled for "${iface.interface_name}"`
-          : `Autostart disabled for "${iface.interface_name}"`,
+          ? tr('Autostart enabled for "{0}"', [iface.interface_name])
+          : tr('Autostart disabled for "{0}"', [iface.interface_name]),
         'success'
       )
       // Reload to ensure we have the latest data
@@ -1842,8 +1843,8 @@ const toggleAutostart = async (iface) => {
       // Revert on failure
       iface.autostart = oldAutostart
       showAlert({
-        title: 'Autostart Toggle Failed',
-        message: response?.message || 'Could not change autostart setting',
+        title: tr('Autostart Toggle Failed'),
+        message: response?.message || tr('Could not change autostart setting'),
         type: 'error'
       })
     }
@@ -1852,8 +1853,8 @@ const toggleAutostart = async (iface) => {
     iface.autostart = oldAutostart
     console.error('Failed to toggle autostart:', error)
     showAlert({
-      title: 'Autostart Toggle Failed',
-      message: error.message || 'Unknown error',
+      title: tr('Autostart Toggle Failed'),
+      message: error.message || tr('Unknown error'),
       type: 'error'
     })
   } finally {
@@ -1922,12 +1923,12 @@ const updateInterface = async () => {
     await updateOpenVPNInterface(editingInterface.value.id, payload)
     await loadInterfaces()
     closeEditModal()
-    showToast('Interface updated successfully', 'success')
+    showToast(tr('Interface updated successfully'), 'success')
   } catch (error) {
     console.error('Failed to update interface:', error)
     showAlert({
-      title: 'Update Failed',
-      message: `Could not update interface:\n${error.message || 'Unknown error'}`,
+      title: tr('Update Failed'),
+      message: tr("Could not update interface:\n{0}", [error.message || tr('Unknown error')]),
       type: 'error'
     })
   } finally {
@@ -1946,10 +1947,10 @@ const confirmDeleteInterface = async (iface) => {
   }
 
   const confirmed = await showConfirm({
-    title: 'Delete Interface?',
-    message: `Are you sure you want to delete the interface "${iface.interface_name}"?\n\nThis action cannot be undone.`,
-    confirmText: 'Delete',
-    cancelText: 'Cancel',
+    title: tr('Delete Interface?'),
+    message: tr("Are you sure you want to delete the interface \"{0}\"?\n\nThis action cannot be undone.", [iface.interface_name]),
+    confirmText: tr('Delete'),
+    cancelText: tr('Cancel'),
     danger: true
   })
 
@@ -1958,7 +1959,7 @@ const confirmDeleteInterface = async (iface) => {
   try {
     await deleteOpenVPNInterface(iface.id)
     await loadInterfaces()
-    showToast(`Interface "${iface.interface_name}" deleted`, 'success')
+    showToast(tr('Interface "{0}" deleted', [iface.interface_name]), 'success')
   } catch (error) {
     if (isSiteOffline(error)) {
       await removeFromConsoleOnly([iface])
@@ -1966,8 +1967,8 @@ const confirmDeleteInterface = async (iface) => {
     }
     console.error('Failed to delete interface:', error)
     showAlert({
-      title: 'Delete Failed',
-      message: `Could not delete interface "${iface.interface_name}":\n${error.message || 'Unknown error'}`,
+      title: tr('Delete Failed'),
+      message: tr("Could not delete interface \"{0}\":\n{1}", [iface.interface_name, error.message || tr('Unknown error')]),
       type: 'error'
     })
   }
@@ -2017,10 +2018,10 @@ const confirmBulkDelete = async () => {
   }
 
   const confirmed = await showConfirm({
-    title: `Delete ${count} Interface${count > 1 ? 's' : ''}?`,
-    message: `Are you sure you want to delete ${count} selected interface${count > 1 ? 's' : ''}?\n\nThis action cannot be undone.`,
-    confirmText: 'Delete All',
-    cancelText: 'Cancel',
+    title: tr('Delete {0} Interface{1}?', [count, count > 1 ? 's' : '']),
+    message: tr("Are you sure you want to delete {0} selected interface{1}?\n\nThis action cannot be undone.", [count, count > 1 ? 's' : '']),
+    confirmText: tr('Delete All'),
+    cancelText: tr('Cancel'),
     danger: true
   })
 
@@ -2044,14 +2045,14 @@ const confirmBulkDelete = async () => {
     await loadInterfaces()
     if (offline.length < count) {
       const done = selectedNamesExcept(interfaceNames, offline)
-      showToast(`${count - offline.length} interface${count - offline.length > 1 ? 's' : ''} deleted: ${done}`, 'success')
+      showToast(tr('{0} interface{1} deleted: {2}', [count - offline.length, count - offline.length > 1 ? 's' : '', done]), 'success')
     }
     if (offline.length) await removeFromConsoleOnly(offline)
   } catch (error) {
     console.error('Failed to delete interfaces:', error)
     showAlert({
-      title: 'Delete Failed',
-      message: `Some interfaces could not be deleted:\n${error.message || 'Unknown error'}`,
+      title: tr('Delete Failed'),
+      message: tr("Some interfaces could not be deleted:\n{0}", [error.message || tr('Unknown error')]),
       type: 'error'
     })
     // Reload to refresh state
@@ -2072,9 +2073,9 @@ const removeFromConsoleOnly = async (ifaces) => {
   if (!(await confirmConsoleOnly(names))) return
   try {
     await Promise.all(ifaces.map(i => deleteOpenVPNInterface(i.id, { force: true })))
-    showToast(`Removed from the console: ${names}. They still run on their site.`, 'warning')
+    showToast(tr('Removed from the console: {0}. They still run on their site.', [names]), 'warning')
   } catch (error) {
-    showAlert({ title: 'Delete Failed', message: error.message || 'Unknown error', type: 'error' })
+    showAlert({ title: tr('Delete Failed'), message: error.message || tr('Unknown error'), type: 'error' })
   }
   await loadInterfaces()
 }
@@ -2156,12 +2157,12 @@ const getRoleBadgeClass = (iface) => {
 const getRoleDisplay = (iface) => {
   const role = iface.interface_role || iface.interface_type || 'server'
   if (role.toLowerCase() === 'overlay_providers') {
-    return 'Overlay\nProviders'
+    return tr('Overlay\nProviders')
   }
   if (role.toLowerCase() === 'overlay_clients') {
-    return 'Overlay\nClients'
+    return tr('Overlay\nClients')
   }
-  return role.charAt(0).toUpperCase() + role.slice(1)
+  return wordTitle(role)
 }
 
 const getModeBadgeClass = (iface) => {
@@ -2180,7 +2181,7 @@ const getModeBadgeClass = (iface) => {
 
 const getModeDisplay = (iface) => {
   const mode = iface.interface_mode || iface.interface_type || 'server'
-  return mode.charAt(0).toUpperCase() + mode.slice(1)
+  return wordTitle(mode)
 }
 
 // Shorten an IPv6 address/CIDR for table display: a /64 gateway address such as
@@ -2308,8 +2309,8 @@ const closeCreateModal = () => {
 const submitCreate = async () => {
   if (!canSubmit.value) {
     showAlert({
-      title: 'Validation Error',
-      message: 'Please fix all validation errors before proceeding.',
+      title: tr('Validation Error'),
+      message: tr('Please fix all validation errors before proceeding.'),
       type: 'error'
     })
     return
@@ -2336,7 +2337,7 @@ const submitCreate = async () => {
     closeCreateModal()
   } catch (error) {
     console.error('Failed to create OpenVPN interface:', error)
-    showToast('Failed to create: ' + (error.message || 'Unknown error'), 'error')
+    showToast(tr('Failed to create: {0}', [(error.message || tr('Unknown error'))]), 'error')
   } finally {
     creating.value = false
   }

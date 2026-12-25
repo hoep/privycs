@@ -103,6 +103,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, reactive, computed, onMounted } from 'vue'
 import {
   ShieldCheckIcon,
@@ -147,8 +148,8 @@ const hasKey = (p: { keyField: string }) => !!config[p.keyField as keyof typeof 
 
 const keyPlaceholder = (p: { keyField: string; name: string }) => {
   const st = keyState[p.keyField]
-  if (st?.set) return `Key stored${st.hint ? ' (' + st.hint + ')' : ''} - leave empty to keep`
-  return `Enter your ${p.name} API key`
+  if (st?.set) return tr('Key stored{0} - leave empty to keep', [st.hint ? ' (' + st.hint + ')' : ''])
+  return tr('Enter your {0} API key', [p.name])
 }
 
 // UI state
@@ -168,9 +169,9 @@ const showOTXKey = ref(false)
 
 // Provider table drives the three identical provider cards in the template.
 const providers = [
-  { key: 'abuseipdb', name: 'AbuseIPDB', desc: 'IP abuse reports and confidence scores', icon: ShieldCheckIcon, keyField: 'abuseipdb_api_key', enabledField: 'abuseipdb_enabled', show: showAbuseIPDBKey, url: 'https://www.abuseipdb.com/account/api', host: 'abuseipdb.com', limit: '1,000 requests/day (free tier)', limitWarn: false },
-  { key: 'greynoise', name: 'GreyNoise', desc: 'Internet background noise classification', icon: SignalIcon, keyField: 'greynoise_api_key', enabledField: 'greynoise_enabled', show: showGreyNoiseKey, url: 'https://viz.greynoise.io/account/api-key', host: 'greynoise.io', limit: '50 requests/day (Community API — very limited!)', limitWarn: true },
-  { key: 'otx', name: 'OTX AlienVault', desc: 'Open Threat Exchange pulse data', icon: GlobeAltIcon, keyField: 'otx_api_key', enabledField: 'otx_enabled', show: showOTXKey, url: 'https://otx.alienvault.com/api', host: 'otx.alienvault.com', limit: 'Unlimited requests (free)', limitWarn: false },
+  { key: 'abuseipdb', name: 'AbuseIPDB', desc: tr('IP abuse reports and confidence scores'), icon: ShieldCheckIcon, keyField: 'abuseipdb_api_key', enabledField: 'abuseipdb_enabled', show: showAbuseIPDBKey, url: 'https://www.abuseipdb.com/account/api', host: 'abuseipdb.com', limit: tr('1,000 requests/day (free tier)'), limitWarn: false },
+  { key: 'greynoise', name: 'GreyNoise', desc: tr('Internet background noise classification'), icon: SignalIcon, keyField: 'greynoise_api_key', enabledField: 'greynoise_enabled', show: showGreyNoiseKey, url: 'https://viz.greynoise.io/account/api-key', host: 'greynoise.io', limit: tr('50 requests/day (Community API — very limited!)'), limitWarn: true },
+  { key: 'otx', name: tr('OTX AlienVault'), desc: tr('Open Threat Exchange pulse data'), icon: GlobeAltIcon, keyField: 'otx_api_key', enabledField: 'otx_enabled', show: showOTXKey, url: 'https://otx.alienvault.com/api', host: 'otx.alienvault.com', limit: tr('Unlimited requests (free)'), limitWarn: false },
 ] as const
 
 // Computed
@@ -201,7 +202,7 @@ const loadSettings = async () => {
     status.value = threatIntelStatus.value
   } catch (error) {
     console.error('[ThreatIntelSettings] Failed to load settings:', error)
-    showMessage('Failed to load settings', 'error')
+    showMessage(tr('Failed to load settings'), 'error')
   } finally {
     isLoading.value = false
   }
@@ -222,15 +223,15 @@ const saveSettings = async () => {
     })
 
     if (success) {
-      showMessage('Settings saved successfully', 'success')
+      showMessage(tr('Settings saved successfully'), 'success')
       // Reload settings and status from server
       await loadSettings()
     } else {
-      showMessage('Failed to save settings', 'error')
+      showMessage(tr('Failed to save settings'), 'error')
     }
   } catch (error) {
     console.error('[ThreatIntelSettings] Failed to save settings:', error)
-    showMessage('Failed to save settings', 'error')
+    showMessage(tr('Failed to save settings'), 'error')
   } finally {
     isSaving.value = false
   }
@@ -244,13 +245,13 @@ const testConnection = async () => {
     const result = await testThreatIntelConnection()
     testResults.value = result
     if (result.success) {
-      showMessage('Connection test successful!', 'success')
+      showMessage(tr('Connection test successful!'), 'success')
     } else {
-      showMessage('Connection test failed: ' + result.error, 'error')
+      showMessage(tr('Connection test failed: {0}', [result.error]), 'error')
     }
   } catch (error) {
     console.error('[ThreatIntelSettings] Connection test failed:', error)
-    showMessage('Connection test failed', 'error')
+    showMessage(tr('Connection test failed'), 'error')
   } finally {
     isTesting.value = false
   }
@@ -262,16 +263,16 @@ const clearCache = async () => {
   try {
     const success = await clearServerCache()
     if (success) {
-      showMessage('Cache cleared successfully', 'success')
+      showMessage(tr('Cache cleared successfully'), 'success')
       // Reload status
       await checkThreatIntelStatus()
       status.value = threatIntelStatus.value
     } else {
-      showMessage('Failed to clear cache', 'error')
+      showMessage(tr('Failed to clear cache'), 'error')
     }
   } catch (error) {
     console.error('[ThreatIntelSettings] Failed to clear cache:', error)
-    showMessage('Failed to clear cache', 'error')
+    showMessage(tr('Failed to clear cache'), 'error')
   } finally {
     isClearingCache.value = false
   }
@@ -293,7 +294,7 @@ const formatServiceName = (service: string): string => {
     case 'greynoise':
       return 'GreyNoise'
     case 'otx':
-      return 'OTX AlienVault'
+      return tr('OTX AlienVault')
     default:
       return service
   }

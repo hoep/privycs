@@ -290,6 +290,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { showDate } from '@/utils/dateTime'
 import { ref, reactive, computed, onMounted } from 'vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
@@ -334,10 +335,10 @@ interface DNSSettings {
 const recordTypes = ['A', 'AAAA']
 
 const bindModes: { value: string; label: string; description: string }[] = [
-  { value: 'internal', label: 'Internal IPs Only', description: 'RFC1918 addresses only (Recommended)' },
-  { value: 'localhost', label: 'Localhost Only', description: 'Bind to 127.0.0.1 only' },
-  { value: 'veth', label: 'Namespace VETHs', description: 'Bind to namespace virtual interfaces' },
-  { value: 'all', label: 'All Interfaces', description: 'Bind on all IPs (security risk)' }
+  { value: 'internal', label: tr('Internal IPs Only'), description: tr('RFC1918 addresses only (Recommended)') },
+  { value: 'localhost', label: tr('Localhost Only'), description: tr('Bind to 127.0.0.1 only') },
+  { value: 'veth', label: tr('Namespace VETHs'), description: tr('Bind to namespace virtual interfaces') },
+  { value: 'all', label: tr('All Interfaces'), description: tr('Bind on all IPs (security risk)') }
 ]
 
 // Form state
@@ -388,7 +389,7 @@ const isValidIP = (ip: string): boolean => {
 }
 
 const detectRecordType = (ip: string): 'A' | 'AAAA' => {
-  return ip.includes(':') ? 'AAAA' : 'A'
+  return ip.includes(':') ? tr('AAAA') : 'A'
 }
 
 const onIpInput = (record: InternalDNSRecord) => {
@@ -420,7 +421,7 @@ const loadSettings = async () => {
     }
   } catch (error) {
     console.error('[DnsSettings] Failed to load settings:', error)
-    showMessage('Failed to load DNS settings', 'error')
+    showMessage(tr('Failed to load DNS settings'), 'error')
   } finally {
     isLoading.value = false
   }
@@ -431,7 +432,7 @@ const saveSettings = async () => {
   // Validate IPs before saving
   const invalidRecords = config.internal_dns_records.filter(r => r.ip && !isValidIP(r.ip))
   if (invalidRecords.length > 0) {
-    showMessage(`${invalidRecords.length} record(s) have invalid IP addresses. Please fix them before saving.`, 'error')
+    showMessage(tr('{0} record(s) have invalid IP addresses. Please fix them before saving.', [invalidRecords.length]), 'error')
     return
   }
 
@@ -453,15 +454,15 @@ const saveSettings = async () => {
     })
 
     if (data && data.success && data.applied === false) {
-      showMessage(data.message || 'DNS settings saved but not applied to all sites', 'error')
+      showMessage(data.message || tr('DNS settings saved but not applied to all sites'), 'error')
     } else if (data && data.success) {
-      showMessage('DNS settings saved successfully. Configuration will be synced to all agents.', 'success')
+      showMessage(tr('DNS settings saved successfully. Configuration will be synced to all agents.'), 'success')
     } else {
-      showMessage(data?.error || 'Failed to save DNS settings', 'error')
+      showMessage(data?.error || tr('Failed to save DNS settings'), 'error')
     }
   } catch (error: any) {
     console.error('[DnsSettings] Failed to save settings:', error)
-    showMessage(error?.message || 'Failed to save DNS settings', 'error')
+    showMessage(error?.message || tr('Failed to save DNS settings'), 'error')
   } finally {
     isSaving.value = false
   }
@@ -568,7 +569,7 @@ const downloadTrustPackage = async (platform: string) => {
     URL.revokeObjectURL(url)
   } catch (error) {
     console.error('[DnsSettings] Failed to download trust package:', error)
-    showMessage(`Failed to download ${platform} trust package`, 'error')
+    showMessage(tr('Failed to download {0} trust package', [platform]), 'error')
   }
 }
 

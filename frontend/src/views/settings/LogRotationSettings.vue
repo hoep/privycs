@@ -142,6 +142,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
@@ -172,9 +173,9 @@ const form = reactive({
 const originalForm = ref<string>('')
 
 const frequencies = [
-  { value: 'daily', label: 'Daily' },
-  { value: 'weekly', label: 'Weekly' },
-  { value: 'monthly', label: 'Monthly' },
+  { value: 'daily', label: tr('Daily') },
+  { value: 'weekly', label: tr('Weekly') },
+  { value: 'monthly', label: tr('Monthly') },
 ]
 
 const hasChanges = computed(() => {
@@ -197,7 +198,7 @@ async function loadConfig() {
       originalForm.value = JSON.stringify(form)
     }
   } catch (error) {
-    showToast('Failed to load log rotation configuration', 'error')
+    showToast(tr('Failed to load log rotation configuration'), 'error')
   } finally {
     loading.value = false
   }
@@ -214,15 +215,15 @@ async function saveConfig() {
       config.value = data.config
       originalForm.value = JSON.stringify(form)
       if (data.applied === false) {
-        showToast(data.message || 'Configuration saved but not applied', 'warning')
+        showToast(data.message || tr('Configuration saved but not applied'), 'warning')
       } else {
-        showToast('Log rotation configuration saved', 'success')
+        showToast(tr('Log rotation configuration saved'), 'success')
       }
     } else {
-      showToast(data.message || 'Failed to save configuration', 'error')
+      showToast(data.message || tr('Failed to save configuration'), 'error')
     }
   } catch (error: any) {
-    showToast(error.message || 'Failed to save configuration', 'error')
+    showToast(error.message || tr('Failed to save configuration'), 'error')
   } finally {
     saving.value = false
   }

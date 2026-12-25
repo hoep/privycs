@@ -61,6 +61,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, onMounted, onUnmounted, watch, computed } from 'vue'
 import * as echarts from 'echarts'
 import { GlobeAltIcon } from '@heroicons/vue/24/outline'
@@ -122,11 +123,11 @@ const statusColors = computed(() => ({
 const props = defineProps({
   title: {
     type: String,
-    default: 'Overlay Exit Points'
+    default: tr('Overlay Exit Points')
   },
   subtitle: {
     type: String,
-    default: 'Geographic distribution of OpenVPN overlay exits'
+    default: tr('Geographic distribution of OpenVPN overlay exits')
   },
   // When non-null the component renders from this list instead of self-fetching.
   // Each item is an OpenVPN exit object from the parent's filtered/sorted list
@@ -341,7 +342,7 @@ const fetchFromPropExits = async (exitList) => {
       if (geoData) {
         hubNodes.push({
           id: providerId,
-          name: providerNameMap.get(providerId) || `Provider ${providerId}`,
+          name: providerNameMap.get(providerId) || tr('Provider {0}', [providerId]),
           type: 'provider_interface',
           agent_id: providerAgentMap.get(providerId),
           agent_ip: agentIP,
@@ -359,7 +360,7 @@ const fetchFromPropExits = async (exitList) => {
     if (exitPoints.value.length > 0 || providerNodes.value.length > 0) renderChart()
   } catch (e) {
     console.error('[OverlayExitPointsGeoGraph] fetchFromPropExits failed:', e)
-    error.value = 'Failed to load exit points'
+    error.value = tr('Failed to load exit points')
   } finally {
     loading.value = false
   }
@@ -574,7 +575,7 @@ const fetchExitPoints = async () => {
     }
   } catch (err) {
     console.error('Failed to fetch exit points:', err)
-    error.value = 'Failed to load exit points'
+    error.value = tr('Failed to load exit points')
   } finally {
     loading.value = false
   }
@@ -590,13 +591,13 @@ const renderChart = async () => {
     try {
       const response = await fetch('/world.json')
       if (!response.ok) {
-        throw new Error(`Failed to fetch world map: ${response.status}`)
+        throw new Error(tr('Failed to fetch world map: {0}', [response.status]))
       }
       const worldJson = await response.json()
       echarts.registerMap('world', worldJson)
     } catch (err) {
       console.error('[OverlayExitPointsGeoGraph] Failed to load world map:', err)
-      error.value = 'Failed to load world map data'
+      error.value = tr('Failed to load world map data')
       return
     }
   }
@@ -678,7 +679,7 @@ const renderChart = async () => {
     const primaryExit = exits[0]
 
     scatterData.push({
-      name: exitCount > 1 ? `${exitCount} Exit Points` : primaryExit.exit_name,
+      name: exitCount > 1 ? tr('{0} Exit Points', [exitCount]) : primaryExit.exit_name,
       value: [location.longitude, location.latitude, exitCount],
       exits: exits,
       exit: primaryExit
@@ -753,7 +754,7 @@ const renderChart = async () => {
             </div>
             <div style="margin-bottom: 6px;">
               <span style="display: inline-block; padding: 3px 8px; background: ${dark ? 'rgba(59, 130, 246, 0.2)' : 'rgba(59, 130, 246, 0.1)'}; color: ${interfaceColor}; border-radius: 4px; font-size: 11px; font-weight: 500;">
-                PROVIDER INTERFACE
+                ${tr('PROVIDER INTERFACE')}
               </span>
             </div>
             <div style="font-size: 11px; color: ${secondaryText}; margin-bottom: 4px; display: flex; align-items: center; gap: 4px;">
@@ -761,14 +762,14 @@ const renderChart = async () => {
               <span>${p.city || ''} ${p.country || ''} ${p.country_code ? '(' + p.country_code + ')' : ''}</span>
             </div>
             <div style="font-size: 11px; color: ${secondaryText}; margin-bottom: 4px;">
-              <span style="font-weight: 500;">Agent:</span> ${p.agent_id || 'Unknown'}
+              <span style="font-weight: 500;">${tr('Agent:')}</span> ${p.agent_id || tr('Unknown')}
             </div>
             <div style="font-size: 10px; color: ${secondaryText}; font-family: monospace; margin-bottom: 4px;">
-              IP: ${p.agent_ip || 'N/A'}
+              ${tr('IP:')} ${p.agent_ip || 'N/A'}
             </div>
             <div style="margin-top: 8px; padding: 6px; background: ${cardBg}; border-radius: 4px; border-left: 3px solid ${interfaceColor};">
               <span style="color: ${interfaceColor}; font-size: 12px; font-weight: 600;">
-                ${p.exitCount} Exit Point${p.exitCount !== 1 ? 's' : ''} configured
+                ${tr('{0} Exit Point{1} configured', [p.exitCount, p.exitCount !== 1 ? 's' : ''])}
               </span>
             </div>
           </div>`
@@ -783,7 +784,7 @@ const renderChart = async () => {
           let html = `<div style="padding: 12px; max-width: 340px; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 8px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);">
             <div style="font-weight: 600; font-size: 14px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid ${dividerColor}; color: ${textColor}; display: flex; align-items: center; gap: 6px;">
               ${mapPinIcon}
-              <span>${exitCount} Exit Point${exitCount > 1 ? 's' : ''} at this Location</span>
+              <span>${tr('{0} Exit Point{1} at this Location', [exitCount, exitCount > 1 ? 's' : ''])}</span>
             </div>`
 
           // Show location info from first exit (prefer IP-geolocated data)
@@ -797,7 +798,7 @@ const renderChart = async () => {
                 <span>${city}${city && country ? ', ' : ''}${country}</span>
               </div>
               ${org ? `<div style="font-size: 10px; color: ${secondaryText}; margin-top: 2px;">${org}</div>` : ''}
-              ${firstExit._geolocated ? `<div style="font-size: 9px; color: ${secondaryText}; margin-top: 2px; opacity: 0.7;">IP-based location</div>` : ''}
+              ${firstExit._geolocated ? `<div style="font-size: 9px; color: ${secondaryText}; margin-top: 2px; opacity: 0.7;">${tr('IP-based location')}</div>` : ''}
             </div>`
           }
 
@@ -809,16 +810,16 @@ const renderChart = async () => {
             let statusColor, statusText
             if (!exit.is_active) {
               statusColor = statusColors.value.inactive
-              statusText = 'Inactive'
+              statusText = tr('Inactive')
             } else if (exit.health_status === 'healthy') {
               statusColor = statusColors.value.healthy
-              statusText = 'Healthy'
+              statusText = tr('Healthy')
             } else if (exit.health_status === 'degraded') {
               statusColor = statusColors.value.degraded
-              statusText = 'Degraded'
+              statusText = tr('Degraded')
             } else {
               statusColor = statusColors.value.unhealthy
-              statusText = 'Unhealthy'
+              statusText = tr('Unhealthy')
             }
 
             html += `<div style="margin-bottom: 8px; padding: 10px; background: ${cardBg}; border-radius: 6px; border-left: 3px solid ${statusColor};">
@@ -828,7 +829,7 @@ const renderChart = async () => {
               </div>
               <div style="font-size: 11px; color: ${secondaryText}; margin-bottom: 2px;">
                 <span style="display: inline-block; padding: 2px 6px; background: ${dark ? 'rgba(75, 85, 99, 0.4)' : 'rgba(229, 231, 235, 0.6)'}; border-radius: 3px; margin-right: 4px; font-weight: 500;">
-                  ${exit.provider_name || 'Unknown'}
+                  ${exit.provider_name || tr('Unknown')}
                 </span>
                 <span style="color: ${statusColor}; font-weight: 500;">${statusText}</span>
               </div>
@@ -842,7 +843,7 @@ const renderChart = async () => {
               const latencyColor = getLatencyColor(exit.latency_ms)
               html += `<div style="font-size: 10px; color: ${secondaryText}; margin-top: 4px; display: flex; align-items: center; gap: 4px;">
                 ${clockIcon}
-                <span>Latency: <span style="font-weight: 600; color: ${latencyColor};">${exit.latency_ms} ms</span></span>
+                <span>${tr('Latency:')} <span style="font-weight: 600; color: ${latencyColor};">${exit.latency_ms} ms</span></span>
               </div>`
             }
 
@@ -851,7 +852,7 @@ const renderChart = async () => {
 
           if (exits.length > 5) {
             html += `<div style="text-align: center; font-size: 11px; color: ${secondaryText}; padding: 8px;">
-              +${exits.length - 5} more exit point${exits.length - 5 > 1 ? 's' : ''}
+              ${tr('+{0} more exit point{1}', [exits.length - 5, exits.length - 5 > 1 ? 's' : ''])}
             </div>`
           }
 
@@ -867,16 +868,16 @@ const renderChart = async () => {
           let statusColor, statusText
           if (!exit.is_active) {
             statusColor = statusColors.value.inactive
-            statusText = 'Inactive'
+            statusText = tr('Inactive')
           } else if (exit.health_status === 'healthy') {
             statusColor = statusColors.value.healthy
-            statusText = 'Healthy'
+            statusText = tr('Healthy')
           } else if (exit.health_status === 'degraded') {
             statusColor = statusColors.value.degraded
-            statusText = 'Degraded'
+            statusText = tr('Degraded')
           } else {
             statusColor = statusColors.value.unhealthy
-            statusText = 'Unhealthy'
+            statusText = tr('Unhealthy')
           }
 
           let html = `<div style="padding: 12px; min-width: 220px; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 8px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);">
@@ -885,7 +886,7 @@ const renderChart = async () => {
             </div>
             <div style="margin-bottom: 6px;">
               <span style="display: inline-block; padding: 3px 8px; background: ${dark ? 'rgba(249, 115, 22, 0.2)' : 'rgba(249, 115, 22, 0.1)'}; color: ${dark ? '#fdba74' : '#ea580c'}; border-radius: 4px; font-size: 11px; font-weight: 500;">
-                OpenVPN EXIT
+                ${tr('OpenVPN EXIT')}
               </span>
             </div>
             <div style="font-size: 11px; color: ${secondaryText}; margin-bottom: 4px; display: flex; align-items: center; gap: 4px;">
@@ -901,7 +902,7 @@ const renderChart = async () => {
           // Provider
           if (exit.provider_name) {
             html += `<div style="font-size: 11px; color: ${secondaryText}; margin-bottom: 4px;">
-              Provider: <span style="font-weight: 500; color: ${textColor};">${exit.provider_name}</span>
+              ${tr('Provider:')} <span style="font-weight: 500; color: ${textColor};">${exit.provider_name}</span>
             </div>`
           }
 
@@ -917,7 +918,7 @@ const renderChart = async () => {
             const latencyColor = getLatencyColor(exit.latency_ms)
             html += `<div style="font-size: 11px; color: ${secondaryText}; margin-top: 6px; display: flex; align-items: center; gap: 6px;">
               ${clockIcon}
-              <span>Latency: <span style="font-weight: 600; color: ${latencyColor};">${exit.latency_ms} ms</span></span>
+              <span>${tr('Latency:')} <span style="font-weight: 600; color: ${latencyColor};">${exit.latency_ms} ms</span></span>
             </div>`
           }
 
@@ -1026,7 +1027,7 @@ const renderChart = async () => {
       },
       // Provider Interface nodes (from agent IP geolocation)
       {
-        name: 'Provider Interfaces',
+        name: tr('Provider Interfaces'),
         type: 'scatter',
         coordinateSystem: 'geo',
         data: providerScatterData,
@@ -1051,7 +1052,7 @@ const renderChart = async () => {
       // Connection lines from provider interfaces to exit points
       // 1px provider-hue, 0.2 opacity at rest (consistent with UnifiedGeoGraph)
       {
-        name: 'Connections',
+        name: tr('Connections'),
         type: 'lines',
         coordinateSystem: 'geo',
         data: connectionLines,

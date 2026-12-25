@@ -38,7 +38,7 @@
             class="text-sm text-[var(--teal)] hover:opacity-80 flex items-center gap-1"
           >
             <PlusIcon class="h-4 w-4" />
-            <span>{{ showServerSelector ? 'Hide' : 'Add' }} Networks</span>
+            <span>{{ showServerSelector ? 'Hide Networks' : 'Add Networks' }}</span>
           </button>
         </div>
 
@@ -113,7 +113,7 @@
             class="text-sm text-[var(--teal)] hover:opacity-80 flex items-center gap-1"
           >
             <PlusIcon class="h-4 w-4" />
-            <span>{{ showPeerSelector ? 'Hide' : 'Add' }} Networks</span>
+            <span>{{ showPeerSelector ? 'Hide Networks' : 'Add Networks' }}</span>
           </button>
         </div>
 
@@ -151,6 +151,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, watch, onMounted } from 'vue'
 import { GlobeAltIcon, PlusIcon, PlusCircleIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api.js'
@@ -166,19 +167,19 @@ const props = defineProps({
   },
   serverLabel: {
     type: String,
-    default: 'Server Networks'
+    default: tr('Server Networks')
   },
   peerLabel: {
     type: String,
-    default: 'Networks Behind Peer'
+    default: tr('Networks Behind Peer')
   },
   serverHelpText: {
     type: String,
-    default: 'Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or \'route network netmask\').'
+    default: tr('Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or \'route network netmask\').')
   },
   peerHelpText: {
     type: String,
-    default: 'Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client\'s tunnel.'
+    default: tr('Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client\'s tunnel.')
   },
   required: {
     type: Boolean,

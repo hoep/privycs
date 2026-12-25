@@ -477,6 +477,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, watch } from 'vue'
 import {
   Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild,
@@ -533,15 +534,15 @@ const emit = defineEmits<{
 // ─── Tabs definition ────────────────────────────────────────────────────────
 
 const TABS = [
-  { id: 'details',    label: 'Details'          },
-  { id: 'locations',  label: 'Custom Locations'  },
-  { id: 'headers',    label: 'Host & Headers'    },
-  { id: 'response',   label: 'Response'          },
-  { id: 'tls',        label: 'TLS'              },
+  { id: 'details',    label: tr('Details')          },
+  { id: 'locations',  label: tr('Custom Locations')  },
+  { id: 'headers',    label: tr('Host & Headers')    },
+  { id: 'response',   label: tr('Response')          },
+  { id: 'tls',        label: tr('TLS')              },
   { id: 'ws',         label: 'WebSocket'         },
-  { id: 'timeouts',   label: 'Timeouts'          },
-  { id: 'security',   label: 'Security & Access' },
-  { id: 'caching',    label: 'Caching'           },
+  { id: 'timeouts',   label: tr('Timeouts')          },
+  { id: 'security',   label: tr('Security & Access') },
+  { id: 'caching',    label: tr('Caching')           },
 ]
 
 const activeTab = ref(0)
@@ -704,33 +705,33 @@ const domainOptions = computed(() =>
 )
 
 const protocolOptions = [
-  { value: 'http',  label: 'HTTP'  },
-  { value: 'https', label: 'HTTPS' },
+  { value: 'http',  label: tr('HTTP')  },
+  { value: 'https', label: tr('HTTPS') },
 ]
 
 const pathModeOptions = [
-  { value: 'rewrite',  label: 'Rewrite (default)' },
-  { value: 'redirect', label: 'Redirect'           },
-  { value: 'none',     label: 'None (pass-through)' },
+  { value: 'rewrite',  label: tr('Rewrite (default)') },
+  { value: 'redirect', label: tr('Redirect')           },
+  { value: 'none',     label: tr('None (pass-through)') },
 ]
 
 const hostModeOptions = [
-  { value: 'incoming', label: 'Incoming (forward browser host)' },
-  { value: 'target',   label: 'Target (use upstream host:port)' },
-  { value: 'custom',   label: 'Custom'                          },
+  { value: 'incoming', label: tr('Incoming (forward browser host)') },
+  { value: 'target',   label: tr('Target (use upstream host:port)') },
+  { value: 'custom',   label: tr('Custom')                          },
 ]
 
 const forwardedProtoOptions = [
-  { value: 'auto',  label: 'Auto (mirror incoming)' },
-  { value: 'http',  label: 'HTTP'                   },
-  { value: 'https', label: 'HTTPS'                  },
+  { value: 'auto',  label: tr('Auto (mirror incoming)') },
+  { value: 'http',  label: tr('HTTP')                   },
+  { value: 'https', label: tr('HTTPS')                  },
 ]
 
 const intervalOptions = [
-  { value: 15,  label: 'Every 15 s' },
-  { value: 30,  label: 'Every 30 s' },
-  { value: 60,  label: 'Every 1 min' },
-  { value: 300, label: 'Every 5 min' },
+  { value: 15,  label: tr('Every 15 s') },
+  { value: 30,  label: tr('Every 30 s') },
+  { value: 60,  label: tr('Every 1 min') },
+  { value: 300, label: tr('Every 5 min') },
 ]
 
 const userOptions = computed(() =>

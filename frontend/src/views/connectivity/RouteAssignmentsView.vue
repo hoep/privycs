@@ -477,6 +477,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { showDate } from '@/utils/dateTime'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import {
@@ -549,15 +550,15 @@ const visibleAssignments = computed(() => assignments.value.filter(a =>
 // One summary line, and one line for each route that is not in place.
 function routeLines(assignmentId: string): { text: string; tone: string }[] {
   const mine = routeStates.value.filter(r => r.assignment_id === assignmentId)
-  if (mine.length === 0) return [{ text: 'no routes: the group has no site, or the template no active network', tone: 'warn' }]
+  if (mine.length === 0) return [{ text: tr('no routes: the group has no site, or the template no active network'), tone: 'warn' }]
   const inPlace = mine.filter(r => r.state === 'active' || r.state === 'present').length
-  const lines = [{ text: `${inPlace} of ${mine.length} route(s) in place`, tone: inPlace === mine.length ? 'ok' : 'mut' }]
+  const lines = [{ text: tr('{0} of {1} route(s) in place', [inPlace, mine.length]), tone: inPlace === mine.length ? 'ok' : 'mut' }]
   const rest = mine.filter(r => r.state !== 'active' && r.state !== 'present')
   for (const r of rest.slice(0, 6)) {
-    const what = r.detail || (r.state === 'pending' ? 'waiting for the site' : r.state)
+    const what = r.detail || (r.state === 'pending' ? tr('waiting for the site') : r.state)
     lines.push({ text: `${r.agent_id}, ${r.destination_cidr}: ${what}`, tone: r.state === 'failed' ? 'bad' : 'mut' })
   }
-  if (rest.length > 6) lines.push({ text: `and ${rest.length - 6} more`, tone: 'mut' })
+  if (rest.length > 6) lines.push({ text: tr('and {0} more', [rest.length - 6]), tone: 'mut' })
   return lines
 }
 
@@ -595,33 +596,33 @@ const sortedAvailableAgents = computed(() => {
 })
 
 const getTemplateFilterLabel = computed(() => {
-  if (!filters.value.templateId) return 'All Templates'
+  if (!filters.value.templateId) return tr('All Templates')
   const template = templates.value.find(t => t.id === filters.value.templateId)
-  return template?.template_name || 'All Templates'
+  return template?.template_name || tr('All Templates')
 })
 
 const getGroupFilterLabel = computed(() => {
-  if (!filters.value.groupId) return 'All Groups'
+  if (!filters.value.groupId) return tr('All Groups')
   const group = groups.value.find(g => g.id === filters.value.groupId)
-  return group?.group_name || 'All Groups'
+  return group?.group_name || tr('All Groups')
 })
 
 const getTemplateLabel = computed(() => {
-  if (!formData.value.route_template_id) return 'Select template...'
+  if (!formData.value.route_template_id) return tr('Select template...')
   const template = templates.value.find(t => t.id === formData.value.route_template_id)
-  return template?.template_name || 'Select template...'
+  return template?.template_name || tr('Select template...')
 })
 
 const getAgentLabel = computed(() => {
-  if (!formData.value.target_agent_id) return 'Select agent...'
+  if (!formData.value.target_agent_id) return tr('Select agent...')
   const agent = availableAgents.value.find(a => a.id === formData.value.target_agent_id)
-  return agent?.name || 'Select agent...'
+  return agent?.name || tr('Select agent...')
 })
 
 const getGroupLabelForm = computed(() => {
-  if (!formData.value.target_agent_group_id) return 'Select group...'
+  if (!formData.value.target_agent_group_id) return tr('Select group...')
   const group = groups.value.find(g => g.id === formData.value.target_agent_group_id)
-  return group?.group_name || 'Select group...'
+  return group?.group_name || tr('Select group...')
 })
 
 const isFormValid = computed(() => {
@@ -640,25 +641,25 @@ async function loadAssignments(quiet = false) {
     // Enrich assignments with template names and target names
     assignments.value = rawAssignments.map((assignment: RouteAssignment) => {
       const template = templates.value.find(t => t.id === assignment.route_template_id)
-      let targetName = 'Unknown'
+      let targetName = tr('Unknown')
 
       if (assignment.target_type === 'agent') {
         const agent = availableAgents.value.find(a => a.id === assignment.agent_id)
-        targetName = agent?.name || assignment.agent_id || 'Unknown Agent'
+        targetName = agent?.name || assignment.agent_id || tr('Unknown Agent')
       } else if (assignment.target_type === 'agent_group') {
         const group = groups.value.find(g => g.id === assignment.agent_group_id)
-        targetName = group?.group_name || 'Unknown Group'
+        targetName = group?.group_name || tr('Unknown Group')
       }
 
       return {
         ...assignment,
-        template_name: template?.template_name || 'Unknown Template',
+        template_name: template?.template_name || tr('Unknown Template'),
         target_name: targetName
       } as RouteAssignmentExtended
     })
   } catch (error) {
     console.error('Failed to load assignments:', error)
-    if (!quiet) showToast(`Failed to load assignments: ${apiErrorText(error)}`, 'error')
+    if (!quiet) showToast(tr('Failed to load assignments: {0}', [apiErrorText(error)]), 'error')
   } finally {
     loading.value = false
   }
@@ -693,7 +694,7 @@ async function loadAvailableAgents() {
   try {
     // Add Gateway/Server as first option for local routing
     availableAgents.value = [
-      { id: 'gateway', name: 'Gateway (Local Server)' }
+      { id: 'gateway', name: tr('Gateway (Local Server)') }
     ]
 
     // All sites, also those that are offline: they get the routes when they connect
@@ -708,7 +709,7 @@ async function loadAvailableAgents() {
     console.error('Failed to load agents:', error)
     // Keep Gateway option even if agent loading fails
     availableAgents.value = [
-      { id: 'gateway', name: 'Gateway (Local Server)' }
+      { id: 'gateway', name: tr('Gateway (Local Server)') }
     ]
   }
 }
@@ -775,7 +776,7 @@ async function handleSubmit() {
     await reloadAfterChange()
   } catch (error) {
     console.error('Failed to save assignment:', error)
-    showToast(`Failed to save assignment: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to save assignment: {0}', [apiErrorText(error)]), 'error')
   } finally {
     isSaving.value = false
   }
@@ -787,16 +788,16 @@ async function toggleAssignment(id: string, is_enabled: boolean) {
     await reloadAfterChange()
   } catch (error) {
     console.error('Failed to toggle assignment:', error)
-    showToast(`Failed to ${is_enabled ? 'enable' : 'disable'} assignment: ${apiErrorText(error)}`, 'error')
+    showToast(is_enabled ? tr('Failed to enable assignment: {0}', [apiErrorText(error)]) : tr('Failed to disable assignment: {0}', [apiErrorText(error)]), 'error')
   }
 }
 
 async function confirmDelete(assignment: RouteAssignmentExtended) {
   const confirmed = await showConfirm({
-    title: 'Delete Assignment',
-    message: `Delete this assignment? Its routes are removed from the sites. This cannot be undone.`,
-    confirmText: 'Delete',
-    cancelText: 'Cancel',
+    title: tr('Delete Assignment'),
+    message: tr(`Delete this assignment? Its routes are removed from the sites. This cannot be undone.`),
+    confirmText: tr('Delete'),
+    cancelText: tr('Cancel'),
     danger: true
   })
   if (!confirmed) return
@@ -806,7 +807,7 @@ async function confirmDelete(assignment: RouteAssignmentExtended) {
     await reloadAfterChange()
   } catch (error) {
     console.error('Failed to delete assignment:', error)
-    showToast(`Failed to delete assignment: ${apiErrorText(error)}`, 'error')
+    showToast(tr('Failed to delete assignment: {0}', [apiErrorText(error)]), 'error')
   }
 }
 

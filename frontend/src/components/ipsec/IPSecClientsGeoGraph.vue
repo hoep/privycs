@@ -35,6 +35,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, onMounted, onUnmounted, watch } from 'vue'
 import * as echarts from 'echarts'
 import { apiRequest } from '@/config/api'
@@ -43,11 +44,11 @@ import { apiRequest } from '@/config/api'
 const props = defineProps({
   title: {
     type: String,
-    default: 'IPSec Clients Global Network'
+    default: tr('IPSec Clients Global Network')
   },
   subtitle: {
     type: String,
-    default: 'Geographic distribution of IPSec interfaces and connected clients'
+    default: tr('Geographic distribution of IPSec interfaces and connected clients')
   },
   searchTerm: {
     type: String,
@@ -114,7 +115,7 @@ const fetchGeoData = async () => {
     })
 
     if (!response || !response.nodes) {
-      throw new Error('Invalid response format')
+      throw new Error(tr('Invalid response format'))
     }
 
     await enrichNodesWithGeolocation(response)
@@ -123,7 +124,7 @@ const fetchGeoData = async () => {
     renderChart(response)
   } catch (err) {
     console.error('[IPSecGeoGraph] Failed to fetch geo data:', err)
-    error.value = 'Failed to load geo-location data'
+    error.value = tr('Failed to load geo-location data')
   } finally {
     loading.value = false
   }
@@ -279,7 +280,7 @@ const renderChart = (graphData) => {
     const primaryInterface = interfaces[0]
 
     interfaceData.push({
-      name: interfaceCount > 1 ? `${interfaceCount} Interfaces` : primaryInterface.name,
+      name: interfaceCount > 1 ? tr('{0} Interfaces', [interfaceCount]) : primaryInterface.name,
       value: [location.longitude, location.latitude, interfaceCount],
       interfaces: interfaces,
       node: primaryInterface
@@ -307,7 +308,7 @@ const renderChart = (graphData) => {
     const primaryClient = clients[0]
 
     clientData.push({
-      name: clientCount > 1 ? `${clientCount} Clients` : primaryClient.name,
+      name: clientCount > 1 ? tr('{0} Clients', [clientCount]) : primaryClient.name,
       value: [location.longitude, location.latitude, clientCount],
       clients: clients,
       node: primaryClient
@@ -394,7 +395,7 @@ const renderChart = (graphData) => {
 
           let html = `<div style="padding: 12px; max-width: 340px; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 8px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);">
             <div style="font-weight: 600; font-size: 14px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid ${dividerColor}; color: ${textColor};">
-              ${interfaceCount} IPSec Interface${interfaceCount > 1 ? 's' : ''}
+              ${tr('{0} IPSec Interface{1}', [interfaceCount, interfaceCount > 1 ? 's' : ''])}
             </div>`
 
           if (firstInterface.geoData) {
@@ -414,7 +415,7 @@ const renderChart = (graphData) => {
             const roleColor = interfaceColors[role] || interfaceColors.unknown
             html += `<div style="margin-bottom: 6px; padding: 8px; background: ${cardBg}; border-radius: 6px; border-left: 3px solid ${roleColor};">
               <div style="font-weight: 600; font-size: 13px; color: ${textColor};">${iface.name}</div>
-              <div style="font-size: 11px; color: ${secondaryText};">Type: ${role}</div>
+              <div style="font-size: 11px; color: ${secondaryText};">${tr('Type:')} ${role}</div>
             </div>`
           })
           html += `</div></div>`
@@ -430,7 +431,7 @@ const renderChart = (graphData) => {
 
           let html = `<div style="padding: 12px; max-width: 340px; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 8px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);">
             <div style="font-weight: 600; font-size: 14px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid ${dividerColor}; color: ${textColor};">
-              ${clientCount} IPSec Client${clientCount > 1 ? 's' : ''} (${connectedCount} connected)
+              ${tr('{0} IPSec Client{1} ({2} connected)', [clientCount, clientCount > 1 ? 's' : '', connectedCount])}
             </div>`
 
           if (firstClient.geoData) {
@@ -447,7 +448,7 @@ const renderChart = (graphData) => {
           html += `<div style="max-height: 200px; overflow-y: auto;">`
           clients.forEach(client => {
             const statusColor = client.is_connected ? statusColors.connected : statusColors.disconnected
-            const statusText = client.is_connected ? 'Connected' : 'Disconnected'
+            const statusText = client.is_connected ? tr('Connected') : tr('Disconnected')
             html += `<div style="margin-bottom: 6px; padding: 8px; background: ${cardBg}; border-radius: 6px; border-left: 3px solid ${statusColor};">
               <div style="font-weight: 600; font-size: 13px; color: ${textColor};">${client.name}</div>
               <div style="font-size: 11px; color: ${statusColor};">● ${statusText}</div>
@@ -484,13 +485,13 @@ const renderChart = (graphData) => {
       },
       label: { show: false },
       // Hide Antarctica for a cleaner world frame (matches design pack)
-      regions: [{ name: 'Antarctica', itemStyle: { opacity: 0 }, emphasis: { itemStyle: { opacity: 0 } } }],
+      regions: [{ name: tr('Antarctica'), itemStyle: { opacity: 0 }, emphasis: { itemStyle: { opacity: 0 } } }],
       silent: false
     },
     series: [
       // Interfaces (IPSec blue) — ripple effectScatter
       {
-        name: 'Interfaces',
+        name: tr('Interfaces'),
         type: 'effectScatter',
         rippleEffect: { brushType: 'stroke', scale: 4 },
         coordinateSystem: 'geo',
@@ -527,7 +528,7 @@ const renderChart = (graphData) => {
       },
       // Clients (blue/red based on status) — ripple effectScatter
       {
-        name: 'Clients',
+        name: tr('Clients'),
         type: 'effectScatter',
         rippleEffect: { brushType: 'stroke', scale: 2.8 },
         coordinateSystem: 'geo',
@@ -589,7 +590,7 @@ const renderChart = (graphData) => {
       },
       // Disconnected lines (no animation)
       {
-        name: 'Disconnected',
+        name: tr('Disconnected'),
         type: 'lines',
         coordinateSystem: 'geo',
         zlevel: 1,
@@ -599,7 +600,7 @@ const renderChart = (graphData) => {
       },
       // Connected lines (with animation)
       {
-        name: 'Connected',
+        name: tr('Connected'),
         type: 'lines',
         coordinateSystem: 'geo',
         zlevel: 2,
@@ -622,7 +623,7 @@ const renderChart = (graphData) => {
   // Click handlers
   chart.off('click')
   chart.on('click', (params) => {
-    if (params.seriesName === 'Clients') {
+    if (params.seriesName === tr('Clients')) {
       if (params.data.clients && params.data.clients.length > 0) {
         if (params.data.clients.length === 1) {
           emit('client-click', params.data.clients[0])
@@ -632,7 +633,7 @@ const renderChart = (graphData) => {
       } else if (params.data.node) {
         emit('client-click', params.data.node)
       }
-    } else if (params.seriesName === 'Interfaces') {
+    } else if (params.seriesName === tr('Interfaces')) {
       if (params.data.interfaces && params.data.interfaces.length > 0) {
         if (params.data.interfaces.length === 1) {
           emit('interface-click', params.data.interfaces[0])
@@ -657,13 +658,13 @@ onMounted(async () => {
   try {
     const response = await fetch('/world.json')
     if (!response.ok) {
-      throw new Error(`Failed to fetch world map: ${response.status}`)
+      throw new Error(tr('Failed to fetch world map: {0}', [response.status]))
     }
     const worldJson = await response.json()
     echarts.registerMap('world', worldJson)
   } catch (err) {
     console.error('[IPSecGeoGraph] Failed to load world map:', err)
-    error.value = 'Failed to load world map data'
+    error.value = tr('Failed to load world map data')
     loading.value = false
     return
   }

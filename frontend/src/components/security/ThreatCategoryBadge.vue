@@ -11,6 +11,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { computed } from 'vue'
 import {
   MagnifyingGlassIcon,
@@ -97,14 +98,14 @@ const badgeClasses = computed(() => {
 
 const tooltipText = computed(() => {
   const parts = []
-  if (props.domain) parts.push(`Domain: ${props.domain}`)
+  if (props.domain) parts.push(tr('Domain: {0}', [props.domain]))
   if (props.categoryName && props.subcategoryName) {
     // If showing subcategory, also show parent category in tooltip
-    parts.push(`Category: ${props.categoryName}`)
+    parts.push(tr('Category: {0}', [props.categoryName]))
   }
-  if (props.categoryId) parts.push(`Category ID: ${props.categoryId}`)
-  if (props.subcategoryId) parts.push(`Subcategory ID: ${props.subcategoryId}`)
-  if (props.severity) parts.push(`Severity: ${props.severity}`)
+  if (props.categoryId) parts.push(tr('Category ID: {0}', [props.categoryId]))
+  if (props.subcategoryId) parts.push(tr('Subcategory ID: {0}', [props.subcategoryId]))
+  if (props.severity) parts.push(tr('Severity: {0}', [props.severity]))
   return parts.join(' | ')
 })
 </script>

@@ -150,6 +150,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, onMounted } from 'vue'
 import {
   DevicePhoneMobileIcon,
@@ -170,7 +171,7 @@ import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
 
 const { showToast } = useToast()
-const errText = (e: any) => e?.message || 'Unknown error'
+const errText = (e: any) => e?.message || tr('Unknown error')
 
 const postureInterval = ref(300)
 const trafficInterval = ref(60)
@@ -180,19 +181,19 @@ const summary = ref<ComplianceSummary>({ compliant: 0, non_compliant: 0, unknown
 const policies = ref<PosturePolicy[]>([])
 
 const posturePresets = [
-  { label: '1 min', value: 60 },
-  { label: '2 min', value: 120 },
-  { label: '5 min', value: 300 },
-  { label: '10 min', value: 600 },
-  { label: '30 min', value: 1800 }
+  { label: tr('1 min'), value: 60 },
+  { label: tr('2 min'), value: 120 },
+  { label: tr('5 min'), value: 300 },
+  { label: tr('10 min'), value: 600 },
+  { label: tr('30 min'), value: 1800 }
 ]
 
 const trafficPresets = [
   { label: '10s', value: 10 },
   { label: '30s', value: 30 },
   { label: '60s', value: 60 },
-  { label: '2 min', value: 120 },
-  { label: '5 min', value: 300 }
+  { label: tr('2 min'), value: 120 },
+  { label: tr('5 min'), value: 300 }
 ]
 
 const formatIntervalDisplay = (sec: number) => {
@@ -202,15 +203,15 @@ const formatIntervalDisplay = (sec: number) => {
 }
 
 const postureIntervalUnit = computed(() => {
-  if (postureInterval.value >= 3600) return 'hours'
-  if (postureInterval.value >= 60) return 'minutes'
-  return 'seconds'
+  if (postureInterval.value >= 3600) return tr('hours')
+  if (postureInterval.value >= 60) return tr('minutes')
+  return tr('seconds')
 })
 
 const trafficIntervalUnit = computed(() => {
-  if (trafficInterval.value >= 3600) return 'hours'
-  if (trafficInterval.value >= 60) return 'minutes'
-  return 'seconds'
+  if (trafficInterval.value >= 3600) return tr('hours')
+  if (trafficInterval.value >= 60) return tr('minutes')
+  return tr('seconds')
 })
 
 const actionBadgeClass = (action: string) => {
@@ -230,7 +231,7 @@ const setPostureInterval = async (sec: number) => {
     customPosture.value = sec
   } catch (err: any) {
     console.error('Failed to set posture interval:', err)
-    showToast('Failed to set posture interval', errText(err), 'error')
+    showToast(tr('Failed to set posture interval'), errText(err), 'error')
   }
 }
 
@@ -243,7 +244,7 @@ const setTrafficInterval = async (sec: number) => {
     trafficInterval.value = sec
   } catch (err: any) {
     console.error('Failed to set traffic interval:', err)
-    showToast('Failed to set traffic flow interval', errText(err), 'error')
+    showToast(tr('Failed to set traffic flow interval'), errText(err), 'error')
   }
 }
 
@@ -262,7 +263,7 @@ const loadIntervals = async () => {
     if (trafficRes?.interval) trafficInterval.value = trafficRes.interval
   } catch (err: any) {
     console.error('Failed to load collection intervals:', err)
-    showToast('Failed to load collection intervals', errText(err), 'error')
+    showToast(tr('Failed to load collection intervals'), errText(err), 'error')
   }
 }
 
@@ -278,7 +279,7 @@ const fetchData = async () => {
     policies.value = policiesData
   } catch (err: any) {
     console.error('Failed to load compliance data:', err)
-    showToast('Failed to load compliance data', errText(err), 'error')
+    showToast(tr('Failed to load compliance data'), errText(err), 'error')
   } finally {
     refreshing.value = false
   }

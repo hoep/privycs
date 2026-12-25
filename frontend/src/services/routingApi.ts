@@ -1,6 +1,7 @@
 // Routing API Service - v0.6.2
 // Event-Driven Routing Architecture API Client
 
+import { tr } from '@/i18n'
 import { apiRequest } from '@/config/api'
 
 // Base URL for routing API endpoints
@@ -358,5 +359,5 @@ export function getNetworkTypeColor(type: string): string {
 }
 
 export function getTargetTypeLabel(type: string): string {
-  return type === 'agent' ? 'Single Agent' : 'Agent Group'
+  return type === 'agent' ? tr('Single Agent') : tr('Agent Group')
 }

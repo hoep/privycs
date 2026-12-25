@@ -222,6 +222,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, watch, onMounted, computed } from 'vue'
 import {
   Dialog,
@@ -341,8 +342,8 @@ async function loadExitPoints() {
     availableExitPoints.value = response.exit_points || []
   } catch (error) {
     console.error('Failed to load exit points:', error)
-    errorMessage.value = error.message || 'Failed to load exit points'
-    addToast('Failed to load exit points', 'error')
+    errorMessage.value = error.message || tr('Failed to load exit points')
+    addToast(tr('Failed to load exit points'), 'error')
   } finally {
     loadingExitPoints.value = false
   }
@@ -374,7 +375,7 @@ async function handleConfirm() {
     // Call API to change exit point
     await changeExitPoint(props.connection.peer_id, selectedExitPoint.value.id, props.connection.client_protocol)
 
-    addToast('Exit point changed successfully', 'success')
+    addToast(tr('Exit point changed successfully'), 'success')
 
     emit('confirm', {
       connection: props.connection,
@@ -387,7 +388,7 @@ async function handleConfirm() {
     emit('close')
   } catch (error) {
     console.error('Failed to change exit point:', error)
-    errorMessage.value = error.message || 'Failed to change exit point'
+    errorMessage.value = error.message || tr('Failed to change exit point')
     addToast(errorMessage.value, 'error')
   } finally {
     submitting.value = false

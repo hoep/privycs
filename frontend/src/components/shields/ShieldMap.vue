@@ -44,6 +44,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import * as echarts from 'echarts'
 import { useTheme } from '@/composables/useTheme'
@@ -71,10 +72,10 @@ let chartInstance = null
 
 // Legend items (same as Leaflet version)
 const legendItems = [
-  { color: '#10b981', label: '< 50ms (Excellent)' },
-  { color: '#f59e0b', label: '50-100ms (Good)' },
-  { color: '#f97316', label: '100-200ms (Acceptable)' },
-  { color: '#ef4444', label: '> 200ms (Poor)' }
+  { color: '#10b981', label: tr('< 50ms (Excellent)') },
+  { color: '#f59e0b', label: tr('50-100ms (Good)') },
+  { color: '#f97316', label: tr('100-200ms (Acceptable)') },
+  { color: '#ef4444', label: tr('> 200ms (Poor)') }
 ]
 
 // Get color based on latency (same as Leaflet version)
@@ -94,7 +95,7 @@ async function initMap() {
     // Load world map GeoJSON (same as PeersGeoGraph.vue)
     const response = await fetch('/world.json')
     if (!response.ok) {
-      throw new Error(`Failed to fetch world map: ${response.status}`)
+      throw new Error(tr('Failed to fetch world map: {0}', [response.status]))
     }
 
     const worldGeoJSON = await response.json()
@@ -102,7 +103,7 @@ async function initMap() {
 
   } catch (err) {
     console.error('[ShieldMap] Failed to load world map:', err)
-    error.value = 'Failed to load world map data'
+    error.value = tr('Failed to load world map data')
   } finally {
     loading.value = false
   }
@@ -169,7 +170,7 @@ function createChart() {
       const latencyColor = getLatencyColor(conn.latency_ms || 0)
 
       clientData.push({
-        name: conn.peer_name || 'Unknown Client',
+        name: conn.peer_name || tr('Unknown Client'),
         value: [baseLon, baseLat],
         itemStyle: {
           color: latencyColor + 'DD',
@@ -195,7 +196,7 @@ function createChart() {
         const offsetLat = Math.sin(angle) * radius
 
         clientData.push({
-          name: conn.peer_name || 'Unknown Client',
+          name: conn.peer_name || tr('Unknown Client'),
           value: [baseLon + offsetLon, baseLat + offsetLat],
           itemStyle: {
             color: latencyColor + 'DD',
@@ -233,7 +234,7 @@ function createChart() {
     // Use first connection for exit point info
     const conn = conns[0]
     exitData.push({
-      name: conn.exit_peer_name || 'Unknown Exit',
+      name: conn.exit_peer_name || tr('Unknown Exit'),
       value: [baseLon, baseLat],
       itemStyle: {
         color: '#3b82f6DD',
@@ -330,13 +331,13 @@ function createChart() {
             </div>
             <div style="font-size: 11px; color: ${textColor}; margin-bottom: 6px;">
               <svg style="width: 14px; height: 14px; display: inline-block; vertical-align: middle;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-              <span style="margin-left: 4px;">${params.data.tooltip.client_city || 'Unknown'}, ${params.data.tooltip.client_country || 'Unknown'}</span>
+              <span style="margin-left: 4px;">${params.data.tooltip.client_city || tr('Unknown')}, ${params.data.tooltip.client_country || tr('Unknown')}</span>
             </div>
             <div style="font-size: 11px; color: ${secondaryText}; margin-top: 6px; display: flex; align-items: center; gap: 6px;">
               <svg style="width: 14px; height: 14px; color: ${latencyColor};" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
               </svg>
-              <span>Latency: <span style="font-weight: 600; color: ${latencyColor};">${latency.toFixed(1)} ms</span></span>
+              <span>${tr('Latency:')} <span style="font-weight: 600; color: ${latencyColor};">${latency.toFixed(1)} ms</span></span>
             </div>
           </div>`
         }
@@ -349,10 +350,10 @@ function createChart() {
             </div>
             <div style="font-size: 11px; color: ${textColor}; margin-bottom: 6px;">
               <svg style="width: 14px; height: 14px; display: inline-block; vertical-align: middle;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-              <span style="margin-left: 4px;">${params.data.tooltip.exit_city || 'Unknown'}, ${params.data.tooltip.exit_country || 'Unknown'}</span>
+              <span style="margin-left: 4px;">${params.data.tooltip.exit_city || tr('Unknown')}, ${params.data.tooltip.exit_country || tr('Unknown')}</span>
             </div>
             <div style="margin-top: 8px; padding: 6px; background: ${dark ? 'rgba(59, 130, 246, 0.2)' : 'rgba(59, 130, 246, 0.1)'}; border-radius: 4px; border-left: 3px solid #3b82f6;">
-              <span style="color: #3b82f6; font-size: 12px; font-weight: 600;">Exit Point</span>
+              <span style="color: #3b82f6; font-size: 12px; font-weight: 600;">${tr('Exit Point')}</span>
             </div>
           </div>`
         }
@@ -389,7 +390,7 @@ function createChart() {
     series: [
       // Client markers (colored by latency)
       {
-        name: 'Clients',
+        name: tr('Clients'),
         type: 'scatter',
         coordinateSystem: 'geo',
         data: clientData,
@@ -402,7 +403,7 @@ function createChart() {
       },
       // Exit markers (blue)
       {
-        name: 'Exit Points',
+        name: tr('Exit Points'),
         type: 'scatter',
         coordinateSystem: 'geo',
         data: exitData,
@@ -415,7 +416,7 @@ function createChart() {
       },
       // Connection lines (animated like PeersGeoGraph connected lines)
       {
-        name: 'Connections',
+        name: tr('Connections'),
         type: 'lines',
         coordinateSystem: 'geo',
         zlevel: 2,

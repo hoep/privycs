@@ -56,6 +56,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { computed } from 'vue'
 
 const props = defineProps({
@@ -97,57 +98,57 @@ const props = defineProps({
 
 const statusConfigs = {
   active: {
-    label: 'Active',
+    label: tr('Active'),
     bgColor: 'bg-success-500',
     textColor: 'text-success-700 dark:text-success-400'
   },
   inactive: {
-    label: 'Inactive',
+    label: tr('Inactive'),
     bgColor: 'bg-text-tertiary',
     textColor: 'text-text-secondary'
   },
   starting: {
-    label: 'Starting',
+    label: tr('Starting'),
     bgColor: 'bg-warning-500',
     textColor: 'text-warning-700 dark:text-warning-400'
   },
   stopping: {
-    label: 'Stopping',
+    label: tr('Stopping'),
     bgColor: 'bg-warning-500',
     textColor: 'text-warning-700 dark:text-warning-400'
   },
   error: {
-    label: 'Error',
+    label: tr('Error'),
     bgColor: 'bg-error-500',
     textColor: 'text-error-700 dark:text-error-400'
   },
   connected: {
-    label: 'Connected',
+    label: tr('Connected'),
     bgColor: 'bg-success-500',
     textColor: 'text-success-700 dark:text-success-400'
   },
   disconnected: {
-    label: 'Disconnected',
+    label: tr('Disconnected'),
     bgColor: 'bg-text-tertiary',
     textColor: 'text-text-secondary'
   },
   connecting: {
-    label: 'Connecting',
+    label: tr('Connecting'),
     bgColor: 'bg-info-500',
     textColor: 'text-info-700 dark:text-info-400'
   },
   valid: {
-    label: 'Valid',
+    label: tr('Valid'),
     bgColor: 'bg-success-500',
     textColor: 'text-success-700 dark:text-success-400'
   },
   revoked: {
-    label: 'Revoked',
+    label: tr('Revoked'),
     bgColor: 'bg-error-500',
     textColor: 'text-error-700 dark:text-error-400'
   },
   expired: {
-    label: 'Expired',
+    label: tr('Expired'),
     bgColor: 'bg-warning-500',
     textColor: 'text-warning-700 dark:text-warning-400'
   }

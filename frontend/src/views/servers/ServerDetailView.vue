@@ -103,6 +103,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -136,13 +137,13 @@ const confirmDecommission = async () => {
     const total = remaining ? (remaining.wireguard + remaining.openvpn + remaining.ipsec) : 0
     addToast(
       total > 0
-        ? `Agent decommissioned. It still owns ${total} interface(s) -- remove them before deleting.`
-        : 'Agent decommissioned successfully.',
+        ? tr('Agent decommissioned. It still owns {0} interface(s) -- remove them before deleting.', [total])
+        : tr('Agent decommissioned successfully.'),
       'success'
     )
     await loadServerData()
   } catch (err: any) {
-    addToast(`Failed to decommission agent: ${err?.message || err}`, 'error')
+    addToast(tr('Failed to decommission agent: {0}', [err?.message || err]), 'error')
   } finally {
     actionLoading.value = false
   }
@@ -153,12 +154,12 @@ const confirmDelete = async () => {
   actionLoading.value = true
   try {
     await apiRequest(`/api/v1/admin/agents/${serverId.value}`, { method: 'DELETE' })
-    addToast('Agent deleted successfully.', 'success')
+    addToast(tr('Agent deleted successfully.'), 'success')
     router.push('/sites')
   } catch (err: any) {
     // 409: agent still owns interfaces -> surface the guard message.
     const msg = err?.message || String(err)
-    addToast(`Failed to delete agent: ${msg}`, 'error')
+    addToast(tr('Failed to delete agent: {0}', [msg]), 'error')
   } finally {
     actionLoading.value = false
   }
@@ -168,31 +169,31 @@ const confirmDelete = async () => {
 const tabs = computed(() => [
   {
     id: 'overview',
-    name: 'Overview',
+    name: tr('Overview'),
     icon: Square3Stack3DIcon,
     to: `/sites/${serverId.value}/overview`
   },
   {
     id: 'config',
-    name: 'Configuration',
+    name: tr('Configuration'),
     icon: Cog6ToothIcon,
     to: `/sites/${serverId.value}/config`
   },
   {
     id: 'routing',
-    name: 'Routing',
+    name: tr('Routing'),
     icon: MapIcon,
     to: `/sites/${serverId.value}/routing`
   },
   {
     id: 'updates',
-    name: 'Updates',
+    name: tr('Updates'),
     icon: ArrowUpCircleIcon,
     to: `/sites/${serverId.value}/updates`
   },
   {
     id: 'logs',
-    name: 'Logs',
+    name: tr('Logs'),
     icon: DocumentTextIcon,
     to: `/sites/${serverId.value}/logs`
   }

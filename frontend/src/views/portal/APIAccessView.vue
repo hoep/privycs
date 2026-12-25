@@ -91,6 +91,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDate } from '@/utils/dateTime'
 import { ref, onMounted } from 'vue'
 import { CommandLineIcon, CheckCircleIcon, KeyIcon, TrashIcon } from '@heroicons/vue/24/outline'
@@ -116,7 +117,7 @@ async function fetchKeys() {
     keys.value = res?.keys || res || []
   } catch (e) {
     keys.value = []
-    toast.error('Failed to load API keys')
+    toast.error(tr('Failed to load API keys'))
   } finally {
     loading.value = false
   }
@@ -134,10 +135,10 @@ async function generate() {
       newKey.value = res.key
       await fetchKeys()
     } else {
-      toast.error('Key creation returned no value')
+      toast.error(tr('Key creation returned no value'))
     }
   } catch (e) {
-    toast.error('Failed to create API key')
+    toast.error(tr('Failed to create API key'))
   } finally {
     creating.value = false
   }
@@ -148,9 +149,9 @@ async function revoke(k) {
     await apiRequest(`/api/v1/auth/api-keys/${k.id}`, { method: 'DELETE' })
     if (newKey.value) newKey.value = ''
     await fetchKeys()
-    toast.success('API key revoked')
+    toast.success(tr('API key revoked'))
   } catch (e) {
-    toast.error('Failed to revoke API key')
+    toast.error(tr('Failed to revoke API key'))
   }
 }
 
@@ -178,15 +179,15 @@ function formatRelative(dateStr) {
     const secs = Math.floor((Date.now() - d.getTime()) / 1000)
     if (secs < 0) {
       const days = Math.ceil(Math.abs(secs) / 86400)
-      return days <= 1 ? 'tomorrow' : days <= 30 ? `in ${days}d` : showDate(d)
+      return days <= 1 ? 'tomorrow' : days <= 30 ? tr('in {0}d', [days]) : showDate(d)
     }
-    if (secs < 60) return 'just now'
+    if (secs < 60) return tr('just now')
     const m = Math.floor(secs / 60)
-    if (m < 60) return `${m}m ago`
+    if (m < 60) return tr('{0}m ago', [m])
     const h = Math.floor(m / 60)
-    if (h < 24) return `${h}h ago`
+    if (h < 24) return tr('{0}h ago', [h])
     const days = Math.floor(h / 24)
-    return days < 30 ? `${days}d ago` : showDate(d)
+    return days < 30 ? tr('{0}d ago', [days]) : showDate(d)
   } catch {
     return dateStr
   }

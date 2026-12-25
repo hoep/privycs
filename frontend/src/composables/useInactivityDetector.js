@@ -3,6 +3,7 @@
 // without renewing it an active user was signed out in the middle of the work.
 // All tabs share the last activity and the end of the session.
 
+import { tr } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
 
@@ -40,8 +41,8 @@ export function useInactivityDetector() {
     stopMonitoring()
     addToast({
       type: 'info',
-      title: 'Session Expired',
-      message: 'You have been logged out due to inactivity.',
+      title: tr('Session Expired'),
+      message: tr('You have been logged out due to inactivity.'),
       duration: 5000
     })
     authStore.logout()
@@ -82,8 +83,8 @@ export function useInactivityDetector() {
         warned = true
         addToast({
           type: 'warning',
-          title: 'Session Expiring Soon',
-          message: 'Your session will expire in 1 minute due to inactivity.',
+          title: tr('Session Expiring Soon'),
+          message: tr('Your session will expire in 1 minute due to inactivity.'),
           duration: 10000
         })
       }

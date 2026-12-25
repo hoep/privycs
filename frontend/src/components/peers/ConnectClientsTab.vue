@@ -132,7 +132,7 @@
                   </td>
                   <td>
                     <div class="if-acts">
-                      <AppTooltip v-if="getTokenStatus(token) === 'Active'" text="Revoke token">
+                      <AppTooltip v-if="getTokenStatus(token) === tr('Active')" text="Revoke token">
                         <button type="button" @click="revokeToken(token)">
                           <XMarkIcon class="h-4 w-4" />
                         </button>
@@ -229,7 +229,7 @@
       <!-- Status Filter -->
       <Menu as="div" class="relative inline-block">
         <MenuButton class="if-sel">
-          {{ filters.status !== 'all' ? filters.status.charAt(0).toUpperCase() + filters.status.slice(1) : 'All Status' }}
+          {{ filters.status !== 'all' ? wordTitle(filters.status) : 'All Status' }}
           <ChevronDownIcon aria-hidden="true" />
         </MenuButton>
         <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
@@ -1090,6 +1090,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr, wordTitle } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted, watch } from 'vue'
 import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Listbox, ListboxButton, ListboxOptions, ListboxOption, RadioGroup, RadioGroupLabel, RadioGroupOption } from '@headlessui/vue'
@@ -1244,7 +1245,7 @@ const newToken = ref({
 // Users for the token's owner field
 const users = ref<Array<{ id: string; email?: string; full_name?: string }>>([])
 const userOptions = computed(() => [
-  { value: '', label: 'No user' },
+  { value: '', label: tr('No user') },
   ...users.value.map((u) => ({
     value: u.id,
     label: u.full_name ? `${u.full_name} (${u.email || u.id})` : (u.email || u.id),
@@ -1261,45 +1262,45 @@ const loadUsers = async () => {
 
 // Listbox options for Create Token modal
 const tunnelTypeOptions = [
-  { value: 'full', label: 'Full Tunnel', description: 'All traffic through VPN' },
-  { value: 'split', label: 'Split Tunnel', description: 'Only specified networks' },
+  { value: 'full', label: tr('Full Tunnel'), description: tr('All traffic through VPN') },
+  { value: 'split', label: tr('Split Tunnel'), description: tr('Only specified networks') },
 ]
 
 const expiryOptions = [
-  { value: 1, label: '1 hour' },
-  { value: 4, label: '4 hours' },
-  { value: 12, label: '12 hours' },
-  { value: 24, label: '24 hours' },
-  { value: 48, label: '2 days' },
-  { value: 168, label: '7 days' },
-  { value: 720, label: '30 days' },
-  { value: 8760, label: '1 year' },
+  { value: 1, label: tr('1 hour') },
+  { value: 4, label: tr('4 hours') },
+  { value: 12, label: tr('12 hours') },
+  { value: 24, label: tr('24 hours') },
+  { value: 48, label: tr('2 days') },
+  { value: 168, label: tr('7 days') },
+  { value: 720, label: tr('30 days') },
+  { value: 8760, label: tr('1 year') },
 ]
 
 const maxUsesOptions = [
-  { value: 1, label: '1 use' },
-  { value: 3, label: '3 uses' },
-  { value: 5, label: '5 uses' },
-  { value: 10, label: '10 uses' },
-  { value: 25, label: '25 uses' },
-  { value: 50, label: '50 uses' },
-  { value: 100, label: '100 uses' },
-  { value: 10000, label: 'Unlimited' },
+  { value: 1, label: tr('1 use') },
+  { value: 3, label: tr('3 uses') },
+  { value: 5, label: tr('5 uses') },
+  { value: 10, label: tr('10 uses') },
+  { value: 25, label: tr('25 uses') },
+  { value: 50, label: tr('50 uses') },
+  { value: 100, label: tr('100 uses') },
+  { value: 10000, label: tr('Unlimited') },
 ]
 
 const selectedInterfaceName = computed(() => {
   const iface = allInterfaces.value.find(i => i.id === newToken.value.interface_id)
-  return iface ? iface.interface_name : 'Select interface...'
+  return iface ? iface.interface_name : tr('Select interface...')
 })
 
 const selectedExpiryLabel = computed(() => {
   const opt = expiryOptions.find(o => o.value === newToken.value.expires_in_hours)
-  return opt ? opt.label : `${newToken.value.expires_in_hours} hours`
+  return opt ? opt.label : tr('{0} hours', [newToken.value.expires_in_hours])
 })
 
 const selectedMaxUsesLabel = computed(() => {
   const opt = maxUsesOptions.find(o => o.value === newToken.value.max_uses)
-  return opt ? opt.label : `${newToken.value.max_uses} uses`
+  return opt ? opt.label : tr('{0} uses', [newToken.value.max_uses])
 })
 
 // Computed: connect client peers only
@@ -1479,19 +1480,19 @@ const getStatusBadge = (isConnected: boolean) => {
 }
 
 const getTokenStatus = (token: EnrollmentToken) => {
-  if (token.is_revoked) return 'Revoked'
-  if (new Date(token.expires_at) < new Date()) return 'Expired'
-  if (token.max_uses > 0 && token.use_count >= token.max_uses) return 'Used'
-  return 'Active'
+  if (token.is_revoked) return tr('Revoked')
+  if (new Date(token.expires_at) < new Date()) return tr('Expired')
+  if (token.max_uses > 0 && token.use_count >= token.max_uses) return tr('Used')
+  return tr('Active')
 }
 
 const getTokenStatusBadge = (token: EnrollmentToken) => {
   const status = getTokenStatus(token)
   switch (status) {
-    case 'Active': return 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-400/10 dark:text-success-400 dark:ring-success-400/30'
-    case 'Used': return 'bg-primary-50 text-primary-700 ring-primary-600/20 dark:bg-primary-400/10 dark:text-primary-400 dark:ring-primary-400/30'
-    case 'Expired': return 'bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30'
-    case 'Revoked': return 'bg-error-50 text-error-700 ring-error-600/20 dark:bg-error-400/10 dark:text-error-400 dark:ring-error-400/30'
+    case tr('Active'): return 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-400/10 dark:text-success-400 dark:ring-success-400/30'
+    case tr('Used'): return 'bg-primary-50 text-primary-700 ring-primary-600/20 dark:bg-primary-400/10 dark:text-primary-400 dark:ring-primary-400/30'
+    case tr('Expired'): return 'bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30'
+    case tr('Revoked'): return 'bg-error-50 text-error-700 ring-error-600/20 dark:bg-error-400/10 dark:text-error-400 dark:ring-error-400/30'
     default: return 'bg-surface-secondary text-text-secondary ring-border'
   }
 }
@@ -1500,10 +1501,10 @@ const getTokenStatusBadge = (token: EnrollmentToken) => {
 const getTokenPillClass = (token: EnrollmentToken) => {
   const status = getTokenStatus(token)
   switch (status) {
-    case 'Active': return 'on'
-    case 'Used': return 'used'
-    case 'Expired': return 'warn'
-    case 'Revoked': return 'err'
+    case tr('Active'): return 'on'
+    case tr('Used'): return 'used'
+    case tr('Expired'): return 'warn'
+    case tr('Revoked'): return 'err'
     default: return 'off'
   }
 }
@@ -1520,12 +1521,12 @@ const isExpiringSoon = (expiresAt: string): boolean => {
 
 const formatTimeRemaining = (expiresAt: string): string => {
   const remaining = new Date(expiresAt).getTime() - Date.now()
-  if (remaining <= 0) return 'Expired'
+  if (remaining <= 0) return tr('Expired')
   const hours = Math.floor(remaining / 3600000)
   const minutes = Math.floor((remaining % 3600000) / 60000)
-  if (hours > 48) return `${Math.floor(hours / 24)}d remaining`
-  if (hours > 0) return `${hours}h ${minutes}m remaining`
-  return `${minutes}m remaining`
+  if (hours > 48) return tr('{0}d remaining', [Math.floor(hours / 24)])
+  if (hours > 0) return tr('{0}h {1}m remaining', [hours, minutes])
+  return tr('{0}m remaining', [minutes])
 }
 
 // Get geolocation data for an endpoint IP
@@ -1612,46 +1613,46 @@ const createToken = async () => {
     const result = await createEnrollmentToken(newToken.value)
     createdToken.value = result
     tokens.value.unshift(result)
-    showToast('Enrollment token created', 'success')
+    showToast(tr('Enrollment token created'), 'success')
     window.dispatchEvent(new CustomEvent('connect-clients-changed'))
   } catch (e: any) {
-    showToast(e.message || 'Failed to create token', 'error')
+    showToast(e.message || tr('Failed to create token'), 'error')
   }
 }
 
 const revokeToken = async (token: EnrollmentToken) => {
   const confirmed = await showConfirm({
-    title: 'Revoke Enrollment Token',
-    message: `Are you sure you want to revoke "${token.label}"? Clients will no longer be able to enroll with this token.`,
-    confirmText: 'Revoke',
-    cancelText: 'Cancel',
+    title: tr('Revoke Enrollment Token'),
+    message: tr('Are you sure you want to revoke "{0}"? Clients will no longer be able to enroll with this token.', [token.label]),
+    confirmText: tr('Revoke'),
+    cancelText: tr('Cancel'),
     danger: true
   })
   if (!confirmed) return
   try {
     await revokeEnrollmentToken(token.id)
     token.is_revoked = true
-    showToast('Token revoked', 'success')
+    showToast(tr('Token revoked'), 'success')
   } catch (e: any) {
-    showToast(e.message || 'Failed to revoke token', 'error')
+    showToast(e.message || tr('Failed to revoke token'), 'error')
   }
 }
 
 const deleteToken = async (token: EnrollmentToken) => {
   const confirmed = await showConfirm({
-    title: 'Delete Enrollment Token',
-    message: `Are you sure you want to permanently delete "${token.label}"? This cannot be undone.`,
-    confirmText: 'Delete',
-    cancelText: 'Cancel',
+    title: tr('Delete Enrollment Token'),
+    message: tr('Are you sure you want to permanently delete "{0}"? This cannot be undone.', [token.label]),
+    confirmText: tr('Delete'),
+    cancelText: tr('Cancel'),
     danger: true
   })
   if (!confirmed) return
   try {
     await deleteEnrollmentToken(token.id)
     tokens.value = tokens.value.filter(t => t.id !== token.id)
-    showToast('Token deleted', 'success')
+    showToast(tr('Token deleted'), 'success')
   } catch (e: any) {
-    showToast(e.message || 'Failed to delete token', 'error')
+    showToast(e.message || tr('Failed to delete token'), 'error')
   }
 }
 
@@ -1679,7 +1680,7 @@ const copyToClipboard = (text: string) => {
     document.execCommand('copy')
     document.body.removeChild(ta)
   })
-  showToast('Copied to clipboard', 'success')
+  showToast(tr('Copied to clipboard'), 'success')
 }
 
 const copyCommand = (tokenValue: string) => {
@@ -1692,7 +1693,7 @@ const copyCommand = (tokenValue: string) => {
     document.execCommand('copy')
     document.body.removeChild(ta)
   })
-  showToast('Enrollment command copied to clipboard', 'success')
+  showToast(tr('Enrollment command copied to clipboard'), 'success')
 }
 
 const copyEnrollCommand = (token: EnrollmentToken) => {
@@ -1705,7 +1706,7 @@ const copyEnrollCommand = (token: EnrollmentToken) => {
     document.execCommand('copy')
     document.body.removeChild(ta)
   })
-  showToast('Enrollment command copied to clipboard', 'success')
+  showToast(tr('Enrollment command copied to clipboard'), 'success')
 }
 
 const copyInstallCommand = (tokenValue: string) => {
@@ -1718,7 +1719,7 @@ const copyInstallCommand = (tokenValue: string) => {
     document.execCommand('copy')
     document.body.removeChild(ta)
   })
-  showToast('Install command copied to clipboard', 'success')
+  showToast(tr('Install command copied to clipboard'), 'success')
 }
 
 // Load tokens and geo data on mount

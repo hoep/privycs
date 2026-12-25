@@ -69,6 +69,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, onMounted } from 'vue'
 import { apiRequest } from '@/config/api'
 import { useDialog } from '@/composables/useDialog'
@@ -96,9 +97,9 @@ async function loadStatus() {
 // never sent to the browser.
 async function rotateMasterKey() {
   const confirmed = await showConfirm({
-    title: 'Rotate master key',
-    message: 'Every stored secret is re-encrypted with a new key. Back up /etc/privycs/secrets.env afterwards: without it the stored secrets cannot be decrypted. Continue?',
-    confirmText: 'Rotate',
+    title: tr('Rotate master key'),
+    message: tr('Every stored secret is re-encrypted with a new key. Back up /etc/privycs/secrets.env afterwards: without it the stored secrets cannot be decrypted. Continue?'),
+    confirmText: tr('Rotate'),
     danger: true
   })
   if (!confirmed) return
@@ -114,7 +115,7 @@ async function rotateMasterKey() {
     keyResult.value = data
     await loadStatus()
   } catch (e) {
-    keyError.value = e.message || 'Failed to rotate the master key'
+    keyError.value = e.message || tr('Failed to rotate the master key')
   } finally {
     changingKey.value = false
   }

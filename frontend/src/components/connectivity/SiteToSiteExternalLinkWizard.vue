@@ -363,6 +363,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, watch, h, type Component } from 'vue'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import {
@@ -397,13 +398,13 @@ const FritzIcon: Component = (_props: any, { attrs }: any) => h('svg', { viewBox
 ])
 
 const deviceTypes: { value: DeviceType; label: string; icon: Component }[] = [
-  { value: 'standard', label: 'Standard Router', icon: ServerStackIcon },
-  { value: 'fritzbox', label: 'FRITZ!Box', icon: FritzIcon }
+  { value: 'standard', label: tr('Standard Router'), icon: ServerStackIcon },
+  { value: 'fritzbox', label: tr('FRITZ!Box'), icon: FritzIcon }
 ]
 const deviceIcon = (t: DeviceType): Component => t === 'fritzbox' ? FritzIcon : ServerStackIcon
 const deviceHint = (t: DeviceType): string => t === 'fritzbox'
-  ? 'FRITZ!Box — special, picky .conf handling (FRITZ!OS 7.50+).'
-  : 'Generic WireGuard router (UniFi, OPNsense, pfSense, …).'
+  ? tr('FRITZ!Box — special, picky .conf handling (FRITZ!OS 7.50+).')
+  : tr('Generic WireGuard router (UniFi, OPNsense, pfSense, …).')
 
 const parseCIDRList = (raw: string): string[] => (raw || '').split(',').map(s => s.trim()).filter(s => s.length > 0)
 const isCIDR = (s: string): boolean => /^(\d{1,3}\.){3}\d{1,3}\/\d{1,2}$/.test(s.trim())
@@ -468,7 +469,7 @@ const onConfUpload = async (e: Event) => {
   try {
     const text = await file.text()
     const p = parseWgConf(text)
-    if (!p.peerPublic) { uploadError.value = 'No [Peer] PublicKey found — is this a WireGuard config exported by the router?'; return }
+    if (!p.peerPublic) { uploadError.value = tr('No [Peer] PublicKey found — is this a WireGuard config exported by the router?'); return }
     form.value.uploaded_name = file.name
     form.value.agent_private_key = p.ifacePrivate
     form.value.agent_preshared_key = p.peerPreshared
@@ -479,7 +480,7 @@ const onConfUpload = async (e: Event) => {
     // route if present so site-to-site stays scoped (user can re-add).
     form.value.device_lan_str = p.peerAllowed.filter(n => n !== '0.0.0.0/0' && n !== '::/0').join(', ')
   } catch (err) {
-    uploadError.value = 'Could not read the file.'
+    uploadError.value = tr('Could not read the file.')
   }
 }
 
@@ -488,21 +489,21 @@ const sortedAgents = computed(() => [...agents.value].sort((a, b) =>
   String(a.agent_id).localeCompare(String(b.agent_id), undefined, { sensitivity: 'base', numeric: true })))
 
 const directionHint = computed((): string => {
-  if (form.value.direction === 'generate') return 'We generate a ready-to-import .conf for the device to download.'
-  if (form.value.direction === 'upload') return "Upload the config the router exported for this peer; we apply it to the agent (no key exchange needed)."
-  return 'Provide the device public key; add the Privycs key on the device yourself.'
+  if (form.value.direction === 'generate') return tr('We generate a ready-to-import .conf for the device to download.')
+  if (form.value.direction === 'upload') return tr("Upload the config the router exported for this peer; we apply it to the agent (no key exchange needed).")
+  return tr('Provide the device public key; add the Privycs key on the device yourself.')
 })
 
 const step2Error = computed((): string => {
   if (form.value.agent_tunnel_address.trim() && !isCIDR(form.value.agent_tunnel_address)) {
-    return 'Agent tunnel address must be a CIDR (e.g. 10.100.51.1/24).'
+    return tr('Agent tunnel address must be a CIDR (e.g. 10.100.51.1/24).')
   }
   // The device interface address is only rendered (and thus required as a CIDR) in
   // the generate flow; manual/upload describe the device by its public key instead.
   if (form.value.direction === 'generate' && form.value.device_address.trim() && !isCIDR(form.value.device_address)) {
     return form.value.device_type === 'fritzbox'
-      ? 'FRITZ!Box LAN address must be a CIDR (e.g. 192.168.178.1/24).'
-      : 'Device tunnel address must be a CIDR (e.g. 10.100.51.2/24).'
+      ? tr('FRITZ!Box LAN address must be a CIDR (e.g. 192.168.178.1/24).')
+      : tr('Device tunnel address must be a CIDR (e.g. 10.100.51.2/24).')
   }
   return ''
 })
@@ -529,10 +530,10 @@ const deploySteps = ref<{ id: string; label: string; done: boolean; active: bool
 
 const setSteps = () => {
   deploySteps.value = [
-    { id: 'submit', label: 'Submitting link', done: false, active: false, error: false },
-    { id: 'agent', label: `Configuring ${selectedAgent.value?.hostname || 'agent'}`, done: false, active: false, error: false },
-    { id: 'device', label: form.value.direction === 'generate' ? 'Generating device config' : form.value.direction === 'upload' ? 'Applying router config to agent' : 'Registering device peer', done: false, active: false, error: false },
-    { id: 'finalize', label: 'Finalizing', done: false, active: false, error: false }
+    { id: 'submit', label: tr('Submitting link'), done: false, active: false, error: false },
+    { id: 'agent', label: tr('Configuring {0}', [selectedAgent.value?.hostname || tr('agent')]), done: false, active: false, error: false },
+    { id: 'device', label: form.value.direction === 'generate' ? tr('Generating device config') : form.value.direction === 'upload' ? tr('Applying router config to agent') : tr('Registering device peer'), done: false, active: false, error: false },
+    { id: 'finalize', label: tr('Finalizing'), done: false, active: false, error: false }
   ]
 }
 const advance = (idx: number, pct: number, label: string) => {
@@ -580,11 +581,11 @@ const deploy = async () => {
   step.value = 4
   setSteps()
   deployStatus.value = 'deploying'
-  advance(0, 8, 'Submitting link...')
+  advance(0, 8, tr('Submitting link...'))
   try {
     const response = await createQuickLink(buildPayload())
     createdLinkId.value = response.link_id
-    advance(1, 30, `Configuring ${selectedAgent.value?.hostname || 'agent'}...`)
+    advance(1, 30, tr('Configuring {0}...', [selectedAgent.value?.hostname || tr('agent')]))
 
     let attempts = 0
     const maxAttempts = 20
@@ -594,7 +595,7 @@ const deploy = async () => {
         const link = await getLink(createdLinkId.value)
         if (link.status === 'error') {
           clearInterval(poll)
-          deployError.value = link.error_message || 'Deployment failed'
+          deployError.value = link.error_message || tr('Deployment failed')
           deployStatus.value = 'error'
           const a = deploySteps.value.find(s => s.active)
           if (a) { a.error = true; a.active = false }
@@ -604,7 +605,7 @@ const deploy = async () => {
           clearInterval(poll)
           deploySteps.value.forEach(s => { s.done = true; s.active = false })
           deployProgress.value = 100
-          deployLabel.value = 'Tunnel established'
+          deployLabel.value = tr('Tunnel established')
           deployStatus.value = 'connected'
           emit('created')
           return
@@ -615,24 +616,24 @@ const deploy = async () => {
           clearInterval(poll)
           deploySteps.value.forEach(s => { s.done = true; s.active = false })
           deployProgress.value = 100
-          deployLabel.value = 'Agent side ready — configure the device below'
+          deployLabel.value = tr('Agent side ready — configure the device below')
           deployStatus.value = 'ready'
           emit('created')
           return
         }
-        advance(2, 60, 'Configuring device...')
+        advance(2, 60, tr('Configuring device...'))
         if (attempts >= maxAttempts) {
           clearInterval(poll)
           deploySteps.value.forEach(s => { s.done = true; s.active = false })
           deployProgress.value = 100
-          deployLabel.value = 'Link created'
+          deployLabel.value = tr('Link created')
           deployStatus.value = 'ready'
           emit('created')
         }
       } catch { /* keep polling */ }
     }, 2000)
   } catch (err: any) {
-    deployError.value = err.message || 'Failed to start deployment'
+    deployError.value = err.message || tr('Failed to start deployment')
     deployStatus.value = 'error'
     const a = deploySteps.value.find(s => s.active)
     if (a) { a.error = true; a.active = false }
@@ -647,7 +648,7 @@ const downloadConfig = async () => {
     await downloadExternalConfig(createdLinkId.value, 'b', `${base}-${form.value.device_type}.conf`)
   } catch (err: any) {
     console.error('Failed to download config:', err)
-    showToast('Failed to download the configuration: ' + (err?.message || 'Unknown error'), 'error')
+    showToast(tr('Failed to download the configuration: {0}', [(err?.message || tr('Unknown error'))]), 'error')
   }
 }
 
@@ -664,8 +665,7 @@ const checkConfigEndpoint = async () => {
     const endpoint = ((text.match(/^Endpoint\s*=\s*(.+)$/m) || [])[1] || '').trim()
     const host = endpointHost(endpoint)
     if (host && isInternalAddress(host)) {
-      endpointWarning.value = `The router will connect to ${endpoint}, an internal address. A router outside that network cannot reach it. ` +
-        'Set the site\'s public IPv4, IPv6 or FQDN under Sites > the site > Configuration > Endpoints, then create the link again.'
+      endpointWarning.value = tr('The router will connect to {0}, an internal address. A router outside that network cannot reach it. Set the site\'s public IPv4, IPv6 or FQDN under Sites > the site > Configuration > Endpoints, then create the link again.', [endpoint])
     }
   } catch { /* the download button reports errors itself */ }
 }

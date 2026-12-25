@@ -491,6 +491,7 @@
 </template>
 
 <script setup>
+import { tr, wordTitle } from '@/i18n'
 import { ref, onMounted, h } from 'vue'
 import {
   ArrowPathIcon,
@@ -507,7 +508,7 @@ import AppSwitch from '@/components/ui/AppSwitch.vue'
 
 // Status Badge Component — agent-config-kit pill styling (render function, see
 // StatusPill below for why not a string template).
-const badgeLabels = { installed: 'Installed', not_installed: 'Not Installed', running: 'Running', stopped: 'Stopped' }
+const badgeLabels = { installed: tr('Installed'), not_installed: tr('Not Installed'), running: tr('Running'), stopped: tr('Stopped') }
 const StatusBadge = {
   props: ['status'],
   setup(props) {
@@ -518,7 +519,7 @@ const StatusBadge = {
         : status === 'stopped'
           ? { color: 'var(--warn-fg)', background: 'rgba(245,158,11,.12)', borderColor: 'rgba(245,158,11,.3)' }
           : { color: 'var(--fg-4)', background: 'var(--surface-2)' }
-      const label = badgeLabels[status] || (status.charAt(0).toUpperCase() + status.slice(1))
+      const label = badgeLabels[status] || (wordTitle(status))
       return h('span', {
         class: 'inline-flex items-center gap-1.5 whitespace-nowrap',
         style: [{
@@ -551,8 +552,8 @@ const pillBase = {
 const StatusPill = {
   props: {
     active: Boolean,
-    activeText: { type: String, default: 'Installed' },
-    inactiveText: { type: String, default: 'Not installed' }
+    activeText: { type: String, default: tr('Installed') },
+    inactiveText: { type: String, default: tr('Not installed') }
   },
   setup(props) {
     return () => h('span', {
@@ -619,9 +620,9 @@ const copyCommands = async (protocol) => {
       document.execCommand('copy')
       document.body.removeChild(textarea)
     }
-    showToast('Copied to clipboard', 'success')
+    showToast(tr('Copied to clipboard'), 'success')
   } catch {
-    showToast('Failed to copy to clipboard', 'error')
+    showToast(tr('Failed to copy to clipboard'), 'error')
   }
 }
 // ── end manual kernel-module install commands ──────────────────────────────
@@ -710,7 +711,7 @@ const refreshStatus = async () => {
       installOptions.value.amneziawg.kernelModule = false
     }
   } catch (err) {
-    error.value = err.message || 'Failed to get software status'
+    error.value = err.message || tr('Failed to get software status')
     console.error('Failed to get VPN software status:', err)
   } finally {
     loading.value = false
@@ -720,7 +721,7 @@ const refreshStatus = async () => {
 const installSoftware = async (software) => {
   installing.value[software] = true
   error.value = ''
-  terminalOutput.value = `Installing ${software}...\n`
+  terminalOutput.value = tr("Installing {0}...\n", [software])
 
   try {
     const response = await apiRequest(`/api/v1/admin/agent/${props.serverId}/vpn-software/install`, {
@@ -741,13 +742,13 @@ const installSoftware = async (software) => {
     }
 
     if (response.success) {
-      showToast(`${software} installed successfully`, 'success')
+      showToast(tr('{0} installed successfully', [software]), 'success')
       await refreshStatus()
     } else {
-      error.value = response.error || `Failed to install ${software}`
+      error.value = response.error || tr('Failed to install {0}', [software])
     }
   } catch (err) {
-    error.value = err.message || `Failed to install ${software}`
+    error.value = err.message || tr('Failed to install {0}', [software])
     console.error(`Failed to install ${software}:`, err)
   } finally {
     installing.value[software] = false
@@ -765,13 +766,13 @@ const enableService = async (software) => {
     })
 
     if (response.success) {
-      showToast(`${software} service enabled`, 'success')
+      showToast(tr('{0} service enabled', [software]), 'success')
       await refreshStatus()
     } else {
-      error.value = response.error || `Failed to enable ${software}`
+      error.value = response.error || tr('Failed to enable {0}', [software])
     }
   } catch (err) {
-    error.value = err.message || `Failed to enable ${software}`
+    error.value = err.message || tr('Failed to enable {0}', [software])
   } finally {
     enabling.value[software] = false
   }
@@ -788,13 +789,13 @@ const disableService = async (software) => {
     })
 
     if (response.success) {
-      showToast(`${software} service disabled`, 'success')
+      showToast(tr('{0} service disabled', [software]), 'success')
       await refreshStatus()
     } else {
-      error.value = response.error || `Failed to disable ${software}`
+      error.value = response.error || tr('Failed to disable {0}', [software])
     }
   } catch (err) {
-    error.value = err.message || `Failed to disable ${software}`
+    error.value = err.message || tr('Failed to disable {0}', [software])
   } finally {
     enabling.value[software] = false
   }

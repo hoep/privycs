@@ -125,6 +125,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, reactive, computed } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { CommandLineIcon, XMarkIcon, ChevronRightIcon } from '@heroicons/vue/24/outline'
@@ -143,8 +144,8 @@ const showManual = ref(false)
 // Optional protocols for the new site. Sent as 0/1 query parameters; the
 // gateway writes them into the script so it does not ask on the terminal.
 const protocolOptions = [
-  { key: 'openvpn', label: 'OpenVPN' },
-  { key: 'ipsec', label: 'strongSwan (IPsec/IKEv2)' }
+  { key: 'openvpn', label: tr('OpenVPN') },
+  { key: 'ipsec', label: tr('strongSwan (IPsec/IKEv2)') }
 ]
 const protocols = reactive({ openvpn: true, ipsec: true })
 
@@ -180,16 +181,16 @@ const manualConfig = computed(() => {
 })
 
 const formatExpiry = (dateStr) => {
-  if (!dateStr) return 'Unknown'
+  if (!dateStr) return tr('Unknown')
   const date = new Date(dateStr)
   const now = new Date()
   const diff = date.getTime() - now.getTime()
   const hours = Math.floor(diff / (1000 * 60 * 60))
   const days = Math.floor(hours / 24)
 
-  if (diff <= 0) return 'Expired'
-  if (days > 0) return `${days}d ${hours % 24}h remaining`
-  return `${hours}h remaining`
+  if (diff <= 0) return tr('Expired')
+  if (days > 0) return tr('{0}d {1}h remaining', [days, hours % 24])
+  return tr('{0}h remaining', [hours])
 }
 
 const copyToClipboard = async (text) => {
@@ -208,10 +209,10 @@ const copyToClipboard = async (text) => {
       document.body.removeChild(textarea)
     }
     copied.value = true
-    addToast('Copied to clipboard', 'success')
+    addToast(tr('Copied to clipboard'), 'success')
     setTimeout(() => { copied.value = false }, 2000)
   } catch (err) {
-    addToast('Failed to copy to clipboard', 'error')
+    addToast(tr('Failed to copy to clipboard'), 'error')
   }
 }
 </script>

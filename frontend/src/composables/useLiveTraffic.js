@@ -7,6 +7,7 @@
  * Particles follow the measured flows between them (the gateway splits an
  * interface across providers by its clients' exit links).
  */
+import { tr } from '@/i18n'
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { apiRequest } from '@/config/api'
 import { weightedPick, formatMbps } from '@/composables/useLiveFunnel'
@@ -51,21 +52,21 @@ export function useLiveTraffic() {
   const providerLabel = computed(() => labeller(data.provider_interfaces))
 
   const statusText = computed(() => {
-    if (error.value) return 'live data unavailable'
+    if (error.value) return tr('live data unavailable')
     if (!lastOk.value) return 'connecting…'
     const s = Math.max(0, Math.round((now.value - lastOk.value) / 1000))
-    return s < 2 ? 'live' : `live · ${s} s ago`
+    return s < 2 ? 'live' : tr('live · {0} s ago', [s])
   })
 
   const tiles = computed(() => [
-    { label: 'Clients → exits', value: fmt(data.clients_mbps), unit: 'Mbit/s', color: 'teal',
-      points: [...data.series.map((p) => p.clients_mbps), data.clients_mbps], sub: `peak 15 min ${fmt(peak.value)}` },
-    { label: 'Site-to-site', value: fmt(data.s2s_mbps), unit: 'Mbit/s', color: 'info',
-      points: [...data.series.map((p) => p.s2s_mbps), data.s2s_mbps], sub: `${data.site_to_site.length} peers` },
-    { label: 'Active interfaces', value: String(activeIfaces.value), color: 'teal', points: hist.ifaces,
-      sub: `of ${data.client_interfaces.length} client interfaces` },
-    { label: 'Exits carrying traffic', value: String(data.exit_busy), color: 'teal', points: hist.busy,
-      sub: `of ${data.exit_count} reporting` },
+    { label: tr('Clients → exits'), value: fmt(data.clients_mbps), unit: 'Mbit/s', color: 'teal',
+      points: [...data.series.map((p) => p.clients_mbps), data.clients_mbps], sub: tr('peak 15 min {0}', [fmt(peak.value)]) },
+    { label: tr('Site-to-site'), value: fmt(data.s2s_mbps), unit: 'Mbit/s', color: 'info',
+      points: [...data.series.map((p) => p.s2s_mbps), data.s2s_mbps], sub: tr('{0} peers', [data.site_to_site.length]) },
+    { label: tr('Active interfaces'), value: String(activeIfaces.value), color: 'teal', points: hist.ifaces,
+      sub: tr('of {0} client interfaces', [data.client_interfaces.length]) },
+    { label: tr('Exits carrying traffic'), value: String(data.exit_busy), color: 'teal', points: hist.busy,
+      sub: tr('of {0} reporting', [data.exit_count]) },
   ])
 
   function countries() {
@@ -75,10 +76,10 @@ export function useLiveTraffic() {
   function rings() {
     const il = ifaceLabel.value, pl = providerLabel.value
     return [
-      { name: 'INTERFACES', nodes: data.client_interfaces.slice(0, MAX_IFACES).map((i) => il(i.name, i.agent)) },
-      { name: 'AGENT', nodes: data.agents.map((a) => a.name) },
-      { name: 'PROVIDER', nodes: [...data.provider_interfaces.filter((p) => p.busy > 0).map((p) => pl(p.name, p.agent)), DIRECT, S2S] },
-      { name: 'COUNTRY', nodes: [...countries(), OTHER] },
+      { name: tr('INTERFACES'), nodes: data.client_interfaces.slice(0, MAX_IFACES).map((i) => il(i.name, i.agent)) },
+      { name: tr('AGENT'), nodes: data.agents.map((a) => a.name) },
+      { name: tr('PROVIDER'), nodes: [...data.provider_interfaces.filter((p) => p.busy > 0).map((p) => pl(p.name, p.agent)), DIRECT, S2S] },
+      { name: tr('COUNTRY'), nodes: [...countries(), OTHER] },
     ]
   }
 
@@ -137,7 +138,7 @@ export function useLiveTraffic() {
       compact, rings, logo, labels: compact ? [1, 2] : [0, 1, 2, 3],
       dust: () => 60 + data.client_interfaces.length * 12,
       nodeColor, nodeDim,
-      center: () => ({ value: fmt(data.clients_mbps), unit: 'Mbit/s', label: 'CLIENTS → EXITS', frac: data.clients_mbps / peak.value, color: 'teal' }),
+      center: () => ({ value: fmt(data.clients_mbps), unit: 'Mbit/s', label: tr('CLIENTS → EXITS'), frac: data.clients_mbps / peak.value, color: 'teal' }),
     }
   }
 
@@ -145,7 +146,7 @@ export function useLiveTraffic() {
     if (typeof document !== 'undefined' && document.hidden) return
     try {
       const r = await apiRequest('/api/v1/live/traffic-funnel')
-      if (!r || typeof r !== 'object') throw new Error('empty response')
+      if (!r || typeof r !== 'object') throw new Error(tr('empty response'))
       Object.assign(data, { clients: [], ingress: [], agents: [], exits: [], site_to_site: [], series: [],
         client_interfaces: [], provider_interfaces: [], flows: [] }, r)
       hist.ifaces = [...hist.ifaces, activeIfaces.value].slice(-HISTORY)

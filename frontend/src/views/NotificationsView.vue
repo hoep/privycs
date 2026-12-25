@@ -71,6 +71,7 @@
 </template>
 
 <script setup>
+import { tr, wordTitle } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, watch, onMounted } from 'vue'
 import { ArrowPathIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/vue/24/outline'
@@ -80,17 +81,17 @@ import { apiRequest } from '@/config/api'
 import { apiErrorText } from '@/utils/apiErrorText'
 
 const PAGE = 50
-const TABS = [{ value: 'alerts', label: 'Alerts' }, { value: 'deliveries', label: 'Delivery log' }]
+const TABS = [{ value: 'alerts', label: tr('Alerts') }, { value: 'deliveries', label: tr('Delivery log') }]
 const RANGES = [{ label: '24H', hours: 24 }, { label: '7D', hours: 168 }, { label: '30D', hours: 720 }, { label: '1Y', hours: 8760 }]
 const SEVERITIES = ['critical', 'warning', 'info', 'success']
 const CHANNELS = [
-  { value: '', label: 'All channels' },
-  { value: 'email', label: 'E-mail' },
-  { value: 'pushover', label: 'Pushover' },
-  { value: 'telegram', label: 'Telegram' },
-  { value: 'webhook', label: 'Webhook' }
+  { value: '', label: tr('All channels') },
+  { value: 'email', label: tr('E-mail') },
+  { value: 'pushover', label: tr('Pushover') },
+  { value: 'telegram', label: tr('Telegram') },
+  { value: 'webhook', label: tr('Webhook') }
 ]
-const STATUSES = [{ value: '', label: 'Sent and failed' }, { value: 'sent', label: 'Sent' }, { value: 'failed', label: 'Failed' }]
+const STATUSES = [{ value: '', label: tr('Sent and failed') }, { value: 'sent', label: tr('Sent') }, { value: 'failed', label: tr('Failed') }]
 
 const tab = ref('alerts')
 const hours = usePersistedRef('privycs:notifications-hours', 168)
@@ -109,11 +110,11 @@ const error = ref('')
 
 const readable = (name) => {
   const text = String(name || '-').replace(/_/g, ' ')
-  return (text.charAt(0).toUpperCase() + text.slice(1)).replace(/^Vpn/, 'VPN')
+  return (wordTitle(text)).replace(/^Vpn/, 'VPN')
 }
 const channelName = (value) => CHANNELS.find((c) => c.value === value)?.label || value
 const when = (t) => (t ? showDateTime(t) : '-')
-const stateOf = (a) => (a.resolved ? 'Resolved' : a.acknowledged_at ? 'Acknowledged' : 'Open')
+const stateOf = (a) => (a.resolved ? tr('Resolved') : a.acknowledged_at ? tr('Acknowledged') : tr('Open'))
 
 // Pushover messages are stored as they were sent, with markup.
 const plainText = (message) => {
@@ -124,18 +125,18 @@ const plainText = (message) => {
 
 const sum = (list) => list.reduce((n, c) => n + c.count, 0)
 const severityOptions = computed(() => [
-  { value: '', label: 'All severities' },
+  { value: '', label: tr('All severities') },
   ...SEVERITIES.map((s) => ({ value: s, label: `${readable(s)} (${sum(counts.value.filter((c) => c.severity === s))})` }))
 ])
 const categoryOptions = computed(() => {
   const names = new Set(counts.value.map((c) => c.category).filter(Boolean))
   if (category.value) names.add(category.value)
-  return [{ value: '', label: 'All categories' }, ...[...names].sort().map((n) => ({ value: n, label: readable(n) }))]
+  return [{ value: '', label: tr('All categories') }, ...[...names].sort().map((n) => ({ value: n, label: readable(n) }))]
 })
 const pageText = computed(() => rows.value.length
-  ? `${(offset.value + 1).toLocaleString()}-${(offset.value + rows.value.length).toLocaleString()} of ${total.value.toLocaleString()}`
+  ? tr('{0}-{1} of {2}', [(offset.value + 1).toLocaleString(), (offset.value + rows.value.length).toLocaleString(), total.value.toLocaleString()])
   : '')
-const emptyText = computed(() => tab.value === 'alerts' ? 'No alerts for this selection' : 'Nothing was sent for this selection')
+const emptyText = computed(() => tab.value === 'alerts' ? tr('No alerts for this selection') : tr('Nothing was sent for this selection'))
 
 async function fetchAlerts(page) {
   const query = new URLSearchParams({ hours: hours.value, ...page })
@@ -180,7 +181,7 @@ async function load() {
     if (request !== latest) return
     rows.value = []
     total.value = 0
-    error.value = `The list could not be loaded: ${apiErrorText(e)}`
+    error.value = tr('The list could not be loaded: {0}', [apiErrorText(e)])
   } finally {
     if (request === latest) loading.value = false
   }

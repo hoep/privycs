@@ -441,6 +441,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDate } from '@/utils/dateTime'
 import { ref, computed, watch, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
@@ -491,18 +492,18 @@ const certificates = ref([])
 
 // Access duration options
 const durationOptions = [
-  { value: 1, label: '1 hour' },
-  { value: 4, label: '4 hours' },
-  { value: 8, label: '8 hours' },
-  { value: 24, label: '24 hours' },
-  { value: 168, label: '7 days' },
-  { value: 720, label: '30 days' },
+  { value: 1, label: tr('1 hour') },
+  { value: 4, label: tr('4 hours') },
+  { value: 8, label: tr('8 hours') },
+  { value: 24, label: tr('24 hours') },
+  { value: 168, label: tr('7 days') },
+  { value: 720, label: tr('30 days') },
 ]
 
 const selectedDurationLabel = computed(() => {
-  if (!formData.value.expires_in_hours) return 'Permanent (no expiry)'
+  if (!formData.value.expires_in_hours) return tr('Permanent (no expiry)')
   const opt = durationOptions.find(o => o.value === formData.value.expires_in_hours)
-  return opt ? opt.label : `${formData.value.expires_in_hours} hours`
+  return opt ? opt.label : tr('{0} hours', [formData.value.expires_in_hours])
 })
 
 // Form state
@@ -551,9 +552,9 @@ const showCertificateSelector = computed(() => {
 })
 
 const selectedCertificateLabel = computed(() => {
-  if (!formData.value.certificate_id) return 'Issue a new certificate'
+  if (!formData.value.certificate_id) return tr('Issue a new certificate')
   const cert = availableCertificates.value.find(c => c.id === formData.value.certificate_id)
-  return cert ? (cert.common_name || cert.subject) : 'Issue a new certificate'
+  return cert ? (cert.common_name || cert.subject) : tr('Issue a new certificate')
 })
 
 const availableCertificates = computed(() => {
@@ -580,12 +581,12 @@ const sortedAvailableCertificates = computed(() => sortByLabel(availableCertific
 // Methods
 const getTemplateTypeLabel = (type) => {
   const found = TEMPLATE_TYPES.find(t => t.value === type)
-  return found ? found.label : type || 'Custom'
+  return found ? found.label : type || tr('Custom')
 }
 
 const getAuthMethodLabel = (method) => {
   const found = AUTH_METHODS.find(m => m.value === method)
-  return found ? found.label : method || 'PSK'
+  return found ? found.label : method || tr('PSK')
 }
 
 const formatDate = (dateStr) => {
@@ -790,15 +791,15 @@ const saveConnection = async () => {
     }
 
     if (failedNetworks.length > 0) {
-      showToast(`IPSec connection "${formData.value.connection_name}" was created without these networks: ${failedNetworks.join(', ')}`, 'warning', 10000)
+      showToast(tr('IPSec connection "{0}" was created without these networks: {1}', [formData.value.connection_name, failedNetworks.join(', ')]), 'warning', 10000)
     } else {
-      showToast(`IPSec connection "${formData.value.connection_name}" created successfully`, 'success')
+      showToast(tr('IPSec connection "{0}" created successfully', [formData.value.connection_name]), 'success')
     }
     emit('created')
     handleClose()
   } catch (err) {
     console.error('Failed to create IPSec connection:', err)
-    errorMessage.value = err.message || 'Failed to create IPSec connection'
+    errorMessage.value = err.message || tr('Failed to create IPSec connection')
     showToast(errorMessage.value, 'error')
   } finally {
     isSubmitting.value = false

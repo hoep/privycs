@@ -110,6 +110,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, onMounted, onUnmounted, watch, computed } from 'vue'
 import * as echarts from 'echarts'
 import { apiRequest } from '@/config/api'
@@ -387,7 +388,7 @@ const buildFromPropExits = async (exitList) => {
     nodes.push({
       id: nodeId,
       type: 'peer',
-      name: exit.exit_name || exit.peer_name || exit.interface_name || 'Unknown',
+      name: exit.exit_name || exit.peer_name || exit.interface_name || tr('Unknown'),
       protocol: exit.protocol || 'unknown',
       is_connected: exit.is_connected,
       health_status: exit.health_status,
@@ -636,7 +637,7 @@ const fetchOpenVPNData = async () => {
               nodes.push({
                 id: `ovpn-peer-${exit.id}`,
                 type: 'peer',
-                name: exit.exit_name || exit.name || 'Unknown',
+                name: exit.exit_name || exit.name || tr('Unknown'),
                 protocol: 'openvpn',
                 is_connected: exit.is_active !== false,
                 health_status: exit.health_status || (exit.is_active ? 'healthy' : 'inactive'),
@@ -670,7 +671,7 @@ const fetchOpenVPNData = async () => {
                     nodes.push({
                       id: `ovpn-peer-${exit.id}`,
                       type: 'peer',
-                      name: exit.exit_name || exit.name || 'Unknown',
+                      name: exit.exit_name || exit.name || tr('Unknown'),
                       protocol: 'openvpn',
                       is_connected: exit.is_active !== false,
                       health_status: exit.health_status || (exit.is_active ? 'healthy' : 'inactive'),
@@ -799,7 +800,7 @@ const fetchData = async () => {
     renderChart(allNodes, allLinks)
   } catch (e) {
     console.error('[UnifiedGeoGraph] fetchData failed:', e)
-    error.value = 'Failed to load exit points'
+    error.value = tr('Failed to load exit points')
   } finally {
     loading.value = false
   }
@@ -820,7 +821,7 @@ const renderChart = async (nodes, links) => {
       echarts.registerMap('world', worldJson)
     } catch (e) {
       console.error('[UnifiedGeoGraph] Failed to load world map:', e)
-      error.value = 'Failed to load world map'
+      error.value = tr('Failed to load world map')
       return
     }
   }
@@ -888,7 +889,7 @@ const renderChart = async (nodes, links) => {
       interfaceColors.value.unknown
 
     interfaceData.push({
-      name: interfaces.length > 1 ? `${interfaces.length} Interfaces` : primary.name,
+      name: interfaces.length > 1 ? tr('{0} Interfaces', [interfaces.length]) : primary.name,
       value: [location.lon, location.lat, interfaces.length],
       interfaces: interfaces,
       node: primary,
@@ -913,7 +914,7 @@ const renderChart = async (nodes, links) => {
     const healthBorder = getHealthBorderColor(rep)
 
     peerData.push({
-      name: peers.length > 1 ? `${peers.length} Exit Points` : primary.name,
+      name: peers.length > 1 ? tr('{0} Exit Points', [peers.length]) : primary.name,
       value: [location.lon, location.lat, peers.length],
       peers: peers,
       node: primary,
@@ -988,7 +989,7 @@ const renderChart = async (nodes, links) => {
 
           let html = `<div style="padding:12px;max-width:340px;background:${bg};border-radius:8px;box-shadow:0 10px 25px -5px rgba(0,0,0,0.3);">
             <div style="font-weight:600;font-size:14px;margin-bottom:10px;color:${text};">
-              ${count} Provider Interface${count > 1 ? 's' : ''}
+              ${tr('{0} Provider Interface{1}', [count, count > 1 ? 's' : ''])}
             </div>`
 
           interfaces.slice(0, 5).forEach(iface => {
@@ -1003,7 +1004,7 @@ const renderChart = async (nodes, links) => {
             </div>`
           })
 
-          if (count > 5) html += `<div style="color:${sec};font-size:10px;">+${count - 5} more</div>`
+          if (count > 5) html += `<div style="color:${sec};font-size:10px;">+${count - 5} ${tr('more')}</div>`
           html += `</div>`
           return html
         }
@@ -1015,7 +1016,7 @@ const renderChart = async (nodes, links) => {
 
           let html = `<div style="padding:12px;max-width:340px;background:${bg};border-radius:8px;box-shadow:0 10px 25px -5px rgba(0,0,0,0.3);">
             <div style="font-weight:600;font-size:14px;margin-bottom:10px;color:${text};">
-              ${count} Exit Point${count > 1 ? 's' : ''}
+              ${tr('{0} Exit Point{1}', [count, count > 1 ? 's' : ''])}
             </div>`
 
           peers.slice(0, 5).forEach(peer => {
@@ -1023,11 +1024,11 @@ const renderChart = async (nodes, links) => {
             const providerHue = providerColorMap.value.get(ifaceName) || PROVIDER_PALETTE[0]
             const healthColor = getHealthBorderColor(peer)
             // Prefer exit_name from the original exit object, then the node name
-            const displayName = (peer._exit && peer._exit.exit_name) || peer.exit_name || peer.name || 'Unknown'
+            const displayName = (peer._exit && peer._exit.exit_name) || peer.exit_name || peer.name || tr('Unknown')
 
             let status = 'Healthy'
-            if (!peer.is_connected) status = 'Offline'
-            else if (peer.health_status === 'unhealthy' || peer.health_status === 'degraded') status = 'Degraded'
+            if (!peer.is_connected) status = tr('Offline')
+            else if (peer.health_status === 'unhealthy' || peer.health_status === 'degraded') status = tr('Degraded')
 
             html += `<div style="margin-bottom:8px;padding:8px;background:${cardBg};border-radius:6px;border-left:3px solid ${healthColor};">
               <div style="font-weight:600;font-size:13px;color:${text};display:flex;align-items:center;gap:6px;">
@@ -1035,13 +1036,13 @@ const renderChart = async (nodes, links) => {
                 ${displayName}
               </div>
               <div style="font-size:11px;color:${sec};">${peer.protocol ? peer.protocol.toUpperCase() : ''} · <span style="color:${providerHue};font-weight:500">${ifaceName}</span></div>
-              <div style="font-size:11px;color:${sec};">Status: <span style="color:${healthColor};font-weight:500;">${status}</span></div>
-              ${peer.latency_ms ? `<div style="font-size:10px;color:${sec};">Latency: ${peer.latency_ms} ms</div>` : ''}
+              <div style="font-size:11px;color:${sec};">${tr('Status:')} <span style="color:${healthColor};font-weight:500;">${status}</span></div>
+              ${peer.latency_ms ? `<div style="font-size:10px;color:${sec};">${tr('Latency:')} ${peer.latency_ms} ms</div>` : ''}
             </div>`
           })
 
-          if (count > 5) html += `<div style="color:${sec};font-size:10px;">+${count - 5} more</div>`
-          html += `<div style="color:${sec};font-size:10px;margin-top:6px;">Click to edit</div></div>`
+          if (count > 5) html += `<div style="color:${sec};font-size:10px;">+${count - 5} ${tr('more')}</div>`
+          html += `<div style="color:${sec};font-size:10px;margin-top:6px;">${tr('Click to edit')}</div></div>`
           return html
         }
 
@@ -1065,13 +1066,13 @@ const renderChart = async (nodes, links) => {
         label: { show: false }
       },
       label: { show: false },
-      regions: [{ name: 'Antarctica', itemStyle: { opacity: 0 }, emphasis: { itemStyle: { opacity: 0 } } }],
+      regions: [{ name: tr('Antarctica'), itemStyle: { opacity: 0 }, emphasis: { itemStyle: { opacity: 0 } } }],
       silent: false
     },
     series: [
       // All connection lines — 1px, provider hue, 0.2 opacity at rest
       {
-        name: 'Lines',
+        name: tr('Lines'),
         type: 'lines',
         coordinateSystem: 'geo',
         zlevel: 1,
@@ -1081,7 +1082,7 @@ const renderChart = async (nodes, links) => {
       },
       // Interface hubs — ripple effectScatter, provider hue fill
       {
-        name: 'Interfaces',
+        name: tr('Interfaces'),
         type: 'effectScatter',
         coordinateSystem: 'geo',
         rippleEffect: { brushType: 'stroke', scale: 4 },
@@ -1095,7 +1096,7 @@ const renderChart = async (nodes, links) => {
       // Exit markers — scatter (not effectScatter) so per-item borderColor works cleanly
       // Fill = provider hue, border = health color
       {
-        name: 'Peers',
+        name: tr('Peers'),
         type: 'scatter',
         coordinateSystem: 'geo',
         data: peerData,
@@ -1132,7 +1133,7 @@ const renderChart = async (nodes, links) => {
   chart.off('mouseout')
 
   chart.on('mouseover', (params) => {
-    if (params.seriesName !== 'Peers') return
+    if (params.seriesName !== tr('Peers')) return
     const hoveredPeers = params.data?.peers || (params.data?.node ? [params.data.node] : [])
     if (hoveredPeers.length === 0) return
 
@@ -1149,12 +1150,12 @@ const renderChart = async (nodes, links) => {
     }))
 
     chart.setOption({
-      series: [{ name: 'Lines', data: updatedLines }]
+      series: [{ name: tr('Lines'), data: updatedLines }]
     })
   })
 
   chart.on('mouseout', (params) => {
-    if (params.seriesName !== 'Peers') return
+    if (params.seriesName !== tr('Peers')) return
 
     const restoredLines = allLines.map(line => ({
       ...line,
@@ -1162,14 +1163,14 @@ const renderChart = async (nodes, links) => {
     }))
 
     chart.setOption({
-      series: [{ name: 'Lines', data: restoredLines }]
+      series: [{ name: tr('Lines'), data: restoredLines }]
     })
   })
 
   // Click handler — emit exit data for edit modal, or show selection menu for multi-exit locations
   chart.off('click')
   chart.on('click', (params) => {
-    if (params.seriesName === 'Peers') {
+    if (params.seriesName === tr('Peers')) {
       if (params.data.peers && params.data.peers.length > 0) {
         const peers = params.data.peers
         if (peers.length === 1) {
@@ -1190,7 +1191,7 @@ const renderChart = async (nodes, links) => {
         const exitObj = params.data.node._exit || params.data.node.exit_data || params.data.node
         emit('exit-click', exitObj)
       }
-    } else if (params.seriesName === 'Interfaces') {
+    } else if (params.seriesName === tr('Interfaces')) {
       if (params.data.interfaces && params.data.interfaces.length > 0) {
         emit('interface-click', params.data.interfaces[0], params.data.interfaces)
       } else if (params.data.node) {

@@ -78,6 +78,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { ExclamationTriangleIcon, InformationCircleIcon } from '@heroicons/vue/24/outline'
 
@@ -91,8 +92,8 @@ interface Props {
 }
 
 withDefaults(defineProps<Props>(), {
-  confirmText: 'Confirm',
-  cancelText: 'Cancel',
+  confirmText: tr('Confirm'),
+  cancelText: tr('Cancel'),
   variant: 'danger'
 })
 

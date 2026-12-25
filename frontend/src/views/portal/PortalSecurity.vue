@@ -86,6 +86,21 @@
 
     <PortalSignInDevices ref="signInDevices" @passkeys-changed="loadProfile" />
 
+    <!-- LANGUAGE -->
+    <div class="pcard">
+      <div class="pcard-h">
+        <span class="ci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.500 18.400 12 21c-2.500-2.600-3.800-5.700-3.800-9S9.500 5.600 12 3z"/></svg></span>
+        <div>
+          <b>Language</b>
+          <span>The language of the portal</span>
+        </div>
+      </div>
+      <div class="pcard-b">
+        <AppListbox class="w-56 max-w-full" aria-label="Language" :model-value="chosenLanguage" :options="LANGUAGES" @update:model-value="setLanguage" />
+        <div v-if="languageError" class="pnote err" style="margin-top:14px">{{ languageError }}</div>
+      </div>
+    </div>
+
     <!-- ACTIVE SESSIONS -->
     <div class="pcard wide">
       <div class="pcard-h">
@@ -212,6 +227,7 @@
 </template>
 
 <script setup>
+import { applyLanguage, language, LANGUAGES, tr } from '@/i18n'
 import { showDate } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
@@ -220,6 +236,7 @@ import { apiRequest } from '@/config/api'
 import { apiErrorText } from '@/utils/apiErrorText'
 import { useAuthStore } from '@/stores/auth'
 import PortalShell from '@/components/layout/PortalShell.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import PortalSignInDevices from '@/components/portal/PortalSignInDevices.vue'
 import passkeyApi from '@/services/passkeyApi'
@@ -234,10 +251,23 @@ const totpEnabled = ref(false)
 const passkeyEnabled = ref(false)
 
 const externalIdentityNote = computed(() => {
-  if (isLdap.value) return 'Your password is managed by your organization’s directory (LDAP/Active Directory) and cannot be changed here. Please use your directory account to update it.'
-  if (isOauth.value) return 'You sign in with single sign-on (OAuth), so your password is managed by your identity provider and cannot be changed here.'
-  return 'Your password is managed by your identity provider and cannot be changed here.'
+  if (isLdap.value) return tr('Your password is managed by your organization’s directory (LDAP/Active Directory) and cannot be changed here. Please use your directory account to update it.')
+  if (isOauth.value) return tr('You sign in with single sign-on (OAuth), so your password is managed by your identity provider and cannot be changed here.')
+  return tr('Your password is managed by your identity provider and cannot be changed here.')
 })
+
+const chosenLanguage = ref(language())
+const languageError = ref('')
+const setLanguage = async (value) => {
+  languageError.value = ''
+  try {
+    await apiRequest('/api/v1/user/settings', { method: 'PATCH', body: JSON.stringify({ language: value }) })
+    chosenLanguage.value = value
+    applyLanguage(value)
+  } catch (error) {
+    languageError.value = apiErrorText(error) || tr('Failed to save settings. Please try again.')
+  }
+}
 
 async function loadProfile() {
   try {
@@ -250,7 +280,7 @@ async function loadProfile() {
     passkeyEnabled.value = !!p.passkey_enabled
   } catch (e) {
     // Without the status the switches below would show "Not set up".
-    twoFAError.value = `Your security settings could not be loaded: ${apiErrorText(e)}`
+    twoFAError.value = tr('Your security settings could not be loaded: {0}', [apiErrorText(e)])
   }
 }
 
@@ -269,13 +299,13 @@ const strength = computed(() => {
   if (/[^a-zA-Z0-9]/.test(v)) s++
   return s
 })
-const strengthLabel = computed(() => ['—', 'Weak', 'Fair', 'Good', 'Strong'][strength.value])
+const strengthLabel = computed(() => ['—', tr('Weak'), tr('Fair'), tr('Good'), tr('Strong')][strength.value])
 
 async function changePassword() {
   passwordError.value = ''
   passwordSuccess.value = ''
   if (passwordForm.value.newPassword !== passwordForm.value.confirm) {
-    passwordError.value = 'Passwords do not match'
+    passwordError.value = tr('Passwords do not match')
     return
   }
   changingPassword.value = true
@@ -287,7 +317,7 @@ async function changePassword() {
         new_password: passwordForm.value.newPassword,
       },
     })
-    passwordSuccess.value = data?.message || 'Password changed successfully'
+    passwordSuccess.value = data?.message || tr('Password changed successfully')
     loadSessions()
     passwordForm.value = { current: '', newPassword: '', confirm: '' }
   } catch (e) {
@@ -328,7 +358,7 @@ async function startTotpSetup() {
       method: 'POST',
       data: { email: authStore.user?.email || '' },
     })
-    if (!data.success) throw new Error(data.message || 'Failed to start setup')
+    if (!data.success) throw new Error(data.message || tr('Failed to start setup'))
     totpSetup.value = data
     totpStep.value = 'scan'
   } catch (e) {
@@ -347,10 +377,10 @@ async function verifyTotp() {
       method: 'POST',
       data: { code: totpCode.value },
     })
-    if (!data.success) throw new Error(data.message || 'Verification failed')
+    if (!data.success) throw new Error(data.message || tr('Verification failed'))
     totpEnabled.value = true
     totpStep.value = 'done'
-    twoFASuccess.value = 'Two-factor authentication enabled.'
+    twoFASuccess.value = tr('Two-factor authentication enabled.')
   } catch (e) {
     totpError.value = apiErrorText(e)
   } finally { totpVerifying.value = false }
@@ -360,9 +390,9 @@ async function disableTotp() {
   totpBusy.value = true
   try {
     const data = await apiRequest('/api/v1/user/mfa/totp/disable', { method: 'POST' })
-    if (!data.success) throw new Error(data.message || 'Failed to disable')
+    if (!data.success) throw new Error(data.message || tr('Failed to disable'))
     totpEnabled.value = false
-    twoFASuccess.value = 'Two-factor authentication disabled.'
+    twoFASuccess.value = tr('Two-factor authentication disabled.')
   } catch (e) {
     twoFAError.value = apiErrorText(e)
     // re-sync real state on failure
@@ -381,12 +411,12 @@ async function addPasskey() {
   try {
     const name = `Passkey ${showDate(new Date())}`
     const res = await passkeyApi.registerPasskey(name)
-    if (res && res.success === false) throw new Error(res.message || 'Passkey registration failed')
+    if (res && res.success === false) throw new Error(res.message || tr('Passkey registration failed'))
     passkeyEnabled.value = true
-    twoFASuccess.value = 'Passkey added successfully.'
+    twoFASuccess.value = tr('Passkey added successfully.')
     signInDevices.value?.loadPasskeys()
   } catch (e) {
-    twoFAError.value = e.message || 'Passkey registration was cancelled or failed'
+    twoFAError.value = e.message || tr('Passkey registration was cancelled or failed')
   } finally { passkeyBusy.value = false }
 }
 
@@ -395,8 +425,8 @@ const sessions = ref([])
 const sessionsError = ref('')
 
 function shortAgent(ua) {
-  if (!ua) return 'Unknown device'
-  let browser = 'Browser'
+  if (!ua) return tr('Unknown device')
+  let browser = tr('Browser')
   if (/Firefox/i.test(ua)) browser = 'Firefox'
   else if (/Edg/i.test(ua)) browser = 'Edge'
   else if (/Chrome/i.test(ua)) browser = 'Chrome'
@@ -408,7 +438,7 @@ function shortAgent(ua) {
   else if (/Android/i.test(ua)) os = 'Android'
   else if (/iPhone|iPad|iOS/i.test(ua)) os = 'iOS'
   else if (/Linux/i.test(ua)) os = 'Linux'
-  return os ? `${browser} on ${os}` : browser
+  return os ? tr('{0} on {1}', [browser, os]) : browser
 }
 
 async function loadSessions() {

@@ -85,6 +85,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { computed } from 'vue'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import { ArrowsRightLeftIcon, BoltIcon, LinkSlashIcon } from '@heroicons/vue/24/outline'
@@ -98,12 +99,12 @@ const emit = defineEmits(['open', 'toggle-autosync', 'unlink'])
 const isClone = computed(() => props.link.role === 'clone')
 const multi = computed(() => props.link.counterparts.length > 1)
 
-const displayName = (cp) => cp.interfaceName || `interface #${cp.interfaceId}`
-const selfLabel = computed(() => props.link.selfName || `interface #${props.link.selfId}`)
+const displayName = (cp) => cp.interfaceName || tr('interface #{0}', [cp.interfaceId])
+const selfLabel = computed(() => props.link.selfName || tr('interface #{0}', [props.link.selfId]))
 const counterpartLabel = computed(() => {
   const cps = props.link.counterparts
   if (cps.length === 1) return displayName(cps[0])
-  return `${cps.length} clones`
+  return tr('{0} clones', [cps.length])
 })
 
 // Pair pill reads parent (source) on the left, clone on the right.
@@ -117,17 +118,17 @@ const autosyncActive = computed(
   () => props.link.counterparts.length > 0 && props.link.counterparts.every((c) => c.autosync)
 )
 
-const headerTitle = computed(() => (isClone.value ? 'Managed twin clone' : 'Twin source'))
+const headerTitle = computed(() => (isClone.value ? tr('Managed twin clone') : tr('Twin source')))
 const headerSubtitle = computed(() => {
-  if (isClone.value) return `Read-only mirror of ${counterpartLabel.value} — edit the source`
+  if (isClone.value) return tr('Read-only mirror of {0} — edit the source', [counterpartLabel.value])
   return multi.value
-    ? `Source of ${props.link.counterparts.length} managed clones`
-    : `Mirrored by ${counterpartLabel.value}`
+    ? tr('Source of {0} managed clones', [props.link.counterparts.length])
+    : tr('Mirrored by {0}', [counterpartLabel.value])
 })
 const pillTitle = computed(() =>
   isClone.value
-    ? `Digital twin — this interface mirrors ${counterpartLabel.value}`
-    : `Digital twin — mirrored by ${counterpartLabel.value}`
+    ? tr('Digital twin — this interface mirrors {0}', [counterpartLabel.value])
+    : tr('Digital twin — mirrored by {0}', [counterpartLabel.value])
 )
 
 // Resolve the parent/clone interface ids for a given counterpart row.

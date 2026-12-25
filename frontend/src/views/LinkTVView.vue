@@ -46,6 +46,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { CheckCircleIcon } from '@heroicons/vue/24/outline'
@@ -56,7 +57,7 @@ const code = ref('')
 const loading = ref(false)
 const error = ref('')
 const linked = ref(false)
-const linkedLabel = ref('this TV')
+const linkedLabel = ref(tr('this TV'))
 
 // Prefill from ?code= so verification_uri_complete is a one-tap link.
 onMounted(() => {
@@ -74,19 +75,19 @@ const submit = async () => {
       method: 'POST',
       body: JSON.stringify({ user_code: code.value.trim() })
     })
-    linkedLabel.value = resp?.label || 'TV'
+    linkedLabel.value = resp?.label || tr('TV')
     linked.value = true
   } catch (err) {
     // Map the gateway's status messages to friendly text.
     const msg = (err?.message || '').toLowerCase()
     if (msg.includes('not found')) {
-      error.value = "That code wasn't found. Check it and try again."
+      error.value = tr("That code wasn't found. Check it and try again.")
     } else if (msg.includes('expired')) {
-      error.value = 'That code has expired. Start over on your TV to get a new one.'
+      error.value = tr('That code has expired. Start over on your TV to get a new one.')
     } else if (msg.includes('already')) {
-      error.value = 'That code was already used. Start over on your TV for a new one.'
+      error.value = tr('That code was already used. Start over on your TV for a new one.')
     } else {
-      error.value = err?.message || 'Could not link the TV. Please try again.'
+      error.value = err?.message || tr('Could not link the TV. Please try again.')
     }
   } finally {
     loading.value = false

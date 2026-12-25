@@ -13,6 +13,7 @@
  * Communication with daemon is via VICI protocol on Agent side
  */
 
+import { tr } from '@/i18n'
 import { apiRequest } from '@/config/api'
 
 const API_BASE = '/api/v1/ipsec'
@@ -46,7 +47,7 @@ export async function getIPSecInterfaces(params = {}) {
  */
 export async function getIPSecInterface(id) {
   if (!id) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${id}`, {
@@ -93,30 +94,30 @@ export async function getIPSecInterface(id) {
  */
 export async function createIPSecInterface(data) {
   if (!data.agent_id) {
-    throw new Error('Agent ID is required')
+    throw new Error(tr('Agent ID is required'))
   }
 
   if (!data.interface_name) {
-    throw new Error('Interface name is required')
+    throw new Error(tr('Interface name is required'))
   }
 
   if (!data.auth_method) {
-    throw new Error('Authentication method is required')
+    throw new Error(tr('Authentication method is required'))
   }
 
   if (!data.local_id) {
-    throw new Error('Local identity is required')
+    throw new Error(tr('Local identity is required'))
   }
 
   // Validate auth method
   const validAuthMethods = ['psk', 'pubkey', 'eap-mschapv2', 'eap-tls', 'eap-radius']
   if (!validAuthMethods.includes(data.auth_method)) {
-    throw new Error(`Invalid auth method. Must be one of: ${validAuthMethods.join(', ')}`)
+    throw new Error(tr('Invalid auth method. Must be one of: {0}', [validAuthMethods.join(', ')]))
   }
 
   // PSK required for psk auth
   if (data.auth_method === 'psk' && !data.psk) {
-    throw new Error('Pre-shared key is required for PSK authentication')
+    throw new Error(tr('Pre-shared key is required for PSK authentication'))
   }
 
   // Certificates required for pubkey auth (local_certs or ca_certs must be provided)
@@ -125,7 +126,7 @@ export async function createIPSecInterface(data) {
   const hasCertRef = data.local_cert_id || data.ca_id ||
     (data.local_certs && data.local_certs.length > 0) || (data.ca_certs && data.ca_certs.length > 0)
   if (data.auth_method === 'pubkey' && !hasCertRef) {
-    throw new Error('Local certificates or CA certificates are required for certificate authentication')
+    throw new Error(tr('Local certificates or CA certificates are required for certificate authentication'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces`, {
@@ -142,7 +143,7 @@ export async function createIPSecInterface(data) {
  */
 export async function updateIPSecInterface(id, data) {
   if (!id) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${id}`, {
@@ -158,7 +159,7 @@ export async function updateIPSecInterface(id, data) {
  */
 export async function deleteIPSecInterface(id, { force = false } = {}) {
   if (!id) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${id}${force ? '?force=true' : ''}`, {
@@ -176,7 +177,7 @@ export async function deleteIPSecInterface(id, { force = false } = {}) {
  */
 export async function startIPSecInterface(id, options = {}) {
   if (!id) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${id}/start`, {
@@ -195,7 +196,7 @@ export async function startIPSecInterface(id, options = {}) {
  */
 export async function stopIPSecInterface(id, options = {}) {
   if (!id) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${id}/stop`, {
@@ -211,7 +212,7 @@ export async function stopIPSecInterface(id, options = {}) {
  */
 export async function restartIPSecInterface(id) {
   if (!id) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${id}/restart`, {
@@ -226,7 +227,7 @@ export async function restartIPSecInterface(id) {
  */
 export async function getIPSecInterfaceStatus(id) {
   if (!id) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${id}/status`, {
@@ -242,7 +243,7 @@ export async function getIPSecInterfaceStatus(id) {
  */
 export async function setIPSecInterfaceAutostart(id, autostart) {
   if (!id) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${id}/autostart`, {
@@ -265,7 +266,7 @@ export const PPK_MODES = ['off', 'optional', 'required']
  */
 export async function getIPSecInterfacePPK(id) {
   if (!id) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
   return await apiRequest(`${API_BASE}/interfaces/${id}/ppk`, { method: 'GET' })
 }
@@ -279,10 +280,10 @@ export async function getIPSecInterfacePPK(id) {
  */
 export async function setIPSecInterfacePPK(id, mode) {
   if (!id) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
   if (!PPK_MODES.includes(mode)) {
-    throw new Error(`Invalid PPK mode: ${mode}`)
+    throw new Error(tr('Invalid PPK mode: {0}', [mode]))
   }
   return await apiRequest(`${API_BASE}/interfaces/${id}/ppk`, {
     method: 'PUT',
@@ -297,7 +298,7 @@ export async function setIPSecInterfacePPK(id, mode) {
  */
 export async function rotateIPSecConnectionPPK(connectionId) {
   if (!connectionId) {
-    throw new Error('Connection ID is required')
+    throw new Error(tr('Connection ID is required'))
   }
   return await apiRequest(`${API_BASE}/connections/${connectionId}/ppk/rotate`, { method: 'POST' })
 }
@@ -327,7 +328,7 @@ export async function getIPSecConnections(params = {}) {
  * @returns {Promise<Object>} The connection
  */
 export async function getIPSecConnection(connectionId) {
-  if (!connectionId) throw new Error('Connection ID is required')
+  if (!connectionId) throw new Error(tr('Connection ID is required'))
   return await apiRequest(`${API_BASE}/connections/${connectionId}`, { method: 'GET' })
 }
 
@@ -341,7 +342,7 @@ export const IPSEC_CONNECTIONS_MAX = 1000
  */
 export async function getIPSecInterfaceConnections(interfaceId) {
   if (!interfaceId) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${interfaceId}/connections`, {
@@ -365,11 +366,11 @@ export async function getIPSecInterfaceConnections(interfaceId) {
  */
 export async function addIPSecConnection(interfaceId, data) {
   if (!interfaceId) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   if (!data.connection_name) {
-    throw new Error('Connection name is required')
+    throw new Error(tr('Connection name is required'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${interfaceId}/connections`, {
@@ -386,11 +387,11 @@ export async function addIPSecConnection(interfaceId, data) {
  */
 export async function removeIPSecConnection(interfaceId, connectionId) {
   if (!interfaceId) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   if (!connectionId) {
-    throw new Error('Connection ID is required')
+    throw new Error(tr('Connection ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${interfaceId}/connections/${connectionId}`, {
@@ -408,11 +409,11 @@ export async function removeIPSecConnection(interfaceId, connectionId) {
  */
 export async function initiateIPSecConnection(interfaceId, connectionId, options = {}) {
   if (!interfaceId) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   if (!connectionId) {
-    throw new Error('Connection ID is required')
+    throw new Error(tr('Connection ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${interfaceId}/connections/${connectionId}/initiate`, {
@@ -430,7 +431,7 @@ export async function initiateIPSecConnection(interfaceId, connectionId, options
  */
 export async function terminateIPSecConnection(connectionId, options = {}) {
   if (!connectionId) {
-    throw new Error('Connection ID is required')
+    throw new Error(tr('Connection ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/connections/${connectionId}/terminate`, {
@@ -449,11 +450,11 @@ export async function terminateIPSecConnection(connectionId, options = {}) {
  */
 export async function terminateIPSecInterfaceConnection(interfaceId, connectionId, options = {}) {
   if (!interfaceId) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   if (!connectionId) {
-    throw new Error('Connection ID is required')
+    throw new Error(tr('Connection ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${interfaceId}/connections/${connectionId}/terminate`, {
@@ -485,7 +486,7 @@ export async function getIPSecCAs(params = {}) {
  */
 export async function getIPSecCA(id) {
   if (!id) {
-    throw new Error('CA ID is required')
+    throw new Error(tr('CA ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/ca/${id}`, {
@@ -507,11 +508,11 @@ export async function getIPSecCA(id) {
  */
 export async function createIPSecCA(data) {
   if (!data.name) {
-    throw new Error('CA name is required')
+    throw new Error(tr('CA name is required'))
   }
 
   if (!data.common_name) {
-    throw new Error('Common name is required')
+    throw new Error(tr('Common name is required'))
   }
 
   return await apiRequest(`${API_BASE}/ca`, {
@@ -527,7 +528,7 @@ export async function createIPSecCA(data) {
  */
 export async function deleteIPSecCA(id) {
   if (!id) {
-    throw new Error('CA ID is required')
+    throw new Error(tr('CA ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/ca/${id}`, {
@@ -542,7 +543,7 @@ export async function deleteIPSecCA(id) {
  */
 export async function getIPSecCACertificate(id) {
   if (!id) {
-    throw new Error('CA ID is required')
+    throw new Error(tr('CA ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/ca/${id}/certificate`, {
@@ -557,7 +558,7 @@ export async function getIPSecCACertificate(id) {
  */
 export async function getIPSecCRL(id) {
   if (!id) {
-    throw new Error('CA ID is required')
+    throw new Error(tr('CA ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/ca/${id}/crl`, {
@@ -579,7 +580,7 @@ export async function getIPSecCRL(id) {
  */
 export async function getIPSecCertificates(caId, params = {}) {
   if (!caId) {
-    throw new Error('CA ID is required')
+    throw new Error(tr('CA ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/ca/${caId}/certificates`, {
@@ -602,22 +603,22 @@ export async function getIPSecCertificates(caId, params = {}) {
  */
 export async function issueIPSecCertificate(caId, data) {
   if (!caId) {
-    throw new Error('CA ID is required')
+    throw new Error(tr('CA ID is required'))
   }
 
   if (!data.common_name) {
-    throw new Error('Common name is required')
+    throw new Error(tr('Common name is required'))
   }
 
   // Accept both cert_type and certificate_type for convenience
   const certType = data.cert_type || data.certificate_type
   if (!certType) {
-    throw new Error('Certificate type is required')
+    throw new Error(tr('Certificate type is required'))
   }
 
   const validTypes = ['server', 'client']
   if (!validTypes.includes(certType)) {
-    throw new Error(`Invalid certificate type. Must be one of: ${validTypes.join(', ')}`)
+    throw new Error(tr('Invalid certificate type. Must be one of: {0}', [validTypes.join(', ')]))
   }
 
   // Map to backend expected field name
@@ -643,7 +644,7 @@ export async function issueIPSecCertificate(caId, data) {
  */
 export async function revokeIPSecCertificate(certId, data = {}) {
   if (!certId) {
-    throw new Error('Certificate ID is required')
+    throw new Error(tr('Certificate ID is required'))
   }
 
   const params = data.reason ? { reason: data.reason } : {}
@@ -664,7 +665,7 @@ export async function revokeIPSecCertificate(certId, data = {}) {
  */
 export async function regenerateIPSecCertificate(certId) {
   if (!certId) {
-    throw new Error('Certificate ID is required')
+    throw new Error(tr('Certificate ID is required'))
   }
   return await apiRequest(`${API_BASE}/certificates/${certId}/regenerate`, {
     method: 'POST'
@@ -679,7 +680,7 @@ export async function regenerateIPSecCertificate(certId) {
  */
 export async function downloadIPSecCertificate(certId, format = 'pem') {
   if (!certId) {
-    throw new Error('Certificate ID is required')
+    throw new Error(tr('Certificate ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/certificates/${certId}/download`, {
@@ -699,7 +700,7 @@ export async function downloadIPSecCertificate(certId, format = 'pem') {
  */
 export async function getIPSecDaemonStats(agentId) {
   if (!agentId) {
-    throw new Error('Agent ID is required')
+    throw new Error(tr('Agent ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/agents/${agentId}/stats`, {
@@ -714,7 +715,7 @@ export async function getIPSecDaemonStats(agentId) {
  */
 export async function getIPSecSecurityAssociations(agentId) {
   if (!agentId) {
-    throw new Error('Agent ID is required')
+    throw new Error(tr('Agent ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/agents/${agentId}/sas`, {
@@ -729,7 +730,7 @@ export async function getIPSecSecurityAssociations(agentId) {
  */
 export async function getIPSecLoadedConnections(agentId) {
   if (!agentId) {
-    throw new Error('Agent ID is required')
+    throw new Error(tr('Agent ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/agents/${agentId}/connections`, {
@@ -756,7 +757,7 @@ export async function getIPSecInterfaceCounts() {
  */
 export async function getIPSecConnectionStats(interfaceId, params = {}) {
   if (!interfaceId) {
-    throw new Error('Interface ID is required')
+    throw new Error(tr('Interface ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/interfaces/${interfaceId}/stats`, {
@@ -815,13 +816,13 @@ export function formatTrafficSelectors(ts) {
     return 'any'
   }
   if (ts.includes('0.0.0.0/0') && ts.includes('::/0')) {
-    return 'any (IPv4 + IPv6)'
+    return tr('any (IPv4 + IPv6)')
   }
   if (ts.includes('0.0.0.0/0')) {
-    return 'any (IPv4)'
+    return tr('any (IPv4)')
   }
   if (ts.includes('::/0')) {
-    return 'any (IPv6)'
+    return tr('any (IPv6)')
   }
   return ts.join(', ')
 }
@@ -833,8 +834,8 @@ export function formatTrafficSelectors(ts) {
  */
 export function getAuthMethodName(method) {
   const methods = {
-    psk: 'Pre-Shared Key',
-    pubkey: 'Certificate (RSA/ECDSA)',
+    psk: tr('Pre-Shared Key'),
+    pubkey: tr('Certificate (RSA/ECDSA)'),
     'eap-mschapv2': 'EAP-MSCHAPv2',
     'eap-tls': 'EAP-TLS (Certificate)',
     'eap-radius': 'EAP-RADIUS'
@@ -849,16 +850,16 @@ export function getAuthMethodName(method) {
  */
 export function getSAStateInfo(state) {
   const states = {
-    ESTABLISHED: { label: 'Established', color: 'success' },
-    CONNECTING: { label: 'Connecting', color: 'warning' },
-    INSTALLED: { label: 'Installed', color: 'success' },
-    REKEYING: { label: 'Rekeying', color: 'info' },
-    REKEYED: { label: 'Rekeyed', color: 'info' },
-    DELETING: { label: 'Deleting', color: 'warning' },
-    DESTROYING: { label: 'Destroying', color: 'warning' },
-    PASSIVE: { label: 'Passive', color: 'gray' }
+    ESTABLISHED: { label: tr('Established'), color: 'success' },
+    CONNECTING: { label: tr('Connecting'), color: 'warning' },
+    INSTALLED: { label: tr('Installed'), color: 'success' },
+    REKEYING: { label: tr('Rekeying'), color: 'info' },
+    REKEYED: { label: tr('Rekeyed'), color: 'info' },
+    DELETING: { label: tr('Deleting'), color: 'warning' },
+    DESTROYING: { label: tr('Destroying'), color: 'warning' },
+    PASSIVE: { label: tr('Passive'), color: 'gray' }
   }
-  return states[state] || { label: state || 'Unknown', color: 'gray' }
+  return states[state] || { label: state || tr('Unknown'), color: 'gray' }
 }
 
 // ============================================================================
@@ -870,14 +871,14 @@ export function getSAStateInfo(state) {
 // IPSec overlay exits.
 
 export async function removeIPSecConnectionRouting(connectionId) {
-  if (!connectionId) throw new Error('Connection ID is required')
+  if (!connectionId) throw new Error(tr('Connection ID is required'))
   return await apiRequest(`${API_BASE}/connections/${connectionId}/routing`, {
     method: 'DELETE'
   })
 }
 
 export async function getIPSecConnectionRouting(connectionId) {
-  if (!connectionId) throw new Error('Connection ID is required')
+  if (!connectionId) throw new Error(tr('Connection ID is required'))
   return await apiRequest(`${API_BASE}/connections/${connectionId}/routing`, {
     method: 'GET'
   })
@@ -888,15 +889,15 @@ export async function getIPSecConnectionRouting(connectionId) {
 // ============================================================================
 
 export async function listIPSecBypassNetworks(connectionId, networkType = 'bypass') {
-  if (!connectionId) throw new Error('Connection ID is required')
+  if (!connectionId) throw new Error(tr('Connection ID is required'))
   return await apiRequest(`${API_BASE}/connections/${connectionId}/bypass-networks?network_type=${networkType}`, {
     method: 'GET'
   })
 }
 
 export async function addIPSecBypassNetwork(connectionId, data, networkType = 'bypass') {
-  if (!connectionId) throw new Error('Connection ID is required')
-  if (!data.network) throw new Error('Network CIDR is required')
+  if (!connectionId) throw new Error(tr('Connection ID is required'))
+  if (!data.network) throw new Error(tr('Network CIDR is required'))
   return await apiRequest(`${API_BASE}/connections/${connectionId}/bypass-networks?network_type=${networkType}`, {
     method: 'POST',
     data
@@ -921,8 +922,8 @@ export async function addIPSecNetworks(connectionId, networks, networkType) {
 }
 
 export async function deleteIPSecBypassNetwork(connectionId, networkId) {
-  if (!connectionId) throw new Error('Connection ID is required')
-  if (!networkId) throw new Error('Network ID is required')
+  if (!connectionId) throw new Error(tr('Connection ID is required'))
+  if (!networkId) throw new Error(tr('Network ID is required'))
   return await apiRequest(`${API_BASE}/connections/${connectionId}/bypass-networks/${networkId}`, {
     method: 'DELETE'
   })
@@ -933,7 +934,7 @@ export async function deleteIPSecBypassNetwork(connectionId, networkId) {
 // ============================================================================
 
 export async function downloadIPSecIOSProfile(connectionId) {
-  if (!connectionId) throw new Error('Connection ID is required')
+  if (!connectionId) throw new Error(tr('Connection ID is required'))
   return await apiRequest(`${API_BASE}/connections/${connectionId}/profile/ios`, {
     method: 'GET',
     responseType: 'blob'
@@ -941,7 +942,7 @@ export async function downloadIPSecIOSProfile(connectionId) {
 }
 
 export async function downloadIPSecAndroidProfile(connectionId) {
-  if (!connectionId) throw new Error('Connection ID is required')
+  if (!connectionId) throw new Error(tr('Connection ID is required'))
   return await apiRequest(`${API_BASE}/connections/${connectionId}/profile/android`, {
     method: 'GET',
     responseType: 'blob'
@@ -949,7 +950,7 @@ export async function downloadIPSecAndroidProfile(connectionId) {
 }
 
 export async function downloadIPSecWindowsProfile(connectionId) {
-  if (!connectionId) throw new Error('Connection ID is required')
+  if (!connectionId) throw new Error(tr('Connection ID is required'))
   return await apiRequest(`${API_BASE}/connections/${connectionId}/profile/windows`, {
     method: 'GET',
     responseType: 'blob'
@@ -957,7 +958,7 @@ export async function downloadIPSecWindowsProfile(connectionId) {
 }
 
 export async function downloadIPSecLinuxProfile(connectionId) {
-  if (!connectionId) throw new Error('Connection ID is required')
+  if (!connectionId) throw new Error(tr('Connection ID is required'))
   return await apiRequest(`${API_BASE}/connections/${connectionId}/profile/linux`, {
     method: 'GET',
     responseType: 'blob'
@@ -965,7 +966,7 @@ export async function downloadIPSecLinuxProfile(connectionId) {
 }
 
 export async function downloadIPSecPKCS12(connectionId) {
-  if (!connectionId) throw new Error('Connection ID is required')
+  if (!connectionId) throw new Error(tr('Connection ID is required'))
   return await apiRequest(`${API_BASE}/connections/${connectionId}/profile/pkcs12`, {
     method: 'GET',
     responseType: 'blob'
@@ -978,7 +979,7 @@ export async function downloadIPSecPKCS12(connectionId) {
  * @returns {Promise<{blob: Blob, password: string}>}
  */
 export async function downloadIPSecPKCS12WithPassword(connectionId) {
-  if (!connectionId) throw new Error('Connection ID is required')
+  if (!connectionId) throw new Error(tr('Connection ID is required'))
   const { blob, headers } = await apiRequest(`${API_BASE}/connections/${connectionId}/profile/pkcs12`, {
     method: 'GET',
     responseType: 'blob',
@@ -1001,7 +1002,7 @@ export async function downloadIPSecPKCS12WithPassword(connectionId) {
  */
 export async function updateIPSecConnection(connectionId, data) {
   if (!connectionId) {
-    throw new Error('Connection ID is required')
+    throw new Error(tr('Connection ID is required'))
   }
 
   return await apiRequest(`${API_BASE}/connections/${connectionId}`, {

@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRealtimeMetrics } from './useRealtimeMetrics.js'
 import { useAgentMetrics } from './useAgentMetrics.js'
@@ -118,7 +119,7 @@ export function useHybridMetrics(options = {}) {
       // Agent information (prioritize Agent data, fallback to Gateway)
       agent: {
         id: agent?.last_updated || gateway?.agent?.id || 'hybrid-system',
-        location: gateway?.agent?.location || 'Local Gateway',
+        location: gateway?.agent?.location || tr('Local Gateway'),
         timestamp: lastUpdate.value || new Date()
       },
 

@@ -602,6 +602,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, onMounted } from 'vue'
 import { PlusIcon, EyeIcon, ArrowLeftIcon, LockClosedIcon, CheckCircleIcon, XCircleIcon, XMarkIcon } from '@heroicons/vue/24/outline'
@@ -712,9 +713,9 @@ const sortBy = (column) => {
 
 // Key size options
 const keySizeOptions = [
-  { value: 2048, label: '2048 bit' },
-  { value: 3072, label: '3072 bit' },
-  { value: 4096, label: '4096 bit (recommended)' }
+  { value: 2048, label: tr('2048 bit') },
+  { value: 3072, label: tr('3072 bit') },
+  { value: 4096, label: tr('4096 bit (recommended)') }
 ]
 
 const selectedKeySize = computed({
@@ -741,7 +742,7 @@ const loadCAs = async () => {
     }
   } catch (error) {
     console.error('Failed to load OpenVPN CAs:', error)
-    showToast('Failed to load Certificate Authorities', 'error')
+    showToast(tr('Failed to load Certificate Authorities'), 'error')
   } finally {
     loading.value = false
   }
@@ -868,14 +869,14 @@ const submitCreate = async () => {
 
     await createOpenVPNCA(data)
 
-    showToast(`CA "${data.name}" created successfully`, 'success')
+    showToast(tr('CA "{0}" created successfully', [data.name]), 'success')
 
     // Reload CAs and close modal
     await loadCAs()
     closeCreateModal()
   } catch (error) {
     console.error('Failed to create OpenVPN CA:', error)
-    showToast(error.message || 'Failed to create Certificate Authority', 'error')
+    showToast(error.message || tr('Failed to create Certificate Authority'), 'error')
   } finally {
     creating.value = false
   }

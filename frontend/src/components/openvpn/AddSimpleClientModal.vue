@@ -269,6 +269,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, watch, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import { XMarkIcon, ChevronDownIcon, UserPlusIcon } from '@heroicons/vue/24/outline'
@@ -283,13 +284,13 @@ import AppRadioGroup from '@/components/ui/AppRadioGroup.vue'
 
 // v0.9.0.16: shared duration options for expires_in_hours dropdown.
 const EXPIRES_OPTIONS = [
-  { value: 0, label: 'Permanent (no expiry)' },
-  { value: 1, label: '1 hour' },
-  { value: 4, label: '4 hours' },
-  { value: 8, label: '8 hours' },
-  { value: 24, label: '24 hours' },
-  { value: 168, label: '7 days' },
-  { value: 720, label: '30 days' },
+  { value: 0, label: tr('Permanent (no expiry)') },
+  { value: 1, label: tr('1 hour') },
+  { value: 4, label: tr('4 hours') },
+  { value: 8, label: tr('8 hours') },
+  { value: 24, label: tr('24 hours') },
+  { value: 168, label: tr('7 days') },
+  { value: 720, label: tr('30 days') },
 ]
 
 const props = defineProps({
@@ -325,16 +326,16 @@ const formData = ref({
 })
 
 const clientTypes = [
-  { value: 'standard', label: 'Standard Client' },
-  { value: 'mobile', label: 'Mobile Device' },
-  { value: 'router', label: 'Router' },
-  { value: 'server', label: 'Server' },
-  { value: 'site-to-site', label: 'Site-to-Site' }
+  { value: 'standard', label: tr('Standard Client') },
+  { value: 'mobile', label: tr('Mobile Device') },
+  { value: 'router', label: tr('Router') },
+  { value: 'server', label: tr('Server') },
+  { value: 'site-to-site', label: tr('Site-to-Site') }
 ]
 
 const getClientTypeLabel = (type) => {
   const found = clientTypes.find(t => t.value === type)
-  return found ? found.label : 'Standard Client'
+  return found ? found.label : tr('Standard Client')
 }
 
 const selectedInterface = computed(() => {
@@ -484,7 +485,7 @@ const loadData = async () => {
 
 const submitCreate = async () => {
   if (!formData.value.client_name || !formData.value.interface_id) {
-    showToast('Please fill in all required fields', 'error')
+    showToast(tr('Please fill in all required fields'), 'error')
     return
   }
 
@@ -508,12 +509,12 @@ const submitCreate = async () => {
     if (template) {
       await saveNewPeerNetworks(created?.id, shield ? template.bypass_networks : [], template.excluded_networks, 'openvpn')
     }
-    showToast(`Client "${formData.value.client_name}" created successfully`, 'success')
+    showToast(tr('Client "{0}" created successfully', [formData.value.client_name]), 'success')
     emit('created')
     handleClose()
   } catch (error) {
     console.error('Failed to create client:', error)
-    showToast(error.message || 'Failed to create client', 'error')
+    showToast(error.message || tr('Failed to create client'), 'error')
   } finally {
     creating.value = false
   }

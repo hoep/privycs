@@ -369,6 +369,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed } from 'vue'
 import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
 import {
@@ -482,7 +483,7 @@ const executeBulkDelete = async () => {
 
   } catch (error) {
     console.error('Bulk delete failed:', error)
-    showToast(`Bulk delete failed: ${error.message}`, 'error')
+    showToast(tr('Bulk delete failed: {0}', [error.message]), 'error')
     // Reset global indicator on error
     massDeleteStore.reset()
   } finally {
@@ -524,14 +525,14 @@ const exportSelectedConfigs = async () => {
 
     const missing = props.selectedPeers.length - exportedCount
     if (exportedCount) {
-      showToast(`Exported configurations for ${exportedCount} peer${exportedCount !== 1 ? 's' : ''}`, 'success')
+      showToast(tr('Exported configurations for {0} peer{1}', [exportedCount, exportedCount !== 1 ? 's' : '']), 'success')
     }
     if (missing) {
-      showToast(`No configuration for ${missing} peer${missing !== 1 ? 's' : ''}: the private key is not stored`, 'warning')
+      showToast(tr('No configuration for {0} peer{1}: the private key is not stored', [missing, missing !== 1 ? 's' : '']), 'warning')
     }
   } catch (err) {
     console.error('Export failed:', err)
-    showToast('Configuration export failed', 'error')
+    showToast(tr('Configuration export failed'), 'error')
   } finally {
     processing.value = false
   }
@@ -591,7 +592,7 @@ const executeKeepAliveUpdate = async () => {
     clearSelection()
   } catch (err) {
     console.error('Keep-alive update failed:', err)
-    showToast(`Keep-alive update failed: ${err.message}`, 'error')
+    showToast(tr('Keep-alive update failed: {0}', [err.message]), 'error')
   } finally {
     processing.value = false
   }

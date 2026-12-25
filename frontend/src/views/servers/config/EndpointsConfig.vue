@@ -206,6 +206,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
 import {
@@ -220,10 +221,10 @@ import { apiRequest } from '@/config/api.js'
 import { useToast } from '@/composables/useToast'
 
 const preferenceOptions = [
-  { value: 'auto', label: 'Auto (Prefer FQDN → IPv4 → IPv6)' },
-  { value: 'fqdn', label: 'FQDN only' },
-  { value: 'ipv4', label: 'IPv4 only' },
-  { value: 'ipv6', label: 'IPv6 only' }
+  { value: 'auto', label: tr('Auto (Prefer FQDN → IPv4 → IPv6)') },
+  { value: 'fqdn', label: tr('FQDN only') },
+  { value: 'ipv4', label: tr('IPv4 only') },
+  { value: 'ipv6', label: tr('IPv6 only') }
 ]
 
 const toast = useToast()
@@ -268,7 +269,7 @@ const validateIPv4 = () => {
 
   const ipv4Regex = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/
   if (!ipv4Regex.test(endpoints.value.ipv4)) {
-    ipv4Error.value = 'Invalid IPv4 address format'
+    ipv4Error.value = tr('Invalid IPv4 address format')
     return false
   }
 
@@ -285,7 +286,7 @@ const validateIPv6 = () => {
   // Simplified IPv6 validation
   const ipv6Regex = /^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|::)$/
   if (!ipv6Regex.test(endpoints.value.ipv6)) {
-    ipv6Error.value = 'Invalid IPv6 address format'
+    ipv6Error.value = tr('Invalid IPv6 address format')
     return false
   }
 
@@ -301,7 +302,7 @@ const validateFQDN = () => {
 
   const fqdnRegex = /^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$/
   if (!fqdnRegex.test(endpoints.value.fqdn)) {
-    fqdnError.value = 'Invalid FQDN format (e.g., vpn.example.com)'
+    fqdnError.value = tr('Invalid FQDN format (e.g., vpn.example.com)')
     return false
   }
 
@@ -328,19 +329,19 @@ const performDNSLookup = async (fqdn: string) => {
         ipv6: ipv6Array.length > 0 ? ipv6Array[0] : undefined
       }
 
-      toast.success(`DNS resolved: ${ipv4Array.length} IPv4, ${ipv6Array.length} IPv6 addresses found`)
+      toast.success(tr('DNS resolved: {0} IPv4, {1} IPv6 addresses found', [ipv4Array.length, ipv6Array.length]))
       isCheckingDNS.value = false
       dnsLookupFailed.value = false
       return true
     } else {
-      toast.error(response.error || 'DNS lookup failed')
+      toast.error(response.error || tr('DNS lookup failed'))
       isCheckingDNS.value = false
       dnsLookupFailed.value = true
       return false
     }
   } catch (error) {
     console.error('DNS lookup failed:', error)
-    toast.error('DNS lookup failed: ' + (error.message || 'Unknown error'))
+    toast.error(tr('DNS lookup failed: {0}', [(error.message || tr('Unknown error'))]))
     isCheckingDNS.value = false
     dnsLookupFailed.value = true
     return false
@@ -423,10 +424,10 @@ const proceedWithSave = async () => {
       }
     }))
 
-    toast.success('Configuration saved successfully!')
+    toast.success(tr('Configuration saved successfully!'))
   } catch (error) {
     console.error('Failed to save configuration:', error)
-    toast.error('Failed to save configuration: ' + (error.message || 'Unknown error'))
+    toast.error(tr('Failed to save configuration: {0}', [(error.message || tr('Unknown error'))]))
   } finally {
     isSaving.value = false
   }
@@ -435,7 +436,7 @@ const proceedWithSave = async () => {
 const saveConfiguration = async () => {
   // Check if DNS lookup failed
   if (dnsLookupFailed.value) {
-    toast.error('Cannot save: DNS lookup failed. Please fix the FQDN or remove it.')
+    toast.error(tr('Cannot save: DNS lookup failed. Please fix the FQDN or remove it.'))
     return
   }
 
@@ -445,7 +446,7 @@ const saveConfiguration = async () => {
   const fqdnValid = validateFQDN()
 
   if (!ipv4Valid || !ipv6Valid || !fqdnValid) {
-    toast.error('Please fix validation errors before saving')
+    toast.error(tr('Please fix validation errors before saving'))
     return
   }
 
@@ -464,14 +465,14 @@ const resetToDefaults = async () => {
   isDetecting.value = true
   try {
     // Trigger IP detection on agent
-    toast.info('Triggering public IP detection on agent...')
+    toast.info(tr('Triggering public IP detection on agent...'))
 
     const response = await apiRequest(`/api/v1/admin/agent/${props.serverId}/endpoints/detect`, {
       method: 'POST'
     })
 
     if (response.success) {
-      toast.success('IP detection triggered successfully')
+      toast.success(tr('IP detection triggered successfully'))
 
       // Wait 3 seconds for agent to detect and report new IPs
       await new Promise(resolve => setTimeout(resolve, 3000))
@@ -479,9 +480,9 @@ const resetToDefaults = async () => {
       // Reload configuration from gateway
       await loadConfiguration()
 
-      toast.success('Configuration refreshed with detected values')
+      toast.success(tr('Configuration refreshed with detected values'))
     } else {
-      toast.error(response.message || 'Failed to trigger IP detection')
+      toast.error(response.message || tr('Failed to trigger IP detection'))
 
       // Fallback: reset to original values
       endpoints.value = { ...originalEndpoints.value }
@@ -493,7 +494,7 @@ const resetToDefaults = async () => {
     }
   } catch (error) {
     console.error('Failed to trigger IP detection:', error)
-    toast.error('Failed to trigger IP detection: ' + (error.message || 'Unknown error'))
+    toast.error(tr('Failed to trigger IP detection: {0}', [(error.message || tr('Unknown error'))]))
 
     // Fallback: reset to original values
     endpoints.value = { ...originalEndpoints.value }
@@ -509,12 +510,12 @@ const resetToDefaults = async () => {
 
 const getPreferenceLabel = (pref: string) => {
   const labels = {
-    'auto': 'Auto (Prefer FQDN → IPv4 → IPv6)',
-    'fqdn': 'FQDN Only',
-    'ipv4': 'IPv4 Only',
-    'ipv6': 'IPv6 Only'
+    'auto': tr('Auto (Prefer FQDN → IPv4 → IPv6)'),
+    'fqdn': tr('FQDN Only'),
+    'ipv4': tr('IPv4 Only'),
+    'ipv6': tr('IPv6 Only')
   }
-  return labels[pref] || 'Auto'
+  return labels[pref] || tr('Auto')
 }
 
 const getPreferenceIcon = (pref: string) => {

@@ -440,6 +440,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import AccessUntilField from '@/components/vpn/AccessUntilField.vue'
 import { expiryChange, toLocalInput } from '@/utils/accessUntil.js'
 import { ref, computed, watch } from 'vue'
@@ -587,9 +588,9 @@ const sortedUsers = computed(() =>
 
 // Computed: User label
 const selectedUserLabel = computed(() => {
-  if (!formData.value.user_id) return 'No user assigned'
+  if (!formData.value.user_id) return tr('No user assigned')
   const user = users.value.find(u => u.id === formData.value.user_id)
-  return user ? (user.display_name || user.email) : 'Unknown user'
+  return user ? (user.display_name || user.email) : tr('Unknown user')
 })
 
 // Computed: Peer name validation (strict only for overlay_providers)
@@ -604,18 +605,18 @@ const peerNameValidation = computed(() => {
   }
 
   if (PEER_NAME_FORBIDDEN_CHARS.test(name)) {
-    return { valid: false, error: 'Name cannot contain / (slash), spaces or special characters' }
+    return { valid: false, error: tr('Name cannot contain / (slash), spaces or special characters') }
   }
 
   if (PEER_NAME_FORBIDDEN_START.test(name)) {
-    return { valid: false, error: 'Name should not start with a number' }
+    return { valid: false, error: tr('Name should not start with a number') }
   }
 
   const byteLength = new TextEncoder().encode(name).length
   if (byteLength > PEER_NAME_MAX_BYTES) {
     return {
       valid: false,
-      error: `Name too long: ${byteLength}/${PEER_NAME_MAX_BYTES} bytes (max 15 bytes for Linux interface names)`
+      error: tr('Name too long: {0}/{1} bytes (max 15 bytes for Linux interface names)', [byteLength, PEER_NAME_MAX_BYTES])
     }
   }
 
@@ -708,7 +709,7 @@ watch(() => props.open, async (isOpen) => {
     } catch (err) {
       console.error('Failed to load data:', err)
       loadFailed.value = true
-      formError.value = `The current settings could not be loaded, so nothing can be saved: ${err.message}`
+      formError.value = tr('The current settings could not be loaded, so nothing can be saved: {0}', [err.message])
     } finally {
       loading.value = false
     }
@@ -720,7 +721,7 @@ const copyPublicKey = async () => {
   if (!publicKey) return
   try {
     await navigator.clipboard.writeText(publicKey)
-    showToast('Public key copied to clipboard', 'success')
+    showToast(tr('Public key copied to clipboard'), 'success')
   } catch (err) {
     // Fallback for HTTP
     const textArea = document.createElement('textarea')
@@ -729,7 +730,7 @@ const copyPublicKey = async () => {
     textArea.select()
     document.execCommand('copy')
     document.body.removeChild(textArea)
-    showToast('Public key copied to clipboard', 'success')
+    showToast(tr('Public key copied to clipboard'), 'success')
   }
 }
 
@@ -748,7 +749,7 @@ const handleSubmit = async () => {
 
   const split = formData.value.tunnel_type === 'split'
   if (split && !isRoutingInterface.value && !isProviderInterface.value && !splitList(formData.value.allowed_ips).length) {
-    formError.value = 'Split tunnel needs at least one network in Allowed IPs'
+    formError.value = tr('Split tunnel needs at least one network in Allowed IPs')
     return
   }
 
@@ -842,7 +843,7 @@ const handleSubmit = async () => {
       const newNetworks = splitList(formData.value.bypass_networks)
       const result = await replacePeerBypassNetworks(props.peer.id, 'wireguard', newNetworks)
       if (result?.success === false) {
-        throw new Error(result?.message || 'Failed to update bypass networks')
+        throw new Error(result?.message || tr('Failed to update bypass networks'))
       }
     }
 
@@ -853,18 +854,18 @@ const handleSubmit = async () => {
       const newExclNetworks = splitList(excluded)
       const result = await replacePeerExcludedNetworks(props.peer.id, 'wireguard', newExclNetworks)
       if (result?.success === false) {
-        throw new Error(result?.message || 'Failed to update excluded networks')
+        throw new Error(result?.message || tr('Failed to update excluded networks'))
       }
     }
 
     // The gateway says whether the change reached the site.
-    showToast(updateResult?.message || `${formData.value.peer_name || 'Peer'} updated`, 'success')
+    showToast(updateResult?.message || tr('{0} updated', [formData.value.peer_name || tr('Peer')]), 'success')
     emit('updated')
     emit('close')
   } catch (err) {
     console.error('Failed to update peer:', err)
-    formError.value = err.message || 'Failed to update peer'
-    showToast(`Failed to update: ${formError.value}`, 'error')
+    formError.value = err.message || tr('Failed to update peer')
+    showToast(tr('Failed to update: {0}', [formError.value]), 'error')
   } finally {
     saving.value = false
   }

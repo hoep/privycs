@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 /**
  * WireGuard Configuration Parser and Role/Mode Detector
  * Analyzes WireGuard .conf files to automatically detect correct Role and Mode
@@ -226,24 +227,24 @@ export function getConfigDescription(detection) {
   const { role, mode, nat } = detection
 
   const roleDesc = {
-    server: 'VPN Server with NAT',
-    routing: 'Site-to-Site Router',
-    overlay: 'Mesh Network Node'
+    server: tr('VPN Server with NAT'),
+    routing: tr('Site-to-Site Router'),
+    overlay: tr('Mesh Network Node')
   }[role] || role
 
   const modeDesc = {
-    server: 'listening for incoming connections',
-    client: 'connecting to remote peers',
-    hybrid: 'both listening and connecting'
+    server: tr('listening for incoming connections'),
+    client: tr('connecting to remote peers'),
+    hybrid: tr('both listening and connecting')
   }[mode] || mode
 
   const natDesc = nat.hasIPv4NAT && nat.hasIPv6NAT
-    ? '(IPv4+IPv6 NAT)'
+    ? tr('(IPv4+IPv6 NAT)')
     : nat.hasIPv4NAT
-      ? '(IPv4 NAT)'
+      ? tr('(IPv4 NAT)')
       : nat.hasIPv6NAT
-        ? '(IPv6 NAT)'
-        : '(No NAT)'
+        ? tr('(IPv6 NAT)')
+        : tr('(No NAT)')
 
   return `${roleDesc} ${modeDesc} ${natDesc}`
 }

@@ -204,6 +204,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import {
   Dialog,
@@ -233,10 +234,10 @@ const { showToast } = useToast()
 
 // Quick type options
 const quickTypes = [
-  { value: 'site-to-site', label: 'Site-to-Site', description: 'Network-to-network VPN' },
-  { value: 'roadwarrior', label: 'Road Warrior', description: 'Mobile/remote clients' },
-  { value: 'hub-spoke', label: 'Hub & Spoke', description: 'Central hub topology' },
-  { value: 'custom', label: 'Custom', description: 'Custom configuration' }
+  { value: 'site-to-site', label: tr('Site-to-Site'), description: tr('Network-to-network VPN') },
+  { value: 'roadwarrior', label: tr('Road Warrior'), description: tr('Mobile/remote clients') },
+  { value: 'hub-spoke', label: tr('Hub & Spoke'), description: tr('Central hub topology') },
+  { value: 'custom', label: tr('Custom'), description: tr('Custom configuration') }
 ]
 
 // State
@@ -278,13 +279,13 @@ const sortedInterfaces = computed(() =>
 // Methods
 const getAuthLabel = (method) => {
   const labels = {
-    psk: 'Pre-Shared Key',
-    pubkey: 'Certificate',
-    'eap-mschapv2': 'EAP-MSCHAPv2',
-    'eap-tls': 'EAP-TLS',
-    'eap-radius': 'EAP-RADIUS'
+    psk: tr('Pre-Shared Key'),
+    pubkey: tr('Certificate'),
+    'eap-mschapv2': tr('EAP-MSCHAPv2'),
+    'eap-tls': tr('EAP-TLS'),
+    'eap-radius': tr('EAP-RADIUS')
   }
-  return labels[method] || method || 'PSK'
+  return labels[method] || method || tr('PSK')
 }
 
 const getIkeVersion = (mode) => {
@@ -439,12 +440,12 @@ const submitCreate = async () => {
     }
 
     await createIPSecTemplate(payload)
-    showToast(`Template "${formData.template_name}" created successfully`, 'success')
+    showToast(tr('Template "{0}" created successfully', [formData.template_name]), 'success')
     emit('saved')
     handleClose()
   } catch (err) {
     console.error('Failed to create template:', err)
-    errorMessage.value = err.message || 'Failed to create template'
+    errorMessage.value = err.message || tr('Failed to create template')
     showToast(errorMessage.value, 'error')
   } finally {
     isSubmitting.value = false

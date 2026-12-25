@@ -21,6 +21,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { showDateTime } from '@/utils/dateTime'
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { use } from 'echarts/core'
@@ -56,10 +57,10 @@ const props = withDefaults(defineProps<Props>(), {
 
 // Time range configuration
 const timeRanges = [
-  { value: '1h', label: '1H', description: 'Last hour (3 min)', interval: 2, count: 30 },
-  { value: '1d', label: '1D', description: 'Last day (hourly)', interval: 60, count: 24 },
-  { value: '1w', label: '1W', description: 'Last week (daily)', interval: 720, count: 14 },
-  { value: '1mo', label: '1M', description: 'Last month (daily)', interval: 1440, count: 30 }
+  { value: '1h', label: '1H', description: tr('Last hour (3 min)'), interval: 2, count: 30 },
+  { value: '1d', label: '1D', description: tr('Last day (hourly)'), interval: 60, count: 24 },
+  { value: '1w', label: '1W', description: tr('Last week (daily)'), interval: 720, count: 14 },
+  { value: '1mo', label: '1M', description: tr('Last month (daily)'), interval: 1440, count: 30 }
 ]
 
 const selectedRange = ref(props.range)
@@ -116,7 +117,7 @@ const fetchHistoricalData = async (range: string) => {
 
   } catch (err) {
     console.error('Error fetching connected clients history:', err)
-    error.value = 'Failed to load historical data'
+    error.value = tr('Failed to load historical data')
     chartData.value = []
   } finally {
     isLoading.value = false
@@ -199,9 +200,9 @@ const chartOption = computed(() => ({
         // Create date object and format for Europe/Vienna timezone
         const date = showDateTime(timestamp, { seconds: false })
 
-        return `${point.connected_clients} clients<br/>${date}`
+        return tr('{0} clients<br/>{1}', [point.connected_clients, date])
       }
-      return 'No data'
+      return tr('No data')
     },
     backgroundColor: tooltipColors.value.backgroundColor,
     borderColor: tooltipColors.value.borderColor,

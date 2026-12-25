@@ -330,6 +330,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, watch } from 'vue'
 import {
   Dialog,
@@ -364,11 +365,11 @@ import ThemedSelect from '../ui/ThemedSelect.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const clientTypeOptions = [
-  { value: 'standard', label: 'Standard (Remote Access)' },
-  { value: 'site-to-site', label: 'Site-to-Site (Branch Office)' },
-  { value: 'mobile', label: 'Mobile (Nomadic)' },
-  { value: 'server', label: 'Server (P2P Server)' },
-  { value: 'router', label: 'Router (Routing Node)' }
+  { value: 'standard', label: tr('Standard (Remote Access)') },
+  { value: 'site-to-site', label: tr('Site-to-Site (Branch Office)') },
+  { value: 'mobile', label: tr('Mobile (Nomadic)') },
+  { value: 'server', label: tr('Server (P2P Server)') },
+  { value: 'router', label: tr('Router (Routing Node)') }
 ]
 
 const props = defineProps({
@@ -475,7 +476,7 @@ const loadInterfaces = async () => {
     interfaces.value = interfaceList
   } catch (error) {
     console.error('Failed to load OpenVPN interfaces:', error)
-    toast.error('Failed to load interfaces')
+    toast.error(tr('Failed to load interfaces'))
   }
 }
 
@@ -589,16 +590,16 @@ const handleSubmit = async () => {
 
     if (isEditMode.value) {
       await updateClientTemplate(props.template.id, templateData)
-      toast.success('Template updated successfully')
+      toast.success(tr('Template updated successfully'))
     } else {
       await createClientTemplate(templateData)
-      toast.success('Template created successfully')
+      toast.success(tr('Template created successfully'))
     }
 
     emit('saved')
   } catch (error) {
     console.error('Failed to save template:', error)
-    toast.error(error.message || 'Failed to save template')
+    toast.error(error.message || tr('Failed to save template'))
   } finally {
     isSubmitting.value = false
   }

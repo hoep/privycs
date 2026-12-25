@@ -62,6 +62,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref } from 'vue'
 import { apiRequest } from '@/config/api'
 
@@ -84,7 +85,7 @@ const handleSubmit = async () => {
     emailSent.value = true
   } catch (error) {
     // Only a transport/server error reaches here.
-    errorMsg.value = 'Could not send the reset link right now. Please try again later.'
+    errorMsg.value = tr('Could not send the reset link right now. Please try again later.')
     console.error('Forgot password error:', error)
   } finally {
     isLoading.value = false

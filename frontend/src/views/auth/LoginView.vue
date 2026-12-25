@@ -157,6 +157,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, reactive, onMounted, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { EyeIcon, EyeSlashIcon, ExclamationTriangleIcon, LockClosedIcon, XMarkIcon } from '@heroicons/vue/24/outline'
@@ -301,22 +302,22 @@ const validateForm = () => {
   errors.password = ''
 
   if (!form.email) {
-    errors.email = 'Email is required'
+    errors.email = tr('Email is required')
     return false
   }
 
   if (!form.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
-    errors.email = 'Please enter a valid email address'
+    errors.email = tr('Please enter a valid email address')
     return false
   }
 
   if (!form.password) {
-    errors.password = 'Password is required'
+    errors.password = tr('Password is required')
     return false
   }
 
   if (form.password.length < 8) {
-    errors.password = 'Password must be at least 8 characters'
+    errors.password = tr('Password must be at least 8 characters')
     return false
   }
 
@@ -403,25 +404,25 @@ const handleUsernamelessPasskey = async (event) => {
       // router take over. loginWithPasskey writes localStorage + token.value.
       await authStore.loginWithPasskey(response)
     } else {
-      throw new Error(response.message || 'Passkey authentication failed')
+      throw new Error(response.message || tr('Passkey authentication failed'))
     }
   } catch (error) {
     console.error('Usernameless passkey login error:', error)
-    let errorMessage = 'Passkey authentication failed'
+    let errorMessage = tr('Passkey authentication failed')
 
     // Handle specific WebAuthn errors
     if (error.name === 'NotAllowedError') {
-      errorMessage = 'Passkey authentication was cancelled or blocked'
+      errorMessage = tr('Passkey authentication was cancelled or blocked')
     }
 
     if (error.message.includes('cancelled') || error.message.includes('abort')) {
-      errorMessage = 'Passkey authentication was cancelled'
+      errorMessage = tr('Passkey authentication was cancelled')
     } else if (error.message.includes('not supported')) {
-      errorMessage = 'Passkeys are not supported on this device'
+      errorMessage = tr('Passkeys are not supported on this device')
     } else if (error.message.includes('timeout')) {
-      errorMessage = 'Passkey authentication timed out'
+      errorMessage = tr('Passkey authentication timed out')
     } else if (error.message.includes('network')) {
-      errorMessage = 'Network error during authentication'
+      errorMessage = tr('Network error during authentication')
     } else if (error.message) {
       errorMessage = error.message
     }

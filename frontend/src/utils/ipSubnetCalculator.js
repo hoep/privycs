@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 /**
  * IP Subnet Calculator Utility
  *
@@ -445,7 +446,7 @@ export function calculateAllowedIPs(allowedIPs, excludedIPs) {
     return {
       result: '',
       networks: [],
-      error: `Invalid allowed IPs: ${invalidAllowed.join(', ')}`
+      error: tr('Invalid allowed IPs: {0}', [invalidAllowed.join(', ')])
     }
   }
 
@@ -453,7 +454,7 @@ export function calculateAllowedIPs(allowedIPs, excludedIPs) {
     return {
       result: '',
       networks: [],
-      error: 'No valid allowed IPs provided'
+      error: tr('No valid allowed IPs provided')
     }
   }
 
@@ -464,7 +465,7 @@ export function calculateAllowedIPs(allowedIPs, excludedIPs) {
     return {
       result: '',
       networks: [],
-      error: `Invalid excluded IPs: ${invalidExcluded.join(', ')}`
+      error: tr('Invalid excluded IPs: {0}', [invalidExcluded.join(', ')])
     }
   }
 
@@ -485,7 +486,7 @@ export function calculateAllowedIPs(allowedIPs, excludedIPs) {
     return {
       result: '',
       networks: [],
-      error: 'No IPs remaining after exclusions'
+      error: tr('No IPs remaining after exclusions')
     }
   }
 

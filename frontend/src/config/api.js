@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 /**
  * API Configuration for Privycs Frontend
  * ALL configuration values loaded dynamically from runtime config
@@ -300,7 +301,7 @@ export const apiRequest = async (url, options = {}) => {
         return // Don't throw error, just logout silently
       }
 
-      const error = new Error('Authentication failed')
+      const error = new Error(tr('Authentication failed'))
       error.status = 401
       error.isAuthError = true
       throw error
@@ -332,7 +333,7 @@ export const apiRequest = async (url, options = {}) => {
         }
       }
 
-      const error = new Error(`HTTP ${response.status}: ${errorMessage}`)
+      const error = new Error(tr('HTTP {0}: {1}', [response.status, errorMessage]))
       error.status = response.status
       if (errorCode) error.code = errorCode
       if (errorOutput) error.output = errorOutput

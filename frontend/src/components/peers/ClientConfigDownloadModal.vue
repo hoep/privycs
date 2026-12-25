@@ -385,6 +385,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, watch, nextTick } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import {
@@ -454,9 +455,9 @@ watch(() => props.isOpen, (isOpen) => {
 })
 
 const platforms = [
-  { value: 'linux', label: 'Linux', icon: ComputerDesktopIcon },
-  { value: 'windows', label: 'Windows', icon: ComputerDesktopIcon },
-  { value: 'android', label: 'Android', icon: DevicePhoneMobileIcon },
+  { value: 'linux', label: tr('Linux'), icon: ComputerDesktopIcon },
+  { value: 'windows', label: tr('Windows'), icon: ComputerDesktopIcon },
+  { value: 'android', label: tr('Android'), icon: DevicePhoneMobileIcon },
   { value: 'ios', label: 'iOS', icon: DeviceTabletIcon }
 ]
 
@@ -480,7 +481,7 @@ async function fetchConfigData() {
 
     // Check for success field in response body
     if (data.success === false || data.error) {
-      throw new Error(data.error || 'Failed to fetch configuration data')
+      throw new Error(data.error || tr('Failed to fetch configuration data'))
     }
 
     configData.value = data.config
@@ -488,7 +489,7 @@ async function fetchConfigData() {
     error.value = err.message
     // Only show toast for non-expected errors
     if (!err.message.includes('private key not available')) {
-      showToast('Failed to load configuration', 'error')
+      showToast(tr('Failed to load configuration'), 'error')
     }
   } finally {
     loading.value = false
@@ -537,7 +538,7 @@ watch([selectedPlatform, configData], async ([platform, data]) => {
           await renderQR('L')
         } catch (err2) {
           console.error('[ClientConfigModal] Config too large to encode as QR:', err2)
-          qrError.value = `Config too large for a QR code (${cfg.length} bytes) — use the file download below.`
+          qrError.value = tr('Config too large for a QR code ({0} bytes) — use the file download below.', [cfg.length])
         }
       }
     } else {
@@ -567,52 +568,52 @@ sudo chmod 600 /etc/wireguard/wg0.conf</pre>
 sudo systemctl enable wg-quick@wg0  # Start on boot</pre>
 `,
     windows: `
-<h3 class="font-bold mb-2">Windows Setup</h3>
-<h4 class="font-semibold mt-3 mb-1">1. Install WireGuard</h4>
-<p class="text-xs">Download from: <strong>https://www.wireguard.com/install/</strong></p>
+<h3 class="font-bold mb-2">${tr('Windows Setup')}</h3>
+<h4 class="font-semibold mt-3 mb-1">${tr('1. Install WireGuard')}</h4>
+<p class="text-xs">${tr('Download from:')} <strong>https://www.wireguard.com/install/</strong></p>
 
-<h4 class="font-semibold mt-3 mb-1">2. Import Configuration</h4>
-<p class="text-xs">1. Open WireGuard GUI<br>
-2. Click "Import tunnel(s) from file"<br>
-3. Select downloaded .conf file<br>
-4. Click "Activate"</p>
+<h4 class="font-semibold mt-3 mb-1">${tr('2. Import Configuration')}</h4>
+<p class="text-xs">${tr('1. Open WireGuard GUI')}<br>
+${tr('2. Click "Import tunnel(s) from file"')}<br>
+${tr('3. Select downloaded .conf file')}<br>
+${tr('4. Click "Activate"')}</p>
 
-<h4 class="font-semibold mt-3 mb-1">3. Enable Kill Switch</h4>
-<p class="text-xs">1. Right-click tunnel → "Edit"<br>
-2. Check "Block untunneled traffic (kill switch)"<br>
-3. Save and reconnect</p>
+<h4 class="font-semibold mt-3 mb-1">${tr('3. Enable Kill Switch')}</h4>
+<p class="text-xs">${tr('1. Right-click tunnel → "Edit"')}<br>
+${tr('2. Check "Block untunneled traffic (kill switch)"')}<br>
+${tr('3. Save and reconnect')}</p>
 `,
     android: `
-<h3 class="font-bold mb-2">Android Setup</h3>
-<h4 class="font-semibold mt-3 mb-1">1. Install WireGuard</h4>
-<p class="text-xs">Download from Google Play Store or F-Droid</p>
+<h3 class="font-bold mb-2">${tr('Android Setup')}</h3>
+<h4 class="font-semibold mt-3 mb-1">${tr('1. Install WireGuard')}</h4>
+<p class="text-xs">${tr('Download from Google Play Store or F-Droid')}</p>
 
-<h4 class="font-semibold mt-3 mb-1">2. Import Configuration</h4>
-<p class="text-xs"><strong>Method 1: QR Code (Easiest)</strong><br>
-1. Open WireGuard app<br>
-2. Tap "+" → "Scan from QR code"<br>
-3. Scan the QR code shown</p>
+<h4 class="font-semibold mt-3 mb-1">${tr('2. Import Configuration')}</h4>
+<p class="text-xs"><strong>${tr('Method 1: QR Code (Easiest)')}</strong><br>
+${tr('1. Open WireGuard app')}<br>
+${tr('2. Tap "+" → "Scan from QR code"')}<br>
+${tr('3. Scan the QR code shown')}</p>
 
-<h4 class="font-semibold mt-3 mb-1">3. Enable Kill Switch</h4>
-<p class="text-xs">1. Open tunnel settings<br>
-2. Enable "Block connections without VPN"<br>
-3. Android enforces this at system level</p>
+<h4 class="font-semibold mt-3 mb-1">${tr('3. Enable Kill Switch')}</h4>
+<p class="text-xs">${tr('1. Open tunnel settings')}<br>
+${tr('2. Enable "Block connections without VPN"')}<br>
+${tr('3. Android enforces this at system level')}</p>
 `,
     ios: `
-<h3 class="font-bold mb-2">iOS/iPadOS Setup</h3>
-<h4 class="font-semibold mt-3 mb-1">1. Install WireGuard</h4>
-<p class="text-xs">Download from App Store</p>
+<h3 class="font-bold mb-2">${tr('iOS/iPadOS Setup')}</h3>
+<h4 class="font-semibold mt-3 mb-1">${tr('1. Install WireGuard')}</h4>
+<p class="text-xs">${tr('Download from App Store')}</p>
 
-<h4 class="font-semibold mt-3 mb-1">2. Import Configuration</h4>
-<p class="text-xs"><strong>Method 1: QR Code (Easiest)</strong><br>
-1. Open WireGuard app<br>
-2. Tap "+" → "Create from QR code"<br>
-3. Scan the QR code shown</p>
+<h4 class="font-semibold mt-3 mb-1">${tr('2. Import Configuration')}</h4>
+<p class="text-xs"><strong>${tr('Method 1: QR Code (Easiest)')}</strong><br>
+${tr('1. Open WireGuard app')}<br>
+${tr('2. Tap "+" → "Create from QR code"')}<br>
+${tr('3. Scan the QR code shown')}</p>
 
-<h4 class="font-semibold mt-3 mb-1">3. Configure On-Demand</h4>
-<p class="text-xs">1. Tap "Edit" → "On-Demand Activation"<br>
-2. Add rule: "Cellular" → "Connect"<br>
-3. Add rule: "Wi-Fi" → "Connect"</p>
+<h4 class="font-semibold mt-3 mb-1">${tr('3. Configure On-Demand')}</h4>
+<p class="text-xs">${tr('1. Tap "Edit" → "On-Demand Activation"')}<br>
+${tr('2. Add rule: "Cellular" → "Connect"')}<br>
+${tr('3. Add rule: "Wi-Fi" → "Connect"')}</p>
 `
   }
 
@@ -628,8 +629,8 @@ function copyToClipboard() {
 
   if (navigator.clipboard && window.isSecureContext) {
     navigator.clipboard.writeText(configContent.value)
-      .then(() => showToast('Configuration copied to clipboard', 'success'))
-      .catch(() => showToast('Failed to copy to clipboard', 'error'))
+      .then(() => showToast(tr('Configuration copied to clipboard'), 'success'))
+      .catch(() => showToast(tr('Failed to copy to clipboard'), 'error'))
   } else {
     // HTTP fallback
     const textArea = document.createElement('textarea')
@@ -640,9 +641,9 @@ function copyToClipboard() {
     textArea.select()
     try {
       document.execCommand('copy')
-      showToast('Configuration copied to clipboard', 'success')
+      showToast(tr('Configuration copied to clipboard'), 'success')
     } catch (err) {
-      showToast('Failed to copy to clipboard', 'error')
+      showToast(tr('Failed to copy to clipboard'), 'error')
     }
     document.body.removeChild(textArea)
   }
@@ -662,12 +663,12 @@ function downloadConfiguration() {
   document.body.removeChild(link)
   URL.revokeObjectURL(url)
 
-  showToast(`Configuration downloaded: ${filename}`, 'success')
+  showToast(tr('Configuration downloaded: {0}', [filename]), 'success')
 }
 
 async function importKey() {
   if (!importPrivateKey.value || importPrivateKey.value.length !== 44) {
-    showToast('Invalid private key format', 'error')
+    showToast(tr('Invalid private key format'), 'error')
     return
   }
 
@@ -680,7 +681,7 @@ async function importKey() {
       }
     })
 
-    showToast('Private key imported successfully', 'success')
+    showToast(tr('Private key imported successfully'), 'success')
 
     // Reset form
     showImportKeyForm.value = false
@@ -691,7 +692,7 @@ async function importKey() {
     await fetchConfigData()
   } catch (err) {
     console.error('Failed to import key:', err)
-    showToast(err.message || 'Failed to import private key', 'error')
+    showToast(err.message || tr('Failed to import private key'), 'error')
   }
 }
 
@@ -707,14 +708,14 @@ async function confirmDeleteKeys() {
       method: 'DELETE'
     })
 
-    showToast('Private key deleted', 'success')
+    showToast(tr('Private key deleted'), 'success')
 
     // Clear config data and reload to show import options again
     configData.value = null
     await fetchConfigData()
   } catch (err) {
     console.error('Failed to delete keys:', err)
-    showToast(err.message || 'Failed to delete keys', 'error')
+    showToast(err.message || tr('Failed to delete keys'), 'error')
   }
 }
 </script>

@@ -139,7 +139,7 @@
       <div class="panel">
         <div class="ph"><span class="hl"><span class="gi"><Squares2X2Icon /></span> Manage</span><span class="more">go to &rarr;</span></div>
         <div class="pb">
-          <div class="qa-grid" style="grid-template-columns:1fr 1fr;margin-bottom:0">
+          <div class="qa-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:0">
             <a class="qa" @click="router.push('/vpn/unified/interfaces')"><span class="ic"><GlobeAltIcon /></span><div><div class="t">All Interfaces</div><div class="d">Unified view</div></div></a>
             <a class="qa" @click="router.push('/vpn/unified/connections')"><span class="ic"><UsersIcon /></span><div><div class="t">All Connections</div><div class="d">Peers + Clients</div></div></a>
             <a class="qa" @click="router.push('/vpn/unified/exits')"><span class="ic"><ArrowsRightLeftIcon /></span><div><div class="t">Exit Points</div><div class="d">VPN exits</div></div></a>
@@ -190,6 +190,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, onMounted } from 'vue'
 import { GlobeAltIcon, UsersIcon, ShieldCheckIcon, CheckCircleIcon, ArrowsRightLeftIcon, ChartPieIcon, Squares2X2Icon } from '@heroicons/vue/24/outline'
 import { getInterfaceStats, listInterfaces, listConnections, getTopTalkers } from '@/services/unifiedVpnApi'
@@ -260,10 +261,10 @@ const donutConnections = computed(() => connectionsList.value.filter(c => !isExi
 
 // Per-protocol connected/disconnected client split (exits excluded).
 const PROTO_META = [
-  { key: 'wireguard', name: 'WireGuard', color: 'rgb(var(--color-proto-wireguard))' },
+  { key: 'wireguard', name: tr('WireGuard'), color: 'rgb(var(--color-proto-wireguard))' },
   { key: 'amneziawg', name: 'AmneziaWG', color: 'rgb(var(--color-proto-amneziawg))' },
-  { key: 'openvpn', name: 'OpenVPN', color: 'rgb(var(--color-proto-openvpn))' },
-  { key: 'ipsec', name: 'IPSec', color: 'rgb(var(--color-proto-ipsec))' }
+  { key: 'openvpn', name: tr('OpenVPN'), color: 'rgb(var(--color-proto-openvpn))' },
+  { key: 'ipsec', name: tr('IPSec'), color: 'rgb(var(--color-proto-ipsec))' }
 ]
 const protocolBreakdown = computed(() => {
   const b = { wireguard: { c: 0, d: 0 }, amneziawg: { c: 0, d: 0 }, openvpn: { c: 0, d: 0 }, ipsec: { c: 0, d: 0 } }

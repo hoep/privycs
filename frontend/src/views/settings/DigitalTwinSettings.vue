@@ -146,6 +146,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, computed, onMounted } from 'vue'
 import { apiRequest } from '@/config/api'
 import {
@@ -165,7 +166,7 @@ const envForcedOff = ref([])
 const messageType = ref('success')
 
 const debounceOptions = [2, 5, 10, 15, 30, 60].map(v => ({ value: v, label: `${v} s` }))
-const intervalOptions = [5, 10, 15, 30, 60].map(v => ({ value: v, label: `${v} min` }))
+const intervalOptions = [5, 10, 15, 30, 60].map(v => ({ value: v, label: tr('{0} min', [v]) }))
 const maxPerTickOptions = [1, 5, 10, 25, 50, 100].map(v => ({ value: v, label: String(v) }))
 const deleteConfirmOptions = [1, 2, 3].map(v => ({ value: v, label: String(v) }))
 
@@ -204,10 +205,10 @@ async function loadConfig() {
       config.value = { ...config.value, ...response.settings }
       envForcedOff.value = response.env_forced_off || []
     } else {
-      showMessage('Failed to load digital twin settings', 'error')
+      showMessage(tr('Failed to load digital twin settings'), 'error')
     }
   } catch (error) {
-    showMessage(error.message || 'Failed to load settings', 'error')
+    showMessage(error.message || tr('Failed to load settings'), 'error')
   } finally {
     loading.value = false
   }
@@ -232,12 +233,12 @@ async function saveSettings() {
       // shows exactly what the engine and worker act on.
       config.value = { ...config.value, ...response.settings }
       envForcedOff.value = response.env_forced_off || []
-      showMessage('Digital twin settings saved')
+      showMessage(tr('Digital twin settings saved'))
     } else {
-      showMessage(response.message || 'Failed to save settings', 'error')
+      showMessage(response.message || tr('Failed to save settings'), 'error')
     }
   } catch (error) {
-    showMessage(error.message || 'Failed to save settings', 'error')
+    showMessage(error.message || tr('Failed to save settings'), 'error')
   } finally {
     saving.value = false
   }

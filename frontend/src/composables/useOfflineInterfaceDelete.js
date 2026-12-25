@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { useDialog } from '@/composables/useDialog'
 
 // The gateway refuses to delete an interface whose site is offline (HTTP 409,
@@ -12,11 +13,10 @@ export function useOfflineInterfaceDelete() {
 
   // Asks whether to remove the interface from the console only.
   const confirmConsoleOnly = (name) => showConfirm({
-    title: 'Site is offline',
-    message: `The site of "${name}" is offline, so the interface cannot be stopped there.\n\n` +
-      'Remove it from the console only? It keeps running on that server until you remove it there.',
-    confirmText: 'Remove from console',
-    cancelText: 'Keep',
+    title: tr('Site is offline'),
+    message: tr("The site of \"{0}\" is offline, so the interface cannot be stopped there.\n\nRemove it from the console only? It keeps running on that server until you remove it there.", [name]),
+    confirmText: tr('Remove from console'),
+    cancelText: tr('Keep'),
     danger: true
   })
 

@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { ref, computed } from 'vue'
 import { apiRequest } from '@/config/api'
 import { apiErrorText } from '@/utils/apiErrorText'
@@ -481,15 +482,15 @@ export function useThreatIntel() {
   const getRiskLevelLabel = (riskLevel: string): string => {
     switch (riskLevel) {
       case 'critical':
-        return 'Critical Risk'
+        return tr('Critical Risk')
       case 'high':
-        return 'High Risk'
+        return tr('High Risk')
       case 'medium':
-        return 'Medium Risk'
+        return tr('Medium Risk')
       case 'low':
-        return 'Low Risk'
+        return tr('Low Risk')
       default:
-        return 'Unknown'
+        return tr('Unknown')
     }
   }
 

@@ -348,6 +348,7 @@
 </template>
 
 <script setup>
+import { tr } from '@/i18n'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/vue'
 import { ServerStackIcon, XMarkIcon, ChevronDownIcon, ChevronUpIcon, CheckIcon } from '@heroicons/vue/24/outline'
@@ -383,27 +384,27 @@ const form = reactive({
 })
 
 const protocolOptions = [
-  { value: 'tcp', label: 'TCP' },
-  { value: 'udp', label: 'UDP' },
-  { value: 'http', label: 'HTTP' },
-  { value: 'https', label: 'HTTPS' },
+  { value: 'tcp', label: tr('TCP') },
+  { value: 'udp', label: tr('UDP') },
+  { value: 'http', label: tr('HTTP') },
+  { value: 'https', label: tr('HTTPS') },
   { value: 'grpc', label: 'gRPC' }
 ]
 
 const checkTypeOptions = [
-  { value: 'none', label: 'None' },
-  { value: 'tcp_port', label: 'TCP Port' },
-  { value: 'http_get', label: 'HTTP GET' },
-  { value: 'https_get', label: 'HTTPS GET' },
-  { value: 'http_head', label: 'HTTP HEAD' },
-  { value: 'icmp_ping', label: 'ICMP Ping' }
+  { value: 'none', label: tr('None') },
+  { value: 'tcp_port', label: tr('TCP Port') },
+  { value: 'http_get', label: tr('HTTP GET') },
+  { value: 'https_get', label: tr('HTTPS GET') },
+  { value: 'http_head', label: tr('HTTP HEAD') },
+  { value: 'icmp_ping', label: tr('ICMP Ping') }
 ]
 
 const intervalOptions = [
-  { value: 15, label: '15 seconds' },
-  { value: 30, label: '30 seconds' },
-  { value: 60, label: '1 minute' },
-  { value: 300, label: '5 minutes' }
+  { value: 15, label: tr('15 seconds') },
+  { value: 30, label: tr('30 seconds') },
+  { value: 60, label: tr('1 minute') },
+  { value: 300, label: tr('5 minutes') }
 ]
 
 const sortedNetworks = computed(() =>
@@ -413,19 +414,19 @@ const sortedNetworks = computed(() =>
 )
 
 const selectedNetworkLabel = computed(() => {
-  if (!form.network_id) return 'Select a network'
+  if (!form.network_id) return tr('Select a network')
   const net = networks.value.find(n => n.id === form.network_id)
-  return net ? `${net.name} (${net.cidr})` : 'Select a network'
+  return net ? `${net.name} (${net.cidr})` : tr('Select a network')
 })
 
 const selectedCheckTypeLabel = computed(() => {
   const opt = checkTypeOptions.find(o => o.value === form.health_check_type)
-  return opt ? opt.label : 'None'
+  return opt ? opt.label : tr('None')
 })
 
 const selectedIntervalLabel = computed(() => {
   const opt = intervalOptions.find(o => o.value === form.health_check_interval_seconds)
-  return opt ? opt.label : '30 seconds'
+  return opt ? opt.label : tr('30 seconds')
 })
 
 const computedDNSName = computed(() => {
@@ -504,7 +505,7 @@ const handleSubmit = async () => {
     })
 
     if (response?.warning) addToast(response.warning, 'warning')
-    else addToast('Service created successfully', 'success')
+    else addToast(tr('Service created successfully'), 'success')
     emit('created')
     emit('close')
 
@@ -519,7 +520,7 @@ const handleSubmit = async () => {
     form.health_check_skip_tls = false
     form.open_without_rules = false
   } catch (err) {
-    addToast(`Failed to create service: ${apiErrorText(err)}`, 'error')
+    addToast(tr('Failed to create service: {0}', [apiErrorText(err)]), 'error')
   } finally {
     submitting.value = false
   }

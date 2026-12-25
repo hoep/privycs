@@ -92,6 +92,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -133,12 +134,12 @@ const isRefreshing = ref(false)
 
 // Tab configuration
 const accessTabs = computed(() => [
-  { id: 'network-access', name: 'Network Access', icon: GlobeAltIcon },
-  { id: 'firewall-rules', name: 'Firewall Rules', icon: FireIcon },
-  { id: 'access-topology', name: 'Access Topology', icon: MapIcon },
-  { id: 'device-posture', name: 'Device Posture', icon: DevicePhoneMobileIcon },
-  { id: 'traffic-flows', name: 'Traffic Flows', icon: ArrowsRightLeftIcon },
-  { id: 'api-keys', name: 'API Keys', icon: KeyIcon }
+  { id: 'network-access', name: tr('Network Access'), icon: GlobeAltIcon },
+  { id: 'firewall-rules', name: tr('Firewall Rules'), icon: FireIcon },
+  { id: 'access-topology', name: tr('Access Topology'), icon: MapIcon },
+  { id: 'device-posture', name: tr('Device Posture'), icon: DevicePhoneMobileIcon },
+  { id: 'traffic-flows', name: tr('Traffic Flows'), icon: ArrowsRightLeftIcon },
+  { id: 'api-keys', name: tr('API Keys'), icon: KeyIcon }
 ])
 
 // Refresh all data

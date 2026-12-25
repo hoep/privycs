@@ -3,6 +3,7 @@
  * Provides CRUD operations for IPSec connection templates
  */
 
+import { tr } from '@/i18n'
 import { apiRequest } from '@/config/api'
 
 const BASE_URL = '/api/v1/ipsec/templates'
@@ -79,41 +80,41 @@ export async function listTemplatesByInterface(interfaceId) {
  * Template type options with descriptions
  */
 export const TEMPLATE_TYPES = [
-  { value: 'site-to-site', label: 'Site-to-Site', description: 'Connect two networks securely' },
-  { value: 'roadwarrior', label: 'Road Warrior', description: 'Mobile/remote client connections' },
-  { value: 'hub-spoke', label: 'Hub & Spoke', description: 'Central hub with multiple spoke sites' },
-  { value: 'mesh', label: 'Mesh', description: 'Full mesh connectivity between sites' },
-  { value: 'custom', label: 'Custom', description: 'Custom configuration' }
+  { value: 'site-to-site', label: tr('Site-to-Site'), description: tr('Connect two networks securely') },
+  { value: 'roadwarrior', label: tr('Road Warrior'), description: tr('Mobile/remote client connections') },
+  { value: 'hub-spoke', label: tr('Hub & Spoke'), description: tr('Central hub with multiple spoke sites') },
+  { value: 'mesh', label: tr('Mesh'), description: tr('Full mesh connectivity between sites') },
+  { value: 'custom', label: tr('Custom'), description: tr('Custom configuration') }
 ]
 
 /**
  * Authentication method options
  */
 export const AUTH_METHODS = [
-  { value: 'psk', label: 'Pre-Shared Key (PSK)', description: 'Simple shared secret' },
-  { value: 'pubkey', label: 'Public Key (Certificate)', description: 'X.509 certificates' },
-  { value: 'eap-mschapv2', label: 'EAP-MSCHAPv2', description: 'Username/password for Windows' },
-  { value: 'eap-tls', label: 'EAP-TLS', description: 'Certificate-based EAP' },
-  { value: 'eap-radius', label: 'EAP-RADIUS', description: 'RADIUS server authentication' }
+  { value: 'psk', label: tr('Pre-Shared Key (PSK)'), description: tr('Simple shared secret') },
+  { value: 'pubkey', label: tr('Public Key (Certificate)'), description: tr('X.509 certificates') },
+  { value: 'eap-mschapv2', label: tr('EAP-MSCHAPv2'), description: tr('Username/password for Windows') },
+  { value: 'eap-tls', label: tr('EAP-TLS'), description: tr('Certificate-based EAP') },
+  { value: 'eap-radius', label: tr('EAP-RADIUS'), description: tr('RADIUS server authentication') }
 ]
 
 /**
  * DPD action options
  */
 export const DPD_ACTIONS = [
-  { value: 'none', label: 'None', description: 'No action on DPD timeout' },
-  { value: 'clear', label: 'Clear', description: 'Clear connection on timeout' },
-  { value: 'restart', label: 'Restart', description: 'Restart connection on timeout' }
+  { value: 'none', label: tr('None'), description: tr('No action on DPD timeout') },
+  { value: 'clear', label: tr('Clear'), description: tr('Clear connection on timeout') },
+  { value: 'restart', label: tr('Restart'), description: tr('Restart connection on timeout') }
 ]
 
 /**
  * Start/Close action options
  */
 export const CONNECTION_ACTIONS = [
-  { value: 'none', label: 'None', description: 'No automatic action' },
-  { value: 'trap', label: 'Trap (On-Demand)', description: 'Connect when traffic detected' },
-  { value: 'start', label: 'Start', description: 'Connect immediately on startup' },
-  { value: 'restart', label: 'Restart', description: 'Reconnect automatically' }
+  { value: 'none', label: tr('None'), description: tr('No automatic action') },
+  { value: 'trap', label: tr('Trap (On-Demand)'), description: tr('Connect when traffic detected') },
+  { value: 'start', label: tr('Start'), description: tr('Connect immediately on startup') },
+  { value: 'restart', label: tr('Restart'), description: tr('Reconnect automatically') }
 ]
 
 /**

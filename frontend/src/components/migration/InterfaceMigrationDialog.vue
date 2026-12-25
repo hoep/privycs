@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { ref, computed, watch } from 'vue'
 import { TransitionRoot, Dialog, DialogPanel, DialogTitle, RadioGroup, RadioGroupOption, Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
@@ -138,10 +139,10 @@ async function loadPreview() {
       }
       step.value = 4
     } else {
-      error.value = (result as any).message || 'Preview failed'
+      error.value = (result as any).message || tr('Preview failed')
     }
   } catch (e: any) {
-    error.value = e.message || 'Failed to load preview'
+    error.value = e.message || tr('Failed to load preview')
   } finally {
     isLoading.value = false
   }
@@ -172,10 +173,10 @@ async function startMigration() {
         } catch { /* ignore poll errors */ }
       }, 2000)
     } else {
-      error.value = (result as any).message || 'Migration failed to start'
+      error.value = (result as any).message || tr('Migration failed to start')
     }
   } catch (e: any) {
-    error.value = e.message || 'Failed to start migration'
+    error.value = e.message || tr('Failed to start migration')
   } finally {
     isLoading.value = false
   }
@@ -188,7 +189,7 @@ async function handleRollback() {
     await rollbackMigration(job.value.id)
     job.value.status = 'rolled_back'
   } catch (e: any) {
-    error.value = e.message || 'Rollback failed'
+    error.value = e.message || tr('Rollback failed')
   } finally {
     isLoading.value = false
   }
@@ -218,8 +219,8 @@ const sortedTargetProviders = computed(() =>
 )
 
 const modeOptions = [
-  { value: 'clone', label: 'Clone', description: 'Copy interface to target agent. Source remains active.', icon: DocumentDuplicateIcon },
-  { value: 'move', label: 'Move', description: 'Move interface to target agent. Source will be removed.', icon: ArrowRightIcon },
+  { value: 'clone', label: tr('Clone'), description: tr('Copy interface to target agent. Source remains active.'), icon: DocumentDuplicateIcon },
+  { value: 'move', label: tr('Move'), description: tr('Move interface to target agent. Source will be removed.'), icon: ArrowRightIcon },
 ]
 
 const progressPercent = computed(() => job.value?.progress || 0)

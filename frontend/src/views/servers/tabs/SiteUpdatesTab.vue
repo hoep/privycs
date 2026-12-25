@@ -261,6 +261,7 @@
 </template>
 
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { showDate } from '@/utils/dateTime'
 import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
 import {
@@ -402,9 +403,9 @@ const formatRelativeTime = (date: Date) => {
   const diffMins = Math.floor(diffMs / 60000)
   const diffHours = Math.floor(diffMins / 60)
 
-  if (diffMins < 1) return 'Just now'
-  if (diffMins < 60) return `${diffMins}m ago`
-  if (diffHours < 24) return `${diffHours}h ago`
+  if (diffMins < 1) return tr('Just now')
+  if (diffMins < 60) return tr('{0}m ago', [diffMins])
+  if (diffHours < 24) return tr('{0}h ago', [diffHours])
   return showDate(date)
 }
 
@@ -457,7 +458,7 @@ const handleWebSocketMessage = (data: any) => {
           handleWebSocketMessage({ ...data, type: 'upgrade_complete' })
         } else {
           isUpgrading.value = false
-          const text = 'The connection was lost during the upgrade and its result is not known. Check for updates to see what is left.'
+          const text = tr('The connection was lost during the upgrade and its result is not known. Check for updates to see what is left.')
           upgradeOutput.value.push({ text, type: 'warning' })
           showToast(text, 'warning')
         }
@@ -475,7 +476,7 @@ const handleWebSocketMessage = (data: any) => {
 
     case 'update_check_error':
       checkEnded()
-      showToast(data.error || 'Failed to check for updates', 'error')
+      showToast(data.error || tr('Failed to check for updates'), 'error')
       break
 
     case 'upgrade_output':
@@ -508,11 +509,11 @@ const handleWebSocketMessage = (data: any) => {
       isUpgrading.value = false
       upgradeSuccess.value = data.success
       if (data.success) {
-        showToast('System upgrade completed successfully', 'success')
+        showToast(tr('System upgrade completed successfully'), 'success')
         // Refresh package list after upgrade
         setTimeout(() => checkForUpdates(), 2000)
       } else {
-        showToast(data.error || 'System upgrade failed', 'error')
+        showToast(data.error || tr('System upgrade failed'), 'error')
       }
       break
   }
@@ -524,7 +525,7 @@ const checkForUpdates = async () => {
   clearTimeout(checkTimer)
   checkTimer = setTimeout(() => {
     checkEnded()
-    showToast('The site did not answer the update check', 'error')
+    showToast(tr('The site did not answer the update check'), 'error')
   }, CHECK_TIMEOUT_MS)
   upgradeOutput.value = []
 
@@ -536,7 +537,7 @@ const checkForUpdates = async () => {
     // Result will come via WebSocket
   } catch (error: any) {
     checkEnded()
-    showToast(error.message || 'Failed to check for updates', 'error')
+    showToast(error.message || tr('Failed to check for updates'), 'error')
   }
 }
 
@@ -544,7 +545,7 @@ const checkForUpdates = async () => {
 const upgradeAll = async () => {
   isUpgrading.value = true
   upgradeSuccess.value = false
-  upgradeOutput.value = [{ text: 'Starting system upgrade...', type: 'info' }]
+  upgradeOutput.value = [{ text: tr('Starting system upgrade...'), type: 'info' }]
   scrollTerminalToBottom()
 
   try {
@@ -555,8 +556,8 @@ const upgradeAll = async () => {
     // Progress updates will come via WebSocket
   } catch (error: any) {
     isUpgrading.value = false
-    upgradeOutput.value.push({ text: error.message || 'Failed to start upgrade', type: 'error' })
-    showToast(error.message || 'Failed to start upgrade', 'error')
+    upgradeOutput.value.push({ text: error.message || tr('Failed to start upgrade'), type: 'error' })
+    showToast(error.message || tr('Failed to start upgrade'), 'error')
   }
 }
 
