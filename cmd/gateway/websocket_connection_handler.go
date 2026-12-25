@@ -265,7 +265,12 @@ func (g *Gateway) monitorAgentHeartbeat(agent *AgentConnection) {
 	ticker := time.NewTicker(g.config.HeartbeatInterval)
 	defer ticker.Stop()
 
-	for range ticker.C {
+	for {
+		select {
+		case <-agent.done:
+			return
+		case <-ticker.C:
+		}
 		// 5x the heartbeat interval (= 300s) before declaring a timeout. Generous on
 		// purpose: a transient host-CPU spike (e.g. heavy parallel builds on a shared
 		// LXC host) can stall the read loop for a minute or two without the connection
@@ -274,7 +279,7 @@ func (g *Gateway) monitorAgentHeartbeat(agent *AgentConnection) {
 			logger.Info("Agent %s heartbeat timeout", agent.ID)
 			// Use thread-safe Close() instead of direct Conn.Close()
 			agent.Close()
-			break
+			return
 		}
 	}
 }

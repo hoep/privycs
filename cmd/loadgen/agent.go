@@ -87,7 +87,7 @@ func (a *fakeAgent) connectAndAuth() error {
 	a.stats.incSent()
 
 	// Read the auth reply with a 10s deadline.
-	_ = conn.SetReadDeadline(time.Now().Add(10 * time.Second))
+	_ = conn.SetReadDeadline(time.Now().Add(45 * time.Second)) // as the real agent
 	for {
 		_, raw, err := conn.ReadMessage()
 		if err != nil {

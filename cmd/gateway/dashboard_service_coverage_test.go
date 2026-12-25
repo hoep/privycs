@@ -45,13 +45,15 @@ func dashCovActiveAgentRows(agentID, hostname string) *sqlmock.Rows {
 		time.Now(), "1.2.3.4", nil, nil, "")
 }
 
-// dashCovCapabilityRows returns the 9-column projection of
-// GetAgentDNSAndCapabilityRow.
-func dashCovCapabilityRows(awgCapable bool) *sqlmock.Rows {
-	return sqlmock.NewRows([]string{
-		"dns_ipv4_primary", "dns_ipv4_secondary", "dns_ipv6_primary", "dns_ipv6_secondary",
-		"awg_capable", "is_container", "dns_routing_capable", "coredns_installed", "coredns_version",
-	}).AddRow(nil, nil, nil, nil, awgCapable, false, true, true, "1.14.7")
+// dashCovCapabilityRows returns the projection of ListAgentCapabilities with
+// awg_capable set for the given agents.
+func dashCovCapabilityRows(awgCapable ...string) *sqlmock.Rows {
+	rows := sqlmock.NewRows([]string{"agent_id", "dns_ipv4_primary", "dns_ipv4_secondary",
+		"awg_capable", "is_container", "dns_routing_capable", "coredns_installed", "coredns_version"})
+	for _, agentID := range awgCapable {
+		rows.AddRow(agentID, "", "", true, false, true, true, "1.14.7")
+	}
+	return rows
 }
 
 func TestDashCov_GetConfiguredAgentsFromDB_NilDBManager(t *testing.T) {
@@ -91,10 +93,10 @@ func TestDashCov_GetConfiguredAgentsFromDB_Success(t *testing.T) {
 	g, mock := dashCovGatewayWithDB(t)
 	mock.ExpectQuery("SELECT agent_id, COALESCE").
 		WillReturnRows(dashCovActiveAgentRows("agent-prod-1", "prod-01.example.com"))
-	// Per-agent capability enrichment query.
-	mock.ExpectQuery("SELECT dns_ipv4_primary").
-		WithArgs("agent-prod-1").
-		WillReturnRows(dashCovCapabilityRows(true))
+	// Capability query.
+	mock.ExpectQuery("COALESCE\\(dns_ipv4_primary").
+		WithArgs(`{"agent-prod-1"}`).
+		WillReturnRows(dashCovCapabilityRows("agent-prod-1"))
 
 	out := g.getConfiguredAgentsFromDB(context.Background())
 	if len(out) != 1 {
@@ -121,8 +123,8 @@ func TestDashCov_GetConfiguredAgentsFromDB_CapabilityQueryMissing(t *testing.T) 
 	mock.ExpectQuery("SELECT agent_id, COALESCE").
 		WillReturnRows(dashCovActiveAgentRows("agent-prod-2", "prod-02.example.com"))
 	// Capability row absent -> defaults applied.
-	mock.ExpectQuery("SELECT dns_ipv4_primary").
-		WithArgs("agent-prod-2").
+	mock.ExpectQuery("COALESCE\\(dns_ipv4_primary").
+		WithArgs(`{"agent-prod-2"}`).
 		WillReturnError(sql.ErrNoRows)
 
 	out := g.getConfiguredAgentsFromDB(context.Background())
@@ -154,13 +156,10 @@ func TestDashCov_GetServerList_ReturnsAllValidAgents(t *testing.T) {
 		AddRow("agent-privycs-test-rhel-local", "privycs-test-rhel.local", "5.6.7.8", "active",
 			time.Now(), "5.6.7.8", nil, nil, "privycs-test-rhel.local")
 	mock.ExpectQuery("SELECT agent_id, COALESCE").WillReturnRows(rows)
-	// Capability query runs per scanned agent.
-	mock.ExpectQuery("SELECT dns_ipv4_primary").
-		WithArgs("agent-prod-real").
-		WillReturnRows(dashCovCapabilityRows(true))
-	mock.ExpectQuery("SELECT dns_ipv4_primary").
-		WithArgs("agent-privycs-test-rhel-local").
-		WillReturnRows(dashCovCapabilityRows(false))
+	// One capability query for all scanned agents.
+	mock.ExpectQuery("COALESCE\\(dns_ipv4_primary").
+		WithArgs(`{"agent-prod-real","agent-privycs-test-rhel-local"}`).
+		WillReturnRows(dashCovCapabilityRows("agent-prod-real"))
 	// getAgentHealthStatus runs for every surviving production agent (no health data).
 	mock.ExpectQuery("SELECT healthy_services").
 		WithArgs("agent-prod-real").
@@ -208,9 +207,9 @@ func TestDashCov_GetServerList_QueryError_FallsBack(t *testing.T) {
 	mock.ExpectQuery("SELECT agent_id, COALESCE").WillReturnError(sql.ErrConnDone)
 	// Fallback GetConnectedAgents() enriches each connected agent via the
 	// capability query.
-	mock.ExpectQuery("SELECT dns_ipv4_primary").
-		WithArgs("agent-conn-1").
-		WillReturnRows(dashCovCapabilityRows(false))
+	mock.ExpectQuery("COALESCE\\(dns_ipv4_primary").
+		WithArgs(`{"agent-conn-1"}`).
+		WillReturnRows(dashCovCapabilityRows())
 	// Surviving production agent triggers a health lookup.
 	mock.ExpectQuery("SELECT healthy_services").
 		WithArgs("agent-conn-1").

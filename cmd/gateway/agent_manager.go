@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"time"
@@ -569,62 +568,29 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 	// dbManager / nil *sql.DB: when there is no DB it returns the in-memory
 	// connected agents without the per-agent DNS/capability enrichment rather
 	// than dereferencing a nil receiver (previously a SIGSEGV).
-	var db *sql.DB
+	// awg_capable feeds the frontend's interface-create wizard which disables the
+	// "DPI Bypass Mode (AmneziaWG)" toggle for agents whose host has no AmneziaWG
+	// kernel module loaded; is_container disables the kernel-module install option;
+	// dns_routing_capable filters valid copy-to-agent / deploy-stack targets.
+	// Everything is false/empty for an agent without a row.
+	var capabilities map[string]repository.AgentCapabilities
 	if g.dbManager != nil {
-		db = g.dbManager.GetDB()
+		if db := g.dbManager.GetDB(); db != nil && len(agentIDs) > 0 {
+			var err error
+			if capabilities, err = repository.NewAgentSQL(db).ListAgentCapabilities(context.Background(), agentIDs); err != nil {
+				logger.Warning("Capabilities of the agents not loaded: %v", err)
+			}
+		}
 	}
 
 	agents := make([]map[string]interface{}, 0, len(agentIDs))
 	for _, agentID := range agentIDs {
 		agent := agentMap[agentID]
 
-		// Load DNS servers + AmneziaWG capability from agent_configurations table.
-		// awg_capable feeds the frontend's interface-create wizard which
-		// disables the "DPI Bypass Mode (AmneziaWG)" toggle for agents whose
-		// host has no AmneziaWG kernel module loaded.
-		var dnsIPv4Primary, dnsIPv4Secondary, dnsIPv6Primary, dnsIPv6Secondary sql.NullString
-		var awgCapable, isContainer, dnsRoutingCapable, coreDNSInstalled sql.NullBool
-		var coreDNSVersion string
-		var err error
-		if db != nil {
-			err = repository.NewAgentSQL(db).GetAgentDNSAndCapabilityRow(context.Background(), agentID).Scan(&dnsIPv4Primary, &dnsIPv4Secondary, &dnsIPv6Primary, &dnsIPv6Secondary, &awgCapable, &isContainer, &dnsRoutingCapable, &coreDNSInstalled, &coreDNSVersion)
-		}
-
-		// Build DNS servers string (comma-separated)
-		dnsServers := ""
-		if err == nil {
-			if dnsIPv4Primary.Valid && dnsIPv4Primary.String != "" {
-				dnsServers = dnsIPv4Primary.String
-				if dnsIPv4Secondary.Valid && dnsIPv4Secondary.String != "" {
-					dnsServers += ", " + dnsIPv4Secondary.String
-				}
-			}
-		}
-
-		// awg_capable defaults to false if the row is missing or column is NULL
-		awgCapableVal := false
-		if err == nil && awgCapable.Valid {
-			awgCapableVal = awgCapable.Bool
-		}
-
-		// is_container defaults to false (host/VM) if missing/NULL — the
-		// frontend uses it to disable the kernel-module install option on
-		// containers (LXC/docker share the host kernel).
-		isContainerVal := false
-		if err == nil && isContainer.Valid {
-			isContainerVal = isContainer.Bool
-		}
-
-		// dns_routing_capable / coredns_installed default false when the row is
-		// missing or the column is NULL. The frontend uses dns_routing_capable
-		// to filter valid copy-to-agent / deploy-stack targets.
-		dnsRoutingCapableVal := false
-		if err == nil && dnsRoutingCapable.Valid {
-			dnsRoutingCapableVal = dnsRoutingCapable.Bool
-		}
-		coreDNSInstalledVal := false
-		if err == nil && coreDNSInstalled.Valid {
-			coreDNSInstalledVal = coreDNSInstalled.Bool
+		c := capabilities[agentID]
+		dnsServers := c.DNSIPv4Primary
+		if dnsServers != "" && c.DNSIPv4Secondary != "" {
+			dnsServers += ", " + c.DNSIPv4Secondary
 		}
 
 		// Determine connection status
@@ -647,11 +613,11 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 			"build_number":        agent.BuildNumber,
 			"status":              status,
 			"dns_servers":         dnsServers,
-			"awg_capable":         awgCapableVal,
-			"is_container":        isContainerVal,
-			"dns_routing_capable": dnsRoutingCapableVal,
-			"coredns_installed":   coreDNSInstalledVal,
-			"coredns_version":     coreDNSVersion,
+			"awg_capable":         c.AWGCapable,
+			"is_container":        c.IsContainer,
+			"dns_routing_capable": c.DNSRoutingCapable,
+			"coredns_installed":   c.CoreDNSInstalled,
+			"coredns_version":     c.CoreDNSVersion,
 		})
 	}
 	// Returning connected agents

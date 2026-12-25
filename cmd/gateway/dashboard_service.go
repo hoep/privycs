@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -85,32 +84,26 @@ func (g *Gateway) getConfiguredAgentsFromDB(ctx context.Context) []map[string]in
 		logger.Error("Failed to query configured agents: %v", err)
 		return g.GetConnectedAgents()
 	}
-	_ = rows.Close() // free the connection before the per-agent capability lookups
+	_ = rows.Close() // free the connection before the capability lookup
 
 	// Enrich each agent with awg_capable so /api/servers matches /api/v1/agents.
 	// The interface-create wizard reads this to gate the AmneziaWG/DPI toggle;
 	// without it the flag is absent and the toggle stays (wrongly) disabled.
+	agentIDs := make([]string, 0, len(agents))
 	for _, agent := range agents {
 		agentID, _ := agent["id"].(string)
-		if agentID == "" {
-			continue
-		}
-		var d1, d2, d3, d4 sql.NullString
-		var awgCapable, isContainer, dnsRoutingCapable, coreDNSInstalled sql.NullBool
-		var coreDNSVersion string
-		if scanErr := repository.NewAgentSQL(g.dbManager.GetDB()).
-			GetAgentDNSAndCapabilityRow(ctx, agentID).
-			Scan(&d1, &d2, &d3, &d4, &awgCapable, &isContainer, &dnsRoutingCapable, &coreDNSInstalled, &coreDNSVersion); scanErr == nil && awgCapable.Valid {
-			agent["awg_capable"] = awgCapable.Bool
-			agent["dns_routing_capable"] = dnsRoutingCapable.Valid && dnsRoutingCapable.Bool
-			agent["coredns_installed"] = coreDNSInstalled.Valid && coreDNSInstalled.Bool
-			agent["coredns_version"] = coreDNSVersion
-		} else {
-			agent["awg_capable"] = false
-			agent["dns_routing_capable"] = false
-			agent["coredns_installed"] = false
-			agent["coredns_version"] = ""
-		}
+		agentIDs = append(agentIDs, agentID)
+	}
+	capabilities, err := repository.NewAgentSQL(g.dbManager.GetDB()).ListAgentCapabilities(ctx, agentIDs)
+	if err != nil {
+		logger.Warning("Capabilities of the agents not loaded: %v", err)
+	}
+	for i, agent := range agents {
+		c := capabilities[agentIDs[i]]
+		agent["awg_capable"] = c.AWGCapable
+		agent["dns_routing_capable"] = c.DNSRoutingCapable
+		agent["coredns_installed"] = c.CoreDNSInstalled
+		agent["coredns_version"] = c.CoreDNSVersion
 	}
 
 	return agents

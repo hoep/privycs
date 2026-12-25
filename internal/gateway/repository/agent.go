@@ -68,11 +68,9 @@ type AgentRepository interface {
 	// count. Distinct from ListActive, which keys off agents.is_active.
 	CountActiveAgentConfigs(ctx context.Context) (int, error)
 
-	// GetAgentDNSAndCapabilityRow returns the agent's DNS server columns plus
-	// awg_capable / is_container flags -- the per-agent DNS+capability summary
-	// the agent-manager assembles when pushing config baselines. Pattern-D
-	// row-handoff (caller maps sql.Null* values).
-	GetAgentDNSAndCapabilityRow(ctx context.Context, agentID string) *sql.Row
+	// ListAgentCapabilities returns the DNS servers and capability flags of the
+	// given agents by agent_id. An agent without a row is not in the map.
+	ListAgentCapabilities(ctx context.Context, agentIDs []string) (map[string]AgentCapabilities, error)
 
 	// UpdateAgentLastSeenAndVersion stamps last_seen = NOW() and writes the
 	// reported agent_version on the agent's agent_configurations row -- the
@@ -90,4 +88,15 @@ type ActiveAgent struct {
 	FQDN        string
 	IPv4        string
 	CountryCode string
+}
+
+// AgentCapabilities is what the console needs to know about an agent's host.
+type AgentCapabilities struct {
+	DNSIPv4Primary    string
+	DNSIPv4Secondary  string
+	AWGCapable        bool // the AmneziaWG kernel module is available
+	IsContainer       bool // shares the kernel of its host
+	DNSRoutingCapable bool
+	CoreDNSInstalled  bool
+	CoreDNSVersion    string
 }

@@ -53,3 +53,21 @@ func TestAgentConnectionClosedIsReported(t *testing.T) {
 		t.Errorf("full queue: %v", err)
 	}
 }
+
+// The heartbeat monitor used to run on for minutes and then report a timeout of a
+// connection that was closed long ago.
+func TestMonitorAgentHeartbeatEndsWithTheConnection(t *testing.T) {
+	g := &Gateway{config: &GatewayConfig{HeartbeatInterval: time.Hour}}
+	agent := NewAgentConnection(nil, "192.0.2.1:1")
+	ended := make(chan struct{})
+	go func() {
+		g.monitorAgentHeartbeat(agent)
+		close(ended)
+	}()
+	agent.Close()
+	select {
+	case <-ended:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the monitor is still running")
+	}
+}

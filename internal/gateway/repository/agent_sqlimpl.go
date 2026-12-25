@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"time"
+
+	"github.com/lib/pq"
 )
 
 // AgentSQL is the production *sql.DB-backed implementation of
@@ -153,19 +155,34 @@ func (r *AgentSQL) CountActiveAgentConfigs(ctx context.Context) (int, error) {
 	return totalCount, err
 }
 
-// GetAgentDNSAndCapabilityRow -- agent-manager DNS+capability summary load.
-// Returns the DNS servers plus the capability flags surfaced on each agent in
-// the /api/v1/agents list response (awg_capable, is_container, and the DNS-stack
-// flags dns_routing_capable + coredns_installed used to filter copy targets).
-func (r *AgentSQL) GetAgentDNSAndCapabilityRow(ctx context.Context, agentID string) *sql.Row {
-	return r.db.QueryRowContext(ctx, `
-			SELECT dns_ipv4_primary, dns_ipv4_secondary, dns_ipv6_primary, dns_ipv6_secondary,
-			       awg_capable, is_container, dns_routing_capable, coredns_installed,
+// ListAgentCapabilities returns the DNS servers and capability flags of the given
+// agents by agent_id. One query for all: the agent list asks for every agent.
+func (r *AgentSQL) ListAgentCapabilities(ctx context.Context, agentIDs []string) (map[string]AgentCapabilities, error) {
+	rows, err := r.db.QueryContext(ctx, `
+			SELECT agent_id, COALESCE(dns_ipv4_primary, ''), COALESCE(dns_ipv4_secondary, ''),
+			       COALESCE(awg_capable, FALSE), COALESCE(is_container, FALSE),
+			       COALESCE(dns_routing_capable, FALSE), COALESCE(coredns_installed, FALSE),
 			       COALESCE(coredns_version, '')
 			FROM agent_configurations
-			WHERE agent_id = $1`,
-		agentID,
+			WHERE agent_id = ANY($1)`,
+		pq.Array(agentIDs),
 	)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	capabilities := make(map[string]AgentCapabilities, len(agentIDs))
+	for rows.Next() {
+		var agentID string
+		var c AgentCapabilities
+		if err := rows.Scan(&agentID, &c.DNSIPv4Primary, &c.DNSIPv4Secondary, &c.AWGCapable, &c.IsContainer,
+			&c.DNSRoutingCapable, &c.CoreDNSInstalled, &c.CoreDNSVersion); err != nil {
+			return nil, err
+		}
+		capabilities[agentID] = c
+	}
+	return capabilities, rows.Err()
 }
 
 // UpdateAgentLastSeenAndVersion -- message-router liveness/version bump. SQL
