@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"os"
 	"regexp"
 	"sort"
 	"strconv"
@@ -327,15 +328,17 @@ func (w *WebSocketAgent) checkDomainRoutingGroups() {
 
 // refillDomainRoutingIpset brings the set of a rule in line with its domains.
 // Addresses of a domain that is no longer in the rule have to go, and only the
-// gateway knows which are left then. After a start of the agent it is not known
-// what the set holds, so it is replaced as well.
+// gateway knows which are left then. After a start of the agent the set is kept
+// if it was filled for the same domains; it can hold addresses the gateway has
+// not heard of yet.
 func (w *WebSocketAgent) refillDomainRoutingIpset(group DomainRoutingSyncGroupAgent, ips []string) error {
 	setName := fmt.Sprintf("dr-%d", group.ID)
 	domains := usableRoutingDomains(group.Domains)
 
 	drState.mu.Lock()
 	before, known := drState.ipsetDomains[setName]
-	replace := !known || !containsAll(domains, before)
+	replace := known && !containsAll(domains, before) ||
+		!known && (group.RulesKey == "" || filledIPSets()[setName] != group.RulesKey)
 	// Until the set is filled nothing read from it may be reported.
 	delete(drState.rulesKeys, setName)
 	drState.mu.Unlock()
@@ -346,7 +349,7 @@ func (w *WebSocketAgent) refillDomainRoutingIpset(group DomainRoutingSyncGroupAg
 
 	drState.mu.Lock()
 	defer drState.mu.Unlock()
-	if replace {
+	if replace || drState.resolvedIPs[group.ID] == nil {
 		drState.resolvedIPs[group.ID] = make(map[string]map[string]bool)
 	}
 	if replace || drState.ipsetBridgeIPs[setName] == nil {
@@ -357,7 +360,38 @@ func (w *WebSocketAgent) refillDomainRoutingIpset(group DomainRoutingSyncGroupAg
 		delete(drState.reported, setName) // the gateway forgot them with the old domains
 	}
 	drState.rulesKeys[setName] = group.RulesKey
+	noteFilledIPSet(setName, group.RulesKey)
 	return nil
+}
+
+// filledIPSetsFile tells the next start of the agent for which domains (RulesKey)
+// each set was filled. It is gone after a reboot, and so are the sets.
+var filledIPSetsFile = "/run/privycs-domain-routing.json"
+
+func filledIPSets() map[string]string {
+	filled := map[string]string{}
+	if data, err := os.ReadFile(filledIPSetsFile); err == nil { // #nosec G304 -- fixed path
+		if err := json.Unmarshal(data, &filled); err != nil {
+			logger.Warning("%s: %v", filledIPSetsFile, err)
+			return map[string]string{}
+		}
+	}
+	return filled
+}
+
+func noteFilledIPSet(setName, rulesKey string) {
+	filled := filledIPSets()
+	if filled[setName] == rulesKey {
+		return
+	}
+	filled[setName] = rulesKey
+	data, err := json.Marshal(filled)
+	if err == nil {
+		err = writeFileAsRoot(filledIPSetsFile, string(data))
+	}
+	if err != nil {
+		logger.Warning("The next start of the agent has to fill %s again: %v", setName, err)
+	}
 }
 
 // containsAll reports whether every entry of part is in whole.

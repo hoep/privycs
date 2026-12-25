@@ -179,10 +179,9 @@ func (g *Gateway) broadcastToAgent(agentID string, message []byte) {
 	}
 
 	// Send via command channel (non-blocking)
-	select {
-	case agent.commandChannel <- gatewayMsg:
-		logger.Info("[Gateway] Sent command to agent %s", agentID)
-	default:
-		logger.Error("Agent %s command channel full, dropping message", agentID)
+	if err := agent.TrySendCommand(gatewayMsg); err != nil {
+		logger.Error("Message for agent %s dropped: %v", agentID, err)
+		return
 	}
+	logger.Info("[Gateway] Sent command to agent %s", agentID)
 }

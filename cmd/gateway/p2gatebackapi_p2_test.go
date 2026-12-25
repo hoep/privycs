@@ -59,6 +59,31 @@ func TestP2GateBackApiFindGatewayBackupFile_FoundInDefaultDir(t *testing.T) {
 	}
 }
 
+func TestConfigFileOutsideConfigDir(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	real := filepath.Join(dir, "config")
+	if err := os.Mkdir(real, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(real, "privycs.json"), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(real, filepath.Join(dir, "link")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PRIVYCS_CONFIG", filepath.Join(dir, "link", "privycs.json"))
+	if got := configFileOutsideConfigDir(); got != filepath.Join(real, "privycs.json") {
+		t.Errorf("got %q", got)
+	}
+	t.Setenv("PRIVYCS_CONFIG", filepath.Join(dir, "missing.json"))
+	if got := configFileOutsideConfigDir(); got != "" {
+		t.Errorf("missing file: got %q", got)
+	}
+}
+
 // --- getProjectDir ---
 
 func TestP2GateBackApiGetProjectDir_NonEmpty(t *testing.T) {

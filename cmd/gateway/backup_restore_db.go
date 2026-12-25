@@ -53,6 +53,9 @@ func isDatabaseBackupName(name string) bool {
 //     input of psql early, and psql would commit the part it had read.
 //   - The schema is emptied instead of relying on the DROP lines of the dump:
 //     those fail when a newer version added a table that refers to an older one.
+//   - A new server lacks what the old one had beyond the installation. Database
+//     roles that the backup grants rights to are created without login, and
+//     pg_repack, which the maintenance page installs, is left out.
 //   - Everything is one transaction and stops at the first error, so the
 //     database is either the one from the backup or unchanged.
 func buildDBRestoreCommand(cfg DatabaseConfig, file string, gzipped bool) string {
@@ -63,14 +66,35 @@ func buildDBRestoreCommand(cfg DatabaseConfig, file string, gzipped bool) string
 	read += shSingleQuote(file)
 	_, psql, _ := dbBackupPrefixes(cfg)
 
-	return "set -o pipefail; " +
-		read + " | grep -ac " + shSingleQuote(dumpEndMark) + " > /dev/null || " +
-		"{ echo 'the file is damaged or not a complete database backup' >&2; exit 65; }; " +
-		"{ echo 'DROP SCHEMA public CASCADE;'; " +
-		"echo 'CREATE SCHEMA public AUTHORIZATION pg_database_owner;'; " +
-		"echo 'GRANT USAGE ON SCHEMA public TO PUBLIC;'; " +
-		read + "; } | " + psql + " -q -o /dev/null -v ON_ERROR_STOP=1 --single-transaction"
+	return "read_dump() { " + read + "; }; run_psql() { " + psql + " \"$@\"; }; end_mark=" + shSingleQuote(dumpEndMark) + "\n" +
+		dbRestoreScript
 }
+
+const dbRestoreScript = `set -o pipefail
+lines=$(read_dump | LC_ALL=C grep -aE "^-- $end_mark|^(GRANT|ALTER) .* TO [A-Za-z0-9_]+;$")
+if [ $? -ne 0 ] || [[ "$lines" != *"$end_mark"* ]]; then
+  echo 'the file is damaged or not a complete database backup' >&2
+  exit 65
+fi
+roles=$(sed -nE 's/^.* TO ([A-Za-z0-9_]+);$/\1/p' <<< "$lines" | grep -vx PUBLIC | sort -u)
+
+if [ "$(run_psql -tAc "SELECT 1 FROM pg_available_extensions WHERE name = 'pg_repack'" < /dev/null 2> /dev/null)" = 1 ]; then
+  usable() { cat; }
+else
+  usable() { LC_ALL=C sed -E '/^(CREATE EXTENSION IF NOT EXISTS|COMMENT ON EXTENSION) pg_repack /d'; }
+fi
+
+{
+  for role in $roles; do
+    printf 'DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '"'%s'"') THEN CREATE ROLE "%s" NOLOGIN; END IF; END $$;\n' "$role" "$role"
+  done
+  echo 'DROP SCHEMA public CASCADE;'
+  echo 'CREATE SCHEMA public AUTHORIZATION pg_database_owner;'
+  echo 'GRANT USAGE ON SCHEMA public TO PUBLIC;'
+  # psql commits what it got when its input ends: make it fail instead.
+  read_dump | usable || printf '\n\\.\nSELECT 1/0;\n'
+} | run_psql -q -o /dev/null -v ON_ERROR_STOP=1 --single-transaction
+`
 
 // restoreDatabase runs the restore and reports the reason when it fails.
 func restoreDatabase(ctx context.Context, cfg DatabaseConfig, file string) error {

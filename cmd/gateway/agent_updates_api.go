@@ -117,13 +117,11 @@ func (h *AgentUpdatesAPIHandler) HandleCheckAgentUpdates(w http.ResponseWriter, 
 	h.opMutex.Unlock()
 
 	// Send command to agent
-	select {
-	case agent.commandChannel <- command:
-		logger.Info("[AgentUpdates] Sent check updates command to agent %s", agentID)
-	default:
-		respondWithError(w, http.StatusServiceUnavailable, "Agent command channel full", nil)
+	if err := agent.TrySendCommand(command); err != nil {
+		respondWithError(w, http.StatusServiceUnavailable, "Agent command channel full", err)
 		return
 	}
+	logger.Info("[AgentUpdates] Sent check updates command to agent %s", agentID)
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
@@ -173,14 +171,12 @@ func (h *AgentUpdatesAPIHandler) HandleUpgradeAgent(w http.ResponseWriter, r *ht
 	h.opMutex.Unlock()
 
 	// Send command to agent
-	select {
-	case agent.commandChannel <- command:
-		logger.Info("[AgentUpdates] Sent upgrade command to agent %s", agentID)
-		h.noteUpgrade(agentID, nil)
-	default:
-		respondWithError(w, http.StatusServiceUnavailable, "Agent command channel full", nil)
+	if err := agent.TrySendCommand(command); err != nil {
+		respondWithError(w, http.StatusServiceUnavailable, "Agent command channel full", err)
 		return
 	}
+	logger.Info("[AgentUpdates] Sent upgrade command to agent %s", agentID)
+	h.noteUpgrade(agentID, nil)
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{

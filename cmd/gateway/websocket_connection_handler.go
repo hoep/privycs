@@ -214,7 +214,13 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 
 // sendCommandsToAgent sends queued commands to agent
 func (g *Gateway) sendCommandsToAgent(agent *AgentConnection) {
-	for cmd := range agent.commandChannel {
+	for {
+		var cmd GatewayMessage
+		select {
+		case cmd = <-agent.commandChannel:
+		case <-agent.done:
+			return
+		}
 		// Debug: log ALL commands being sent (legacy and Enterprise C&C)
 		if cmdName, ok := cmd.Data["command"].(string); ok {
 			logger.Debug("Sending LEGACY command to agent %s: type=%s command=%s", agent.ID, cmd.Type, cmdName)

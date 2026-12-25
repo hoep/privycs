@@ -26,6 +26,9 @@ func newDomainRoutingBench(t *testing.T) (*WebSocketAgent, *domainRoutingBench) 
 	t.Helper()
 	uc5domrouteResetState()
 	uc5domrouteInvalidateRuleCache()
+	oldFilled := filledIPSetsFile
+	filledIPSetsFile = filepath.Join(t.TempDir(), "filled.json")
+	t.Cleanup(func() { filledIPSetsFile = oldFilled })
 	b := &domainRoutingBench{t: t, devices: map[string]bool{}, hasRoute: map[string]bool{}, blocked: map[string]bool{}, answers: map[string]string{},
 		setsFile: filepath.Join(t.TempDir(), "sets")}
 	uc5domrouteSwapExec(t, func(name string, args []string) *exec.Cmd {
@@ -67,6 +70,8 @@ func newDomainRoutingBench(t *testing.T) (*WebSocketAgent, *domainRoutingBench) 
 			return say(routes)
 		case strings.HasPrefix(line, "ipset restore"):
 			return exec.Command("tee", "-a", b.setsFile)
+		case line == "tee "+filledIPSetsFile:
+			return exec.Command(name, args...)
 		}
 		return say("")
 	})
@@ -368,5 +373,33 @@ func TestDomainRoutingTestAsksForTheRoute(t *testing.T) {
 	b.answers["ipset test"] = "FAIL"
 	if ok, detail := check(true); ok || !strings.Contains(detail, "not among") {
 		t.Fatalf("%v %s", ok, detail)
+	}
+}
+
+// After a restart of the agent the set keeps what it has, unless the rule has
+// changed meanwhile: it can hold addresses the gateway has not heard of yet.
+func TestDomainRoutingAgentRestartKeepsTheSet(t *testing.T) {
+	w, b := newDomainRoutingBench(t)
+	rule := DomainRoutingSyncGroupAgent{ID: 5, Domains: []string{"a.example", "b.example"}, RulesKey: "k1"}
+	if err := w.refillDomainRoutingIpset(rule, nil); err != nil {
+		t.Fatal(err)
+	}
+	b.sets()
+
+	uc5domrouteResetState() // the agent starts again
+	if err := w.refillDomainRoutingIpset(rule, []string{"192.0.2.3"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.sets(); got != "add dr-5 192.0.2.3 timeout 3000\n" {
+		t.Fatalf("got:\n%s", got)
+	}
+
+	uc5domrouteResetState()
+	rule.Domains, rule.RulesKey = []string{"b.example"}, "k2"
+	if err := w.refillDomainRoutingIpset(rule, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.sets(); !strings.Contains(got, "swap dr-5-new dr-5") {
+		t.Fatalf("addresses of the removed domain stay:\n%s", got)
 	}
 }

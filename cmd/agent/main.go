@@ -99,6 +99,9 @@ func (a *Agent) Start(ctx context.Context) error {
 	recordStartUptime()
 	migrateAgentSysctlFileName()
 
+	restoreFirewallAfterBoot()
+	go keepFirewallCopy(ctx)
+
 	// Start WebSocket-based services
 	a.startWebSocketServices(ctx)
 

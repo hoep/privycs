@@ -342,20 +342,19 @@ func (g *Gateway) handleLogConfigUpdate(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
-	select {
-	case agent.commandChannel <- msg:
-		// Store on agent connection
-		agent.LogLevel = req.GlobalLevel
-		agent.RemoteLogging = req.EnableRemote
-
-		w.WriteHeader(http.StatusOK)
-		_ = json.NewEncoder(w).Encode(map[string]string{
-			"status":  "success",
-			"message": "Log configuration updated",
-		})
-	default:
-		respondWithError(w, http.StatusInternalServerError, "Failed to send config to agent", nil)
+	if err := agent.TrySendCommand(msg); err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to send config to agent", err)
+		return
 	}
+	// Store on agent connection
+	agent.LogLevel = req.GlobalLevel
+	agent.RemoteLogging = req.EnableRemote
+
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(map[string]string{
+		"status":  "success",
+		"message": "Log configuration updated",
+	})
 }
 
 // handleGetLogConfig returns the current log config for an agent
@@ -450,12 +449,11 @@ func (g *Gateway) pushLogConfigToAgent(agent *AgentConnection) {
 		},
 	}
 
-	select {
-	case agent.commandChannel <- msg:
-		logger.Info("Pushed persisted log config to agent %s: level=%s, remote=%v", agent.ID, level, remoteLogging)
-	default:
-		logger.Warning("Failed to push log config to agent %s: command channel full", agent.ID)
+	if err := agent.TrySendCommand(msg); err != nil {
+		logger.Warning("Failed to push log config to agent %s: %v", agent.ID, err)
+		return
 	}
+	logger.Info("Pushed persisted log config to agent %s: level=%s, remote=%v", agent.ID, level, remoteLogging)
 }
 
 // LogStatsResult represents log statistics for a time period

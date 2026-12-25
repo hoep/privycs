@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -49,30 +50,20 @@ func (g *Gateway) HandleGetEncryptionStatus(w http.ResponseWriter, r *http.Reque
 }
 
 func getKeySource() string {
-	if os.Getenv("PRIVYCS_MASTER_KEY") != "" {
+	derived, fromMachineID := derivedMasterKey()
+	if key := os.Getenv("PRIVYCS_MASTER_KEY"); key != "" && key != derived {
 		if _, err := os.Stat(agentSecretsFile); err == nil {
 			return "secrets.env (persistent)"
 		}
 		return "environment variable"
 	}
-	// Without PRIVYCS_MASTER_KEY the key is derived at start from the machine
-	// ID (stable across restarts), or from the hostname when there is none.
-	// Both are readable by every local user; a rotation moves the key into
-	// secrets.env.
-	if machineIDAvailable() {
+	// Without a key of its own the gateway derives one from the machine ID, or
+	// from the hostname when there is none, and keeps it in secrets.env. Every
+	// local user can derive it as well; a rotation replaces it by a random one.
+	if fromMachineID {
 		return "derived from machine-id (readable by local users; rotate to store a key in secrets.env)"
 	}
 	return "derived from hostname (guessable; rotate to store a key in secrets.env)"
-}
-
-func machineIDAvailable() bool {
-	for _, p := range []string{"/etc/machine-id", "/var/lib/dbus/machine-id"} {
-		data, err := os.ReadFile(p) // #nosec G304 -- fixed system paths
-		if err == nil && strings.TrimSpace(string(data)) != "" {
-			return true
-		}
-	}
-	return false
 }
 
 // HandleGenerateKey generates a cryptographically secure master key
@@ -1071,6 +1062,22 @@ func (g *Gateway) HandleReReadKeysFromAgents(w http.ResponseWriter, r *http.Requ
 		"errors":      errors,
 		"error_count": len(errors),
 	})
+}
+
+// storeDerivedMasterKey adds the derived key to secrets.env. It never replaces one:
+// a gateway started by hand, without the environment of its service, does not know
+// the key in the file, and everything encrypted depends on that one.
+func storeDerivedMasterKey(key string) error {
+	content, err := os.ReadFile(agentSecretsFile)
+	if err != nil {
+		return err
+	}
+	for _, line := range strings.Split(string(content), "\n") {
+		if stored, found := strings.CutPrefix(strings.TrimPrefix(strings.TrimSpace(line), "export "), "PRIVYCS_MASTER_KEY="); found && stored != "" {
+			return errors.New("the file contains a key that this process was not started with")
+		}
+	}
+	return saveMasterKeyToSecretsEnv(key)
 }
 
 func saveMasterKeyToSecretsEnv(newKey string) error {

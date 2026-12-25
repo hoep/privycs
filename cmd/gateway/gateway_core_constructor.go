@@ -11,6 +11,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"testing"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -24,6 +25,16 @@ import (
 // This key is stable across reboots (same machine = same key) and requires no config file.
 // Falls back to hostname + random seed if machine-id is not available.
 func deriveMasterKeyFromMachineID() string {
+	key, fromMachineID := derivedMasterKey()
+	if fromMachineID {
+		logger.Info("INFO: Master encryption key derived from machine-id (stable across reboots)")
+	} else {
+		logger.Info("WARNING: /etc/machine-id not found. Using hostname for master key derivation. Agent keys will not survive hostname changes.")
+	}
+	return key
+}
+
+func derivedMasterKey() (key string, fromMachineID bool) {
 	const salt = "privycs-agent-encryption-master-v1"
 
 	machineID := ""
@@ -38,20 +49,18 @@ func deriveMasterKeyFromMachineID() string {
 		}
 	}
 
-	if machineID == "" {
+	fromMachineID = machineID != ""
+	if !fromMachineID {
 		// Last resort: use hostname (less stable but better than random)
 		hostname, _ := os.Hostname()
 		if hostname == "" {
 			hostname = "privycs-unknown"
 		}
 		machineID = hostname
-		logger.Info("WARNING: /etc/machine-id not found. Using hostname for master key derivation. Agent keys will not survive hostname changes.")
-	} else {
-		logger.Info("INFO: Master encryption key derived from machine-id (stable across reboots)")
 	}
 
 	hash := sha256.Sum256([]byte(machineID + salt))
-	return hex.EncodeToString(hash[:])
+	return hex.EncodeToString(hash[:]), fromMachineID
 }
 
 // wsBufferPool is a shared buffer pool for WebSocket connections
@@ -116,6 +125,13 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	if masterKey == "" {
 		// Derive master key from machine-id (stable across reboots, no config file needed)
 		masterKey = deriveMasterKeyFromMachineID()
+		// The backup of the gateway holds secrets.env, not the machine ID: without
+		// the key in it, nothing encrypted can be read on a new server.
+		if !testing.Testing() {
+			if err := storeDerivedMasterKey(masterKey); err != nil {
+				logger.Warning("The master key is missing in %s and thus in every backup: %v", agentSecretsFile, err)
+			}
+		}
 	}
 	agentKeyManager := NewAgentKeyManager(func() *sql.DB { return connectionPool.GetDB() }, masterKey)
 

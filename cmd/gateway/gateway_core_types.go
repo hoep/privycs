@@ -22,6 +22,7 @@ var (
 	// connection is being torn down (reconnect/shutdown). It is a benign
 	// race outcome -- the agent reconnects -- so callers log it at Debug.
 	ErrConnectionClosed = errors.New("connection closed")
+	ErrCommandQueueFull = errors.New("command queue full")
 )
 
 // ThroughputData tracks previous traffic values for rate calculation

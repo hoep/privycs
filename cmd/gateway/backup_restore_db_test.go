@@ -63,6 +63,48 @@ func TestRestoreDatabase_ReplacesTheSchemaInOneTransaction(t *testing.T) {
 	}
 }
 
+// A new server has no pg_repack, and the backup of the old one asks for it.
+func TestRestoreDatabase_LeavesOutPgRepackWhereItIsMissing(t *testing.T) {
+	repack := "CREATE EXTENSION IF NOT EXISTS pg_repack WITH SCHEMA public;\nCOMMENT ON EXTENSION pg_repack IS 'x';\n"
+	other := "CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA public;\n"
+	for available, want := range map[string]string{"": other + completeDump, "echo 1;": repack + other + completeDump} {
+		dir := fakeSudo(t, available+" exit 0")
+		file := filepath.Join(dir, "d.sql")
+		if err := os.WriteFile(file, []byte(repack+other+completeDump), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := restoreDatabase(context.Background(), DatabaseConfig{Name: "privycs"}, file); err != nil {
+			t.Fatal(err)
+		}
+		in, _ := os.ReadFile(filepath.Join(dir, "stdin")) // #nosec G304 -- test file
+		if _, got, _ := strings.Cut(string(in), "TO PUBLIC;\n"); got != want {
+			t.Errorf("available %q, psql got:\n%s", available, got)
+		}
+	}
+}
+
+// The rights of a role that only the old server had must not stop the restore.
+func TestRestoreDatabase_CreatesMissingRoles(t *testing.T) {
+	dir := fakeSudo(t, "exit 0")
+	file := filepath.Join(dir, "d.sql")
+	dump := "ALTER TABLE public.a OWNER TO privycs;\nGRANT SELECT ON TABLE public.a TO reporting;\n" +
+		"GRANT ALL ON SCHEMA public TO PUBLIC;\nGRANT ALL ON TABLE public.b TO reporting;\n" + completeDump
+	if err := os.WriteFile(file, []byte(dump), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := restoreDatabase(context.Background(), DatabaseConfig{Name: "privycs"}, file); err != nil {
+		t.Fatal(err)
+	}
+	in, _ := os.ReadFile(filepath.Join(dir, "stdin")) // #nosec G304 -- test file
+	want := `DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'privycs') THEN CREATE ROLE "privycs" NOLOGIN; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'reporting') THEN CREATE ROLE "reporting" NOLOGIN; END IF; END $$;
+DROP SCHEMA public CASCADE;
+`
+	if !strings.HasPrefix(string(in), want) {
+		t.Errorf("psql got:\n%s", in)
+	}
+}
+
 // psql cannot tell a damaged file from a complete one: it commits what it got.
 func TestRestoreDatabase_DamagedFileNeverReachesTheDatabase(t *testing.T) {
 	whole := gzipped(t, strings.Repeat("INSERT INTO a VALUES (1);\n", 5000)+completeDump)

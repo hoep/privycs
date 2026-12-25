@@ -16,7 +16,7 @@
 #   --yes / -y        Non-interactive mode (accept all defaults, install all protocols)
 # ============================================================================
 
-INSTALL_SCRIPT_VERSION="1.2.4"
+INSTALL_SCRIPT_VERSION="1.2.5"
 
 set -e
 
@@ -614,7 +614,13 @@ install_dependencies() {
         # against PGDG's postgresql<ver>. The AppStream module MUST be disabled
         # first or dnf silently installs the AppStream build instead.
         EL_MAJOR=$(rpm -E %rhel 2>/dev/null || echo "${OS_VERSION%%.*}")
-        $PKG_INSTALL "https://download.postgresql.org/pub/repos/yum/reporpms/EL-${EL_MAJOR}-$(uname -m)/pgdg-redhat-repo-latest.noarch.rpm" 2>/dev/null || true
+        # One failed download must not leave a system without PostgreSQL that
+        # stops minutes later with a message about a missing unit.
+        for _try in 1 2 3 4 5; do
+            rpm -q pgdg-redhat-repo >/dev/null 2>&1 && break
+            [ "$_try" -gt 1 ] && sleep 10
+            $PKG_INSTALL "https://download.postgresql.org/pub/repos/yum/reporpms/EL-${EL_MAJOR}-$(uname -m)/pgdg-redhat-repo-latest.noarch.rpm" || true
+        done
         # PGDG builds its URLs from $releasever_major.$releasever_minor. CentOS
         # Stream has no minor release, so every PGDG repo resolved to
         # "rhel-9.-x86_64" (404) and, with one repo unreachable, every later dnf
@@ -624,8 +630,15 @@ install_dependencies() {
                 /etc/yum.repos.d/pgdg-redhat-all.repo
         fi
         dnf -qy module disable postgresql 2>/dev/null || true
-        $PKG_INSTALL "postgresql${PG_MAJOR}-server" "postgresql${PG_MAJOR}-contrib" "pg_cron_${PG_MAJOR}" || \
-            log_warn "PGDG PostgreSQL/pg_cron install had issues -- check the pgdg repo"
+        for _try in 1 2 3; do
+            [ "$_try" -gt 1 ] && sleep 10
+            $PKG_INSTALL "postgresql${PG_MAJOR}-server" "postgresql${PG_MAJOR}-contrib" "pg_cron_${PG_MAJOR}" && break
+        done
+        if ! rpm -q "postgresql${PG_MAJOR}-server" >/dev/null 2>&1; then
+            log_err "PostgreSQL ${PG_MAJOR} could not be installed from download.postgresql.org (see the messages above)."
+            log_err "Check the connection of this server and run the installer again."
+            exit 1
+        fi
         # PGDG installs versioned binaries under /usr/pgsql-<ver>/bin, which is not
         # on PATH (nor sudo's secure_path). Symlink the tools the installer calls
         # bare into /usr/local/bin so psql/pg_config resolve everywhere.
@@ -1617,11 +1630,14 @@ create_config() {
 CONF
     chmod 0600 "$PRIVYCS_HOME/config/privycs.json"
 
-    # Secrets environment file
+    # Secrets environment file. The master key of an earlier installation stays:
+    # everything encrypted in the database needs it. The gateway adds one at its
+    # first start otherwise.
+    MASTER_KEY_LINE=$(grep -m1 '^PRIVYCS_MASTER_KEY=.' "$PRIVYCS_CONFIG/secrets.env" 2>/dev/null || true)
     cat > "$PRIVYCS_CONFIG/secrets.env" << SECRETS
 PRIVYCS_DB_PASSWORD=$DB_PASSWORD
 PRIVYCS_JWT_SECRET=$JWT_SECRET
-# PRIVYCS_MASTER_KEY auto-derived from /etc/machine-id
+${MASTER_KEY_LINE}
 PRIVYCS_AGENT_SIGNING_KEY=$AGENT_SIGNING_SEED
 SECRETS
     chmod 0600 "$PRIVYCS_CONFIG/secrets.env"
@@ -2447,7 +2463,6 @@ run_migrations() {
     log_info "Running gateway initialization (auth tables, indexes)..."
     cd "$PRIVYCS_HOME/bin"
     sudo -u "$PRIVYCS_USER" bash -c "
-        # Master key auto-derived from /etc/machine-id
         export PRIVYCS_JWT_SECRET='$JWT_SECRET'
         timeout 20 $PRIVYCS_HOME/bin/gateway 2>&1 || true
     " 2>&1 | grep -iE "migration|table|success|ready" | head -5 || true
@@ -2544,6 +2559,17 @@ GRANTSQL
 # Step 12: Create Admin User
 # ============================================================================
 
+# The first start sets up tables and takes longer on a slow or busy host.
+wait_for_gateway() {
+    local _i
+    for _i in $(seq 1 60); do
+        curl -fs -m 5 -o /dev/null "http://127.0.0.1:8090/health" 2>/dev/null && return 0
+        sleep 1
+    done
+    log_warn "The gateway does not answer yet - check: journalctl -u privycs-gateway"
+    return 0
+}
+
 create_admin_user() {
     log_step "Creating Admin User"
 
@@ -2570,9 +2596,10 @@ start_services() {
     systemctl enable dnsmasq 2>/dev/null || true
     systemctl restart dnsmasq 2>/dev/null || log_warn "dnsmasq did not start - check: journalctl -u dnsmasq"
     systemctl start privycs-gateway
-    sleep 5
+    wait_for_gateway
     systemctl start privycs-agent
     sleep 3
+    wait_for_gateway
 
     # Create admin user via API (gateway handles bcrypt hashing)
     log_info "Creating admin user via API..."
@@ -2591,7 +2618,7 @@ start_services() {
     # Login with the new password to verify, if it fails, reset via API
     LOGIN_RESULT=$(curl -s -X POST "http://127.0.0.1:8090/api/v1/auth/login" \
         -H "Content-Type: application/json" \
-        -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" 2>/dev/null)
+        -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" 2>/dev/null || true)
 
     if echo "$LOGIN_RESULT" | grep -q '"token"'; then
         log_ok "Admin user verified: $ADMIN_EMAIL"
@@ -2616,13 +2643,16 @@ except:
         print('')
 " 2>/dev/null || echo "")
 
+        ADMIN_UPDATED=""
         if [ -n "$BCRYPT_HASH" ]; then
-            sudo -u postgres psql -d privycs -c "
+            ADMIN_UPDATED=$(sudo -u postgres psql -d privycs -c "
                 UPDATE users SET password_hash = '$BCRYPT_HASH', failed_attempts = 0, locked_until = NULL WHERE email = '$ADMIN_EMAIL';
-            " 2>/dev/null || true
+            " 2>/dev/null || true)
+        fi
+        if [ "$ADMIN_UPDATED" = "UPDATE 1" ]; then
             log_ok "Admin password updated: $ADMIN_EMAIL"
         else
-            log_warn "Could not reset admin password automatically. Reset manually after login."
+            log_err "The admin account $ADMIN_EMAIL could not be set up. Run the installer again once the gateway is running."
         fi
     fi
 

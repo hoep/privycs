@@ -47,6 +47,7 @@ type AgentConnection struct {
 	mutex          sync.RWMutex        // Protects fields (LastHeartbeat, MetricsBuffer, etc.)
 	writeMutex     sync.Mutex          // Dedicated mutex for WebSocket write operations (gorilla/websocket is not thread-safe)
 	commandChannel chan GatewayMessage // Outgoing commands to agent (buffer: 100)
+	done           chan struct{}       // closed by Close(); ends the command writer
 	messageQueue   chan GatewayMessage // Incoming messages from agent for async processing (buffer: 10000)
 	closeOnce      sync.Once
 	closed         atomic.Bool // set by Close(); writers skip a connection being torn down (reconnect race)
@@ -83,7 +84,8 @@ func NewAgentConnection(conn *websocket.Conn, remoteAddr string) *AgentConnectio
 		RemoteAddr:     remoteAddr,
 		ConnectedAt:    time.Now(),
 		LastHeartbeat:  time.Now(),
-		commandChannel: make(chan GatewayMessage, 100),   // Increased buffer: 10 -> 100 for high-load scenarios
+		commandChannel: make(chan GatewayMessage, 100), // Increased buffer: 10 -> 100 for high-load scenarios
+		done:           make(chan struct{}),
 		messageQueue:   make(chan GatewayMessage, 10000), // Increased: 1000 -> 10000 for high peer traffic
 		MetricsBuffer:  make([]GatewayMessage, 0),
 		LatestMetrics:  make(map[string]interface{}),
@@ -124,12 +126,9 @@ func (a *AgentConnection) GetAndClearMetrics() []GatewayMessage {
 
 // SendCommand queues a command to be sent to the agent
 func (a *AgentConnection) SendCommand(command GatewayMessage) error {
-	// Protect against sending on closed channel
-	defer func() {
-		if r := recover(); r != nil {
-			logger.Error("Recovered from panic in SendCommand: %v", r)
-		}
-	}()
+	if a.closed.Load() {
+		return ErrConnectionClosed
+	}
 
 	a.mutex.Lock()
 	if a.commandChannel == nil {
@@ -142,8 +141,24 @@ func (a *AgentConnection) SendCommand(command GatewayMessage) error {
 	select {
 	case ch <- command:
 		return nil
+	case <-a.done:
+		return ErrConnectionClosed
 	case <-time.After(5 * time.Second):
 		return ErrCommandTimeout
+	}
+}
+
+// TrySendCommand queues a command unless the connection is closed or its queue
+// is full.
+func (a *AgentConnection) TrySendCommand(command GatewayMessage) error {
+	if a.closed.Load() {
+		return ErrConnectionClosed
+	}
+	select {
+	case a.commandChannel <- command:
+		return nil
+	default:
+		return ErrCommandQueueFull
 	}
 }
 
@@ -235,8 +250,10 @@ func (a *AgentConnection) Close() {
 				logger.Warning("Failed to close agent connection: %v", err)
 			}
 		}
-		if a.commandChannel != nil {
-			close(a.commandChannel)
+		// commandChannel stays open: handlers and the setup after an enrollment
+		// still send to it, and a send on a closed channel ends the whole gateway.
+		if a.done != nil {
+			close(a.done)
 		}
 		if a.messageQueue != nil {
 			close(a.messageQueue)

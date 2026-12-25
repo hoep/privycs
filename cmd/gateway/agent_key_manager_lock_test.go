@@ -81,6 +81,20 @@ func TestSaveMasterKey_SetsEnvAndSourceLabel(t *testing.T) {
 	if got := getKeySource(); !strings.HasPrefix(got, "derived from") {
 		t.Errorf("without a stored key the source must say derived, got %q", got)
 	}
+	// Stored for the backup, but still a key that every local user can derive.
+	derived, _ := derivedMasterKey()
+	if err := storeDerivedMasterKey(derived); err == nil {
+		t.Error("a missing secrets.env must be reported")
+	}
+	if err := os.WriteFile(agentSecretsFile, []byte("PRIVYCS_JWT_SECRET=x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := storeDerivedMasterKey(derived); err != nil {
+		t.Fatal(err)
+	}
+	if got := getKeySource(); !strings.HasPrefix(got, "derived from") {
+		t.Errorf("source of the stored derived key = %q", got)
+	}
 	if err := saveMasterKeyToSecretsEnv(strings.Repeat("a", 64)); err != nil {
 		t.Fatal(err)
 	}
@@ -89,5 +103,11 @@ func TestSaveMasterKey_SetsEnvAndSourceLabel(t *testing.T) {
 	}
 	if got := getKeySource(); got != "secrets.env (persistent)" {
 		t.Errorf("source after save = %q", got)
+	}
+	if err := storeDerivedMasterKey(derived); err == nil {
+		t.Error("a stored key must never be replaced by the derived one")
+	}
+	if content, _ := os.ReadFile(agentSecretsFile); !strings.Contains(string(content), strings.Repeat("a", 64)) {
+		t.Error("the stored key is gone")
 	}
 }

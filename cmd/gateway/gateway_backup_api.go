@@ -75,6 +75,26 @@ var gatewayBackupPaths = []string{
 	"/etc/systemd/system/privycs*",
 }
 
+// configFileOutsideConfigDir returns privycs.json, which holds the domain of the
+// gateway and the identity of the agent on this server, unless the archive has it
+// with privycsConfigDir. The path can be relative and contain a link; restoring
+// needs the real one.
+func configFileOutsideConfigDir() string {
+	path, err := filepath.Abs(privycsConfigPath())
+	if err != nil {
+		return ""
+	}
+	if path, err = filepath.EvalSymlinks(path); err != nil || strings.HasPrefix(path, privycsConfigDir+"/") {
+		return ""
+	}
+	return path
+}
+
+func isRegularFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
+}
+
 // writeGatewayArchive stores the gateway configuration as a tar.gz in dir and
 // returns its name and the number of files. An archive that failed is removed.
 func writeGatewayArchive(dir string) (filename string, files int, err error) {
@@ -93,6 +113,13 @@ func writeGatewayArchive(dir string) (filename string, files int, err error) {
 	envFile := filepath.Join(getProjectDir(), ".env.database")
 	if _, err := os.Stat(envFile); err == nil {
 		paths = append(paths, envFile)
+	}
+	if config := configFileOutsideConfigDir(); config != "" {
+		paths = append(paths, config)
+		// The signing key the agent on this server expects from the gateway.
+		if pinned := filepath.Join(filepath.Dir(config), "gateway_signing_pub.key"); isRegularFile(pinned) {
+			paths = append(paths, pinned)
+		}
 	}
 	if crontab, err := exec.Command("crontab", "-l").Output(); err == nil && len(crontab) > 0 {
 		tmpDir, err := os.MkdirTemp("", "privycs_crontab_*")
