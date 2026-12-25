@@ -1,0 +1,31 @@
+{
+  "texts": {
+    "enabled": "eingeschaltet",
+    "peer not found": "Peer nicht gefunden",
+    "Failed to save": "Speichern fehlgeschlagen",
+    "Failed to save: {0}": "Konnte nicht speichern: {0}",
+    "Failed to apply rule": "Regel nicht angewendet",
+    "Peer '{0}' on {1} is online.": "Peer „{0}“ auf {1} ist online.",
+    "Two-factor authentication was {0} for '{1}'{2}.": "Zwei-Faktor-Anmeldung für „{1}“{2} wurde {0}.",
+    " from IP {0}": " von IP {0}",
+    "{0} exits deleted": "{0} {0|Exit|Exits} gelöscht",
+    "{0} is required": "{0} ist erforderlich",
+    "Renew it soon.": "Bald erneuern."
+  },
+  "cases": [
+    { "text": "peer not found", "want": "Peer nicht gefunden" },
+    { "text": "Failed to save: peer not found", "want": "Konnte nicht speichern: Peer nicht gefunden" },
+    { "text": "Failed to save: dial tcp: refused", "want": "Konnte nicht speichern: dial tcp: refused" },
+    { "text": "Failed to apply rule: peer not found", "want": "Regel nicht angewendet: Peer nicht gefunden" },
+    { "text": "failed to query: peer not found", "want": "failed to query: peer not found" },
+    { "text": "Peer 'a (b) $1' on wg0 is online.", "want": "Peer „a (b) $1“ auf wg0 ist online." },
+    { "text": "Two-factor authentication was enabled for 'x' from IP 192.0.2.1.", "want": "Zwei-Faktor-Anmeldung für „x“ von IP 192.0.2.1 wurde eingeschaltet." },
+    { "text": "Two-factor authentication was enabled for 'x'.", "want": "Zwei-Faktor-Anmeldung für „x“ wurde eingeschaltet." },
+    { "text": "1 exits deleted", "want": "1 Exit gelöscht" },
+    { "text": "0 exits deleted", "want": "0 Exits gelöscht", "french": "0 Exit gelöscht" },
+    { "text": "Peer 'x' on wg0 is online. Renew it soon.", "want": "Peer „x“ auf wg0 ist online. Bald erneuern." },
+    { "text": "name is required; peer not found", "want": "name ist erforderlich; Peer nicht gefunden" },
+    { "text": "nothing known here", "want": "nothing known here" },
+    { "text": "enabled", "want": "eingeschaltet" }
+  ]
+}

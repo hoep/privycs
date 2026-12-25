@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import cases from '../../../internal/texts/testdata/cases.json'
+import cases from '../../../internal/texts/cases.json'
 import { loadServerTexts, originalMessage, serverText, serverTranslator, translateAnswer } from './server.js'
 
 describe('texts of the server', () => {

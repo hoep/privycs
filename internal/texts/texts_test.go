@@ -76,7 +76,7 @@ func TestTranslationsUseOnlyTheValuesOfTheText(t *testing.T) {
 
 // The console has the same cases: frontend/src/i18n/server.spec.js.
 func TestTranslate(t *testing.T) {
-	raw, err := os.ReadFile("testdata/cases.json")
+	raw, err := os.ReadFile("cases.json")
 	if err != nil {
 		t.Fatal(err)
 	}

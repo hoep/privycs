@@ -3,7 +3,7 @@
  * errors. The server speaks English and formats its messages itself, so a
  * finished message is recognized by its pattern. The server has the same texts
  * for its e-mails, and internal/texts/texts.go must read them the same way:
- * both are tested with internal/texts/testdata/cases.json.
+ * both are tested with internal/texts/cases.json.
  */
 
 const files = import.meta.glob('../../../internal/texts/locales/*.json')

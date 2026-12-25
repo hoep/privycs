@@ -5,7 +5,7 @@
 // stand for the values that the format string of the source fills in, so a
 // finished message is recognized by its pattern. The console uses the same
 // files (frontend/src/i18n/server.js) and must read them the same way:
-// testdata/cases.json is tested on both sides.
+// cases.json is tested on both sides.
 package texts
 
 import (
