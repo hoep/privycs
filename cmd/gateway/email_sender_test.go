@@ -97,7 +97,7 @@ func TestBuildEmailMessage_OptionalHeaders(t *testing.T) {
 
 	msg, err := s.buildEmailMessage(item, cfg)
 	require.NoError(t, err)
-	assert.Contains(t, msg, "<Recipient>")
+	assert.Contains(t, msg, "To: Recipient <to@example.com>\r\n")
 	assert.Contains(t, msg, "Cc: cc1@example.com, cc2@example.com")
 	assert.Contains(t, msg, "Reply-To: reply@example.com")
 }

@@ -51,106 +51,11 @@ func (g *Gateway) HandleCreateUnifiedConnection(w http.ResponseWriter, r *http.R
 	case "wireguard":
 		g.createWireGuardConnectionUnified(w, r, iface, req)
 	case "openvpn":
-		g.createOpenVPNConnectionUnified(w, r, iface, req)
+		g.createOpenVPNConnectionUnified(w, r, req)
 	case "ipsec":
 		respondWithError(w, http.StatusNotImplemented, "IPSec connections not yet implemented", nil)
 	default:
 		respondWithError(w, http.StatusBadRequest, "unsupported protocol", nil)
-	}
-}
-
-// createWireGuardConnectionUnified creates a WireGuard peer
-func (g *Gateway) createWireGuardConnectionUnified(w http.ResponseWriter, r *http.Request, iface *UnifiedVPNInterface, req CreateUnifiedConnectionRequest) {
-	// WireGuard requires public_key for peers
-	if req.PublicKey == nil || *req.PublicKey == "" {
-		respondWithError(w, http.StatusBadRequest, "public_key is required for WireGuard peers", nil)
-		return
-	}
-
-	cmdData := map[string]interface{}{
-		"interface_name": iface.InterfaceName,
-		"peer_name":      req.ConnectionName,
-		"public_key":     *req.PublicKey,
-	}
-
-	if req.AllowedIPs != nil {
-		cmdData["allowed_ips"] = *req.AllowedIPs
-	}
-	if req.Endpoint != nil {
-		cmdData["endpoint"] = *req.Endpoint
-	}
-	if req.PersistentKeepalive != nil {
-		cmdData["persistent_keepalive"] = *req.PersistentKeepalive
-	}
-	if req.RoutingProviderPeerID != nil {
-		cmdData["routing_provider_peer_id"] = *req.RoutingProviderPeerID
-	}
-	if req.RoutingPolicy != nil {
-		cmdData["routing_policy"] = *req.RoutingPolicy
-	}
-
-	// Add protocol-specific config
-	if req.ProtocolConfig != nil {
-		if psk, ok := req.ProtocolConfig["preshared_key"].(string); ok {
-			cmdData["preshared_key"] = psk
-		}
-	}
-
-	if err := g.sendUnifiedVPNCommand(iface.AgentID, "add_wireguard_peer", cmdData); err != nil {
-		logger.Error("createWireGuardConnectionUnified sendCommand: %v", err)
-		respondAgentCommandError(w, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusAccepted)
-	if err := json.NewEncoder(w).Encode(map[string]string{
-		"status":  "creating",
-		"message": "Peer creation command sent to agent",
-	}); err != nil {
-		logger.Error("createWireGuardConnectionUnified encode: %v", err)
-	}
-}
-
-// createOpenVPNConnectionUnified creates an OpenVPN client
-func (g *Gateway) createOpenVPNConnectionUnified(w http.ResponseWriter, r *http.Request, iface *UnifiedVPNInterface, req CreateUnifiedConnectionRequest) {
-	cmdData := map[string]interface{}{
-		"interface_id":   iface.ID,
-		"interface_name": iface.InterfaceName,
-		"client_name":    req.ConnectionName,
-	}
-
-	if req.GenerateCertificate != nil && *req.GenerateCertificate {
-		cmdData["generate_certificate"] = true
-	}
-	if req.RoutingProviderPeerID != nil {
-		cmdData["routing_provider_peer_id"] = *req.RoutingProviderPeerID
-	}
-	if req.RoutingPolicy != nil {
-		cmdData["routing_policy"] = *req.RoutingPolicy
-	}
-
-	// Add protocol-specific config
-	if req.ProtocolConfig != nil {
-		if staticIP, ok := req.ProtocolConfig["static_ip"].(string); ok {
-			cmdData["static_ip"] = staticIP
-		}
-		if ccdConfig, ok := req.ProtocolConfig["ccd_config"].(string); ok {
-			cmdData["ccd_config"] = ccdConfig
-		}
-	}
-
-	if err := g.sendUnifiedVPNCommand(iface.AgentID, "openvpn_create_client", cmdData); err != nil {
-		logger.Error("createOpenVPNConnectionUnified sendCommand: %v", err)
-		respondAgentCommandError(w, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusAccepted)
-	if err := json.NewEncoder(w).Encode(map[string]string{
-		"status":  "creating",
-		"message": "Client creation command sent to agent",
-	}); err != nil {
-		logger.Error("createOpenVPNConnectionUnified encode: %v", err)
 	}
 }
 
@@ -254,76 +159,9 @@ func (g *Gateway) HandleUpdateUnifiedConnection(w http.ResponseWriter, r *http.R
 	// Dispatch to protocol-specific update (skip if only user_id was changed)
 	if hasProtocolFields {
 		switch protocol {
-		case "wireguard":
-			cmdData := map[string]interface{}{
-				"interface_name": conn.InterfaceName,
-				"peer_id":        id,
-			}
-			if req.ConnectionName != nil {
-				cmdData["peer_name"] = *req.ConnectionName
-			}
-			if req.AllowedIPs != nil {
-				cmdData["allowed_ips"] = *req.AllowedIPs
-			}
-			if req.Endpoint != nil {
-				cmdData["endpoint"] = *req.Endpoint
-			}
-			if req.PersistentKeepalive != nil {
-				cmdData["persistent_keepalive"] = *req.PersistentKeepalive
-			}
-			if req.RoutingProviderPeerID != nil {
-				cmdData["routing_provider_peer_id"] = *req.RoutingProviderPeerID
-			}
-			if req.RoutingPolicy != nil {
-				cmdData["routing_policy"] = *req.RoutingPolicy
-			}
-			if req.ProtocolConfig != nil {
-				for k, v := range req.ProtocolConfig {
-					cmdData[k] = v
-				}
-			}
-
-			if err := g.sendUnifiedVPNCommand(conn.AgentID, "peer.update", cmdData); err != nil {
-				logger.Error("HandleUpdateUnifiedConnection sendCommand: %v", err)
-				respondAgentCommandError(w, err)
-				return
-			}
-
-		case "openvpn":
-			// openvpn_update_client_ccd makes the agent REPLACE the CCD file
-			// from this payload, it does not merge into it. Sending only the
-			// changed fields therefore wipes the client's assigned IP, pushed
-			// routes, redirect-gateway, DNS and net_gateway exceptions. Start
-			// from the complete DB-derived CCD and let the request's fields win.
-			cmdData, _, ccdErr := g.buildOpenVPNClientCCDArgs(ctx, id)
-			if ccdErr != nil {
-				logger.Error("HandleUpdateUnifiedConnection build CCD for client %d: %v", id, ccdErr)
-				respondWithError(w, http.StatusInternalServerError, "failed to build client config", nil)
-				return
-			}
-			cmdData["interface_id"] = conn.InterfaceID
-			cmdData["interface_name"] = conn.InterfaceName
-			cmdData["client_id"] = id
-			if req.ConnectionName != nil {
-				cmdData["client_name"] = *req.ConnectionName
-			}
-			if req.RoutingProviderPeerID != nil {
-				cmdData["routing_provider_peer_id"] = *req.RoutingProviderPeerID
-			}
-			if req.RoutingPolicy != nil {
-				cmdData["routing_policy"] = *req.RoutingPolicy
-			}
-			if req.ProtocolConfig != nil {
-				for k, v := range req.ProtocolConfig {
-					cmdData[k] = v
-				}
-			}
-
-			if err := g.sendUnifiedVPNCommand(conn.AgentID, "openvpn_update_client_ccd", cmdData); err != nil {
-				logger.Error("HandleUpdateUnifiedConnection sendCommand: %v", err)
-				respondAgentCommandError(w, err)
-				return
-			}
+		case "wireguard", "openvpn":
+			g.updateConnectionUnified(w, r, conn, req)
+			return
 
 		case "ipsec":
 			// IPSec connections are managed via swanctl; user_id is DB-only

@@ -2,10 +2,8 @@ package main
 
 import (
 	"context"
-	"crypto/tls"
 	"database/sql"
 	"fmt"
-	"net/smtp"
 	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
@@ -304,72 +302,12 @@ func (s *EmailService) TestSMTPConfiguration(ctx context.Context, configID strin
 	return err
 }
 
-// testSMTPConnection tests SMTP connection
+// testSMTPConnection signs in to the mail server the way sending does.
 func (s *EmailService) testSMTPConnection(config *SMTPConfiguration) error {
-	// Build server address
-	serverAddr := fmt.Sprintf("%s:%d", config.SMTPHost, config.SMTPPort)
-
-	// Create TLS config
-	tlsConfig := &tls.Config{
-		ServerName:         config.SMTPHost,
-		InsecureSkipVerify: !config.VerifySSL, // #nosec G402 - User-configurable for internal SMTP servers
-		MinVersion:         tls.VersionTLS12,  // SMTP servers may not support TLS 1.3 yet
-		CipherSuites: []uint16{
-			tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
-			tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
-		},
+	client, err := dialSMTP(config)
+	if err != nil {
+		return err
 	}
-
-	var client *smtp.Client
-	var err error
-
-	switch config.SecurityType {
-	case "ssl":
-		// Direct SSL connection
-		conn, err := tls.Dial("tcp", serverAddr, tlsConfig)
-		if err != nil {
-			return fmt.Errorf("failed to connect with SSL: %w", err)
-		}
-		defer func() {
-			_ = conn.Close()
-		}()
-
-		client, err = smtp.NewClient(conn, config.SMTPHost)
-		if err != nil {
-			return fmt.Errorf("failed to create SMTP client: %w", err)
-		}
-
-	case "starttls":
-		// Plain connection then STARTTLS
-		client, err = smtp.Dial(serverAddr)
-		if err != nil {
-			return fmt.Errorf("failed to connect to SMTP server: %w", err)
-		}
-
-		if err = client.StartTLS(tlsConfig); err != nil {
-			_ = client.Close()
-			return fmt.Errorf("failed to start TLS: %w", err)
-		}
-
-	default:
-		// Plain connection (no encryption)
-		client, err = smtp.Dial(serverAddr)
-		if err != nil {
-			return fmt.Errorf("failed to connect to SMTP server: %w", err)
-		}
-	}
-
-	defer func() {
-		_ = client.Close()
-	}()
-
-	// Test authentication if credentials provided
-	if config.Username != "" && config.Password != "" {
-		auth := smtp.PlainAuth("", config.Username, config.Password, config.SMTPHost)
-		if err = client.Auth(auth); err != nil {
-			return fmt.Errorf("SMTP authentication failed: %w", err)
-		}
-	}
-
+	_ = client.Close()
 	return nil
 }

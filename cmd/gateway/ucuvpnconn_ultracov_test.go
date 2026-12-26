@@ -338,41 +338,25 @@ func TestUcUvpnConnUpdate_UserIDDBError_500(t *testing.T) {
 }
 
 // ===========================================================================
-// HandleCreateUnifiedConnection -- protocol handlers reach the agent and 500
-// because no agent is connected (synchronous, no goroutine spawned).
+// HandleCreateUnifiedConnection -- a setting that would not be stored is refused
 // ===========================================================================
 
-func TestUcUvpnConnCreate_WireGuardAgentUnavailable_409(t *testing.T) {
-	g, mock := UcUvpnConnGateway(t)
-	mock.ExpectQuery(`FROM unified_vpn_interfaces`).
-		WithArgs("wireguard", 3).
-		WillReturnRows(UcUvpnConnIfaceRow("wireguard", 3))
+func TestUcUvpnConnCreate_UnknownSetting_400(t *testing.T) {
+	for _, protocol := range []string{"wireguard", "openvpn"} {
+		g, mock := UcUvpnConnGateway(t)
+		mock.ExpectQuery(`FROM unified_vpn_interfaces`).
+			WithArgs(protocol, 3).
+			WillReturnRows(UcUvpnConnIfaceRow(protocol, 3))
 
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/vpn/interfaces/wireguard/3/connections",
-		bytes.NewBufferString(`{"connection_name":"peer-a","public_key":"abc123"}`))
-	req = mux.SetURLVars(req, map[string]string{"protocol": "wireguard", "id": "3"})
-	w := httptest.NewRecorder()
-	g.HandleCreateUnifiedConnection(w, req)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/vpn/interfaces/"+protocol+"/3/connections",
+			bytes.NewBufferString(`{"connection_name":"client-a","public_key":"abc123","protocol_config":{"ccd_config":"x"}}`))
+		req = mux.SetURLVars(req, map[string]string{"protocol": protocol, "id": "3"})
+		w := httptest.NewRecorder()
+		g.HandleCreateUnifiedConnection(w, req)
 
-	if w.Code != http.StatusConflict {
-		t.Fatalf("want 409, got %d body=%s", w.Code, w.Body.String())
-	}
-}
-
-func TestUcUvpnConnCreate_OpenVPNAgentUnavailable_409(t *testing.T) {
-	g, mock := UcUvpnConnGateway(t)
-	mock.ExpectQuery(`FROM unified_vpn_interfaces`).
-		WithArgs("openvpn", 3).
-		WillReturnRows(UcUvpnConnIfaceRow("openvpn", 3))
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/vpn/interfaces/openvpn/3/connections",
-		bytes.NewBufferString(`{"connection_name":"client-a","generate_certificate":true}`))
-	req = mux.SetURLVars(req, map[string]string{"protocol": "openvpn", "id": "3"})
-	w := httptest.NewRecorder()
-	g.HandleCreateUnifiedConnection(w, req)
-
-	if w.Code != http.StatusConflict {
-		t.Fatalf("want 409, got %d body=%s", w.Code, w.Body.String())
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("%s: want 400, got %d body=%s", protocol, w.Code, w.Body.String())
+		}
 	}
 }
 

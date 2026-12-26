@@ -47,11 +47,18 @@ func (s *EmailService) buildEmailMessage(email *EmailQueueItem, smtpConfig *SMTP
 
 	// Headers
 	buffer.WriteString(fmt.Sprintf("From: %s <%s>\r\n", mailHeader(smtpConfig.FromName), smtpConfig.FromEmail))
-	buffer.WriteString(fmt.Sprintf("To: %s", email.ToEmail))
 	if email.ToName != "" {
-		buffer.WriteString(fmt.Sprintf(" <%s>", email.ToName))
+		buffer.WriteString(fmt.Sprintf("To: %s <%s>\r\n", mailHeader(email.ToName), email.ToEmail))
+	} else {
+		buffer.WriteString(fmt.Sprintf("To: %s\r\n", email.ToEmail))
 	}
-	buffer.WriteString("\r\n")
+	// Spam filters rate a mail without these two down.
+	buffer.WriteString(fmt.Sprintf("Date: %s\r\n", time.Now().Format(time.RFC1123Z)))
+	_, domain, _ := strings.Cut(smtpConfig.FromEmail, "@")
+	if domain == "" {
+		domain = "privycs.invalid"
+	}
+	buffer.WriteString(fmt.Sprintf("Message-ID: <%s@%s>\r\n", uuid.New().String(), domain))
 
 	// CC and BCC
 	if len(email.CCEmails) > 0 {
@@ -150,8 +157,9 @@ func loadInlineLogo() (string, bool) {
 	return b.String(), true
 }
 
-// sendSMTPEmail sends email via SMTP (IPv4 only to avoid blocklist issues)
-func (s *EmailService) sendSMTPEmail(config *SMTPConfiguration, toEmail, message string) error {
+// dialSMTP connects to the mail server and signs in (IPv4 only to avoid
+// blocklist issues). The caller closes the client.
+func dialSMTP(config *SMTPConfiguration) (*smtp.Client, error) {
 	// Build server address (IPv6 compatible)
 	serverAddr := net.JoinHostPort(config.SMTPHost, fmt.Sprintf("%d", config.SMTPPort))
 
@@ -169,7 +177,7 @@ func (s *EmailService) sendSMTPEmail(config *SMTPConfiguration, toEmail, message
 	var client *smtp.Client
 	var err error
 
-	switch config.SecurityType {
+	switch strings.ToUpper(config.SecurityType) {
 	case "SSL":
 		// Direct SSL connection with IPv4 only
 		dialer := &net.Dialer{
@@ -177,15 +185,13 @@ func (s *EmailService) sendSMTPEmail(config *SMTPConfiguration, toEmail, message
 		}
 		conn, err := tls.DialWithDialer(dialer, "tcp4", serverAddr, tlsConfig)
 		if err != nil {
-			return fmt.Errorf("failed to connect with SSL: %w", err)
+			return nil, fmt.Errorf("failed to connect with SSL: %w", err)
 		}
-		defer func() {
-			_ = conn.Close()
-		}()
 
 		client, err = smtp.NewClient(conn, config.SMTPHost)
 		if err != nil {
-			return fmt.Errorf("failed to create SMTP client: %w", err)
+			_ = conn.Close()
+			return nil, fmt.Errorf("failed to create SMTP client: %w", err)
 		}
 
 	case "STARTTLS":
@@ -195,7 +201,7 @@ func (s *EmailService) sendSMTPEmail(config *SMTPConfiguration, toEmail, message
 		}
 		conn, err := dialer.Dial("tcp4", serverAddr)
 		if err != nil {
-			return fmt.Errorf("failed to connect to SMTP server: %w", err)
+			return nil, fmt.Errorf("failed to connect to SMTP server: %w", err)
 		}
 
 		client, err = smtp.NewClient(conn, config.SMTPHost)
@@ -203,14 +209,14 @@ func (s *EmailService) sendSMTPEmail(config *SMTPConfiguration, toEmail, message
 			if closeErr := conn.Close(); closeErr != nil {
 				logger.Warning("Failed to close connection: %v", closeErr)
 			}
-			return fmt.Errorf("failed to create SMTP client: %w", err)
+			return nil, fmt.Errorf("failed to create SMTP client: %w", err)
 		}
 
 		if err = client.StartTLS(tlsConfig); err != nil {
 			if closeErr := client.Close(); closeErr != nil {
 				logger.Warning("Failed to close SMTP client: %v", closeErr)
 			}
-			return fmt.Errorf("failed to start TLS: %w", err)
+			return nil, fmt.Errorf("failed to start TLS: %w", err)
 		}
 
 	default:
@@ -220,7 +226,7 @@ func (s *EmailService) sendSMTPEmail(config *SMTPConfiguration, toEmail, message
 		}
 		conn, err := dialer.Dial("tcp4", serverAddr)
 		if err != nil {
-			return fmt.Errorf("failed to connect to SMTP server: %w", err)
+			return nil, fmt.Errorf("failed to connect to SMTP server: %w", err)
 		}
 
 		client, err = smtp.NewClient(conn, config.SMTPHost)
@@ -228,21 +234,29 @@ func (s *EmailService) sendSMTPEmail(config *SMTPConfiguration, toEmail, message
 			if closeErr := conn.Close(); closeErr != nil {
 				logger.Warning("Failed to close connection: %v", closeErr)
 			}
-			return fmt.Errorf("failed to create SMTP client: %w", err)
+			return nil, fmt.Errorf("failed to create SMTP client: %w", err)
 		}
 	}
 
-	defer func() {
-		_ = client.Close()
-	}()
-
-	// Authenticate if credentials provided
 	if config.Username != "" && config.Password != "" {
 		auth := smtp.PlainAuth("", config.Username, config.Password, config.SMTPHost)
 		if err = client.Auth(auth); err != nil {
-			return fmt.Errorf("SMTP authentication failed: %w", err)
+			_ = client.Close()
+			return nil, fmt.Errorf("SMTP authentication failed: %w", err)
 		}
 	}
+	return client, nil
+}
+
+// sendSMTPEmail sends an e-mail via SMTP.
+func (s *EmailService) sendSMTPEmail(config *SMTPConfiguration, toEmail, message string) error {
+	client, err := dialSMTP(config)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		_ = client.Close()
+	}()
 
 	// Set sender
 	if err = client.Mail(config.FromEmail); err != nil {
