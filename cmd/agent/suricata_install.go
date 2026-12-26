@@ -476,6 +476,15 @@ func (w *WebSocketAgent) installSuricataUpdate() {
 	logger.Info("Installed suricata-update via pip3 (--break-system-packages)")
 }
 
+// suricataBinaryPath returns the full path systemd needs: /usr/bin/suricata on
+// Debian and Ubuntu, /usr/sbin/suricata on the RHEL family.
+func suricataBinaryPath() string {
+	if path := findBinary("suricata"); path != "" {
+		return path
+	}
+	return "/usr/bin/suricata"
+}
+
 // configureSuricataService configures systemd service
 func (w *WebSocketAgent) configureSuricataService(interfaceName string) error {
 	// Enable service
@@ -498,9 +507,9 @@ func (w *WebSocketAgent) configureSuricataService(interfaceName string) error {
 	overrideContent := fmt.Sprintf(`[Service]
 Type=simple
 ExecStart=
-ExecStart=/usr/bin/suricata -c /etc/suricata/suricata.yaml -i %s --pidfile /var/run/suricata.pid
+ExecStart=%s -c /etc/suricata/suricata.yaml -i %s --pidfile /var/run/suricata.pid
 TimeoutStartSec=180
-`, interfaceName)
+`, suricataBinaryPath(), interfaceName)
 
 	// Write override file (using echo and sudo tee)
 	cmd = execCommand("tee", fmt.Sprintf("%s/override.conf", overrideDir)) // #nosec G204

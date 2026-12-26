@@ -11,7 +11,7 @@ import (
 // SURICATA YAML EDITOR
 // =============================================================================
 // Targeted line-by-line edit of /etc/suricata/suricata.yaml scoped to the
-// FIRST `af-packet:` block + FIRST `- interface: eth0` sub-block.
+// FIRST `af-packet:` block + its FIRST named interface (eth0, ens18, ...).
 //
 // Why line-edits, not yaml.v3 round-trip:
 //   - suricata.yaml is ~1700 lines with ~70% being comments / documentation
@@ -21,7 +21,7 @@ import (
 //
 // Scope safety:
 //   - Only the FIRST af-packet block is edited (Suricata processes the first)
-//   - Only the FIRST eth0 (the live interface) — the pcap section also has eth0
+//   - Only the FIRST named interface (the live one) — the pcap section repeats it
 //   - State machine ensures we never replace keys outside the eth0 block
 //
 // Idempotency:
@@ -52,6 +52,19 @@ var (
 	rxRingSize  = regexp.MustCompile(`^(\s*)#?\s*ring-size\s*:\s*\S.*$`)
 	rxBlockSize = regexp.MustCompile(`^(\s*)#?\s*block-size\s*:\s*\S.*$`)
 )
+
+// isCaptureInterfaceLine reports whether a trimmed line names the interface
+// Suricata captures on, whatever the host calls it (eth0, ens18, enp1s0). The
+// "default" entry only holds fallback values for interfaces not listed.
+func isCaptureInterfaceLine(trim string) bool {
+	name, ok := strings.CutPrefix(trim, "- interface:")
+	if !ok {
+		return false
+	}
+	name, _, _ = strings.Cut(name, "#")
+	name = strings.TrimSpace(name)
+	return name != "" && name != "default"
+}
 
 // ApplyTuningToYAML edits the content (string of suricata.yaml) and returns
 // the new content with threads/ring-size/block-size set in the af-packet eth0
@@ -92,9 +105,9 @@ func ApplyTuningToYAML(content string, params SuricataTuningParams) (string, boo
 			out.WriteByte('\n')
 
 		case stateInAfPacket:
-			// Look for the first `- interface: eth0` at any indent
+			// Look for the first named interface at any indent
 			trim := strings.TrimSpace(line)
-			if strings.HasPrefix(trim, "- interface:") && strings.Contains(trim, "eth0") {
+			if isCaptureInterfaceLine(trim) {
 				state = stateInEth0
 				// Derive sub-key indent: the line is "  - interface: ...",
 				// nested keys use the column of `interface:` (2 spaces further).
@@ -216,7 +229,7 @@ func ParseCurrentTuningFromYAML(content string) SuricataTuningParams {
 			}
 		case stateInAfPacket:
 			trim := strings.TrimSpace(line)
-			if strings.HasPrefix(trim, "- interface:") && strings.Contains(trim, "eth0") {
+			if isCaptureInterfaceLine(trim) {
 				state = stateInEth0
 			} else if len(line) > 0 && !strings.HasPrefix(line, " ") && !strings.HasPrefix(line, "#") && !strings.HasPrefix(line, "af-packet:") {
 				return p

@@ -12,7 +12,7 @@
 #   --skip-connect   Skip privycs-connect update
 # ============================================================================
 
-UPDATE_SCRIPT_VERSION="1.4.5"
+UPDATE_SCRIPT_VERSION="1.4.6"
 
 set -e
 
@@ -1417,6 +1417,71 @@ ensure_error_page_nginx_route() {
     fi
 }
 ensure_error_page_nginx_route
+
+# Make sure Suricata starts at boot and watches an interface this host has.
+# RHEL-family packages leave the service disabled, and every package presets
+# eth0, which does not exist on hosts naming it ens18 or enp1s0. Autostart is
+# switched on once: whoever disables the service later keeps it disabled. An
+# interface set up from the console (override.conf) or present here is kept.
+ensure_suricata_service() {
+    local yaml=/etc/suricata/suricata.yaml opts=/etc/sysconfig/suricata
+    local mark=/etc/suricata/.privycs-autostart cur wan changed=0
+    [ -f "$yaml" ] && systemctl cat suricata >/dev/null 2>&1 || return 0
+    if [ ! -f /etc/systemd/system/suricata.service.d/override.conf ]; then
+        wan=$( { ip -4 route show default; ip -6 route show default; } 2>/dev/null \
+            | awk '!f {for (i = 1; i < NF; i++) if ($i == "dev") {print $(i + 1); f = 1; break}}') || wan=""
+        cur=$(awk '/^af-packet:/ {s = 1; next} s && /^[a-z]/ {exit}
+                   s && /^ *- interface:/ {print $3; exit}' "$yaml") || cur=""
+        if [[ "$wan" =~ ^[A-Za-z0-9._-]+$ ]] && [[ "$cur" =~ ^[A-Za-z0-9._-]+$ ]] \
+           && [ "$cur" != default ] && [ ! -e "/sys/class/net/$cur" ]; then
+            sed -i "/^af-packet:/,/^ *- interface:/ s|^\( *- interface:\) .*|\1 $wan|" "$yaml"
+            changed=1
+        fi
+        if [ -f "$opts" ] && [[ "$wan" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            cur=$(sed -n 's/^OPTIONS=.*-i  *\([A-Za-z0-9._-]*\).*/\1/p' "$opts" | head -1)
+            if [ -n "$cur" ] && [ ! -e "/sys/class/net/$cur" ]; then
+                sed -i "/^OPTIONS=/ s|-i  *$cur|-i $wan|" "$opts"
+                changed=1
+            fi
+        fi
+        if [ "$changed" = 1 ]; then log_ok "Suricata watches $wan"; fi
+    fi
+    # Debian and Ubuntu enable it on installation: disabled there is a choice.
+    if [ ! -e "$mark" ] && command -v dnf >/dev/null 2>&1 \
+       && ! systemctl is-enabled --quiet suricata 2>/dev/null; then
+        if systemctl enable suricata >/dev/null 2>&1; then
+            changed=1
+            log_ok "Suricata starts at boot"
+        else
+            log_warn "Suricata could not be enabled -- run: systemctl enable suricata"
+        fi
+    fi
+    touch "$mark"
+    # Loading the rules takes up to a minute; do not wait for it.
+    if [ "$changed" = 1 ] && systemctl is-enabled --quiet suricata 2>/dev/null; then
+        systemctl restart --no-block suricata 2>/dev/null || true
+    fi
+}
+ensure_suricata_service
+
+# The hourly log rotation is a script in /etc/cron.hourly. Slim systems have no
+# cron, so it could neither be written nor run. Idempotent and non-fatal.
+ensure_hourly_cron() {
+    [ -d /etc/cron.hourly ] && return 0
+    if command -v apt-get >/dev/null 2>&1; then
+        DEBIAN_FRONTEND=noninteractive apt-get install -y -qq cron >/dev/null 2>&1 || true
+        systemctl enable --now cron >/dev/null 2>&1 || true
+    else
+        dnf install -y -q cronie >/dev/null 2>&1 || true
+        systemctl enable --now crond >/dev/null 2>&1 || true
+    fi
+    if [ -d /etc/cron.hourly ]; then
+        log_ok "cron installed -- logs that grow too large are rotated within the hour"
+    else
+        log_warn "cron could not be installed -- logs are rotated once a day only"
+    fi
+}
+ensure_hourly_cron
 
 log_ok "System maintenance complete"
 

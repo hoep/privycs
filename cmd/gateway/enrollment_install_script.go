@@ -290,6 +290,9 @@ install_dependencies() {
         # above cannot leave the host without a firewall tool.
         apt-get install -y iptables ipset conntrack >/dev/null 2>&1 \
             || echo "WARNING: failed to install one or more of: iptables ipset conntrack -- access rules and NAT will not work until they are installed"
+        # Runs the hourly log rotation; slim systems have no cron.
+        apt-get install -y cron logrotate >/dev/null 2>&1 \
+            || echo "WARNING: failed to install cron or logrotate -- logs are not rotated hourly"
         # Preserve host DNS + add globally-reachable public fallbacks, so installing
         # resolvconf never leaves /etc/resolv.conf empty and the agent can always
         # resolve the gateway to bootstrap (incl. right after a reboot, before the
@@ -313,10 +316,16 @@ install_dependencies() {
         dnf install -y wireguard-tools iproute >/dev/null 2>&1 || echo "WARNING: dependency install via dnf failed"
         dnf install -y iptables ipset conntrack-tools >/dev/null 2>&1 \
             || echo "WARNING: failed to install one or more of: iptables ipset conntrack-tools"
+        dnf install -y cronie logrotate >/dev/null 2>&1 \
+            || echo "WARNING: failed to install cronie or logrotate -- logs are not rotated hourly"
+        systemctl enable --now crond >/dev/null 2>&1 || true
     elif command -v yum >/dev/null 2>&1; then
         yum install -y wireguard-tools iproute >/dev/null 2>&1 || echo "WARNING: dependency install via yum failed"
         yum install -y iptables ipset conntrack-tools >/dev/null 2>&1 \
             || echo "WARNING: failed to install one or more of: iptables ipset conntrack-tools"
+        yum install -y cronie logrotate >/dev/null 2>&1 \
+            || echo "WARNING: failed to install cronie or logrotate -- logs are not rotated hourly"
+        systemctl enable --now crond >/dev/null 2>&1 || true
     else
         echo "WARNING: unknown package manager -- ensure 'resolvconf' and 'wireguard-tools' are installed for VPN DNS to work"
     fi

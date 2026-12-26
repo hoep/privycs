@@ -757,14 +757,14 @@ af-packet:
 		}
 	})
 
-	t.Run("af_packet_without_eth0", func(t *testing.T) {
+	t.Run("af_packet_other_interface_name", func(t *testing.T) {
 		yaml := `af-packet:
   - interface: eth1
     threads: 9
 `
 		p := ParseCurrentTuningFromYAML(yaml)
-		if p.Threads != 0 {
-			t.Errorf("Threads = %d, want 0 (eth0 not present)", p.Threads)
+		if p.Threads != 9 {
+			t.Errorf("Threads = %d, want 9 (first named interface)", p.Threads)
 		}
 	})
 }
