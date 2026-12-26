@@ -274,6 +274,10 @@ func (psm *PeerStatusManager) UpdatePeerStatus(
 	psm.peerStatesMu.RUnlock()
 
 	if !connectionChanged && !healthChanged {
+		// The peer is (again) in its known state. A change that is still waiting
+		// was a short interruption: without this it was committed all the same,
+		// and one report without a handshake took a working exit out of use.
+		psm.dropPendingChange(peerKey)
 		// No change - just update timestamp
 		psm.peerStatesMu.Lock()
 		psm.peerStates[peerKey].LastUpdate = time.Now()
@@ -289,6 +293,21 @@ func (psm *PeerStatusManager) UpdatePeerStatus(
 
 	// Status changed - apply debouncing
 	psm.handleStatusChange(peerKey, currentState, isConnected, calculatedHealth, latencyMs, lastHandshake, connectionChanged, healthChanged)
+}
+
+// dropPendingChange withdraws a change that has not been committed yet.
+func (psm *PeerStatusManager) dropPendingChange(peerKey string) {
+	psm.pendingChangesMu.Lock()
+	defer psm.pendingChangesMu.Unlock()
+	pending, exists := psm.pendingChanges[peerKey]
+	if !exists {
+		return
+	}
+	if pending.StabilizeTimer != nil {
+		pending.StabilizeTimer.Stop()
+	}
+	delete(psm.pendingChanges, peerKey)
+	logger.Info("[PeerStatusManager] Flap suppressed for %s: reverted to original state", peerKey)
 }
 
 // handleStatusChange applies debounce logic to status changes

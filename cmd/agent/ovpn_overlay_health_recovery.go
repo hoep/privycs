@@ -517,6 +517,7 @@ func (r *OvpnOverlayHealthRecovery) recoverExit(entry *OvpnOverlayExitEntry) err
 
 	// Step 7: Ensure IP forwarding is enabled
 	_ = execCommand("sysctl", "-w", "net.ipv4.ip_forward=1").Run()
+	enableNamespaceForwarding(namespace)
 
 	// Step 8: Ensure host-side NAT MASQUERADE for veth subnet
 	// #nosec G204

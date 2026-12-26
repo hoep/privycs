@@ -266,8 +266,10 @@ func (w *WebSocketAgent) setupVethRoutingByID(namespace string, peerID int, subn
 	}
 
 	// Add NAT for namespace traffic - requires sudo
-	natCmd := execAppendOnce("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-o", "eth0", "-j", "MASQUERADE") // #nosec G204
-	_ = natCmd.Run()                                                                                                       // Ignore if already exists
+	natCmd := execAppendOnce("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-j", "MASQUERADE") // #nosec G204
+	_ = natCmd.Run()                                                                                         // Ignore if already exists
+
+	enableNamespaceForwarding(namespace)
 
 	logger.Info("Setup veth routing: %s (%s) <-> %s (%s), endpoint: %s", veth0, hostIPNoMask, veth1, nsIPNoMask, endpointIP)
 	return nil

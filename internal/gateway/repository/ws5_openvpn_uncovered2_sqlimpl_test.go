@@ -291,7 +291,7 @@ func TestWS5OpenVPNSQL_InsertCrossProtocolRerouteEvent(t *testing.T) {
 func TestWS5OpenVPNSQL_ListConnectedOverlayClientsWithoutRoutingRows_Error(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 
-	mock.ExpectQuery(`FROM openvpn_clients c\s+JOIN openvpn_interfaces i ON c\.interface_id = i\.id\s+LEFT JOIN peer_routing_rules r`).
+	mock.ExpectQuery(`(?s)FROM openvpn_clients c.*NOT EXISTS`).
 		WillReturnError(errors.New("boom"))
 
 	if _, err := NewOpenVPNSQL(db).ListConnectedOverlayClientsWithoutRoutingRows(context.Background()); err == nil {

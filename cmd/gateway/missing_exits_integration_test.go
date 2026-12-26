@@ -32,16 +32,21 @@ func TestAssignMissingExits_Integration(t *testing.T) {
 		(8000,800,'new','K-1','client',true,'healthy','10.80.0.2/32','10.80.0.2/32',NULL),
 		(8001,800,'away','K-2','client',false,'offline','10.80.0.3/32','10.80.0.3/32',NULL),
 		(8002,800,'switched-off','K-3','client',true,'healthy','10.80.0.4/32','10.80.0.4/32',NULL),
+		(8004,800,'exit-deleted','K-5','client',true,'healthy','10.80.0.5/32','10.80.0.5/32',NULL),
+		(8005,800,'chosen','K-6','client',true,'healthy','10.80.0.6/32','10.80.0.6/32',NULL),
 		(8003,802,'by-hand','K-4','client',true,'healthy','10.82.0.2/32','10.82.0.2/32',NULL),
 		(8100,801,'EXIT-1','K-E1','vpn_exit',false,'offline','10.81.0.2/32','10.81.0.2/32','ns-EXIT-1')`)
-	exec(`INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_policy, client_protocol, exit_protocol, enabled) VALUES (800,8002,'lowest_latency','wireguard','wireguard',false)`)
+	exec(`INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_policy, client_protocol, exit_protocol, enabled) VALUES
+		(800,8002,'lowest_latency','wireguard','wireguard',false),
+		(800,8004,'lowest_latency','wireguard','wireguard',true),
+		(800,8005,'manual','wireguard','wireguard',true)`)
 	exec(`INSERT INTO ipsec_interfaces (id, agent_id, interface_name, interface_type, interface_role, overlay_provider_interface_id, overlay_provider_vpn_type) VALUES
 		(810,'site-1','ipsShield1','overlay_clients','overlay_clients',801,'wireguard')`)
 	exec(`INSERT INTO ipsec_connections (id, interface_id, connection_name, is_connected, virtual_ip) VALUES (8200,810,'phone',true,'10.83.0.2')`)
 
 	rules := func() (n int) {
 		t.Helper()
-		if err := db.QueryRow(`SELECT COUNT(*) FROM peer_routing_rules WHERE enabled`).Scan(&n); err != nil {
+		if err := db.QueryRow(`SELECT COUNT(*) FROM peer_routing_rules WHERE enabled AND routing_provider_peer_id IS NOT NULL`).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
 		return n
@@ -65,7 +70,7 @@ func TestAssignMissingExits_Integration(t *testing.T) {
 	g.handlePeerHealthReport(g.GetAgentByID("site-1"), GatewayMessage{Data: map[string]interface{}{"peers": []interface{}{
 		map[string]interface{}{"peer_name": "EXIT-1", "exit_type": "wireguard", "health_status": "healthy", "is_connected": true, "latency_ms": 20.0, "peer_id": 8100.0},
 	}}})
-	for i := 0; i < 100 && (exitOf("peer_id", 8000) == 0 || exitOf("ipsec_connection_id", 8200) == 0); i++ {
+	for i := 0; i < 100 && (exitOf("peer_id", 8000) == 0 || exitOf("ipsec_connection_id", 8200) == 0 || exitOf("peer_id", 8004) == 0); i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
 	if got := exitOf("peer_id", 8000); got != 8100 {
@@ -74,7 +79,10 @@ func TestAssignMissingExits_Integration(t *testing.T) {
 	if got := exitOf("ipsec_connection_id", 8200); got != 8100 {
 		t.Errorf("IPSec device: exit %d", got)
 	}
-	if n := rules(); n != 2 {
-		t.Errorf("%d rules, want only those of the two devices", n)
+	if got := exitOf("peer_id", 8004); got != 8100 {
+		t.Errorf("device whose exit was deleted: exit %d", got)
+	}
+	if n := rules(); n != 3 {
+		t.Errorf("%d devices with an exit, want 3", n)
 	}
 }

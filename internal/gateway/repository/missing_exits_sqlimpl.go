@@ -5,7 +5,7 @@ import (
 	"database/sql"
 )
 
-// DeviceWithoutExit is a connected device of a shield that has no routing rule.
+// DeviceWithoutExit is a connected device of a shield that has no exit.
 type DeviceWithoutExit struct {
 	ID          int
 	Name        string
@@ -16,9 +16,14 @@ type DeviceWithoutExit struct {
 	VirtualIPv6 string // IPSec
 }
 
+// ruleCounts tells whether a routing rule r leaves nothing to assign: it has an
+// exit, or somebody decided (switched off, or an exit chosen by hand). The rule
+// of a deleted exit stays behind without one.
+const ruleCounts = `(r.enabled IS NOT TRUE OR r.routing_policy = 'manual'
+			OR r.routing_provider_peer_id IS NOT NULL OR r.openvpn_exit_id IS NOT NULL)`
+
 // ListWireGuardDevicesWithoutExit returns the connected WireGuard devices of
-// shields that have no routing rule. A disabled rule counts as one, and a shield
-// with manual selection is left out: somebody decides there.
+// shields that have no exit. Shields with manual selection are left out.
 func ListWireGuardDevicesWithoutExit(ctx context.Context, db *sql.DB) ([]DeviceWithoutExit, error) {
 	return listDevicesWithoutExit(ctx, db, `
 		SELECT p.id, COALESCE(p.peer_name, ''), i.id, i.agent_id, COALESCE(p.last_seen_ip::text, ''), '', ''
@@ -28,7 +33,7 @@ func ListWireGuardDevicesWithoutExit(ctx context.Context, db *sql.DB) ([]DeviceW
 		  AND i.overlay_provider_interface_id IS NOT NULL
 		  AND COALESCE(i.overlay_routing_policy, '') <> 'manual'
 		  AND p.is_connected = true
-		  AND NOT EXISTS (SELECT 1 FROM peer_routing_rules r WHERE r.peer_id = p.id)
+		  AND NOT EXISTS (SELECT 1 FROM peer_routing_rules r WHERE r.peer_id = p.id AND `+ruleCounts+`)
 		ORDER BY p.id`)
 }
 
@@ -43,7 +48,7 @@ func ListIPSecDevicesWithoutExit(ctx context.Context, db *sql.DB) ([]DeviceWitho
 		  AND COALESCE(i.overlay_routing_policy, '') <> 'manual'
 		  AND c.is_connected = true
 		  AND c.virtual_ip IS NOT NULL
-		  AND NOT EXISTS (SELECT 1 FROM peer_routing_rules r WHERE r.ipsec_connection_id = c.id)
+		  AND NOT EXISTS (SELECT 1 FROM peer_routing_rules r WHERE r.ipsec_connection_id = c.id AND `+ruleCounts+`)
 		ORDER BY c.id`)
 }
 

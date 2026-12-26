@@ -348,6 +348,8 @@ func (m *OverlayStartupManager) ensureNamespaceNAT(namespace, peerName string) {
 		}
 	}
 
+	enableNamespaceForwarding(namespace)
+
 	// IPv6: Enable forwarding + MASQUERADE + FORWARD ACCEPT
 	_ = execCommand("ip", "netns", "exec", namespace,
 		"sysctl", "-w", "net.ipv6.conf.all.forwarding=1").Run()

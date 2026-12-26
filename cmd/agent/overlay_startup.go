@@ -380,6 +380,7 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 	// Step 7: Enable IP forwarding
 	cmd = execCommand("sysctl", "-w", "net.ipv4.ip_forward=1")
 	_ = cmd.Run()
+	enableNamespaceForwarding(namespace)
 
 	// Step 8: Add NAT rule for namespace traffic
 	// #nosec G204 -- IP address is calculated from validated peer ID

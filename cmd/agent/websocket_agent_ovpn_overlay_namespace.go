@@ -259,11 +259,12 @@ func (w *WebSocketAgent) setupOvpnVethRoutingByID(namespace string, exitID int, 
 	}
 
 	// Add NAT for namespace traffic - requires sudo
-	natCmd := execAppendOnce("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-o", "eth0", "-j", "MASQUERADE") // #nosec G204
-	_ = natCmd.Run()                                                                                                       // Ignore if already exists
+	natCmd := execAppendOnce("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-j", "MASQUERADE") // #nosec G204
+	_ = natCmd.Run()                                                                                         // Ignore if already exists
 
 	// Enable IP forwarding
 	_ = execCommand("sysctl", "-w", "net.ipv4.ip_forward=1").Run() // #nosec G204
+	enableNamespaceForwarding(namespace)
 
 	logger.Info("Setup OpenVPN overlay veth routing: %s (%s) <-> %s (%s), endpoint: %s", veth0, hostIPNoMask, veth1, nsIPNoMask, endpointIP)
 	return nil

@@ -53,3 +53,35 @@ func TestHandleStatusChange_NewTargetRestartsTimer(t *testing.T) {
 	}
 	p.StabilizeTimer.Stop()
 }
+
+// One report without a handshake, followed by a normal one, is no outage: the
+// waiting change is withdrawn. An outage that lasts is still committed.
+func TestUpdatePeerStatus_ShortInterruptionIsNotCommitted(t *testing.T) {
+	psm := psmCovNew()
+	psm.connectionDebounceTime = 50 * time.Millisecond
+	psm.healthDebounceTime = 50 * time.Millisecond
+	lost := make(chan string, 2)
+	psm.onConnectionLost = func(_, name string) { lost <- name }
+	key := psm.getPeerKey("site-1", "VIENNA", "KEY", "", false)
+	psm.peerStates[key] = &PeerStatusState{AgentID: "site-1", InterfaceName: "VIENNA", IsConnected: true, HealthStatus: "healthy"}
+	report := func(connected bool) {
+		now := time.Now()
+		psm.UpdatePeerStatus(SourceTrafficHandler, "site-1", "VIENNA", "KEY", "", false, connected, "", nil, &now, true)
+	}
+
+	report(false)
+	report(true)
+	select {
+	case <-lost:
+		t.Fatal("a short interruption was reported as a lost connection")
+	case <-time.After(300 * time.Millisecond):
+	}
+
+	report(false)
+	report(false)
+	select {
+	case <-lost:
+	case <-time.After(5 * time.Second):
+		t.Fatal("a lasting outage was not reported")
+	}
+}

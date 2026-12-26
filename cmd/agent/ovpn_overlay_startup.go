@@ -318,6 +318,7 @@ func (m *OvpnOverlayStartupManager) startExit(entry *OvpnOverlayExitEntry) error
 
 	// Step 8: Enable IP forwarding
 	_ = execCommand("sysctl", "-w", "net.ipv4.ip_forward=1").Run()
+	enableNamespaceForwarding(namespace)
 
 	// Step 9: Add NAT rule for namespace traffic
 	// #nosec G204 -- IP address is calculated from validated exit ID
