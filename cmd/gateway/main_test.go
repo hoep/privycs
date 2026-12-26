@@ -37,6 +37,9 @@ func TestMain(m *testing.M) {
 	if err := os.Setenv("PRIVYCS_CLOUDFLARE_INI", filepath.Join(dir, "cloudflare.ini")); err != nil {
 		panic("TestMain: cannot set PRIVYCS_CLOUDFLARE_INI: " + err.Error())
 	}
+	// The published agent files of a build host changed test results: the
+	// version file there decides which version the sites are updated to.
+	agentDownloadsDir = filepath.Join(dir, "downloads")
 
 	code := m.Run()
 
