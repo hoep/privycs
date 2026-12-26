@@ -87,6 +87,10 @@ func (g *Gateway) handlePeerHealthReport(agent *AgentConnection, msg GatewayMess
 				Timestamp: time.Now(),
 			})
 
+			if healthStatus == "healthy" {
+				g.requestMissingExits()
+			}
+
 			// Trigger immediate rerouting when exit becomes unhealthy
 			if (healthStatus == "offline" || healthStatus == "unhealthy") && g.exitHealthRerouter != nil {
 				logger.Info("[PeerHealthReport] Exit %s became %s - triggering immediate reroute", peerName, healthStatus)

@@ -80,8 +80,9 @@ func (s *UserManagementService) GetUsers(ctx context.Context, params UserQueryPa
 		query += fmt.Sprintf(` AND (
 			LOWER(u.email) LIKE LOWER($%d) OR
 			LOWER(u.first_name) LIKE LOWER($%d) OR
-			LOWER(u.last_name) LIKE LOWER($%d)
-		)`, argCount, argCount, argCount)
+			LOWER(u.last_name) LIKE LOWER($%d) OR
+			LOWER(CONCAT_WS(' ', u.first_name, u.last_name)) LIKE LOWER($%d)
+		)`, argCount, argCount, argCount, argCount)
 		args = append(args, "%"+params.SearchTerm+"%")
 	}
 
@@ -302,7 +303,8 @@ func (s *UserManagementService) getUsersCount(ctx context.Context, searchTerm, r
 		countQuery += ` AND (
 			LOWER(u.email) LIKE LOWER($1) OR
 			LOWER(u.first_name) LIKE LOWER($1) OR
-			LOWER(u.last_name) LIKE LOWER($1)
+			LOWER(u.last_name) LIKE LOWER($1) OR
+			LOWER(CONCAT_WS(' ', u.first_name, u.last_name)) LIKE LOWER($1)
 		)`
 		countArgs = append(countArgs, "%"+searchTerm+"%")
 	}

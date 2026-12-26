@@ -435,7 +435,7 @@ func (w *WebSocketAgent) addEndpointRouteInNamespace(namespace, interfaceName st
 				routeCmd := execCommand("ip", "netns", "exec", namespace, "ip", "route", "show", "dev", "v1-*") // #nosec G204
 				routeOutput, _ := routeCmd.Output()
 
-				// Find the gateway IP (x.x.x.1 from the /30 subnet)
+				// Find the gateway IP (the host's end of the veth pair)
 				var gatewayIP string
 				vethPrefix := GetVethBasePrefix() // Get configurable prefix (e.g., "10.200.")
 				routeLines := strings.Split(string(routeOutput), "\n")
@@ -445,11 +445,11 @@ func (w *WebSocketAgent) addEndpointRouteInNamespace(namespace, interfaceName st
 						srcIdx := strings.Index(rline, "src ")
 						if srcIdx != -1 {
 							srcIP := strings.Fields(rline[srcIdx+4:])[0]
-							// Convert x.x.x.2 to x.x.x.1
-							ipParts := strings.Split(srcIP, ".")
-							if len(ipParts) == 4 {
-								gatewayIP = fmt.Sprintf("%s.%s.%s.1", ipParts[0], ipParts[1], ipParts[2])
-							}
+							// The host's end is the address below the namespace's own, in
+							// whatever /30 or /28 the gateway allocated. It was taken for
+							// the .1 of the /24: that is another exit's subnet, and the
+							// route then went into the tunnel itself.
+							gatewayIP = w.namespaceToHostIP(srcIP)
 						}
 					}
 				}
@@ -463,11 +463,8 @@ func (w *WebSocketAgent) addEndpointRouteInNamespace(namespace, interfaceName st
 							srcIdx := strings.Index(rline, "src ")
 							if srcIdx != -1 {
 								srcIP := strings.Fields(rline[srcIdx+4:])[0]
-								ipParts := strings.Split(srcIP, ".")
-								if len(ipParts) == 4 {
-									gatewayIP = fmt.Sprintf("%s.%s.%s.1", ipParts[0], ipParts[1], ipParts[2])
-									break
-								}
+								gatewayIP = w.namespaceToHostIP(srcIP)
+								break
 							}
 						}
 					}
@@ -475,9 +472,11 @@ func (w *WebSocketAgent) addEndpointRouteInNamespace(namespace, interfaceName st
 
 				if gatewayIP != "" {
 					// Add route for endpoint via veth gateway
-					addRouteCmd := execCommand("ip", "netns", "exec", namespace, "ip", "route", "add", endpointIP, "via", gatewayIP) // #nosec G204
+					// replace, not add: an endpoint given by name has no route yet, and a
+					// wrong one left from an earlier version has to go.
+					addRouteCmd := execCommand("ip", "netns", "exec", namespace, "ip", "route", "replace", endpointIP, "via", gatewayIP) // #nosec G204
 					if err := addRouteCmd.Run(); err != nil {
-						logger.Info("Endpoint route for %s might already exist", endpointIP)
+						logger.Warning("Failed to set the endpoint route for %s via %s: %v", endpointIP, gatewayIP, err)
 					} else {
 						logger.Info("Added endpoint route: %s via %s in %s", endpointIP, gatewayIP, namespace)
 					}

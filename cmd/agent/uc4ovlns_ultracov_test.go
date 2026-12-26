@@ -266,6 +266,39 @@ func TestUc4OvlNsAddEndpointRouteParsesEndpoint(t *testing.T) {
 	}
 }
 
+// The route to the exit's server has to leave through the veth pair, whose host
+// end is the address below the namespace's own, not the .1 of the /24.
+func TestUc4OvlNsAddEndpointRouteUsesHostEndOfVeth(t *testing.T) {
+	for _, tc := range []struct{ name, onDev, all string }{
+		{"by device", "10.200.63.200/30 proto kernel scope link src 10.200.63.202\n", ""},
+		{"by route list", "", "default dev VIENNA scope link\n10.200.63.200/30 dev v1-3254 proto kernel scope link src 10.200.63.202\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var set []string
+			Uc4OvlNsSwapExec(t, func(name string, args ...string) *exec.Cmd {
+				joined := strings.Join(args, " ")
+				switch {
+				case strings.Contains(joined, "show") && strings.Contains(joined, "endpoints"):
+					return exec.Command("printf", "%s", "PUBKEY\t203.0.113.9:51840\n")
+				case strings.Contains(joined, "route show dev"):
+					return exec.Command("printf", "%s", tc.onDev)
+				case strings.HasSuffix(joined, "ip route"):
+					return exec.Command("printf", "%s", tc.all)
+				case strings.Contains(joined, "203.0.113.9"):
+					set = append(set, joined)
+				}
+				return exec.Command("true")
+			})
+			if err := Uc4OvlNsAgent().addEndpointRouteInNamespace("ns-VIENNA", "VIENNA"); err != nil {
+				t.Fatal(err)
+			}
+			if len(set) != 1 || !strings.HasSuffix(set[0], "ip route replace 203.0.113.9 via 10.200.63.201") {
+				t.Errorf("endpoint route: %q", set)
+			}
+		})
+	}
+}
+
 // ============================================================================
 // overlayNamespaceStopWireguardCommand
 // ============================================================================

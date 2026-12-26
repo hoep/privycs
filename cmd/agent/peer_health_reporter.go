@@ -160,6 +160,11 @@ func (r *PeerHealthReporter) collectAndReport() {
 	logger.Info("[PeerHealthReporter] Checked %d peers: %d healthy, %d offline (WG:%d OVPN:%d)",
 		len(allEntries), healthy, offline, len(wgEntries), len(ovpnEntries))
 
+	r.send(allEntries)
+}
+
+// send reports the entries to the gateway.
+func (r *PeerHealthReporter) send(allEntries []PeerHealthEntry) {
 	// Build entries as []interface{} for JSON serialization
 	entriesData := make([]interface{}, len(allEntries))
 	for i, e := range allEntries {
@@ -409,44 +414,34 @@ func (r *PeerHealthReporter) collectOpenVPNOverlayHealth() []PeerHealthEntry {
 			semaphore <- struct{}{}
 			defer func() { <-semaphore }()
 
-			namespace := "ns-" + e.ExitName
-			nsUp := isOvpnNamespaceRunning(e.ExitName)
-
-			var healthStatus string
-			var isConnected bool
-			var latencyMs float64
-
-			if nsUp {
-				isHealthy, lat := pingThroughNamespace(namespace)
-				latencyMs = lat
-				isConnected = isHealthy
-
-				if isHealthy {
-					healthStatus = "healthy"
-				} else {
-					healthStatus = "offline"
-				}
-			} else {
-				healthStatus = "offline"
-			}
-
+			entry := checkOpenVPNNamespace(e.ExitName, e.ExitID)
 			mu.Lock()
-			entries = append(entries, PeerHealthEntry{
-				PeerName:     e.ExitName,
-				PeerID:       e.ExitID,
-				Namespace:    namespace,
-				ExitType:     "openvpn",
-				HealthStatus: healthStatus,
-				IsConnected:  isConnected,
-				LatencyMs:    latencyMs,
-				NamespaceUp:  nsUp,
-			})
+			entries = append(entries, entry)
 			mu.Unlock()
 		}(exit)
 	}
 
 	wg.Wait()
 	return entries
+}
+
+// checkOpenVPNNamespace checks health of a single OpenVPN exit's namespace.
+func checkOpenVPNNamespace(exitName string, exitID int) PeerHealthEntry {
+	entry := PeerHealthEntry{
+		PeerName:     exitName,
+		PeerID:       exitID,
+		Namespace:    namespacePrefix + exitName,
+		ExitType:     "openvpn",
+		HealthStatus: "offline",
+		NamespaceUp:  isOvpnNamespaceRunning(exitName),
+	}
+	if entry.NamespaceUp {
+		entry.IsConnected, entry.LatencyMs = pingThroughNamespace(entry.Namespace)
+		if entry.IsConnected {
+			entry.HealthStatus = "healthy"
+		}
+	}
+	return entry
 }
 
 // pingThroughNamespace performs a connectivity test inside a network namespace.

@@ -133,6 +133,9 @@ func (g *Gateway) startBackgroundServices() {
 		g.exitRecoveryWorker.Start()
 	}
 
+	// Devices that connected to a shield while it had no healthy exit
+	go g.assignMissingExitsLoop(context.Background(), time.Minute)
+
 	// Start ProviderCatalogWorker - compares provider server lists with the
 	// overlay exits of interfaces that have a catalog selected (opt-in)
 	providerCatalog = NewProviderCatalogWorker(g)

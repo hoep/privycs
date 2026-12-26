@@ -583,7 +583,7 @@ func (g *Gateway) TriggerMissingOpenVPNRouting() (int, error) {
 	}
 
 	if len(clientsToRoute) == 0 {
-		logger.Info("[MISSING-ROUTING] No connected OpenVPN clients without routing rules found")
+		logger.Debug("[MISSING-ROUTING] No connected OpenVPN clients without routing rules found")
 		return 0, nil
 	}
 

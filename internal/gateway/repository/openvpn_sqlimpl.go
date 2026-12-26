@@ -1831,6 +1831,7 @@ func (r *OpenVPNSQL) ListConnectedOverlayClientsWithoutRoutingRows(ctx context.C
 		WHERE i.interface_role = 'overlay_clients'
 		  AND i.overlay_provider_interface_id IS NOT NULL
 		  AND c.is_connected = true
+		  AND COALESCE(i.overlay_routing_policy, '') <> 'manual'
 		  AND r.id IS NULL
 	`)
 }

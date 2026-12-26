@@ -135,7 +135,7 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 	case "overlay_namespace_setup_routing":
 		return w.overlayNamespaceSetupRoutingCommand(args)
 	case "overlay_namespace_start_wireguard":
-		return w.overlayNamespaceStartWireguardCommand(args)
+		return w.checkNewExit("wireguard", args, w.overlayNamespaceStartWireguardCommand(args))
 	case "overlay_namespace_stop_wireguard":
 		return w.overlayNamespaceStopWireguardCommand(args)
 	case "overlay_namespace_delete":
@@ -167,7 +167,7 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 	case "ovpn_overlay_status":
 		return w.ovpnOverlayStatusCommand(args)
 	case "ovpn_overlay_activate":
-		return w.ovpnOverlayActivateCommand(args)
+		return w.checkNewExit("openvpn", args, w.ovpnOverlayActivateCommand(args))
 	case "ovpn_overlay_deactivate":
 		return w.ovpnOverlayDeactivateCommand(args)
 	case "ovpn_overlay_list":

@@ -77,6 +77,18 @@ func TestFlowUserManagement(t *testing.T) {
 		t.Fatalf("created role: expected %q, got %q", "user", created.Role)
 	}
 
+	// The list shows the full name, so the search has to find it: the rows and
+	// the total behind the pagination.
+	for term, want := range map[string]int{"flow usermgmt": 1, "UserMgmt": 1, "UserMgmt Flow": 0} {
+		found, err := svc.GetUsers(ctx, UserQueryParams{Page: 1, PageSize: 10, SearchTerm: term})
+		if err != nil {
+			t.Fatalf("search %q: %v", term, err)
+		}
+		if len(found.Users) != want || found.TotalCount != want {
+			t.Errorf("search %q: %d users, total %d, want %d", term, len(found.Users), found.TotalCount, want)
+		}
+	}
+
 	// The row really landed: active, correct role, and the stored password is a
 	// bcrypt hash (NOT plaintext) that verifies the plaintext.
 	var (

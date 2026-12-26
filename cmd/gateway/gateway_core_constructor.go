@@ -197,10 +197,11 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	directHealthChecker.SetRecoveryCallback(exitRecoveryWorker.TriggerRecovery)
 
 	gateway := &Gateway{
-		agents:      make(map[string]*AgentConnection),
-		accessSweep: make(chan struct{}, 1),
-		dbManager:   dbManager,
-		config:      config,
+		agents:       make(map[string]*AgentConnection),
+		missingExits: make(chan struct{}, 1),
+		accessSweep:  make(chan struct{}, 1),
+		dbManager:    dbManager,
+		config:       config,
 		upgrader: websocket.Upgrader{
 			CheckOrigin:     checkOrigin,
 			ReadBufferSize:  65536,        // 64KB for large VPN metrics (169+ interfaces)
