@@ -38,7 +38,8 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 		SELECT * FROM (
 			-- WireGuard Overlay Clients
 			-- Note: latency_ms comes from exit peer (exit_wp) since osc.latency_ms may be NULL
-			SELECT DISTINCT ON (osc.peer_id)
+			-- A device that changed its exit has a row for each one: the newest counts.
+			(SELECT DISTINCT ON (osc.peer_id)
 				osc.id, osc.peer_id, COALESCE(wp.peer_name, osc.peer_name) as peer_name, osc.peer_public_key,
 				'wireguard'::text as client_protocol,
 				host(osc.client_ip)::text as client_ip, COALESCE(TRIM(osc.client_country_code), '') as client_country_code, osc.client_country_name,
@@ -76,6 +77,7 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 			WHERE osc.connection_status = 'active'
 			  AND osc.updated_at > NOW() - INTERVAL '5 minutes'
 			  AND wi.interface_role = 'overlay_clients'
+			ORDER BY osc.peer_id, osc.updated_at DESC)
 
 			UNION ALL
 

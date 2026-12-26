@@ -46,6 +46,11 @@ func (r *PeerHealthReporter) reportNewExit(exitType, name string, id int) {
 			return
 		case <-time.After(newExitCheckPause):
 		}
+		if newExitProbe(r, exitType, name, id).HealthStatus != "healthy" {
+			continue
+		}
+		// The first answer includes the setup of the tunnel, often two seconds.
+		// Devices would avoid the exit for minutes, so the latency is taken again.
 		if entry := newExitProbe(r, exitType, name, id); entry.HealthStatus == "healthy" {
 			logger.Info("[PeerHealthReporter] New exit %s is healthy", name)
 			r.send([]PeerHealthEntry{entry})

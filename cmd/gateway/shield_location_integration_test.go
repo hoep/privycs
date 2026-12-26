@@ -11,7 +11,8 @@ import (
 )
 
 // An exit that could not be located is shown at the place entered for it, and
-// a missing country is empty, not the two blanks of a CHAR(2) column.
+// a missing country is empty, not the two blanks of a CHAR(2) column. After a
+// change of the exit only the new one is shown.
 func TestShieldLocation_Integration(t *testing.T) {
 	g, db := newIntegrationGateway(t)
 	g.connectionPool = g.dbManager.connectionPool
@@ -24,9 +25,10 @@ func TestShieldLocation_Integration(t *testing.T) {
 			(7001,700,'tablet','K-TABLET','smartphone','10.70.0.3/32',NULL,NULL),
 			(7101,701,'EXIT-1','K-E1','vpn_exit','10.71.0.2/32','AT','Vienna')`,
 		`INSERT INTO overlay_shield_connections (peer_id, interface_id, agent_id, peer_name, peer_public_key, client_ip, client_country_code, client_country_name, client_city,
-			exit_peer_id, exit_peer_name, exit_country_code, exit_country_name, exit_city, last_handshake) VALUES
-			(7000,700,'site-1','phone','K-PHONE','192.168.7.7','','','',7101,'EXIT-1','','','',NOW()),
-			(7001,700,'site-1','tablet','K-TABLET','192.168.7.8','','','',7101,'EXIT-1','DE','Germany','Berlin',NOW())`,
+			exit_peer_id, exit_peer_name, exit_country_code, exit_country_name, exit_city, last_handshake, updated_at) VALUES
+			(7000,700,'site-1','phone','K-PHONE','192.168.7.7','','','',NULL,'DELETED','','','',NOW(),NOW() - INTERVAL '1 minute'),
+			(7000,700,'site-1','phone','K-PHONE','192.168.7.7','','','',7101,'EXIT-1','','','',NOW(),NOW()),
+			(7001,700,'site-1','tablet','K-TABLET','192.168.7.8','','','',7101,'EXIT-1','DE','Germany','Berlin',NOW(),NOW())`,
 	} {
 		if _, err := db.Exec(q); err != nil {
 			t.Fatal(err)
