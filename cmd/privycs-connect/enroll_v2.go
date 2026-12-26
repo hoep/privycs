@@ -79,6 +79,7 @@ func RunEnrollV2(gatewayURL, token string, log *Logger) error {
 				PrivateKey string `json:"private_key"`
 				Address    string `json:"address"`
 				DNS        string `json:"dns"`
+				MTU        int    `json:"mtu,omitempty"`
 			} `json:"interface"`
 			Peer struct {
 				PublicKey           string `json:"public_key"`
@@ -149,6 +150,7 @@ func RunEnrollV2(gatewayURL, token string, log *Logger) error {
 		cfg.Interface.PrivateKey = enrollResp.WireGuard.Interface.PrivateKey
 		cfg.Interface.Address = enrollResp.WireGuard.Interface.Address
 		cfg.Interface.DNS = enrollResp.WireGuard.Interface.DNS
+		cfg.Interface.MTU = enrollResp.WireGuard.Interface.MTU
 		cfg.Peer.PublicKey = enrollResp.WireGuard.Peer.PublicKey
 		cfg.Peer.PresharedKey = enrollResp.WireGuard.Peer.PresharedKey
 		cfg.Peer.Endpoint = enrollResp.WireGuard.Peer.Endpoint

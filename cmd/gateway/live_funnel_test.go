@@ -183,7 +183,7 @@ func TestHandleTrafficFunnel(t *testing.T) {
 			AddRow("agent-privycs-dev", "AT-VIE-MV-001", "E1", now, 2500000).
 			AddRow("agent-privycs-dev", "wgShield1", "K1", now.Add(-10*time.Second), 0).
 			AddRow("agent-privycs-dev", "wgShield1", "K1", now, 2500000))
-	mock.ExpectQuery(regexp.QuoteMeta("FROM v_active_shields")).WillReturnRows(
+	mock.ExpectQuery(regexp.QuoteMeta("FROM overlay_shield_connections")).WillReturnRows(
 		sqlmock.NewRows([]string{"id", "exit", "cc"}).AddRow(10, "AT-VIE-MV-001", "at"))
 	mock.ExpectQuery(regexp.QuoteMeta("FROM openvpn_traffic_timeseries")).WillReturnRows(sqlmock.NewRows([]string{"a", "i", "k", "t", "b"}))
 	mock.ExpectQuery(regexp.QuoteMeta("FROM peer_routing_rules r")).WillReturnRows(

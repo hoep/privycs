@@ -16,7 +16,7 @@ func TestShieldConnectionSQL_ListActiveShieldStatsRows(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectQuery(`(?s)SELECT\s+osc.latency_ms,\s+osc.client_country_code\s+FROM overlay_shield_connections osc\s+WHERE osc.connection_status = 'active'`).
+	mock.ExpectQuery(`(?s)SELECT\s+osc.latency_ms,\s+TRIM\(osc.client_country_code\)\s+FROM overlay_shield_connections osc\s+WHERE osc.connection_status = 'active'`).
 		WillReturnRows(sqlmock.NewRows([]string{"latency_ms", "client_country_code"}).
 			AddRow(12, "AT").AddRow(34, "DE"))
 

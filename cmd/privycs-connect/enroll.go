@@ -35,6 +35,7 @@ type enrollmentResponse struct {
 			PrivateKey string `json:"private_key"`
 			Address    string `json:"address"`
 			DNS        string `json:"dns"`
+			MTU        int    `json:"mtu,omitempty"`
 		} `json:"interface"`
 		Peer struct {
 			PublicKey           string `json:"public_key"`
@@ -137,6 +138,7 @@ func RunEnroll(gatewayURL, token string, log *Logger) error {
 	enrolledCfg.Interface.PrivateKey = result.Config.Interface.PrivateKey
 	enrolledCfg.Interface.Address = result.Config.Interface.Address
 	enrolledCfg.Interface.DNS = result.Config.Interface.DNS
+	enrolledCfg.Interface.MTU = result.Config.Interface.MTU
 	enrolledCfg.Peer.PublicKey = result.Config.Peer.PublicKey
 	enrolledCfg.Peer.PresharedKey = result.Config.Peer.PresharedKey
 	enrolledCfg.Peer.Endpoint = result.Config.Peer.Endpoint
@@ -179,6 +181,9 @@ func WriteWireGuardConf(cfg *EnrolledConfig, path string) error {
 	b.WriteString(fmt.Sprintf("Address = %s\n", cfg.Interface.Address))
 	if cfg.Interface.DNS != "" {
 		b.WriteString(fmt.Sprintf("DNS = %s\n", cfg.Interface.DNS))
+	}
+	if cfg.Interface.MTU > 0 {
+		b.WriteString(fmt.Sprintf("MTU = %d\n", cfg.Interface.MTU))
 	}
 
 	// Router mode: let wg-quick install NO routes. A router forwards for a

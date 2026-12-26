@@ -1423,6 +1423,11 @@ func (w *WebSocketAgent) addClientRoutingRule(clientIP string, tableNum int) err
 	// by the ACL — so a blanket per-client accept here is safe.
 	w.ensureClientForwardAccept(clientIP)
 
+	// Step 6: The way through an exit carries smaller packets than the device's
+	// own tunnel may announce. Many servers never see the ICMP message about it,
+	// so their large answers (every TLS certificate) were lost.
+	w.ensureMSSClamping()
+
 	logger.Debug("Added routing rules for %s: mark=%s, table=%s", clientIP, mark, table)
 	return nil
 }

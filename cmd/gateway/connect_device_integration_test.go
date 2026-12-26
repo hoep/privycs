@@ -156,6 +156,25 @@ func TestConnectDeviceLifecycle_Integration(t *testing.T) {
 		}
 	})
 
+	t.Run("only a device of a shield gets an MTU", func(t *testing.T) {
+		mtu := func() int {
+			t.Helper()
+			cfg, _, err := g.getConnectWireGuardConfig(context.Background(), peerID, "site-c", 500, "192.0.2.10")
+			if err != nil {
+				t.Fatal(err)
+			}
+			return cfg.Interface.MTU
+		}
+		if n := mtu(); n != 0 {
+			t.Errorf("server interface: MTU %d", n)
+		}
+		exec(`UPDATE wireguard_interfaces SET interface_role='overlay_clients' WHERE id=500`)
+		if n := mtu(); n != 1280 {
+			t.Errorf("shield: MTU %d", n)
+		}
+		exec(`UPDATE wireguard_interfaces SET interface_role='server' WHERE id=500`)
+	})
+
 	t.Run("a second device with the same hostname gets its own clients", func(t *testing.T) {
 		code, second := enroll()
 		if code != 201 {

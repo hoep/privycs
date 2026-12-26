@@ -187,7 +187,7 @@ func (r *ShieldConnectionSQL) ListActiveShieldStatsRows(ctx context.Context) (*s
 	return r.db.QueryContext(ctx, `
 		SELECT
 			osc.latency_ms,
-			osc.client_country_code
+			TRIM(osc.client_country_code)
 		FROM overlay_shield_connections osc
 		WHERE osc.connection_status = 'active'
 		  AND osc.updated_at > NOW() - INTERVAL '5 minutes'

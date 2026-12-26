@@ -82,6 +82,9 @@ type ConnectInterfaceConfig struct {
 	PrivateKey string `json:"private_key"`
 	Address    string `json:"address"`
 	DNS        string `json:"dns"`
+	// MTU is set for devices of a shield, which need a smaller one. 0 leaves the
+	// choice to the device.
+	MTU int `json:"mtu,omitempty"`
 	// Obfuscation carries the pre-rendered AmneziaWG Jc/Jmin/Jmax/S/H/I
 	// lines that the client must append to the [Interface] section when
 	// the parent interface runs awg-quick. Empty for vanilla WireGuard

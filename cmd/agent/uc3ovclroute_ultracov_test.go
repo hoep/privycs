@@ -448,9 +448,16 @@ func TestUc3OvClRouteEnsureRoutingTableDefinedInvalidName(t *testing.T) {
 
 func TestUc3OvClRouteAddClientRoutingRule(t *testing.T) {
 	w := &WebSocketAgent{}
-	uc3OvClRouteSwapExec(t, uc3OvClRouteAllOK)
+	var ran []string
+	uc3OvClRouteSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		ran = append(ran, name+" "+strings.Join(args, " "))
+		return uc3OvClRouteAllOK(name, args...)
+	})
 	if err := w.addClientRoutingRule("10.100.113.4", 105); err != nil {
 		t.Fatalf("addClientRoutingRule = %v", err)
+	}
+	if !strings.Contains(strings.Join(ran, "\n"), "TCPMSS --clamp-mss-to-pmtu") {
+		t.Error("TCP packet size is not limited for a device behind a shield")
 	}
 }
 

@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/internal/gateway/repository"
+	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
 	"github.com/hoep/privycs/pkg/logger"
 	qrcode "github.com/skip2/go-qrcode"
@@ -766,8 +767,17 @@ func (g *Gateway) getConnectWireGuardConfig(ctx context.Context, peerID int, age
 		return nil, nil, errors.New("Cannot read the excluded networks")
 	}
 
+	mtu := 0
+	role, err := repository.NewWireGuardSQL(db).GetInterfaceRole(ctx, interfaceID)
+	if err != nil {
+		logger.Warning("Connect: role of interface %d not read, no MTU for peer %d: %v", interfaceID, peerID, err)
+	} else if role == "overlay_clients" {
+		mtu = services.RecommendedMTU(role)
+	}
+
 	return &ConnectWireGuardConfig{
 		Interface: ConnectInterfaceConfig{
+			MTU:        mtu,
 			PrivateKey: privateKey,
 			Address:    connectTunnelAddresses(allowedIPs, token.AdvertisedRoutes),
 			DNS:        g.resolveDNS(ctx, agentID, token.DNSOverride),

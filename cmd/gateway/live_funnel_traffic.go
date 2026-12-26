@@ -615,9 +615,14 @@ const (
 )
 
 // loadLiveShieldLinks returns the active client -> exit links by client peer id.
+// It does not use v_active_shields: that view is for the map and leaves out
+// devices without a known location.
 func loadLiveShieldLinks(ctx context.Context, db *sql.DB) (map[int64]liveShieldLink, error) {
-	rows, err := db.QueryContext(ctx, `SELECT peer_id, COALESCE(exit_peer_name,''), COALESCE(exit_country_code,'')
-		FROM v_active_shields WHERE peer_id IS NOT NULL`)
+	rows, err := db.QueryContext(ctx, `SELECT s.peer_id, COALESCE(s.exit_peer_name,''),
+			COALESCE(NULLIF(TRIM(s.exit_country_code),''), p.provider_country_code, '')
+		FROM overlay_shield_connections s LEFT JOIN wireguard_peers p ON p.id = s.exit_peer_id
+		WHERE s.connection_status = 'active' AND s.updated_at > NOW() - INTERVAL '5 minutes'
+		ORDER BY s.updated_at`)
 	if err != nil {
 		return nil, err
 	}

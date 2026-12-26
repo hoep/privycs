@@ -41,10 +41,16 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 			SELECT DISTINCT ON (osc.peer_id)
 				osc.id, osc.peer_id, COALESCE(wp.peer_name, osc.peer_name) as peer_name, osc.peer_public_key,
 				'wireguard'::text as client_protocol,
-				host(osc.client_ip)::text as client_ip, osc.client_country_code, osc.client_country_name,
+				host(osc.client_ip)::text as client_ip, COALESCE(TRIM(osc.client_country_code), '') as client_country_code, osc.client_country_name,
 				osc.client_city, osc.client_latitude, osc.client_longitude,
 				osc.exit_peer_id, osc.exit_peer_name,
-				osc.exit_country_code, osc.exit_country_name, osc.exit_city,
+				-- The report locates an exit by the address of its server. Without a
+				-- result (a host name, a private address) the place entered for the
+				-- exit counts. The columns are CHAR(2): an empty one is two blanks.
+				COALESCE(NULLIF(TRIM(osc.exit_country_code), ''), exit_wp.provider_country_code, '') as exit_country_code,
+				COALESCE(NULLIF(osc.exit_country_name, ''), exit_wp.provider_country_code, '') as exit_country_name,
+				CASE WHEN TRIM(osc.exit_country_code) <> '' THEN osc.exit_city
+				     ELSE COALESCE(exit_wp.provider_city, '') END as exit_city,
 				osc.exit_latitude, osc.exit_longitude,
 				osc.connection_status, COALESCE(exit_wp.latency_ms, osc.latency_ms) as latency_ms,
 				osc.bandwidth_up_mbps, osc.bandwidth_down_mbps, osc.packet_loss_percent,
@@ -339,10 +345,10 @@ func (g *Gateway) HandleGetShieldDetails(w http.ResponseWriter, r *http.Request)
 	query := `
 		SELECT
 			osc.id, osc.peer_id, osc.peer_name, osc.peer_public_key,
-			osc.client_ip, osc.client_country_code, osc.client_country_name,
+			osc.client_ip, TRIM(osc.client_country_code), osc.client_country_name,
 			osc.client_city, osc.client_latitude, osc.client_longitude,
 			osc.exit_peer_id, osc.exit_peer_name,
-			osc.exit_country_code, osc.exit_country_name, osc.exit_city,
+			TRIM(osc.exit_country_code), osc.exit_country_name, osc.exit_city,
 			osc.exit_latitude, osc.exit_longitude,
 			osc.connection_status, osc.latency_ms,
 			osc.bandwidth_up_mbps, osc.bandwidth_down_mbps, osc.packet_loss_percent,

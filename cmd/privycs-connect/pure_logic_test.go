@@ -223,11 +223,29 @@ func TestWriteWireGuardConf_OmitsOptionalEmptyFields(t *testing.T) {
 	if strings.Contains(out, "DNS =") {
 		t.Errorf("empty DNS should be omitted\n%s", out)
 	}
+	if strings.Contains(out, "MTU") {
+		t.Errorf("without an MTU from the gateway the choice is WireGuard's\n%s", out)
+	}
 	if strings.Contains(out, "PresharedKey") {
 		t.Errorf("empty PSK should be omitted\n%s", out)
 	}
 	if strings.Contains(out, "PersistentKeepalive") {
 		t.Errorf("zero keepalive should be omitted\n%s", out)
+	}
+}
+
+// A device of a shield gets its MTU from the gateway.
+func TestWriteWireGuardConf_MTU(t *testing.T) {
+	confPath := filepath.Join(t.TempDir(), "out.conf")
+	cfg := &EnrolledConfig{}
+	cfg.Interface.MTU = 1280
+	cfg.Peer.AllowedIPs = "10.8.0.0/24"
+	if err := WriteWireGuardConf(cfg, confPath); err != nil {
+		t.Fatal(err)
+	}
+	out, _ := os.ReadFile(confPath)
+	if i, p := strings.Index(string(out), "MTU = 1280\n"), strings.Index(string(out), "[Peer]"); i < 0 || i > p {
+		t.Errorf("no MTU in [Interface]:\n%s", out)
 	}
 }
 

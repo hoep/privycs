@@ -26,6 +26,7 @@ type EnrolledConfig struct {
 		PrivateKey string `json:"private_key"`
 		Address    string `json:"address"`
 		DNS        string `json:"dns"`
+		MTU        int    `json:"mtu,omitempty"`
 	} `json:"interface"`
 	Peer struct {
 		PublicKey           string `json:"public_key"`
