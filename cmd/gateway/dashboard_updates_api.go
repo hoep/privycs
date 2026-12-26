@@ -219,8 +219,12 @@ func (g *Gateway) triggerAgentUpdatesRefresh() {
 	logger.Info("[DASHBOARD-UPDATES] Triggered refresh on %d connected agents", len(agentIDs))
 }
 
-// getLatestAgentVersion reads the last built agent version from .version-agent file
+// getLatestAgentVersion returns the version of the published agent binary, or the
+// one in the .version-agent file where no published version is recorded.
 func getLatestAgentVersion() string {
+	if v, _ := publishedAgentVersion(); v != "" {
+		return v
+	}
 	// Look for .version-agent relative to the binary location
 	exe, err := os.Executable()
 	if err != nil {

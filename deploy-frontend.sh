@@ -90,10 +90,11 @@ sudo chown -R www-data:www-data /var/www/html
 # and avoids the gateway (user: privycs) needing write access to /var/www/html
 # (www-data). See cmd/gateway/custom_error_page.go.
 
-# Create frontend distribution archive and publish to downloads
+# Create frontend distribution archive and publish to downloads.
+# PUBLISH=no leaves the downloads alone (see the Makefile).
 echo "Creating frontend archive..."
 tar czf "/tmp/frontend-${NEW_VERSION}.tar.gz" -C dist --exclude='*.tar.gz' .
-if [ -d /var/www/privycs/downloads ]; then
+if [ "${PUBLISH:-yes}" != no ] && [ -d /var/www/privycs/downloads ]; then
     sudo cp -f "/tmp/frontend-${NEW_VERSION}.tar.gz" /var/www/privycs/downloads/frontend-latest.tar.gz
     sudo cp -f "/tmp/frontend-${NEW_VERSION}.tar.gz" "/var/www/privycs/downloads/frontend-${NEW_VERSION}.tar.gz"
     sudo chown www-data:www-data /var/www/privycs/downloads/frontend-*.tar.gz

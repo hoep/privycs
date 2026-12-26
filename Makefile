@@ -22,6 +22,12 @@ GO_FILES := $(shell find . -name '*.go' -not -path './vendor/*')
 # itself at all.
 build-all: agent gateway doh-proxy privycs-connect-release ## Build all binaries (WebSocket-only architecture)
 
+# PUBLISH=no builds without touching the download directory. The fleet updates to
+# what is published there, so a release is built with PUBLISH=no and published by
+# publish-github-release, which needs the GitHub release and thereby a green CI.
+PUBLISH ?= yes
+AGENT_VERSION_FILE := /var/www/privycs/downloads/privycs-agent.version
+
 agent-signing-bootstrap: ## DELIBERATE rotate of /etc/privycs/secrets.env PRIVYCS_AGENT_SIGNING_KEY (FLEET-BREAKING -- prints rollout checklist)
 	@./scripts/agent_signing_bootstrap.sh $(BOOTSTRAP_ARGS)
 
@@ -45,7 +51,7 @@ $(BIN_DIR)/agent: cmd/agent/main.go cmd/agent/config.go $(GO_FILES)
 		          -X main.agentSigningPubKeyHex=$(AGENT_SIGNING_PUBKEY)" \
 		-o $(BIN_DIR)/agent cmd/agent/*.go
 	@echo "$(VERSION)" > .version-agent
-	@if [ -d /var/www/privycs/downloads ]; then \
+	@if [ "$(PUBLISH)" != no ] && [ -d /var/www/privycs/downloads ]; then \
 		HOST=$$(go env GOHOSTARCH); \
 		for arch in amd64 arm64; do \
 			if [ "$$arch" = "$$HOST" ]; then BIN=$(BIN_DIR)/agent; else \
@@ -56,6 +62,7 @@ $(BIN_DIR)/agent: cmd/agent/main.go cmd/agent/config.go $(GO_FILES)
 			sudo cp -f $$BIN /var/www/privycs/downloads/privycs-agent-linux-$$arch && \
 			(cd /var/www/privycs/downloads && sudo sh -c "sha256sum privycs-agent-linux-$$arch > privycs-agent-linux-$$arch.sha256" && sudo chown www-data:www-data privycs-agent-linux-$$arch privycs-agent-linux-$$arch.sha256); \
 		done; \
+		echo "$(VERSION) $(BUILD_NUMBER)" | sudo tee $(AGENT_VERSION_FILE) >/dev/null; \
 		echo "Agent published to downloads (amd64 + arm64)"; \
 	fi
 
@@ -68,7 +75,7 @@ $(BIN_DIR)/gateway: cmd/gateway/main.go $(GO_FILES)
 	$(eval BUILD_TIME := $(shell date -u +%Y-%m-%dT%H:%M:%SZ))
 	@echo "Building gateway v$(VERSION) (HTTP + WebSocket hub) - Build #$(BUILD_NUMBER)..."
 	@go build -ldflags "-X github.com/hoep/privycs/internal/version.Version=$(VERSION) -X github.com/hoep/privycs/internal/version.BuildNumber=$(BUILD_NUMBER) -X github.com/hoep/privycs/internal/version.GitCommit=$(GIT_COMMIT) -X github.com/hoep/privycs/internal/version.BuildTime=$(BUILD_TIME)" -o $(BIN_DIR)/gateway ./cmd/gateway/
-	@if [ -d /var/www/privycs/downloads ]; then \
+	@if [ "$(PUBLISH)" != no ] && [ -d /var/www/privycs/downloads ]; then \
 		HOST=$$(go env GOHOSTARCH); \
 		for arch in amd64 arm64; do \
 			if [ "$$arch" = "$$HOST" ]; then BIN=$(BIN_DIR)/gateway; else \
@@ -112,6 +119,7 @@ publish-server-multiarch: ## Cross-build + publish agent & gateway for amd64 AND
 				sudo chown www-data:www-data privycs-agent-linux-$$arch privycs-agent-linux-$$arch.sha256 privycs-gateway-linux-$$arch privycs-gateway-linux-$$arch.sha256); \
 		fi; \
 	done
+	@if [ -d /var/www/privycs/downloads ]; then echo "$(VERSION) $(AGENT_BUILD)" | sudo tee $(AGENT_VERSION_FILE) >/dev/null; fi
 	@echo "Published agent + gateway for: $(SERVER_PLATFORMS)"
 
 doh-proxy: $(BIN_DIR)/doh-proxy ## Build DoH proxy binary (DNS-over-HTTPS for iOS domain routing)
@@ -206,7 +214,7 @@ publish-downloads: ## Copy release binaries to web server and connect-releases d
 	@echo "Publishing downloads to www.privycs.com/downloads/ ..."
 	@mkdir -p $(BIN_DIR)/connect-releases
 	@cp -f $(DIST_DIR)/privycs-connect-* $(BIN_DIR)/connect-releases/ 2>/dev/null || true
-	@if [ -d /var/www/privycs/downloads ]; then \
+	@if [ "$(PUBLISH)" != no ] && [ -d /var/www/privycs/downloads ]; then \
 		sudo mkdir -p /var/www/privycs/downloads; \
 		sudo cp -f $(DIST_DIR)/privycs-connect-* /var/www/privycs/downloads/ 2>/dev/null || true; \
 		: "Every connect platform needs its .sha256: update.sh refuses a binary without one."; \
@@ -246,6 +254,11 @@ publish-downloads: ## Copy release binaries to web server and connect-releases d
 	fi
 
 publish-github-release: ## Download latest GitHub release assets from privycs + privycs-vpn (desktop app) and publish to web server
+	$(eval VERSION := $(shell grep '"version"' frontend/package.json | head -1 | sed 's/.*"version": "\(.*\)".*/\1/'))
+	$(eval GH_TAG := v$(basename $(VERSION))+$(patsubst .%,%,$(suffix $(VERSION))))
+	@: "The release workflow waits for CI, so an existing release means a green CI."; \
+	gh release view "$(GH_TAG)" --repo hoep/privycs >/dev/null || { \
+		echo "ERROR: no GitHub release $(GH_TAG) for the version in this tree -- nothing published."; exit 1; }
 	@echo "Refreshing raw multi-arch self-update binaries (agent + gateway, amd64 + arm64)..."
 	@$(MAKE) --no-print-directory publish-server-multiarch
 	@echo "Refreshing server install.sh / update.sh / schema + seed + migrations..."
@@ -270,6 +283,8 @@ publish-github-release: ## Download latest GitHub release assets from privycs + 
 		sudo rm -f /var/www/privycs/downloads/privycs-*_*.zip 2>/dev/null; \
 		sudo rm -f /var/www/privycs/downloads/privycs_*_checksums.txt 2>/dev/null; \
 		sudo cp -f /tmp/gh-release-download/* /var/www/privycs/downloads/ 2>/dev/null || true; \
+		: "publish-downloads packed the live web root, which may still hold the previous UI."; \
+		sudo cp -f "/tmp/gh-release-download/frontend-$(VERSION).tar.gz" /var/www/privycs/downloads/frontend-latest.tar.gz || exit 1; \
 		echo "Published $$(ls /tmp/gh-release-download | wc -l) hoep/privycs assets to /var/www/privycs/downloads/"; \
 	fi; \
 	rm -rf /tmp/gh-release-download; \

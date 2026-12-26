@@ -27,6 +27,8 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -185,6 +187,10 @@ func TestAsuCovGetAgentBinarySignatureNoKey(t *testing.T) {
 // TestAsuCovGetLocalAgentVersion covers both the system-agent fast path and the
 // file/version fallback path.
 func TestAsuCovGetLocalAgentVersion(t *testing.T) {
+	origDir := agentDownloadsDir
+	agentDownloadsDir = t.TempDir()
+	t.Cleanup(func() { agentDownloadsDir = origDir })
+
 	g, _ := asuCovGateway(t)
 
 	// Fast path: a system agent with a non-empty version wins.
@@ -197,6 +203,25 @@ func TestAsuCovGetLocalAgentVersion(t *testing.T) {
 	v, b := g.getLocalAgentVersion()
 	if v != "9.9.9.9" || b != "777" {
 		t.Fatalf("getLocalAgentVersion system path = %q/%q, want 9.9.9.9/777", v, b)
+	}
+
+	// The version file next to the published binaries is the update target.
+	versionFile := filepath.Join(agentDownloadsDir, "privycs-agent.version")
+	if err := os.WriteFile(versionFile, []byte("1.2.3.4 55\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if v, b := g.getLocalAgentVersion(); v != "1.2.3.4" || b != "55" {
+		t.Errorf("published version = %q/%q, want 1.2.3.4/55", v, b)
+	}
+	if v := getLatestAgentVersion(); v != "1.2.3.4" {
+		t.Errorf("getLatestAgentVersion = %q, want 1.2.3.4", v)
+	}
+	// An incomplete file names no target.
+	if err := os.WriteFile(versionFile, []byte("1.2.3.4\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := g.getLocalAgentVersion(); v != "9.9.9.9" {
+		t.Errorf("incomplete version file: got %q, want 9.9.9.9", v)
 	}
 
 	// Fallback path: no system agent -> reads version.* / .version-agent files.

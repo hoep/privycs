@@ -20,7 +20,9 @@ OUT="${3:-/dev/stdout}"
 # the '+' form and returns the long "v0.9.5.87-5-g<sha>" name, which as a range
 # start resolves to HEAD -- an empty range, so every changelog silently came out
 # blank. Matching only the dotted form avoids the collision.
-PREV_TAG="$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || echo '')"
+# --exclude skips the tag of this very version: publishing after tagging would
+# otherwise compare the release with itself and list no changes.
+PREV_TAG="$(git describe --tags --abbrev=0 --exclude "v${VERSION}" --match 'v[0-9]*.[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || echo '')"
 RANGE="HEAD"
 [ -n "$PREV_TAG" ] && RANGE="${PREV_TAG}..HEAD"
 

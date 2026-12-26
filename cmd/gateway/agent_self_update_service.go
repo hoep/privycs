@@ -87,9 +87,10 @@ func clearTerminalBinaryUpdateState(agentID string) string {
 }
 
 // getLocalAgentVersion returns the version and build number the fleet should be
-// updated TO. That target is the most recently PUBLISHED agent binary -- what
-// `make agent` wrote to .version-agent / .build-number-agent -- NOT whatever the
-// co-located system agent happens to be running.
+// updated TO. That target is the most recently PUBLISHED agent binary, NOT whatever
+// the co-located system agent happens to be running. The version file next to the
+// published binaries says which one that is; installations without it use
+// .version-agent / .build-number-agent, which the installer and `make agent` write.
 //
 // Reading the running system agent's build here froze the fleet: once the
 // co-located agent is (correctly) recognised as the system agent, its own build
@@ -100,6 +101,9 @@ func clearTerminalBinaryUpdateState(agentID string) string {
 // system-agent preference was really guarding against). The system agent's running
 // version stays as a fallback for when the files cannot be read.
 func (g *Gateway) getLocalAgentVersion() (string, string) {
+	if v, b := publishedAgentVersion(); v != "" {
+		return v, b
+	}
 	fileVersion, fileBuild := "", ""
 	if execPath, err := os.Executable(); err == nil {
 		baseDir := filepath.Join(filepath.Dir(execPath), "..")
@@ -132,6 +136,21 @@ func (g *Gateway) getLocalAgentVersion() (string, string) {
 // (privycs-agent-linux-<arch>); the gateway serves/signs the arch-matching one.
 // PRIVYCS_DOWNLOADS_DIR relocates it for installs that serve downloads elsewhere.
 var agentDownloadsDir = getEnvOrDefault("PRIVYCS_DOWNLOADS_DIR", "/var/www/privycs/downloads")
+
+// publishedAgentVersion returns version and build number of the agent binaries in
+// agentDownloadsDir, or "" when no valid version file is there.
+func publishedAgentVersion() (string, string) {
+	// #nosec G304 -- fixed file name in a configured directory, not user input
+	data, err := os.ReadFile(filepath.Join(agentDownloadsDir, "privycs-agent.version"))
+	if err != nil {
+		return "", ""
+	}
+	fields := strings.Fields(string(data))
+	if len(fields) != 2 {
+		return "", ""
+	}
+	return fields[0], fields[1]
+}
 
 // normalizeGoArch maps common architecture spellings to Go's GOARCH vocabulary.
 func normalizeGoArch(a string) string {
