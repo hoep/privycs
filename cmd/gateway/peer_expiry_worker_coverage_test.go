@@ -118,3 +118,26 @@ func TestPeerExpiry_SendExpiryNotification_NilDispatcher(t *testing.T) {
 	w := NewPeerExpiryWorker(&Gateway{})
 	w.sendExpiryNotification("wireguard", 7, "peer-x", "wg0") // must not panic
 }
+
+func TestPeerExpiry_RequestAccessSweep(t *testing.T) {
+	(&Gateway{}).requestAccessSweep() // no worker: must not block
+
+	g := &Gateway{accessSweep: make(chan struct{}, 1)}
+	g.requestAccessSweep()
+	g.requestAccessSweep() // one is pending already: must not block
+	if len(g.accessSweep) != 1 {
+		t.Errorf("%d sweeps pending, want 1", len(g.accessSweep))
+	}
+}
+
+func TestPeerExpiry_RestoreQueryErrors(t *testing.T) {
+	w, mock := pewNewWorkerWithMock(t)
+	mock.ExpectQuery("FROM wireguard_peers p").WillReturnError(sql.ErrConnDone)
+	mock.ExpectQuery("FROM openvpn_clients c").WillReturnError(sql.ErrConnDone)
+
+	w.restoreWireGuardPeers()
+	w.restoreOpenVPNClients()
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("unmet expectations: %v", err)
+	}
+}

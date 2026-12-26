@@ -402,7 +402,7 @@ func (r *OpenVPNSQL) GetClientCCDDetailsRow(ctx context.Context, clientID int) *
 		       c.persistent_tunnel, c.interface_id, i.interface_role,
 		       COALESCE(host(c.assigned_ip_ipv6::inet), ''),
 		       COALESCE(i.server_network::text, ''),
-		       (c.expires_at IS NOT NULL AND c.expires_at < NOW()) AS expired
+		       `+clientAccessEnded+` AS expired
 		FROM openvpn_clients c
 		JOIN openvpn_interfaces i ON c.interface_id = i.id
 		WHERE c.id = $1

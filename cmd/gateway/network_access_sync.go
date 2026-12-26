@@ -176,8 +176,10 @@ func isIPOrCIDR(value string) bool {
 // syncNetworkAccessToAllAgents pushes access rules to all connected agents
 // resyncUserAccess pushes access again after users were activated,
 // deactivated or deleted: the agents' per-client firewall rules and the nginx
-// web-access rules both follow users.is_active.
+// web-access rules both follow users.is_active, and so do their devices
+// (PeerExpiryWorker).
 func (g *Gateway) resyncUserAccess() {
+	g.requestAccessSweep()
 	go g.syncNetworkAccessToAllAgents()
 	go g.refreshWebPKINginx()
 }

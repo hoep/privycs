@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -194,6 +195,24 @@ func (h *UserManagementHandlers) DeleteUser(w http.ResponseWriter, r *http.Reque
 
 	// Get current user from context
 	claims, _ := GetUserClaims(r)
+
+	// The devices go first, while the account still exists to try again. It is
+	// deactivated before that, so nothing keeps its access if a site is offline.
+	if h.gateway != nil && userID != claims.UserID && userID != "system" {
+		ctx := context.WithoutCancel(r.Context())
+		inactive := false
+		err := h.service.UpdateUser(ctx, userID, UserUpdateRequest{IsActive: &inactive})
+		if err != nil {
+			logger.Error("User %s not deleted, deactivating failed: %v", userID, err)
+			h.sendJSONError(w, "Failed to delete user", http.StatusInternalServerError)
+			return
+		}
+		if err := h.gateway.removeUserDevices(ctx, userID); err != nil {
+			h.resyncUserAccess()
+			h.sendJSONError(w, "The user is deactivated but not deleted: "+err.Error(), http.StatusBadGateway)
+			return
+		}
+	}
 
 	err := h.service.DeleteUser(r.Context(), userID, claims.UserID)
 	if err != nil {

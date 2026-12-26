@@ -301,6 +301,33 @@ func TestOpenVPNClientLifecycle_Integration(t *testing.T) {
 		t.Error("an extended client stays refused")
 	}
 
+	// A deactivated user's client is refused even while it is not connected,
+	// and accepted again with the user.
+	if _, err := db.Exec(`INSERT INTO users (id, email, password_hash, role, is_active) VALUES ('leaver','leaver@example.test','x','user',false)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`UPDATE openvpn_clients SET user_id='leaver', access_suspended=false WHERE id=$1`, id); err != nil {
+		t.Fatal(err)
+	}
+	sweeper := &PeerExpiryWorker{gateway: g}
+	site.reset("")
+	sweeper.sweep()
+	if lastCCD()["disabled"] != true || len(site.take("openvpn_kill_client")) != 1 {
+		t.Error("the deactivated user's client is still accepted")
+	}
+	site.reset("")
+	sweeper.sweep()
+	if len(site.take("openvpn_kill_client")) != 0 {
+		t.Error("the site was asked again although nothing changed")
+	}
+	if _, err := db.Exec(`UPDATE users SET is_active=true WHERE id='leaver'`); err != nil {
+		t.Fatal(err)
+	}
+	sweeper.sweep()
+	if lastCCD()["disabled"] != nil {
+		t.Error("the reactivated user's client stays refused")
+	}
+
 	// Exit routing needs the address; no IPv6 on the interface means blocking it.
 	shield := mustCall(g.HandleCreateOpenVPNClient, 201, `{"client_name":"shield","static_ip":"10.201.0.5"}`)
 	sid := int(shield["id"].(float64))

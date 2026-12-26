@@ -16,18 +16,28 @@ import (
 // Scope (Phase 2.65): 6 of the 7 inline-SQL sites in peer_expiry_worker.go;
 // the 7th reuses the WireGuard repo.
 type PeerExpiryRepository interface {
-	// ListExpiredWireGuardPeersRows returns connected WG peers whose
-	// expires_at has passed (Pattern-D).
+	// ListExpiredWireGuardPeersRows returns WG peers on their interface whose
+	// access has ended: expired, or their user is deactivated (Pattern-D).
 	ListExpiredWireGuardPeersRows(ctx context.Context) (*sql.Rows, error)
 	// MarkWireGuardPeerExpired records that the site removed a peer (no delete).
 	MarkWireGuardPeerExpired(ctx context.Context, peerID int) error
-	// ListExpiredOpenVPNClientsRows returns connected OpenVPN clients whose
-	// expires_at has passed (Pattern-D).
+	// ListRestorableWireGuardPeersRows returns the peers taken off their
+	// interface whose access is valid again (Pattern-D).
+	ListRestorableWireGuardPeersRows(ctx context.Context) (*sql.Rows, error)
+	// MarkWireGuardPeerRestored records that a peer is back on its interface.
+	MarkWireGuardPeerRestored(ctx context.Context, peerID int) error
+	// ListExpiredOpenVPNClientsRows returns OpenVPN clients whose access has
+	// ended and that are connected or not refused yet (Pattern-D).
 	ListExpiredOpenVPNClientsRows(ctx context.Context) (*sql.Rows, error)
-	// MarkOpenVPNClientDisconnected sets a client is_connected=false.
+	// MarkOpenVPNClientDisconnected records that the site refuses a client.
 	MarkOpenVPNClientDisconnected(ctx context.Context, clientID int) error
+	// ListRestorableOpenVPNClientsRows returns the refused clients whose access
+	// is valid again (Pattern-D).
+	ListRestorableOpenVPNClientsRows(ctx context.Context) (*sql.Rows, error)
+	// MarkOpenVPNClientRestored records that the site accepts a client again.
+	MarkOpenVPNClientRestored(ctx context.Context, clientID int) error
 	// ListExpiredIPSecConnectionsRows returns connected IPSec connections
-	// whose expires_at has passed (Pattern-D).
+	// whose access has ended (Pattern-D).
 	ListExpiredIPSecConnectionsRows(ctx context.Context) (*sql.Rows, error)
 	// MarkIPSecConnectionDisconnected sets a connection is_connected=false.
 	MarkIPSecConnectionDisconnected(ctx context.Context, connID int) error

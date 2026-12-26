@@ -208,7 +208,7 @@ onMounted(load)
 .note{padding:40px 18px;text-align:center;font-size:13px;color:var(--fg-3)}
 .note.err{color:var(--danger-fg)}
 .time{font-family:var(--mono);font-size:12.5px;color:var(--fg-3);white-space:nowrap}
-.text{min-width:260px;max-width:560px}
+.text{min-width:260px;max-width:560px;white-space:normal}
 .text b{display:block;font-size:13px;font-weight:600;color:var(--fg)}
 .text span{display:block;font-size:12.5px;color:var(--fg-3);margin-top:3px;overflow-wrap:anywhere}
 .text .reason{color:var(--danger-fg)}

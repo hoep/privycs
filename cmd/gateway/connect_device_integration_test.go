@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gorilla/mux"
 )
@@ -206,6 +207,69 @@ func TestConnectDeviceLifecycle_Integration(t *testing.T) {
 		if err := db.QueryRow(`SELECT COALESCE(crl,'') FROM openvpn_certificate_authorities WHERE id=60`).Scan(&crl); err != nil || crl == "" ||
 			len(crlSerials(parseTestCRL(t, crl))) != 1 {
 			t.Errorf("the OpenVPN certificate is not revoked: %v", err)
+		}
+	})
+
+	t.Run("deleting a user deletes their devices, on an offline site only later", func(t *testing.T) {
+		exec(`INSERT INTO users (id, email, role, is_active) VALUES ('u-gone','gone@example.org','user',true)`)
+		exec(`INSERT INTO wireguard_interfaces (id, agent_id, interface_name, interface_type, interface_role, address, listen_port, public_key) VALUES
+			(502,'site-off','wgOff','server','server','10.53.0.1/24',51822,'SERVER-PUB3')`)
+		var newTok map[string]interface{}
+		if code, newTok = call(g.HandleCreateConnectEnrollmentToken, 0, `{"label":"gone","interface_id":500,"max_uses":3,"user_id":"u-gone"}`); code != 201 {
+			t.Fatalf("token: %d %v", code, newTok)
+		}
+		tok = newTok
+		if code, out := enroll(); code != 201 {
+			t.Fatalf("%d %v", code, out)
+		}
+		exec(`INSERT INTO wireguard_peers (id, interface_id, peer_name, public_key, allowed_ips, user_id, in_config_file) VALUES
+			(9500,502,'offline-laptop','offline-pub','10.53.0.5/32','u-gone',true), (9501,502,'other','other-pub','10.53.0.6/32','u-connect',true)`)
+		// A copy on a digital twin goes too.
+		exec(`INSERT INTO wireguard_interfaces (id, agent_id, interface_name, interface_type, interface_role, address, listen_port, public_key) VALUES
+			(503,'site-c','wg0-b','server','server','10.50.0.1/24',51823,'SERVER-PUB')`)
+		exec(`INSERT INTO interface_twins (protocol, source_interface_id, clone_interface_id) VALUES ('wireguard',500,503)`)
+		exec(`INSERT INTO wireguard_peers (id, interface_id, peer_name, public_key, allowed_ips, user_id, in_config_file) VALUES
+			(9502,503,'copy','copy-pub','10.50.0.77/32','u-gone',true)`)
+
+		sessions := NewJWTManager("delete-user-test-secret-key-0123456789", time.Hour)
+		t.Cleanup(sessions.Stop)
+		svc := NewUserManagementService(db, nil, sessions)
+		h := &UserManagementHandlers{service: svc, gateway: g}
+		del := func() (int, string) {
+			r := mux.SetURLVars(httptest.NewRequest(http.MethodDelete, "/", nil), map[string]string{"id": "u-gone"})
+			w := httptest.NewRecorder()
+			h.DeleteUser(w, withClaims(r, &JWTClaims{UserID: "admin-1", Email: "admin@example.test"}))
+			return w.Code, w.Body.String()
+		}
+		devices := func() int {
+			list, err := listUserDevices(context.Background(), db, "u-gone")
+			if err != nil {
+				t.Fatal(err)
+			}
+			return len(list)
+		}
+		if n := devices(); n != 5 {
+			t.Fatalf("%d devices, want WireGuard, OpenVPN, IPSec, the offline one and the copy", n)
+		}
+		site.reset("")
+		if code, body := del(); code != http.StatusBadGateway || !strings.Contains(body, "offline-laptop") {
+			t.Errorf("site offline: %d %s", code, body)
+		}
+		if count(`SELECT COUNT(*) FROM users WHERE id='u-gone' AND NOT is_active`) != 1 || count(`SELECT COUNT(*) FROM wireguard_peers WHERE id=9500`) != 1 {
+			t.Error("the user must stay, deactivated, with the device that still has access")
+		}
+		if count(`SELECT COUNT(*) FROM connect_enrollment_tokens WHERE user_id='u-gone' AND NOT is_revoked`) != 0 {
+			t.Error("the user's token still enrolls devices")
+		}
+		exec(`UPDATE wireguard_interfaces SET agent_id='site-c' WHERE id=502`) // the site is back
+		if code, body := del(); code != 200 {
+			t.Fatalf("%d %s", code, body)
+		}
+		if n := devices(); n != 0 || count(`SELECT COUNT(*) FROM users WHERE id='u-gone'`) != 0 || count(`SELECT COUNT(*) FROM wireguard_peers WHERE id=9502`) != 0 {
+			t.Errorf("%d devices left", n)
+		}
+		if count(`SELECT COUNT(*) FROM wireguard_peers WHERE id=9501`) != 1 {
+			t.Error("another user's device was deleted")
 		}
 	})
 }

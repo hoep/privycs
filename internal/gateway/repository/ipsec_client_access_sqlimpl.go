@@ -13,7 +13,7 @@ func (r *IPSecSQL) GetClientSessionRow(ctx context.Context, connID int) *sql.Row
 		       c.connection_name, COALESCE(c.remote_id, ''), COALESCE(c.is_connected, false),
 		       split_part(COALESCE(c.virtual_ip, ''), '/', 1), split_part(COALESCE(c.virtual_ip_ipv6, ''), '/', 1),
 		       COALESCE(cert.id, 0), COALESCE(cert.common_name, ''),
-		       (c.expires_at IS NOT NULL AND c.expires_at < NOW())
+		       `+clientAccessEnded+`
 		FROM ipsec_connections c
 		JOIN ipsec_interfaces i ON i.id = c.interface_id
 		LEFT JOIN ipsec_certificates cert ON cert.id = c.remote_cert_id
@@ -38,7 +38,7 @@ func (r *IPSecSQL) ListConnectionIDsWithCertificateRows(ctx context.Context, cer
 // ListSiteCertificatesForCRLRows lists, for every CA of a site (all sites when
 // agentID is empty), its certificates and what decides whether the site has to
 // refuse them: revoked, used by a client whose access is valid, used by one
-// whose access ran out. A CA without certificates yields one row with an empty
+// whose access has ended (expired, or its user is deactivated). A CA without certificates yields one row with an empty
 // certificate.
 func (r *IPSecSQL) ListSiteCertificatesForCRLRows(ctx context.Context, agentID string) (*sql.Rows, error) {
 	return r.db.QueryContext(ctx, `
@@ -47,9 +47,9 @@ func (r *IPSecSQL) ListSiteCertificatesForCRLRows(ctx context.Context, agentID s
 		       COALESCE(cert.revoked, false) OR cert.revoked_at IS NOT NULL,
 		       COALESCE(cert.revoked_at, NOW()),
 		       EXISTS (SELECT 1 FROM ipsec_connections c WHERE c.remote_cert_id = cert.id
-		                 AND (c.expires_at IS NULL OR c.expires_at >= NOW())),
+		                 AND NOT `+clientAccessEnded+`),
 		       EXISTS (SELECT 1 FROM ipsec_connections c WHERE c.remote_cert_id = cert.id
-		                 AND c.expires_at < NOW())
+		                 AND `+clientAccessEnded+`)
 		FROM ipsec_certificate_authorities ca
 		LEFT JOIN ipsec_certificates cert ON cert.ca_id = ca.id
 		WHERE ($1 = '' OR ca.agent_id = $1)

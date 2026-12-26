@@ -62,7 +62,7 @@ func TestBuildPeerConfigs_AgentKeyPSKIsWritten(t *testing.T) {
 	g, mock := gw2IfGateway(t)
 	g.agentKeyManager = km
 
-	mock.ExpectQuery(`FROM wireguard_peers WHERE interface_id`).
+	mock.ExpectQuery(`FROM wireguard_peers p\s+WHERE interface_id`).
 		WillReturnRows(peerRowsWithPSK(gcmEncryptWithHexKey(t, agentKey, "the-psk")))
 	kmMock.ExpectQuery(regexp.QuoteMeta(agentKeyRowsQuery)).
 		WithArgs("agent-a").
@@ -83,7 +83,7 @@ func TestBuildPeerConfigs_UnopenablePSKFails(t *testing.T) {
 	g, mock := gw2IfGateway(t)
 	g.agentKeyManager = km
 
-	mock.ExpectQuery(`FROM wireguard_peers WHERE interface_id`).
+	mock.ExpectQuery(`FROM wireguard_peers p\s+WHERE interface_id`).
 		WillReturnRows(peerRowsWithPSK(gcmEncryptWithHexKey(t, randomHexAgentKey(t), "the-psk")))
 	kmMock.ExpectQuery(regexp.QuoteMeta(agentKeyRowsQuery)).
 		WithArgs("agent-a").

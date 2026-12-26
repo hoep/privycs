@@ -199,6 +199,48 @@ func TestWireGuardPeerLifecycle_Integration(t *testing.T) {
 		}
 	})
 
+	t.Run("a deactivated user's peer leaves the site and comes back with the user", func(t *testing.T) {
+		if _, err := db.Exec(`INSERT INTO users (id, email, password_hash, role, is_active) VALUES ('leaver','leaver@example.test','x','user',false);
+			UPDATE users SET is_active=false WHERE id='system';
+			UPDATE wireguard_peers SET user_id='system' WHERE id=1;
+			UPDATE wireguard_peers SET user_id='leaver' WHERE id=2`); err != nil {
+			t.Fatal(err)
+		}
+		worker := &PeerExpiryWorker{gateway: g}
+		site.reset("")
+		worker.sweep()
+		if removed := site.take("remove_wireguard_peer"); len(removed) != 1 || read(2).inConfig || !read(1).inConfig {
+			t.Fatalf("removed %v, leaver on site %v, site-to-site peer on site %v", removed, read(2).inConfig, read(1).inConfig)
+		}
+		if code, out := call(g.HandleUpdatePeer, "id", 2, `{"persistent_keepalive":11,"clear_expiry":true}`); code != 200 || len(site.take("peer.add")) != 0 {
+			t.Errorf("an edit let the peer in again: %d %v", code, out)
+		}
+		site.reset("")
+		worker.sweep()
+		if len(site.take("remove_wireguard_peer")) != 0 || len(site.take("peer.add")) != 0 {
+			t.Error("the site was asked again although nothing changed")
+		}
+
+		if _, err := db.Exec(`UPDATE users SET is_active=true WHERE id='leaver'`); err != nil {
+			t.Fatal(err)
+		}
+		site.reset("peer.add")
+		worker.sweep()
+		if read(2).inConfig {
+			t.Error("recorded as back although the site refused")
+		}
+		site.reset("")
+		worker.sweep()
+		if added := site.take("peer.add"); len(added) != 1 || !read(2).inConfig {
+			t.Errorf("the peer did not come back: %v", added)
+		}
+		site.reset("")
+		worker.sweep()
+		if len(site.take("peer.add")) != 0 {
+			t.Error("the peer was added twice")
+		}
+	})
+
 	t.Run("only the matching private key is accepted", func(t *testing.T) {
 		if _, err := db.Exec(`UPDATE wireguard_peers SET preshared_key_encrypted='kept' WHERE id=1`); err != nil {
 			t.Fatal(err)

@@ -37,6 +37,7 @@ type Gateway struct {
 	agents               map[string]*AgentConnection
 	agentsMutex          sync.RWMutex
 	ipRulesSync          ipRulesSyncStates
+	accessSweep          chan struct{} // asks PeerExpiryWorker for a sweep now
 	assignedRoutes       assignedRouteStates
 	domainRouting        siteStates[domainRoutingState]
 	portForwards         siteStates[portForwardState]

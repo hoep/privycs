@@ -565,7 +565,7 @@ func TestGw2IfUpdate_AgentNotConnected_409(t *testing.T) {
 	// ListPeerConfigsForInterfaceRows query returns no peers (a failing peer
 	// query now aborts the update instead of deploying without peers). Gateway
 	// has no connected agents -> GetAgentByID returns nil -> 404.
-	mock.ExpectQuery(`FROM wireguard_peers WHERE interface_id`).
+	mock.ExpectQuery(`FROM wireguard_peers p\s+WHERE interface_id`).
 		WillReturnRows(sqlmock.NewRows([]string{"public_key", "allowed_ips", "endpoint", "preshared_key_encrypted", "persistent_keepalive"}))
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/interfaces/1", bytes.NewBufferString(`{"mtu":1500}`))
 	req = mux.SetURLVars(req, map[string]string{"id": "1"})

@@ -2596,7 +2596,7 @@ const toggleUserActive = async (userId: string) => {
 const deleteUser = async (userId: string) => {
   const confirmed = await showConfirm({
     title: tr('Delete User'),
-    message: tr('Are you sure you want to delete this user? This action cannot be undone.'),
+    message: tr('Are you sure you want to delete this user and all their VPN devices? This action cannot be undone.'),
     confirmText: tr('Delete'),
     cancelText: tr('Cancel'),
     danger: true
@@ -2612,7 +2612,8 @@ const deleteUser = async (userId: string) => {
     await fetchStats()
   } catch (error) {
     console.error('Failed to delete user:', error)
-    showToast(tr('Failed to delete user'), 'error')
+    showToast(tr('Failed to delete user: {0}', [apiErrorText(error)]), 'error')
+    await fetchUsers()
   }
 }
 

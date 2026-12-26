@@ -182,6 +182,30 @@ func TestIPSecClientLifecycle_Integration(t *testing.T) {
 		}
 	})
 
+	t.Run("a deactivated user's client is refused and works again with the user", func(t *testing.T) {
+		site.reset("")
+		if _, err := db.Exec(`INSERT INTO users (id, email, role, is_active) VALUES ('leaver','leaver@example.test','user',false);
+			UPDATE ipsec_connections SET is_connected=false WHERE id=` + strconv.Itoa(alice.id) + `;
+			UPDATE ipsec_connections SET user_id='leaver', is_connected=true WHERE id=` + strconv.Itoa(bob.id)); err != nil {
+			t.Fatal(err)
+		}
+		worker.sweep()
+		if r := refused(); !r[bob.serial] || r[alice.serial] {
+			t.Errorf("refused %v", r)
+		}
+		if ended := site.take("ipsec_terminate"); len(ended) != 1 || fmt.Sprint(ended[0]["identities"]) != "[bob@example.org]" {
+			t.Errorf("ended %v", ended)
+		}
+		if _, err := db.Exec(`UPDATE users SET is_active=true WHERE id='leaver'`); err != nil {
+			t.Fatal(err)
+		}
+		site.reset("")
+		worker.sweep()
+		if r := refused(); r[bob.serial] {
+			t.Error("still refused after the user was activated again")
+		}
+	})
+
 	t.Run("a connect of someone else is not taken for the only client", func(t *testing.T) {
 		if _, err := db.Exec(`INSERT INTO ipsec_interfaces (id, agent_id, interface_name, interface_type, interface_role, auth_method, local_id)
 			VALUES (401,'site-ips','ips1','server','server','pubkey','vpn2.example.org');

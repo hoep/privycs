@@ -29,6 +29,7 @@ type wgPeerTunnel struct {
 	userID              sql.NullString
 	inConfig            bool
 	expiresAt           sql.NullTime
+	ownerDisabled       bool // its user is deactivated
 }
 
 func loadWGPeerTunnel(ctx context.Context, db *sql.DB, peerID int) (wgPeerTunnel, error) {
@@ -39,13 +40,14 @@ func loadWGPeerTunnel(ctx context.Context, db *sql.DB, peerID int) (wgPeerTunnel
 		       COALESCE(i.agent_id, ''), COALESCE(i.obfuscation_enabled, false), p.public_key,
 		       COALESCE(p.preshared_key_encrypted, ''), COALESCE(p.allowed_ips, ''), COALESCE(p.peer_networks, ''),
 		       COALESCE(p.server_networks, ''), COALESCE(p.persistent_keepalive, 0), COALESCE(p.endpoint, ''),
-		       COALESCE(p.wg_interface_ip, ''), p.user_id, COALESCE(p.in_config_file, false), p.expires_at
+		       COALESCE(p.wg_interface_ip, ''), p.user_id, COALESCE(p.in_config_file, false), p.expires_at,
+		       EXISTS (SELECT 1 FROM users o WHERE o.id = p.user_id AND o.id <> 'system' AND o.is_active = false)
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON i.id = p.interface_id
 		WHERE p.id = $1`, peerID).Scan(
 		&t.interfaceID, &t.peerName, &t.namespace, &t.interfaceName, &t.interfaceAddress, &t.role, &t.agentID, &t.obfuscated, &t.publicKey,
 		&t.presharedKeyEnc, &allowed, &t.peerNetworks, &t.serverNetworks, &t.keepalive, &t.endpoint,
-		&t.wgInterfaceIP, &t.userID, &t.inConfig, &t.expiresAt)
+		&t.wgInterfaceIP, &t.userID, &t.inConfig, &t.expiresAt, &t.ownerDisabled)
 	t.allowedIPs = splitCommaList(allowed)
 	return t, err
 }
@@ -311,15 +313,15 @@ func planWGPeerUpdate(ctx context.Context, db *sql.DB, cur wgPeerTunnel, address
 }
 
 // changeWGPeerOnSite brings a changed client or router peer to its site and
-// reports whether the site was asked. An expired peer stays off the interface;
-// it comes back when its access is extended.
+// reports whether the site was asked. A peer whose access has ended (expired, user
+// deactivated) stays off the interface until its access is valid again.
 func (g *Gateway) changeWGPeerOnSite(cur, next wgPeerTunnel) (bool, error) {
 	if cur.isExit() || len(next.allowedIPs) == 0 {
 		return false, nil
 	}
 	changed := next.keepalive != cur.keepalive || next.endpoint != cur.endpoint || !sameWGEntries(next.allowedIPs, cur.allowedIPs)
 	if !cur.inConfig {
-		if next.expiresAt.Valid && next.expiresAt.Time.Before(time.Now()) {
+		if next.ownerDisabled || next.expiresAt.Valid && next.expiresAt.Time.Before(time.Now()) {
 			return false, nil
 		}
 		changed = changed || next.expiresAt != cur.expiresAt

@@ -59,7 +59,7 @@ func TestPeerExpirySQL_MarkOpenVPNClientDisconnected(t *testing.T) {
 func TestPeerExpirySQL_ListExpiredIPSecConnectionsRows(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)
 
-	mock.ExpectQuery(`SELECT c\.id\s+FROM ipsec_connections c\s+WHERE c\.expires_at IS NOT NULL.*is_connected = true`).
+	mock.ExpectQuery(`SELECT c\.id, .*FROM ipsec_connections c\s+WHERE .*c\.expires_at < NOW\(\).*o\.is_active = false.*c\.is_connected = true`).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(3))
 
 	rows, err := NewPeerExpirySQL(db).ListExpiredIPSecConnectionsRows(context.Background())
@@ -72,5 +72,40 @@ func TestPeerExpirySQL_ListExpiredIPSecConnectionsRows(t *testing.T) {
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("expectations: %v", err)
+	}
+}
+
+// TestPeerExpirySQL_Restore verifies which devices come back once their access
+// is valid: only those the gateway took off itself.
+func TestPeerExpirySQL_Restore(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	defer db.Close()
+	repo := NewPeerExpirySQL(db)
+
+	mock.ExpectQuery(`FROM wireguard_peers p\s+WHERE p\.access_suspended AND NOT .*pending_deletion`).WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(3))
+	mock.ExpectExec(`UPDATE wireguard_peers SET in_config_file = true, access_suspended = false`).WithArgs(3).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery(`FROM openvpn_clients c.*WHERE c\.access_suspended AND NOT `).WillReturnRows(sqlmock.NewRows([]string{"id", "agent_id"}).AddRow(4, "a"))
+	mock.ExpectExec(`UPDATE openvpn_clients SET access_suspended = false`).WithArgs(4).WillReturnResult(sqlmock.NewResult(0, 1))
+
+	rows, err := repo.ListRestorableWireGuardPeersRows(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = rows.Close()
+	if err := repo.MarkWireGuardPeerRestored(context.Background(), 3); err != nil {
+		t.Error(err)
+	}
+	if rows, err = repo.ListRestorableOpenVPNClientsRows(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	_ = rows.Close()
+	if err := repo.MarkOpenVPNClientRestored(context.Background(), 4); err != nil {
+		t.Error(err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Error(err)
 	}
 }
