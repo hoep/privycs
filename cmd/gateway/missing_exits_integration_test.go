@@ -6,6 +6,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/hoep/privycs/internal/gateway/repository"
 )
 
 // A device that connected while its shield had no healthy exit gets one as soon
@@ -17,7 +19,6 @@ func TestAssignMissingExits_Integration(t *testing.T) {
 	g.agents = map[string]*AgentConnection{}
 	g.pendingCommands = map[string]chan *GatewayMessage{}
 	g.missingExits = make(chan struct{}, 1)
-	g.addressCountry = map[string]string{"198.51.100.7": "AT"}
 	exec := func(q string) {
 		t.Helper()
 		if _, err := db.Exec(q); err != nil {
@@ -85,6 +86,29 @@ func TestAssignMissingExits_Integration(t *testing.T) {
 	}
 	if n := rules(); n != 3 {
 		t.Errorf("%d devices with an exit, want 3", n)
+	}
+}
+
+// Starting an exit says nothing about its health. When it was stored as healthy,
+// the first real answer changed nothing and no device was given the exit.
+func TestActivatedExitIsNotHealthyYet_Integration(t *testing.T) {
+	_, db := newIntegrationGateway(t)
+	if _, err := db.Exec(`INSERT INTO wireguard_interfaces (id, agent_id, interface_name, interface_type, interface_role, address, public_key) VALUES
+		(901,'site-9','wgExits9','client','overlay_providers','10.91.0.1/24','K-S9')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO wireguard_peers (id, interface_id, peer_name, public_key, peer_type, is_connected, health_status) VALUES
+		(9100,901,'NEW','K-F','vpn_exit',false,'offline'), (9101,901,'RUNNING','K-G','vpn_exit',true,'healthy')`); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[int]string{9100: "unknown", 9101: "healthy"} {
+		if err := repository.NewWireGuardSQL(db).SetPeerNamespaceActive(context.Background(), "ns-X", id); err != nil {
+			t.Fatal(err)
+		}
+		var status string
+		if _ = db.QueryRow(`SELECT health_status FROM wireguard_peers WHERE id=$1`, id).Scan(&status); status != want {
+			t.Errorf("exit %d: %q, want %q", id, status, want)
+		}
 	}
 }
 

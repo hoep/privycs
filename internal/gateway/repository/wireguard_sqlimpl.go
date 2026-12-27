@@ -2406,13 +2406,13 @@ func (r *WireGuardSQL) GetPeerForNamespaceActivationRow(ctx context.Context, pee
 
 // SetPeerNamespaceActive migrated from
 // cmd/gateway/overlay_namespace_manager.go's ActivatePeerNamespace
-// post-activation UPDATE. SQL preserved verbatim including the
-// is_active=true + health_status='healthy' + last_health_check=NOW()
-// stamps.
+// post-activation UPDATE. Whether the exit works is for the health report to say:
+// its first "healthy" gives the exit to the devices that wait for one.
 func (r *WireGuardSQL) SetPeerNamespaceActive(ctx context.Context, namespace string, peerID int) error {
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE wireguard_peers
-		SET network_namespace = $1, is_active = true, health_status = 'healthy', last_health_check = NOW()
+		SET network_namespace = $1, is_active = true, last_health_check = NOW(),
+		    health_status = CASE WHEN is_connected THEN health_status ELSE 'unknown' END
 		WHERE id = $2
 	`, namespace, peerID)
 	return err
