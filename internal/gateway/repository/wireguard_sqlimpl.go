@@ -1073,7 +1073,7 @@ func (r *WireGuardSQL) PeersNeedingRoundRobinRotationRows(ctx context.Context) (
 			p.allowed_ips as client_allowed_ip,
 			prr.server_interface_id,
 			i_server.overlay_provider_interface_id,
-			COALESCE(prr.round_robin_region, ''),
+			COALESCE(NULLIF(prr.round_robin_region, 'all'), ''),
 			COALESCE(prr.round_robin_interval_seconds, 300),
 			prr.round_robin_current_index,
 			COALESCE(prr.routing_provider_peer_id, 0) as current_exit_peer_id,
@@ -1360,7 +1360,7 @@ func (r *WireGuardSQL) PeersNeedingGeoOptimizationRows(ctx context.Context) (*sq
 			p.allowed_ips as client_allowed_ip,
 			prr.server_interface_id,
 			i_server.overlay_provider_interface_id,
-			prr.round_robin_region,
+			NULLIF(prr.round_robin_region, 'all'),
 			prr.round_robin_interval_seconds,
 			COALESCE(prr.routing_provider_peer_id, 0) as current_exit_peer_id,
 			COALESCE(p_exit.peer_name, 'none') as current_exit_name,
@@ -1520,10 +1520,10 @@ func (r *WireGuardSQL) HealthyOverlayProviderPeersInRegionRows(ctx context.Conte
 			COALESCE(i.mtu, 1420)
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		JOIN overlay_exit_regions r ON COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)
 		WHERE i.agent_id = $1
 		  AND i.interface_role = 'overlay_providers'
-		  AND r.region_code = $2
+		  AND ($2 = '' OR EXISTS (SELECT 1 FROM overlay_exit_regions r WHERE r.region_code = $2
+		       AND COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)))
 		  AND p.is_connected = true
 		  AND p.health_status = 'healthy'
 		  AND COALESCE(p.dns_only, false) = false

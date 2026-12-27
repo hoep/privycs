@@ -42,7 +42,7 @@ type TunnelDevice struct {
 // its exit (w or o), and whether that is down by the rules of the
 // OverlayExitHealthRerouter.
 const tunnelDeviceExit = `
-	COALESCE(r.routing_policy, 'manual'), COALESCE(r.protocol_preference, 'any'), COALESCE(r.round_robin_region, ''),
+	COALESCE(r.routing_policy, 'manual'), COALESCE(r.protocol_preference, 'any'), COALESCE(NULLIF(r.round_robin_region, 'all'), ''),
 	r.round_robin_last_rotation IS NULL OR NOW() - r.round_robin_last_rotation >=
 		INTERVAL '1 second' * COALESCE(r.round_robin_interval_seconds, 300),
 	COALESCE(r.round_robin_current_index, 0),

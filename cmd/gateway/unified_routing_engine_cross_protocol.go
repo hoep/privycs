@@ -379,17 +379,11 @@ func (e *UnifiedRoutingEngine) selectRoundRobinExitForClient(
 		row = repository.NewOpenVPNSQL(db).GetClientRoundRobinConfigRow(ctx, clientID)
 	}
 	err := row.Scan(&region, &intervalSeconds)
-	if err == sql.ErrNoRows {
-		region.String = "europe"
-		region.Valid = true
-	} else if err != nil {
+	if err != nil && err != sql.ErrNoRows {
 		return nil, fmt.Errorf("failed to get round robin config: %w", err)
 	}
 
-	regionCode := region.String
-	if regionCode == "" {
-		regionCode = "europe"
-	}
+	regionCode := exitRegion(region.String)
 
 	// Get exits in region from both protocols
 	exits, err := e.getExitsInRegion(ctx, agentID, regionCode, protocolPref)

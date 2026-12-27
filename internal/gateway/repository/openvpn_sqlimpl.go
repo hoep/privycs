@@ -691,9 +691,9 @@ func (r *OpenVPNSQL) HealthyOverlayExitsInRegionRows(ctx context.Context, agentI
 			e.tunnel_ip
 		FROM openvpn_overlay_exits e
 		JOIN openvpn_overlay_providers p ON e.provider_id = p.id
-		JOIN overlay_exit_regions r ON e.country_code = ANY(r.country_codes)
 		WHERE p.agent_id = $1
-		  AND r.region_code = $2
+		  AND ($2 = '' OR EXISTS (SELECT 1 FROM overlay_exit_regions r WHERE r.region_code = $2
+		       AND e.country_code = ANY(r.country_codes)))
 		  AND e.is_active = true
 		  AND e.health_status IN ('healthy', 'degraded')
 		  AND COALESCE(e.dns_only, false) = false

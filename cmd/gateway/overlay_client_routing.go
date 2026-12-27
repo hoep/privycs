@@ -425,6 +425,15 @@ func (m *OverlayClientRoutingManager) selectLowestLatencyExit(
 	}, nil
 }
 
+// exitRegion returns the region to choose exits from, "" for all of them: rules
+// without a region and those with "All Regions".
+func exitRegion(stored string) string {
+	if stored == "all" {
+		return ""
+	}
+	return stored
+}
+
 // selectRoundRobinExit selects the next exit in the rotation for the region
 func (m *OverlayClientRoutingManager) selectRoundRobinExit(
 	ctx context.Context,
@@ -451,10 +460,7 @@ func (m *OverlayClientRoutingManager) selectRoundRobinExit(
 		return nil, fmt.Errorf("failed to get round robin config: %w", err)
 	}
 
-	regionCode := region.String
-	if regionCode == "" {
-		regionCode = "europe" // Default
-	}
+	regionCode := exitRegion(region.String)
 
 	interval := time.Duration(intervalSeconds.Int64) * time.Second
 	if interval == 0 {
@@ -476,6 +482,7 @@ func (m *OverlayClientRoutingManager) selectRoundRobinExit(
 		// Update rotation state
 		_ = repository.NewWireGuardSQL(db).AdvanceRoundRobinRotation(ctx, routingRuleID, index)
 	}
+	index %= len(exits) // there may be fewer exits than last time
 
 	selectedExit := exits[index]
 	selectedExit.SelectionReason = fmt.Sprintf("round robin: %s region, index %d/%d", regionCode, index+1, len(exits))

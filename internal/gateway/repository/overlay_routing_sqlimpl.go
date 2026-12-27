@@ -44,9 +44,9 @@ func (r *OverlayRoutingSQL) ExitsInRegionRows(ctx context.Context, providerInter
 			p.latency_ms
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		JOIN overlay_exit_regions r ON COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)
 		WHERE i.id = $1
-		  AND r.region_code = $2
+		  AND ($2 = '' OR EXISTS (SELECT 1 FROM overlay_exit_regions r WHERE r.region_code = $2
+		       AND COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)))
 		  AND p.is_connected = true
 		  AND p.health_status = 'healthy'
 		  AND COALESCE(p.dns_only, false) = false

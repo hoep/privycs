@@ -294,10 +294,10 @@ func TestUreCovRoundRobin_RotatesWithinRegion(t *testing.T) {
 	eng, mock, done := ureCovEngine(t)
 	defer done()
 
-	// Round-robin config lookup (no rows -> default region "europe").
+	// Round-robin config lookup (the region the rule stores).
 	mock.ExpectQuery("FROM peer_routing_rules").
 		WithArgs(3).
-		WillReturnRows(sqlmock.NewRows([]string{"region", "interval"})) // ErrNoRows -> europe
+		WillReturnRows(sqlmock.NewRows([]string{"region", "interval"}).AddRow("europe", 300))
 
 	// getExitsInRegion -> WG-in-region query (PreferWireGuard).
 	mock.ExpectQuery("FROM wireguard_peers p").

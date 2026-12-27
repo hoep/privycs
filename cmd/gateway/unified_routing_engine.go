@@ -312,17 +312,11 @@ func (e *UnifiedRoutingEngine) selectRoundRobinExit(
 
 	err := repository.NewWireGuardSQL(db).GetPeerRoundRobinConfigRow(ctx, clientPeerID).Scan(&region, &intervalSeconds)
 
-	if err == sql.ErrNoRows {
-		region.String = "europe" // Default region
-		region.Valid = true
-	} else if err != nil {
+	if err != nil && err != sql.ErrNoRows {
 		return nil, fmt.Errorf("failed to get round robin config: %w", err)
 	}
 
-	regionCode := region.String
-	if regionCode == "" {
-		regionCode = "europe"
-	}
+	regionCode := exitRegion(region.String)
 
 	// Get exits in this region from both protocols
 	exits, err := e.getExitsInRegion(ctx, agentID, regionCode, protocolPref)
