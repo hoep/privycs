@@ -86,3 +86,80 @@ func TestAssignMissingExits_Integration(t *testing.T) {
 		t.Errorf("%d devices with an exit, want 3", n)
 	}
 }
+
+// When an exit goes offline, the OpenVPN and IPSec devices on it get another one
+// at once. A device with an exit chosen by hand keeps it.
+func TestAssignMissingExits_ExitGoesOffline_Integration(t *testing.T) {
+	g, db := newIntegrationGateway(t)
+	g.connectionPool = g.dbManager.connectionPool
+	g.agents = map[string]*AgentConnection{}
+	g.pendingCommands = map[string]chan *GatewayMessage{}
+	g.missingExits = make(chan struct{}, 1)
+	exec := func(q string) {
+		t.Helper()
+		if _, err := db.Exec(q); err != nil {
+			t.Fatalf("%v\n%s", err, q)
+		}
+	}
+	exec(`INSERT INTO wireguard_interfaces (id, agent_id, interface_name, interface_type, interface_role, address, public_key) VALUES
+		(901,'site-9','wgExits9','client','overlay_providers','10.91.0.1/24','K-S9')`)
+	exec(`INSERT INTO wireguard_peers (id, interface_id, peer_name, public_key, peer_type, is_connected, health_status, latency_ms, wg_interface_ip, allowed_ips, network_namespace, overlay_veth_subnet) VALUES
+		(9100,901,'FIRST','K-F','vpn_exit',true,'healthy',10,'10.91.0.2/32','10.91.0.2/32','ns-FIRST','10.200.1.0/28'),
+		(9101,901,'SECOND','K-G','vpn_exit',true,'healthy',20,'10.91.0.3/32','10.91.0.3/32','ns-SECOND','10.200.1.16/28')`)
+	exec(`INSERT INTO ipsec_interfaces (id, agent_id, interface_name, interface_type, interface_role, overlay_provider_interface_id, overlay_provider_vpn_type) VALUES
+		(910,'site-9','ipsShield9','overlay_clients','overlay_clients',901,'wireguard')`)
+	exec(`INSERT INTO ipsec_connections (id, interface_id, connection_name, is_connected, virtual_ip) VALUES
+		(9200,910,'phone',true,'10.93.0.2'), (9201,910,'by-hand',true,'10.93.0.3'), (9202,910,'away',false,'10.93.0.4')`)
+	exec(`INSERT INTO openvpn_interfaces (id, agent_id, interface_name, interface_type, interface_role, server_network, overlay_provider_interface_id, overlay_provider_vpn_type, overlay_routing_policy) VALUES
+		(920,'site-9','ovnShield9','server','overlay_clients','10.94.0.0/24',901,'wireguard','lowest_latency')`)
+	exec(`INSERT INTO openvpn_clients (id, interface_id, client_name, certificate_cn, is_connected, virtual_address) VALUES
+		(9300,920,'tablet','tablet',true,'10.94.0.2')`)
+	exec(`INSERT INTO peer_routing_rules (server_interface_id, ipsec_connection_id, openvpn_client_id, routing_policy, client_protocol, exit_protocol, routing_provider_peer_id, enabled) VALUES
+		(901,9200,NULL,'lowest_latency','ipsec','wireguard',9100,true),
+		(901,9201,NULL,'manual','ipsec','wireguard',9100,true),
+		(901,9202,NULL,'lowest_latency','ipsec','wireguard',9100,true),
+		(901,NULL,9300,'lowest_latency','openvpn','wireguard',9100,true)`)
+	exitOf := func(column string, id int) (exit int) {
+		_ = db.QueryRow(`SELECT routing_provider_peer_id FROM peer_routing_rules WHERE `+column+`=$1`, id).Scan(&exit)
+		return exit
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	site := connectOVPNTestSite(t, g, "site-9", nil, nil)
+	g.assignMissingExits(ctx) // both exits work, nobody is moved
+	if a, b := exitOf("ipsec_connection_id", 9200), exitOf("openvpn_client_id", 9300); a != 9100 || b != 9100 {
+		t.Fatalf("devices moved off a working exit: %d, %d", a, b)
+	}
+
+	go g.assignMissingExitsLoop(ctx, time.Hour)
+	g.handlePeerHealthReport(g.GetAgentByID("site-9"), GatewayMessage{Data: map[string]interface{}{"peers": []interface{}{
+		map[string]interface{}{"peer_name": "FIRST", "exit_type": "wireguard", "health_status": "offline", "is_connected": false, "latency_ms": 0.0, "peer_id": 9100.0},
+	}}})
+	sent := func(name string) bool {
+		site.mu.Lock()
+		defer site.mu.Unlock()
+		for _, c := range site.commands {
+			if c.name == name {
+				return true
+			}
+		}
+		return false
+	}
+	for i := 0; i < 100 && !(sent("setup_ipsec_overlay_client_routing") && sent("apply_cross_protocol_routing")); i++ {
+		time.Sleep(100 * time.Millisecond)
+	}
+	if !sent("setup_ipsec_overlay_client_routing") || !sent("apply_cross_protocol_routing") {
+		t.Errorf("the site was not told: %v", site.commands)
+	}
+	for name, got := range map[string][2]int{
+		"IPSec":        {exitOf("ipsec_connection_id", 9200), 9101},
+		"OpenVPN":      {exitOf("openvpn_client_id", 9300), 9101},
+		"by hand":      {exitOf("ipsec_connection_id", 9201), 9100},
+		"disconnected": {exitOf("ipsec_connection_id", 9202), 9100},
+	} {
+		if got[0] != got[1] {
+			t.Errorf("%s device: exit %d, want %d", name, got[0], got[1])
+		}
+	}
+}

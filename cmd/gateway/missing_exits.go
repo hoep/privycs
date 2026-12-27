@@ -12,7 +12,11 @@ import (
 // at that moment (the first exit has just been created, say), nothing gave it one
 // later, and its traffic kept leaving with the site's own address. The loop below
 // makes up for it: as soon as an exit is reported healthy, and every interval.
-// Devices that have an exit are never touched.
+// Devices that have a working exit are never touched.
+//
+// An OpenVPN or IPSec device whose exit went offline is handled here as well: it
+// kept the dead exit until it connected again. WireGuard devices are moved by the
+// OverlayExitHealthRerouter.
 
 // requestMissingExits asks for a pass now; it never blocks.
 func (g *Gateway) requestMissingExits() {
@@ -58,6 +62,17 @@ func (g *Gateway) assignMissingExits(ctx context.Context) {
 	for _, d := range connections {
 		if g.GetAgentByID(d.AgentID) != nil {
 			g.autoCreateIPSecRoutingRule(ctx, d.AgentID, d.ID, d.VirtualIP, d.VirtualIPv6, d.Name)
+		}
+	}
+
+	stranded, err := repository.ListIPSecDevicesOnDeadExit(ctx, db)
+	if err != nil {
+		logger.Error("[MissingExits] IPSec devices on offline exits not read: %v", err)
+	}
+	for _, d := range stranded {
+		if g.GetAgentByID(d.AgentID) != nil {
+			logger.Info("[MissingExits] The exit of IPSec connection %d is offline, choosing another", d.ID)
+			g.processIPSecAutoRouting(ctx, d.AgentID, d.ID, d.VirtualIP, d.VirtualIPv6, d.Name)
 		}
 	}
 

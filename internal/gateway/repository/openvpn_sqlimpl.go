@@ -1819,7 +1819,7 @@ func (r *OpenVPNSQL) ListConnectedOverlayClientsWithoutRoutingRows(ctx context.C
 			c.id AS client_id,
 			c.certificate_cn AS common_name,
 			c.real_address,
-			c.virtual_address::text,
+			host(c.virtual_address),
 			i.interface_name,
 			i.agent_id,
 			COALESCE(i.overlay_routing_policy, 'lowest_latency'),
@@ -1831,7 +1831,8 @@ func (r *OpenVPNSQL) ListConnectedOverlayClientsWithoutRoutingRows(ctx context.C
 		  AND i.overlay_provider_interface_id IS NOT NULL
 		  AND c.is_connected = true
 		  AND COALESCE(i.overlay_routing_policy, '') <> 'manual'
-		  AND NOT EXISTS (SELECT 1 FROM peer_routing_rules r WHERE r.openvpn_client_id = c.id AND `+ruleCounts+`)
+		  AND (NOT EXISTS (SELECT 1 FROM peer_routing_rules r WHERE r.openvpn_client_id = c.id AND `+ruleCounts+`)
+		       OR EXISTS (SELECT 1 FROM peer_routing_rules r WHERE r.openvpn_client_id = c.id AND `+ruleOnDeadExit+`))
 	`)
 }
 

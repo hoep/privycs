@@ -96,6 +96,9 @@ func (g *Gateway) handlePeerHealthReport(agent *AgentConnection, msg GatewayMess
 				logger.Info("[PeerHealthReport] Exit %s became %s - triggering immediate reroute", peerName, healthStatus)
 				g.exitHealthRerouter.TriggerImmediateReroute(peerName)
 			}
+			if healthStatus == "offline" || healthStatus == "unhealthy" {
+				g.requestMissingExits() // OpenVPN and IPSec devices
+			}
 		}
 	}
 

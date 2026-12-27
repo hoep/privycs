@@ -53,6 +53,7 @@ func (r *PeerHealthReporter) reportNewExit(exitType, name string, id int) {
 		// Devices would avoid the exit for minutes, so the latency is taken again.
 		if entry := newExitProbe(r, exitType, name, id); entry.HealthStatus == "healthy" {
 			logger.Info("[PeerHealthReporter] New exit %s is healthy", name)
+			r.setReportedDown(namespacePrefix+name, false)
 			r.send([]PeerHealthEntry{entry})
 			return
 		}

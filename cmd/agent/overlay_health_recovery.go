@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -196,6 +197,7 @@ func (r *OverlayHealthRecovery) updateHealthyNamespaceStatus(namespaces []*Overl
 
 	var checkedCount, activeCount, disconnectedCount, skippedCount int32
 	var countMu sync.Mutex
+	var failed []string
 
 	for _, entry := range namespaces {
 		if !entry.Autostart {
@@ -227,6 +229,7 @@ func (r *OverlayHealthRecovery) updateHealthyNamespaceStatus(namespaces []*Overl
 					// Will be picked up by identifyUnhealthyNamespaces
 					e.Status = "disconnected"
 					countMu.Lock()
+					failed = append(failed, namespacePrefix+e.PeerName)
 					disconnectedCount++
 					countMu.Unlock()
 				}
@@ -235,6 +238,17 @@ func (r *OverlayHealthRecovery) updateHealthyNamespaceStatus(namespaces []*Overl
 	}
 
 	wg.Wait()
+
+	// The recovery restarts the tunnel and interrupts every device on it, so one
+	// lost connection is not enough for it.
+	down := stillUnreachable(failed)
+	for _, entry := range namespaces {
+		if entry.Autostart && entry.Status == "disconnected" && slices.Contains(failed, namespacePrefix+entry.PeerName) && !down[namespacePrefix+entry.PeerName] {
+			entry.Status = "active"
+			activeCount++
+			disconnectedCount--
+		}
+	}
 	elapsed := time.Since(startTime)
 	logger.Info("WireGuard overlay health check: parallel status update completed in %v (checked: %d, active: %d, disconnected: %d, skipped: %d)",
 		elapsed, checkedCount, activeCount, disconnectedCount, skippedCount)

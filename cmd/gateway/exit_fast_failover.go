@@ -31,6 +31,7 @@ var notifyExitWentOffline = func(g *Gateway, event ExitHealthChangeEvent) {
 	if g.exitHealthRerouter != nil {
 		g.exitHealthRerouter.TriggerImmediateReroute(event.PeerName)
 	}
+	g.requestMissingExits() // OpenVPN and IPSec devices
 }
 
 // handleExitConnectionLost is the PeerStatusManager connection-lost callback. It

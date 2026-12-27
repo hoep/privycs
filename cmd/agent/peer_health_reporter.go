@@ -23,6 +23,10 @@ type PeerHealthReporter struct {
 	restartCh  chan struct{}
 	running    bool
 	mu         sync.Mutex
+
+	// Namespaces of exits in use that were reported offline between two reports.
+	reportedDown map[string]bool
+	downMu       sync.Mutex
 }
 
 // PeerHealthEntry represents the health status of a single peer
@@ -66,6 +70,7 @@ func (r *PeerHealthReporter) Start() {
 
 	logger.Info("[PeerHealthReporter] Starting with %v interval", r.interval)
 	go r.reportLoop()
+	go r.watchLoop()
 }
 
 // Stop stops the health reporter
@@ -147,11 +152,14 @@ func (r *PeerHealthReporter) collectAndReport() {
 		return
 	}
 
+	confirmFailures(allEntries)
+
 	// Count stats for logging
 	healthy, offline := 0, 0
 	for _, e := range allEntries {
 		if e.HealthStatus == "healthy" {
 			healthy++
+			r.setReportedDown(e.Namespace, false)
 		} else {
 			offline++
 		}
