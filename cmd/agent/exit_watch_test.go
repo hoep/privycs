@@ -11,8 +11,11 @@ import (
 // fakeExits answers checks from a list of rounds; the last one repeats.
 func fakeExits(t *testing.T, rounds ...map[string]float64) *[][]string {
 	t.Helper()
-	pause, probe, online, routes := exitCheckPause, exitProbe, siteOnline, defaultRoutes
-	t.Cleanup(func() { exitCheckPause, exitProbe, siteOnline, defaultRoutes = pause, probe, online, routes })
+	pause, probe, online, routes, links := exitCheckPause, exitProbe, siteOnline, defaultRoutes, vethLinks
+	t.Cleanup(func() {
+		exitCheckPause, exitProbe, siteOnline, defaultRoutes, vethLinks = pause, probe, online, routes, links
+	})
+	vethLinks = func() (string, error) { return watchedLinks, nil }
 	exitCheckPause = time.Millisecond
 	siteOnline = func() bool { return true }
 	var asked [][]string
@@ -26,14 +29,14 @@ func fakeExits(t *testing.T, rounds ...map[string]float64) *[][]string {
 }
 
 func watchedReporter() *PeerHealthReporter {
-	w := &WebSocketAgent{config: &GatewayClientConfig{AgentID: "a"}, overlayState: NewOverlayState("a"), ovpnOverlayState: NewOvpnOverlayState("a")}
-	w.overlayState.SetNamespace(&OverlayNamespaceEntry{PeerName: "VIENNA", PeerID: 7, InterfaceID: 3, Autostart: true})
-	w.overlayState.SetNamespace(&OverlayNamespaceEntry{PeerName: "UNUSED", PeerID: 8, Autostart: true})
-	w.overlayState.SetNamespace(&OverlayNamespaceEntry{PeerName: "STOPPED", PeerID: 9, Autostart: false})
-	w.ovpnOverlayState.SetExit(&OvpnOverlayExitEntry{ExitName: "PARIS", ExitID: 7, Autostart: true})
-	w.peerHealthReporter = NewPeerHealthReporter(w, time.Hour)
-	return w.peerHealthReporter
+	return NewPeerHealthReporter(&WebSocketAgent{config: &GatewayClientConfig{AgentID: "a"}}, time.Hour)
 }
+
+// The devices of the exits; v0-8 carries no device, v0-9 leads nowhere known.
+const watchedLinks = `6: v0-7@if5: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1280 state UP qlen 1000\    link/ether 02:00:00:00:00:01 brd ff:ff:ff:ff:ff:ff link-netns ns-VIENNA
+8: v0-8@if7: <UP> mtu 1280\    link/ether 02:00:00:00:00:02 brd ff:ff:ff:ff:ff:ff link-netns ns-UNUSED
+10: v0-9@if9: <UP> mtu 1280\    link/ether 02:00:00:00:00:03 brd ff:ff:ff:ff:ff:ff link-netnsid 4
+12: v0-ovpn-7@if11: <UP> mtu 1280\    link/ether 02:00:00:00:00:04 brd ff:ff:ff:ff:ff:ff link-netns ns-PARIS`
 
 const watchedRoutes = `default via 10.200.1.2 dev v0-7 table overlay_client_100
 default via 10.200.1.2 dev v0-7 table overlay_client_101
@@ -45,11 +48,11 @@ default via 192.0.2.1 dev eth0`
 func TestExitsInUse(t *testing.T) {
 	fakeExits(t, nil)
 	defaultRoutes = func() (string, error) { return watchedRoutes, nil }
-	exits, err := watchedReporter().exitsInUse()
+	exits, err := exitsInUse()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(exits) != 2 || exits["ns-VIENNA"].ExitType != "wireguard" || exits["ns-VIENNA"].InterfaceID != 3 || exits["ns-PARIS"].ExitType != "openvpn" {
+	if len(exits) != 2 || exits["ns-VIENNA"].ExitType != "wireguard" || exits["ns-VIENNA"].PeerID != 7 || exits["ns-PARIS"].PeerID != 7 || exits["ns-PARIS"].ExitType != "openvpn" {
 		t.Errorf("exits in use: %+v", exits)
 	}
 }
@@ -95,6 +98,9 @@ func TestWatchExitsInUse(t *testing.T) {
 
 	asked := fakeExits(t, map[string]float64{})
 	defaultRoutes = func() (string, error) { return "", errors.New("no ip command") }
+	watchedReporter().watchExitsInUse()
+	defaultRoutes = func() (string, error) { return watchedRoutes, nil }
+	vethLinks = func() (string, error) { return "", errors.New("no ip command") }
 	watchedReporter().watchExitsInUse()
 	if len(*asked) != 0 {
 		t.Error("checked without knowing the exits in use")

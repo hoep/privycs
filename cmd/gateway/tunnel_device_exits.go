@@ -38,6 +38,11 @@ func (g *Gateway) moveTunnelDevices(ctx context.Context, onlyDown bool) {
 		return
 	}
 	for _, d := range devices {
+		switch d.Policy {
+		case "manual", "geo_nearest", "round_robin":
+		default: // IPSec shields call it latency; the choice on connect does the same
+			d.Policy = "lowest_latency"
+		}
 		if (onlyDown && !d.ExitDown) || g.GetAgentByID(d.AgentID) == nil {
 			continue
 		}

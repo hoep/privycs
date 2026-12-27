@@ -2,6 +2,7 @@ package main
 
 import (
 	"net"
+	"strconv"
 	"strings"
 	"time"
 
@@ -38,6 +39,10 @@ var (
 	}
 	defaultRoutes = func() (string, error) {
 		out, err := execCommand("ip", "-4", "route", "show", "table", "all", "exact", "0.0.0.0/0").Output()
+		return string(out), err
+	}
+	vethLinks = func() (string, error) {
+		out, err := execCommand("ip", "-o", "link", "show", "type", "veth").Output()
 		return string(out), err
 	}
 )
@@ -88,37 +93,53 @@ func vethsWithDefaultRoute(routes string) map[string]bool {
 }
 
 // exitsInUse returns the exits of this site that carry devices, by namespace.
-func (r *PeerHealthReporter) exitsInUse() (map[string]PeerHealthEntry, error) {
+// They are read from the system: the stored list gets a new exit only with the
+// next sync, and until then nobody would notice that it has failed.
+func exitsInUse() (map[string]PeerHealthEntry, error) {
 	routes, err := defaultRoutes()
+	if err != nil {
+		return nil, err
+	}
+	links, err := vethLinks()
 	if err != nil {
 		return nil, err
 	}
 	used := vethsWithDefaultRoute(routes)
 	exits := make(map[string]PeerHealthEntry)
-	add := func(kind, name string, id, interfaceID int) {
-		if veth, _ := exitVethNames(kind, id); used[veth] {
-			exits[namespacePrefix+name] = PeerHealthEntry{
-				PeerName: name, PeerID: id, InterfaceID: interfaceID,
-				Namespace: namespacePrefix + name, ExitType: kind,
-				HealthStatus: "offline", NamespaceUp: true,
-			}
+	for _, line := range strings.Split(links, "\n") {
+		veth, namespace := vethAndNamespace(line)
+		if !used[veth] || !strings.HasPrefix(namespace, namespacePrefix) {
+			continue
 		}
-	}
-	if r.agent.overlayState != nil {
-		for _, ns := range r.agent.overlayState.GetAllNamespaces() {
-			if ns.Autostart {
-				add("wireguard", ns.PeerName, ns.PeerID, ns.InterfaceID)
-			}
+		kind, number := "wireguard", strings.TrimPrefix(veth, "v0-")
+		if strings.HasPrefix(number, "ovpn-") {
+			kind, number = "openvpn", strings.TrimPrefix(number, "ovpn-")
 		}
-	}
-	if r.agent.ovpnOverlayState != nil {
-		for _, e := range r.agent.ovpnOverlayState.GetAllExits() {
-			if e.Autostart {
-				add("openvpn", e.ExitName, e.ExitID, 0)
-			}
+		id, err := strconv.Atoi(number)
+		if err != nil {
+			continue
+		}
+		exits[namespace] = PeerHealthEntry{
+			PeerName: strings.TrimPrefix(namespace, namespacePrefix), PeerID: id,
+			Namespace: namespace, ExitType: kind, HealthStatus: "offline", NamespaceUp: true,
 		}
 	}
 	return exits, nil
+}
+
+// vethAndNamespace reads a line of "ip -o link show type veth": the device and
+// the namespace its other end is in, "7: v0-12@if6: <...> ... link-netns ns-X".
+func vethAndNamespace(line string) (veth, namespace string) {
+	fields := strings.Fields(line)
+	for i := range fields {
+		if i == 1 {
+			veth, _, _ = strings.Cut(fields[i], "@")
+		}
+		if fields[i] == "link-netns" && i+1 < len(fields) {
+			namespace = fields[i+1]
+		}
+	}
+	return veth, namespace
 }
 
 // watchLoop checks the exits in use until the reporter stops.
@@ -138,7 +159,7 @@ func (r *PeerHealthReporter) watchLoop() {
 // watchExitsInUse reports exits in use that have stopped carrying traffic. Each
 // failure is reported once; the periodic report says when the exit is back.
 func (r *PeerHealthReporter) watchExitsInUse() {
-	exits, err := r.exitsInUse()
+	exits, err := exitsInUse()
 	if err != nil {
 		logger.Warning("[ExitWatch] Exits in use not known: %v", err)
 		return

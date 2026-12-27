@@ -97,8 +97,8 @@ func TestActivatedExitIsNotHealthyYet_Integration(t *testing.T) {
 		(901,'site-9','wgExits9','client','overlay_providers','10.91.0.1/24','K-S9')`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`INSERT INTO wireguard_peers (id, interface_id, peer_name, public_key, peer_type, is_connected, health_status) VALUES
-		(9100,901,'NEW','K-F','vpn_exit',false,'offline'), (9101,901,'RUNNING','K-G','vpn_exit',true,'healthy')`); err != nil {
+	if _, err := db.Exec(`INSERT INTO wireguard_peers (id, interface_id, peer_name, public_key, peer_type, allowed_ips, is_connected, health_status) VALUES
+		(9100,901,'NEW','K-F','vpn_exit','10.91.0.2/32',false,'offline'), (9101,901,'RUNNING','K-G','vpn_exit','10.91.0.3/32',true,'healthy')`); err != nil {
 		t.Fatal(err)
 	}
 	for id, want := range map[int]string{9100: "unknown", 9101: "healthy"} {
@@ -142,7 +142,7 @@ func TestAssignMissingExits_ExitGoesOffline_Integration(t *testing.T) {
 	exec(`INSERT INTO openvpn_clients (id, interface_id, client_name, certificate_cn, is_connected, virtual_address) VALUES
 		(9300,920,'tablet','tablet',true,'10.94.0.2')`)
 	exec(`INSERT INTO peer_routing_rules (server_interface_id, ipsec_connection_id, openvpn_client_id, routing_policy, client_protocol, exit_protocol, routing_provider_peer_id, enabled) VALUES
-		(901,9200,NULL,'lowest_latency','ipsec','wireguard',9100,true),
+		(901,9200,NULL,'latency','ipsec','wireguard',9100,true),
 		(901,9201,NULL,'manual','ipsec','wireguard',9100,true),
 		(901,9202,NULL,'lowest_latency','ipsec','wireguard',9100,true),
 		(901,NULL,9300,'lowest_latency','openvpn','wireguard',9100,true)`)

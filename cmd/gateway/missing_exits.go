@@ -17,6 +17,8 @@ import (
 // OpenVPN and IPSec devices whose exit went offline are moved here as well, see
 // moveTunnelDevices.
 
+const tunnelFailoverInterval = 10 * time.Second
+
 // requestMissingExits asks for a pass now; it never blocks.
 func (g *Gateway) requestMissingExits() {
 	select {
@@ -28,10 +30,16 @@ func (g *Gateway) requestMissingExits() {
 func (g *Gateway) assignMissingExitsLoop(ctx context.Context, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
+	// As often as the OverlayExitHealthRerouter does it for WireGuard devices.
+	failover := time.NewTicker(tunnelFailoverInterval)
+	defer failover.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-failover.C:
+			g.moveTunnelDevices(ctx, true)
+			continue
 		case <-ticker.C:
 		case <-g.missingExits:
 		}
