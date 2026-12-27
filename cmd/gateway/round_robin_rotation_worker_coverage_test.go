@@ -133,7 +133,7 @@ func TestRRWCovProcessOpenVPNQueryError(t *testing.T) {
 	t.Parallel()
 	w, mock := rrwCovWorker(t)
 	mock.ExpectQuery(`.*`).WillReturnError(context.DeadlineExceeded)
-	w.processOpenVPNClientRotations(context.Background())
+	w.gateway.moveTunnelDevices(context.Background(), false)
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("unmet expectations: %v", err)
 	}
@@ -155,23 +155,6 @@ func TestRRWCovProcessLowestLatencyEmptyRows(t *testing.T) {
 	mock.ExpectQuery(`.*`).WillReturnRows(sqlmock.NewRows(cols))
 	// No peers -> returns before touching any agent.
 	w.processLowestLatencyOptimizations(context.Background())
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("unmet expectations: %v", err)
-	}
-}
-
-func TestRRWCovProcessOpenVPNEmptyRows(t *testing.T) {
-	t.Parallel()
-	w, mock := rrwCovWorker(t)
-	cols := []string{
-		"client_id", "common_name", "agent_id",
-		"interface_id", "interface_name", "virtual_address",
-		"routing_policy", "protocol_preference",
-		"current_exit_id", "current_exit_protocol",
-	}
-	mock.ExpectQuery(`.*`).WillReturnRows(sqlmock.NewRows(cols))
-	// No clients -> returns before requesting the UnifiedRoutingEngine.
-	w.processOpenVPNClientRotations(context.Background())
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("unmet expectations: %v", err)
 	}

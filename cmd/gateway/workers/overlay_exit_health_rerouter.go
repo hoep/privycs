@@ -418,7 +418,11 @@ func (r *OverlayExitHealthRerouter) findHealthyExit(ctx context.Context, client 
 		FROM wireguard_peers
 		WHERE id = $1
 	`, client.ClientPeerID).Scan(&clientCountry)
+	return r.FindHealthyExit(ctx, client, clientCountry)
+}
 
+// FindHealthyExit is the choice itself, the same for the devices of every protocol.
+func (r *OverlayExitHealthRerouter) FindHealthyExit(ctx context.Context, client AffectedClient, clientCountry string) (*HealthyExit, error) {
 	// For OpenVPN exits, search in openvpn_overlay_exits
 	if client.ExitProtocol == "openvpn" {
 		return r.findHealthyOpenVPNExit(ctx, client, clientCountry)

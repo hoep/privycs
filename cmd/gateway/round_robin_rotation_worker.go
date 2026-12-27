@@ -103,8 +103,8 @@ func (w *RoundRobinRotationWorker) processRotations() {
 	// Process WireGuard geo-based optimizations (best server in region)
 	w.processGeoOptimizations(ctx)
 
-	// Process OpenVPN client rotations (cross-protocol support - Phase 7.2)
-	w.processOpenVPNClientRotations(ctx)
+	// The same for OpenVPN and IPSec devices
+	w.gateway.moveTunnelDevices(context.Background(), false)
 }
 
 // processRoundRobinRotations handles time-based round-robin rotations
@@ -560,8 +560,12 @@ func (w *RoundRobinRotationWorker) processGeoOptimizations(ctx context.Context) 
 		}
 		peer.ServerNetworks = GetPeerBypassNetworksCSVWithFallback(ctx, db, peer.PeerID, serverNetworksCSV)
 
-		// Skip peers without region configured
 		if peer.Region == "" {
+			peer.Region = w.gateway.regionOfCountry(ctx, peer.ClientCountryCode)
+		}
+		if peer.Region == "" && peer.ClientCountryCode == "" {
+			// Nothing to choose from; let the others have their turn.
+			_ = repository.NewWireGuardSQL(db).TouchRoutingRuleLastRotation(ctx, peer.RuleID)
 			continue
 		}
 
@@ -614,6 +618,11 @@ func (w *RoundRobinRotationWorker) optimizeGeoPeer(ctx context.Context, peer *Pe
 	}
 
 	// Fallback: best exit in the entire region (only if no same-country exit found)
+	if bestExitPeerID == 0 && peer.Region == "" {
+		_ = wgRepo.TouchRoutingRuleLastRotation(ctx, peer.RuleID)
+		return fmt.Errorf("no better exit available (current: %s @ %.1fms is best in %s)",
+			peer.CurrentExitName, peer.CurrentExitLatency, peer.ClientCountryCode)
+	}
 	if bestExitPeerID == 0 {
 		err := wgRepo.BestHealthyExitInRegionNoDNSRow(ctx, peer.ProviderInterfaceID, peer.Region).Scan(
 			&bestExitPeerID, &bestExitPeerName, &bestExitLatency,
@@ -731,182 +740,6 @@ func (w *RoundRobinRotationWorker) logGeoOptimizationEvent(
 	if err := repository.NewWireGuardSQL(db).InsertRotationEvent(ctx, agentID, peerID, exitPeerID, "geo", "geo_optimization", metadata); err != nil {
 		logger.Error("[GEO] Failed to log optimization event: %v", err)
 	}
-}
-
-// ============================================================================
-// OPENVPN CLIENT ROTATIONS (Cross-Protocol Support - Phase 7.2)
-// ============================================================================
-
-// OpenVPNClientRotationInfo contains info for an OpenVPN client that needs rotation
-type OpenVPNClientRotationInfo struct {
-	ClientID            int
-	CommonName          string
-	AgentID             string
-	InterfaceID         int
-	InterfaceName       string
-	VirtualAddress      string
-	RoutingPolicy       string
-	ProtocolPreference  string
-	CurrentExitID       sql.NullInt64
-	CurrentExitProtocol sql.NullString
-}
-
-// processOpenVPNClientRotations handles routing rotations for OpenVPN overlay clients
-func (w *RoundRobinRotationWorker) processOpenVPNClientRotations(ctx context.Context) {
-	db := w.gateway.dbManager.GetDB()
-
-	// Find OpenVPN clients on overlay_clients interfaces that need routing updates
-	rows, err := repository.NewOpenVPNSQL(db).OverlayClientsNeedingRotationRows(ctx)
-	if err != nil {
-		logger.Error("[OVPN-ROTATION] Failed to query OpenVPN clients needing rotation: %v", err)
-		return
-	}
-	defer rows.Close()
-
-	var clients []OpenVPNClientRotationInfo
-	for rows.Next() {
-		var client OpenVPNClientRotationInfo
-		err := rows.Scan(
-			&client.ClientID, &client.CommonName, &client.AgentID,
-			&client.InterfaceID, &client.InterfaceName, &client.VirtualAddress,
-			&client.RoutingPolicy, &client.ProtocolPreference,
-			&client.CurrentExitID, &client.CurrentExitProtocol,
-		)
-		if err != nil {
-			logger.Error("[OVPN-ROTATION] Failed to scan client info: %v", err)
-			continue
-		}
-		clients = append(clients, client)
-	}
-	if err := rows.Err(); err != nil {
-		logger.Error("[OVPN-ROTATION] Failed to query OpenVPN clients needing rotation: %v", err)
-		return
-	}
-
-	if len(clients) == 0 {
-		return // No OpenVPN clients need rotation
-	}
-
-	logger.Info("[OVPN-ROTATION] Found %d OpenVPN client(s) needing rotation", len(clients))
-
-	// Get UnifiedRoutingEngine
-	routingEngine := w.gateway.getUnifiedRoutingEngine()
-	if routingEngine == nil {
-		logger.Error("[OVPN-ROTATION] UnifiedRoutingEngine not available")
-		return
-	}
-
-	rotated := 0
-	for _, client := range clients {
-		if err := w.rotateOpenVPNClient(ctx, routingEngine, &client); err != nil {
-			if !strings.Contains(err.Error(), "no better exit") {
-				logger.Error("[OVPN-ROTATION] Failed to rotate client %d (%s): %v",
-					client.ClientID, client.CommonName, err)
-			}
-		} else {
-			rotated++
-		}
-	}
-
-	if rotated > 0 {
-		logger.Info("[OVPN-ROTATION] Rotated %d OpenVPN client(s) to new exits", rotated)
-	}
-}
-
-// rotateOpenVPNClient performs routing rotation for a single OpenVPN client using UnifiedRoutingEngine
-func (w *RoundRobinRotationWorker) rotateOpenVPNClient(
-	ctx context.Context,
-	routingEngine *UnifiedRoutingEngine,
-	client *OpenVPNClientRotationInfo,
-) error {
-	// Determine protocol preference
-	protocolPref := PreferAny
-	switch client.ProtocolPreference {
-	case "wireguard":
-		protocolPref = PreferWireGuard
-	case "openvpn":
-		protocolPref = PreferOpenVPN
-	}
-
-	// Use UnifiedRoutingEngine to select best exit
-	exit, err := routingEngine.SelectExitForClient(
-		ctx,
-		client.ClientID,
-		ClientProtocolOpenVPN,
-		client.AgentID,
-		UnifiedRoutingPolicy(client.RoutingPolicy),
-		protocolPref,
-	)
-	if err != nil {
-		return fmt.Errorf("failed to select exit: %w", err)
-	}
-
-	// Check if this is actually a new exit
-	if client.CurrentExitID.Valid &&
-		int(client.CurrentExitID.Int64) == exit.ExitID &&
-		client.CurrentExitProtocol.Valid &&
-		ExitProtocol(client.CurrentExitProtocol.String) == exit.Protocol {
-		return fmt.Errorf("no better exit available (current exit is optimal)")
-	}
-
-	logger.Info("[OVPN-ROTATION] Rotating OpenVPN client %d (%s): → %s (%s, policy=%s)",
-		client.ClientID, client.CommonName, exit.ExitName, exit.Protocol, client.RoutingPolicy)
-
-	// Update routing rule in database
-	err = routingEngine.UpdateRoutingRule(
-		ctx,
-		client.ClientID,
-		ClientProtocolOpenVPN,
-		exit.ExitID,
-		exit.Protocol,
-		UnifiedRoutingPolicy(client.RoutingPolicy),
-		protocolPref,
-	)
-	if err != nil {
-		return fmt.Errorf("failed to update routing rule: %w", err)
-	}
-
-	// Build and send routing command to agent
-	cmd := routingEngine.BuildRoutingCommand(
-		client.ClientID,
-		ClientProtocolOpenVPN,
-		client.VirtualAddress,
-		exit,
-	)
-
-	result, err := w.gateway.SendCommandAndWait(client.AgentID, cmd.Command, map[string]interface{}{
-		"client_id":       cmd.ClientID,
-		"client_protocol": cmd.ClientProtocol,
-		"client_network":  cmd.ClientNetwork,
-		"exit_id":         cmd.ExitID,
-		"exit_protocol":   cmd.ExitProtocol,
-		"namespace":       cmd.Namespace,
-		"veth_host":       cmd.VethHost,
-		"veth_ns":         cmd.VethNs,
-		"veth_subnet":     cmd.VethSubnet,
-		"tunnel_ip":       cmd.TunnelIP,
-		"overlay_mtu":     cmd.OverlayMTU,
-		"request_id":      cmd.RequestID,
-	}, 15*time.Second)
-
-	if err != nil {
-		return fmt.Errorf("agent command failed: %w", err)
-	}
-
-	// Check command result
-	success, ok := result["success"].(bool)
-	if !ok || !success {
-		errorMsg := "unknown error"
-		if errStr, ok := result["error"].(string); ok {
-			errorMsg = errStr
-		}
-		return fmt.Errorf("agent rotation failed: %s", errorMsg)
-	}
-
-	logger.Info("[OVPN-ROTATION] Successfully rotated OpenVPN client %d (%s) to %s (%s)",
-		client.ClientID, client.CommonName, exit.ExitName, exit.Protocol)
-
-	return nil
 }
 
 // extractFirstIP extracts first IP from allowed_ips string

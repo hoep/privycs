@@ -39,12 +39,6 @@ func TestD1RounRobiRotaProcessGeoOptimizations(t *testing.T) {
 	w.processGeoOptimizations(ctx)
 }
 
-func TestD1RounRobiRotaProcessOpenVPNClientRotations(t *testing.T) {
-	w := D1RounRobiRotaNewWorker(t)
-	ctx := context.Background()
-	w.processOpenVPNClientRotations(ctx)
-}
-
 func TestD1RounRobiRotaRotateRoundRobinPeer(t *testing.T) {
 	w := D1RounRobiRotaNewWorker(t)
 	ctx := context.Background()

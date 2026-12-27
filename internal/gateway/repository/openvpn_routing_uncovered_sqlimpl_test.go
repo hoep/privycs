@@ -97,32 +97,6 @@ func TestOpenVPNSQL_GetClientRoutingAssignmentRow(t *testing.T) {
 	}
 }
 
-// TestOpenVPNSQL_OverlayClientsNeedingRotationRows verifies the rotation worker
-// reader scans its 10-column projection.
-func TestOpenVPNSQL_OverlayClientsNeedingRotationRows(t *testing.T) {
-	db, mock := testutil.NewSQLMock(t)
-
-	mock.ExpectQuery(`FROM openvpn_clients c\s+JOIN openvpn_interfaces i.*LEFT JOIN peer_routing_rules prr`).
-		WillReturnRows(sqlmock.NewRows([]string{
-			"client_id", "common_name", "agent_id", "interface_id", "interface_name",
-			"virtual_address", "routing_policy", "protocol_preference",
-			"current_exit_id", "current_exit_protocol",
-		}).AddRow(1, "cn", "agent-1", 4, "tun0", "10.8.0.2",
-			"round_robin", "any", 5, "wireguard"))
-
-	rows, err := NewOpenVPNSQL(db).OverlayClientsNeedingRotationRows(context.Background())
-	if err != nil {
-		t.Fatalf("OverlayClientsNeedingRotationRows: %v", err)
-	}
-	defer func() { _ = rows.Close() }()
-	if !rows.Next() {
-		t.Fatal("expected one row")
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("expectations: %v", err)
-	}
-}
-
 // TestOpenVPNSQL_SetClientCountryCode verifies the country-code write.
 func TestOpenVPNSQL_SetClientCountryCode(t *testing.T) {
 	db, mock := testutil.NewSQLMock(t)

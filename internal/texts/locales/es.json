@@ -3254,7 +3254,6 @@
 "no answer from the site": "sin respuesta de la sede",
 "no authentication token (auth-token cookie or token query param)": "falta el token de autenticación (cookie auth-token o parámetro de consulta token)",
 "no backup file provided": "no se ha proporcionado ningún archivo de copia de seguridad",
-"no better exit available (current exit is optimal)": "no hay ninguna salida mejor disponible (la salida actual es óptima)",
 "no better exit available (current: {0} @ {1}ms is best in {2})": "no hay ninguna salida mejor disponible (actual: {0} a {1}ms es la mejor de {2})",
 "no better exit available (current: {0} @ {1}ms)": "no hay ninguna salida mejor disponible (actual: {0} a {1}ms)",
 "no better exit available (improvement {0}ms < 5ms threshold)": "no hay ninguna salida mejor disponible (mejora de {0}ms < umbral de 5ms)",

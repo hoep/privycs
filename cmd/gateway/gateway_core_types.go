@@ -37,8 +37,10 @@ type Gateway struct {
 	agents               map[string]*AgentConnection
 	agentsMutex          sync.RWMutex
 	ipRulesSync          ipRulesSyncStates
-	missingExits         chan struct{} // asks MissingExitWorker for a pass now
-	accessSweep          chan struct{} // asks PeerExpiryWorker for a sweep now
+	missingExits         chan struct{}     // asks MissingExitWorker for a pass now
+	tunnelMoves          sync.Mutex        // one pass over the OpenVPN and IPSec devices at a time
+	addressCountry       map[string]string // country by address, guarded by tunnelMoves
+	accessSweep          chan struct{}     // asks PeerExpiryWorker for a sweep now
 	assignedRoutes       assignedRouteStates
 	domainRouting        siteStates[domainRoutingState]
 	portForwards         siteStates[portForwardState]

@@ -36,11 +36,6 @@ func TestD2RounRobiRotaProcessGeoOptimizationsNoPanic(t *testing.T) {
 	w.processGeoOptimizations(context.Background())
 }
 
-func TestD2RounRobiRotaProcessOpenVPNClientRotationsNoPanic(t *testing.T) {
-	w := D2RounRobiRotaNewWorker(t)
-	w.processOpenVPNClientRotations(context.Background())
-}
-
 func TestD2RounRobiRotaRotateRoundRobinPeerFailsOnDBError(t *testing.T) {
 	w := D2RounRobiRotaNewWorker(t)
 	peer := &PeerRotationInfo{

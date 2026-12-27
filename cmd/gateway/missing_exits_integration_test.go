@@ -17,6 +17,7 @@ func TestAssignMissingExits_Integration(t *testing.T) {
 	g.agents = map[string]*AgentConnection{}
 	g.pendingCommands = map[string]chan *GatewayMessage{}
 	g.missingExits = make(chan struct{}, 1)
+	g.addressCountry = map[string]string{"198.51.100.7": "AT"}
 	exec := func(q string) {
 		t.Helper()
 		if _, err := db.Exec(q); err != nil {
@@ -88,13 +89,15 @@ func TestAssignMissingExits_Integration(t *testing.T) {
 }
 
 // When an exit goes offline, the OpenVPN and IPSec devices on it get another one
-// at once. A device with an exit chosen by hand keeps it.
+// at once, like WireGuard devices, also when the exit was chosen by hand. The worker
+// moves them to a better exit.
 func TestAssignMissingExits_ExitGoesOffline_Integration(t *testing.T) {
 	g, db := newIntegrationGateway(t)
 	g.connectionPool = g.dbManager.connectionPool
 	g.agents = map[string]*AgentConnection{}
 	g.pendingCommands = map[string]chan *GatewayMessage{}
 	g.missingExits = make(chan struct{}, 1)
+	g.addressCountry = map[string]string{"198.51.100.7": "AT"}
 	exec := func(q string) {
 		t.Helper()
 		if _, err := db.Exec(q); err != nil {
@@ -155,11 +158,68 @@ func TestAssignMissingExits_ExitGoesOffline_Integration(t *testing.T) {
 	for name, got := range map[string][2]int{
 		"IPSec":        {exitOf("ipsec_connection_id", 9200), 9101},
 		"OpenVPN":      {exitOf("openvpn_client_id", 9300), 9101},
-		"by hand":      {exitOf("ipsec_connection_id", 9201), 9100},
+		"by hand":      {exitOf("ipsec_connection_id", 9201), 9101},
 		"disconnected": {exitOf("ipsec_connection_id", 9202), 9100},
 	} {
 		if got[0] != got[1] {
 			t.Errorf("%s device: exit %d, want %d", name, got[0], got[1])
 		}
+	}
+	var policy string
+	_ = db.QueryRow(`SELECT routing_policy FROM peer_routing_rules WHERE ipsec_connection_id = 9201`).Scan(&policy)
+	if policy != "manual" {
+		t.Errorf("policy of the device with an exit chosen by hand: %q", policy)
+	}
+
+	// The first exit is back and faster. Lowest latency moves, by hand stays.
+	exec(`UPDATE wireguard_peers SET health_status='healthy', is_connected=true, latency_ms=10 WHERE id=9100`)
+	g.moveTunnelDevices(ctx, false)
+	if a, b, c := exitOf("ipsec_connection_id", 9200), exitOf("openvpn_client_id", 9300), exitOf("ipsec_connection_id", 9201); a != 9100 || b != 9100 || c != 9101 {
+		t.Errorf("faster exit: IPSec %d, OpenVPN %d, by hand %d", a, b, c)
+	}
+	// Less than 5 ms are not worth an interruption.
+	exec(`UPDATE wireguard_peers SET latency_ms=7 WHERE id=9101`)
+	g.moveTunnelDevices(ctx, false)
+	if a, b := exitOf("ipsec_connection_id", 9200), exitOf("openvpn_client_id", 9300); a != 9100 || b != 9100 {
+		t.Errorf("moved for 3 ms: %d, %d", a, b)
+	}
+
+	// Geo prefers the country of the device, although another exit is faster.
+	exec(`UPDATE wireguard_peers SET latency_ms=80, provider_country_code='DE' WHERE id=9100`)
+	exec(`UPDATE wireguard_peers SET latency_ms=30, provider_country_code='AT' WHERE id=9101`)
+	exec(`UPDATE ipsec_connections SET remote_address='198.51.100.7' WHERE id=9200`)
+	exec(`UPDATE openvpn_clients SET client_country_code='AT' WHERE id=9300`)
+	exec(`UPDATE peer_routing_rules SET routing_policy='geo_nearest' WHERE ipsec_connection_id=9200 OR openvpn_client_id=9300`)
+	g.moveTunnelDevices(ctx, false)
+	if a, b := exitOf("ipsec_connection_id", 9200), exitOf("openvpn_client_id", 9300); a != 9101 || b != 9101 {
+		t.Errorf("geo: %d, %d", a, b)
+	}
+
+	// Round robin takes turns, once per interval.
+	exec(`UPDATE peer_routing_rules SET routing_policy='round_robin', round_robin_last_rotation=NULL WHERE ipsec_connection_id=9200 OR openvpn_client_id=9300`)
+	first := [2]int{exitOf("ipsec_connection_id", 9200), exitOf("openvpn_client_id", 9300)}
+	for i := 0; i < 2; i++ {
+		exec(`UPDATE peer_routing_rules SET round_robin_last_rotation = NOW() - INTERVAL '10 minutes'`)
+		g.moveTunnelDevices(ctx, false)
+	}
+	second := [2]int{exitOf("ipsec_connection_id", 9200), exitOf("openvpn_client_id", 9300)}
+	g.moveTunnelDevices(ctx, false) // the interval has not passed
+	if third := [2]int{exitOf("ipsec_connection_id", 9200), exitOf("openvpn_client_id", 9300)}; third != second {
+		t.Errorf("rotated before the interval passed: %v -> %v", second, third)
+	}
+	exec(`UPDATE peer_routing_rules SET round_robin_last_rotation = NOW() - INTERVAL '10 minutes'`)
+	g.moveTunnelDevices(ctx, false)
+	if fourth := [2]int{exitOf("ipsec_connection_id", 9200), exitOf("openvpn_client_id", 9300)}; fourth[0] == second[0] || fourth[1] == second[1] {
+		t.Errorf("not rotated: %v -> %v -> %v", first, second, fourth)
+	}
+
+	// A site that refuses keeps the device on its exit, in the rule as well.
+	site.mu.Lock()
+	site.refuse = "apply_cross_protocol_routing"
+	site.mu.Unlock()
+	exec(`UPDATE peer_routing_rules SET routing_policy='lowest_latency', routing_provider_peer_id=9100 WHERE openvpn_client_id=9300`)
+	g.moveTunnelDevices(ctx, false)
+	if b := exitOf("openvpn_client_id", 9300); b != 9100 {
+		t.Errorf("refused by the site, but the rule says %d", b)
 	}
 }

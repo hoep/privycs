@@ -123,50 +123,71 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 	logger.Info("Selected exit for OpenVPN client %d: %s (%s, %s)",
 		clientID, exit.ExitName, exit.Protocol, exit.SelectionReason)
 
+	g.applyOpenVPNExit(ctx, openVPNDevice{
+		ID: clientID, AgentID: agentID, InterfaceName: interfaceName,
+		RealAddress: realAddress, VirtualAddress: virtualAddress, IPv6: clientAssignedIPv6.String,
+	}, exit, overlayRoutingPolicy, protocolPref)
+}
+
+// openVPNDevice is a connected OpenVPN client whose traffic is sent to an exit.
+type openVPNDevice struct {
+	ID             int
+	AgentID        string
+	InterfaceName  string
+	RealAddress    string
+	VirtualAddress string
+	IPv6           string
+}
+
+// applyOpenVPNExit stores the exit of an OpenVPN client and has the site use it.
+// It reports whether the site did.
+func (g *Gateway) applyOpenVPNExit(ctx context.Context, d openVPNDevice, exit *UnifiedExitSelection, policy string, protocolPref ProtocolPreference) bool {
+	routingEngine := g.getUnifiedRoutingEngine()
+
 	// Skip dispatch when nothing changed since the last setup. OpenVPN
 	// clients see the same reroute-storm pattern as WG/IPSec when the
 	// auto-routing fires repeatedly with the same exit decision.
-	cacheKey := fmt.Sprintf("ovpn:%d", clientID)
+	cacheKey := fmt.Sprintf("ovpn:%d", d.ID)
 	if globalOverlayAppliedState.matchesAndApply(cacheKey, appliedRoutingDecision{
-		AgentID:      agentID,
+		AgentID:      d.AgentID,
 		ExitProtocol: string(exit.Protocol),
 		ExitID:       exit.ExitID,
-		VIPv4:        virtualAddress,
+		VIPv4:        d.VirtualAddress,
 		// OpenVPN v6 VIP not currently tracked here; safe default empty.
 	}) {
-		logger.Debug("OpenVPN auto-routing skip (unchanged): client %d -> exit %s", clientID, exit.ExitName)
-		return
+		logger.Debug("OpenVPN auto-routing skip (unchanged): client %d -> exit %s", d.ID, exit.ExitName)
+		return true
 	}
 
 	// 7. Update routing rule in database
-	err = routingEngine.UpdateRoutingRule(
+	err := routingEngine.UpdateRoutingRule(
 		ctx,
-		clientID,
+		d.ID,
 		ClientProtocolOpenVPN,
 		exit.ExitID,
 		exit.Protocol,
-		UnifiedRoutingPolicy(overlayRoutingPolicy),
+		UnifiedRoutingPolicy(policy),
 		protocolPref,
 	)
 
 	if err != nil {
-		logger.Error("Failed to update routing rule for OpenVPN client %d: %v", clientID, err)
+		logger.Error("Failed to update routing rule for OpenVPN client %d: %v", d.ID, err)
 		globalOverlayAppliedState.invalidate(cacheKey)
-		return
+		return false
 	}
 
 	// 8. Build and send routing command to agent
 	cmd := routingEngine.BuildRoutingCommand(
-		clientID,
+		d.ID,
 		ClientProtocolOpenVPN,
-		virtualAddress, // Client's VPN IP
+		d.VirtualAddress, // Client's VPN IP
 		exit,
 	)
 
 	logger.Info("Sending cross-protocol routing command to agent %s: client=%d, exit=%s",
-		agentID, clientID, exit.ExitName)
+		d.AgentID, d.ID, exit.ExitName)
 
-	response, err := g.SendCommandAndWait(agentID, cmd.Command, map[string]interface{}{
+	response, err := g.SendCommandAndWait(d.AgentID, cmd.Command, map[string]interface{}{
 		"client_id":       cmd.ClientID,
 		"client_protocol": cmd.ClientProtocol,
 		"client_network":  cmd.ClientNetwork,
@@ -182,16 +203,18 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 	}, 60*time.Second)
 
 	if err != nil {
-		logger.Error("Failed to apply routing for OpenVPN client %d: %v", clientID, err)
+		logger.Error("Failed to apply routing for OpenVPN client %d: %v", d.ID, err)
 		// Not applied: the next report has to try again instead of skipping.
 		globalOverlayAppliedState.invalidate(cacheKey)
-		g.logOpenVPNRoutingEvent(ctx, agentID, clientID, exit.ExitID, string(exit.Protocol), overlayRoutingPolicy, realAddress, false, err.Error())
+		g.logOpenVPNRoutingEvent(ctx, d.AgentID, d.ID, exit.ExitID, string(exit.Protocol), policy, d.RealAddress, false, err.Error())
 		// Continue to send bypass networks even if routing fails
 		// Bypass networks are independent and should still be applied
 	} else {
-		logger.Info("Routing applied for OpenVPN client %d: %v", clientID, response)
-		g.logOpenVPNRoutingEvent(ctx, agentID, clientID, exit.ExitID, string(exit.Protocol), overlayRoutingPolicy, realAddress, true, "")
+		logger.Info("Routing applied for OpenVPN client %d: %v", d.ID, response)
+		g.logOpenVPNRoutingEvent(ctx, d.AgentID, d.ID, exit.ExitID, string(exit.Protocol), policy, d.RealAddress, true, "")
 	}
+
+	applied := err == nil
 
 	// 9. Send bypass networks to agent (like WireGuard does)
 	// Bypass networks are routes that should go directly, not through the VPN exit
@@ -199,38 +222,33 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 	bypassCtx, bypassCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer bypassCancel()
 
-	bypassNetworks, err := g.getOpenVPNClientBypassNetworks(bypassCtx, clientID)
+	bypassNetworks, err := g.getOpenVPNClientBypassNetworks(bypassCtx, d.ID)
 	if err != nil {
-		logger.Error("Bypass networks of OpenVPN client %d not readable, the site keeps its current ones: %v", clientID, err)
-		return
+		logger.Error("Bypass networks of OpenVPN client %d not readable, the site keeps its current ones: %v", d.ID, err)
+		return applied
 	}
 	if len(bypassNetworks) > 0 {
 		// Strip CIDR suffix from assigned_ip_ipv6 if present; addBypassNetworkRule
 		// will re-append /128 itself.
-		clientIPv6 := ""
-		if clientAssignedIPv6.Valid {
-			clientIPv6 = clientAssignedIPv6.String
-			if idx := strings.Index(clientIPv6, "/"); idx != -1 {
-				clientIPv6 = clientIPv6[:idx]
-			}
-		}
+		clientIPv6, _, _ := strings.Cut(d.IPv6, "/")
 		bypassCmd := map[string]interface{}{
 			"command": "update_overlay_client_bypass_networks",
 			"args": map[string]interface{}{
-				"client_id":       clientID,
+				"client_id":       d.ID,
 				"client_protocol": "openvpn",
-				"interface_name":  interfaceName,
-				"client_ip":       virtualAddress,
+				"interface_name":  d.InterfaceName,
+				"client_ip":       d.VirtualAddress,
 				"client_ipv6":     clientIPv6,
 				"networks":        bypassNetworks,
 			},
 		}
 
-		g.sendOverlayRoutingCommand(agentID, bypassCmd)
-		logger.Info("Sent %d bypass networks for OpenVPN client %d", len(bypassNetworks), clientID)
+		g.sendOverlayRoutingCommand(d.AgentID, bypassCmd)
+		logger.Info("Sent %d bypass networks for OpenVPN client %d", len(bypassNetworks), d.ID)
 	} else {
-		logger.Debug("No bypass networks found for OpenVPN client %d", clientID)
+		logger.Debug("No bypass networks found for OpenVPN client %d", d.ID)
 	}
+	return applied
 }
 
 // getOpenVPNClientBypassNetworks returns the bypass networks of an OpenVPN
