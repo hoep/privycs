@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"strconv"
@@ -479,51 +478,24 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 
 		// Create CA entry in database if we received CA data from agent
 		if caCert != "" && caKey != "" {
-			caRepo := NewOpenVPNCARepository(g.dbManager.GetDB())
-			caName := fmt.Sprintf("Privycs OpenVPN CA - %s", req.InterfaceName)
-
-			// Check if CA already exists (from a previous attempt)
-			existingCA, err := caRepo.GetByName(persistCtx, req.AgentID, caName)
-			if err == nil && existingCA != nil {
-				// CA already exists, reuse it
-				caID = &existingCA.ID
-				logger.Info("Reusing existing CA %d for interface %s", existingCA.ID, req.InterfaceName)
+			// Encrypt the CA private key at rest. Reads go through
+			// decryptKeyMaterial, which tolerates both this master-key
+			// envelope and legacy plaintext PEM.
+			encryptedCAKey := caKey
+			if enc, encErr := g.agentKeyManager.EncryptKey(caKey); encErr == nil {
+				encryptedCAKey = enc
 			} else {
-				// Create new CA -- encrypt the CA private key at rest.
-				// Reads go through decryptKeyMaterial, which tolerates both
-				// this master-key envelope and legacy plaintext PEM.
-				encryptedCAKey := caKey
-				if enc, encErr := g.agentKeyManager.EncryptKey(caKey); encErr == nil {
-					encryptedCAKey = enc
-				} else {
-					logger.Error("Failed to encrypt CA key for interface %s: %v", req.InterfaceName, encErr)
-				}
+				logger.Error("Failed to encrypt CA key for interface %s: %v", req.InterfaceName, encErr)
+			}
 
-				caReq := &CreateOpenVPNCARequest{
-					Name:           caName,
-					AgentID:        req.AgentID,
-					CACert:         caCert,
-					CAKeyEncrypted: encryptedCAKey,
-					OVPNCAConfig: OVPNCAConfig{
-						KeySize:   4096,
-						Digest:    "sha256",
-						DaysValid: 3650, // 10 years
-					},
-					OVPNCASubject: OVPNCASubject{
-						Country:      stringPtr("DE"),
-						Organization: stringPtr("Privycs OpenVPN"),
-						CommonName:   caName,
-					},
-				}
-
-				createdCA, err := caRepo.Create(persistCtx, caReq)
-				if err != nil {
-					logger.Error("Failed to create CA for interface %s: %v", req.InterfaceName, err)
-					// Continue without CA - interface can still be created, CA can be linked later
-				} else {
-					caID = &createdCA.ID
-					logger.Info("Created CA %d for interface %s", createdCA.ID, req.InterfaceName)
-				}
+			id, err := storeOpenVPNServerCA(persistCtx, NewOpenVPNCARepository(g.dbManager.GetDB()),
+				req.AgentID, req.InterfaceName, caCert, encryptedCAKey)
+			if err != nil {
+				logger.Error("Failed to create CA for interface %s: %v", req.InterfaceName, err)
+				// Continue without CA - interface can still be created, CA can be linked later
+			} else {
+				caID = &id
+				logger.Info("Stored CA %d for interface %s", id, req.InterfaceName)
 			}
 		}
 	}
