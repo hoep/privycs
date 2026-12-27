@@ -326,6 +326,9 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Run LDAP sync schema migration
 	ensureLDAPSyncSchema(connectionPool.GetDB())
 
+	// Service templates for domain routing on a new installation
+	ensureBuiltinDomainTemplates(connectionPool.GetDB())
+
 	// Run DNS-only exit schema migration
 	ensureDNSOnlyExitSchema(connectionPool.GetDB())
 

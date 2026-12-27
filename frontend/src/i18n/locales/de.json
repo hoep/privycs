@@ -6865,7 +6865,7 @@
 "Service registration failed: {0}": "Registrierung des Dienstes fehlgeschlagen: {0}",
 "Service reload failed: {0}": "Neuladen des Dienstes fehlgeschlagen: {0}",
 "Service saved": "Dienst gespeichert",
-"Service templates are domain pools that can be used when creating routing rules. Run migration 108 to seed built-in templates.": "Dienstvorlagen sind Domain-Pools, die beim Erstellen von Routing-Regeln verwendet werden können. Migration 108 ausführen, um die integrierten Vorlagen anzulegen.",
+"Service templates are domain pools that can be used when creating routing rules.": "Dienstvorlagen sind Domain-Pools, die beim Erstellen von Routing-Regeln verwendet werden können.",
 "Service unregistration failed: {0}": "Abmeldung des Dienstes fehlgeschlagen: {0}",
 "Service updated successfully": "Dienst erfolgreich aktualisiert",
 "Services": "Dienste",

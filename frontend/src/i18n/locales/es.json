@@ -6865,7 +6865,7 @@
 "Service registration failed: {0}": "Error al registrar el servicio: {0}",
 "Service reload failed: {0}": "Error al recargar el servicio: {0}",
 "Service saved": "Servicio guardado",
-"Service templates are domain pools that can be used when creating routing rules. Run migration 108 to seed built-in templates.": "Las plantillas de servicio son conjuntos de dominios que se pueden usar al crear reglas de enrutamiento. Ejecute la migración 108 para añadir las plantillas integradas.",
+"Service templates are domain pools that can be used when creating routing rules.": "Las plantillas de servicio son conjuntos de dominios que se pueden usar al crear reglas de enrutamiento.",
 "Service unregistration failed: {0}": "Error al anular el registro del servicio: {0}",
 "Service updated successfully": "Servicio actualizado",
 "Services": "Servicios",

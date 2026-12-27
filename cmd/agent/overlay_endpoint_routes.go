@@ -816,55 +816,69 @@ func (m *OverlayStartupManager) getVethHostIPFromSystem(peerID int) string {
 // OpenVPN / IPSec interface created by admin) so existing namespaces learn
 // about the new subnet and can un-NAT replies back through the veth.
 //
-// Idempotent: each per-namespace call skips routes that already point to
-// the correct veth. Cost is proportional to (namespaces × subnets).
+// Reads each namespace's routes and only touches one that lacks some: this runs
+// every few minutes, and a site can have more than a hundred exits.
 func (m *OverlayStartupManager) RefreshAllNamespaceReturnRoutes() {
-	// List all network namespaces on the host.
-	out, err := execCommand("ip", "-j", "netns", "list").CombinedOutput()
-	if err != nil || len(strings.TrimSpace(string(out))) == 0 {
-		// Fallback: plain text output.
-		out, err = execCommand("ip", "netns", "list").CombinedOutput()
-		if err != nil {
-			logger.Warning("RefreshAllNamespaceReturnRoutes: ip netns list failed: %v", err)
-			return
-		}
+	// Plain text: with -j everything comes on a single line.
+	out, err := execCommand("ip", "netns", "list").Output()
+	if err != nil {
+		logger.Warning("RefreshAllNamespaceReturnRoutes: ip netns list failed: %v", err)
+		return
 	}
+	subnets4, subnets6 := m.getVPNIPv4Subnets(), m.getVPNIPv6Subnets()
 
 	refreshed := 0
 	for _, line := range strings.Split(string(out), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-		// Extract first token as namespace name (handles both "ns-X" and "ns-X (id: N)")
-		fields := strings.Fields(line)
-		if len(fields) == 0 {
+		fields := strings.Fields(line) // "ns-X" or "ns-X (id: N)"
+		if len(fields) == 0 || !strings.HasPrefix(fields[0], namespacePrefix) {
 			continue
 		}
 		ns := fields[0]
-		// JSON output wraps name in quotes/braces — strip.
-		ns = strings.Trim(ns, `"{},`)
-		if !strings.HasPrefix(ns, namespacePrefix) {
-			continue
+		missing := false
+		if namespaceLacksRoute(ns, "-4", subnets4, "dev v1-") {
+			m.ensureNamespaceIPv4Routing(ns, "")
+			missing = true
 		}
-		peerName := strings.TrimPrefix(ns, namespacePrefix)
-
-		peerID := m.getPeerIDFromNamespace(peerName)
-		if peerID == 0 {
-			continue
+		if namespaceLacksRoute(ns, "-6", subnets6, "via fe80::1 ") {
+			// 0 for OpenVPN exits: ReconcileOVNIPv6ReturnRoutes looks after them.
+			peerName := strings.TrimPrefix(ns, namespacePrefix)
+			if peerID := m.getPeerIDFromNamespace(peerName); peerID != 0 {
+				m.ensureNamespaceIPv6Routing(ns, peerName, peerID)
+				missing = true
+			}
 		}
-
-		vethHostIP := m.getVethHostIPFromSystem(peerID)
-		if vethHostIP == "" {
-			continue
+		if missing {
+			refreshed++
 		}
-
-		m.ensureNamespaceIPv4Routing(ns, vethHostIP)
-		m.ensureNamespaceIPv6Routing(ns, peerName, peerID)
-		refreshed++
 	}
 
 	if refreshed > 0 {
 		logger.Info("Refreshed VPN return routes in %d overlay namespaces", refreshed)
 	}
+}
+
+// namespaceLacksRoute reports whether one of the subnets has no route in the
+// namespace that contains want. A namespace that cannot be read lacks nothing.
+func namespaceLacksRoute(namespace, family string, subnets []string, want string) bool {
+	if len(subnets) == 0 {
+		return false
+	}
+	// #nosec G204 -- namespace comes from ip netns list, family is a constant
+	out, err := execCommand("ip", "netns", "exec", namespace, "ip", family, "route", "show").Output()
+	if err != nil {
+		return false
+	}
+	have := map[string]bool{}
+	for _, line := range strings.Split(string(out), "\n") {
+		if fields := strings.Fields(line); len(fields) > 0 && strings.Contains(line, want) {
+			have[fields[0]] = true
+		}
+	}
+	for _, subnet := range subnets {
+		// ip shows a single address without its length
+		if !have[strings.TrimSuffix(strings.TrimSuffix(subnet, "/128"), "/32")] {
+			return true
+		}
+	}
+	return false
 }

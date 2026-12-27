@@ -265,6 +265,9 @@ func (w *WebSocketAgent) setupOvpnVethRoutingByID(namespace string, exitID int, 
 	// Enable IP forwarding
 	_ = execCommand("sysctl", "-w", "net.ipv4.ip_forward=1").Run() // #nosec G204
 	enableNamespaceForwarding(namespace)
+	if w.overlayStartup != nil {
+		w.overlayStartup.ensureNamespaceIPv4Routing(namespace, hostIPNoMask)
+	}
 
 	logger.Info("Setup OpenVPN overlay veth routing: %s (%s) <-> %s (%s), endpoint: %s", veth0, hostIPNoMask, veth1, nsIPNoMask, endpointIP)
 	return nil

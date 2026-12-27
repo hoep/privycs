@@ -1553,6 +1553,9 @@ func (w *WebSocketAgent) setupDomainRoutingTable(group DomainRoutingSyncGroupAge
 	drState.tableExitInfo[tableStr] = tableExitEntry{GatewayIP: gatewayIP, VethDev: vethDev}
 	drState.mu.Unlock()
 
+	// Devices of ordinary interfaces announce larger packets than an exit carries.
+	w.ensureMSSClamping()
+
 	logger.Info("Setup routing table %s: default via %s dev %s (verified)", tableStr, gatewayIP, vethDev)
 	return nil
 }

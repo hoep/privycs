@@ -270,6 +270,12 @@ func (w *WebSocketAgent) setupVethRoutingByID(namespace string, peerID int, subn
 	_ = natCmd.Run()                                                                                         // Ignore if already exists
 
 	enableNamespaceForwarding(namespace)
+	if w.overlayStartup != nil {
+		// Replies to devices of any VPN network of this site: domain routing uses
+		// the exit for them too, not only for devices of a shield.
+		w.overlayStartup.ensureNamespaceIPv4Routing(namespace, hostIPNoMask)
+		w.overlayStartup.ensureNamespaceIPv6Routing(namespace, strings.TrimPrefix(namespace, namespacePrefix), peerID)
+	}
 
 	logger.Info("Setup veth routing: %s (%s) <-> %s (%s), endpoint: %s", veth0, hostIPNoMask, veth1, nsIPNoMask, endpointIP)
 	return nil

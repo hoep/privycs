@@ -402,7 +402,7 @@
               <div v-else-if="templates.length === 0" class="empty">
                 <div class="ic"><Square3Stack3DIcon /></div>
                 <h3>No Service Templates</h3>
-                <p>Service templates are domain pools that can be used when creating routing rules. Run migration 108 to seed built-in templates.</p>
+                <p>Service templates are domain pools that can be used when creating routing rules.</p>
               </div>
 
               <!-- Templates Table -->
@@ -1878,6 +1878,8 @@ const runTestGroup = async (group) => {
   } catch (err) {
     console.error('Failed to test group:', err)
     addToast(tr('Error'), apiErrorText(err) || tr('Failed to test routing rules'), 'error')
+    // Without an answer nothing is known: no list of failed checks.
+    showTestModal.value = false
   }
 
   unsubPlan()

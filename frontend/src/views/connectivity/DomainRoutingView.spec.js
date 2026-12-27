@@ -20,7 +20,8 @@ const api = vi.hoisted(() => ({
   removeRule: vi.fn(),
   syncGroup: vi.fn(),
   copyGroupToAgent: vi.fn(),
-  syncLearnedIPs: vi.fn()
+  syncLearnedIPs: vi.fn(),
+  testGroup: vi.fn()
 }))
 vi.mock('@/services/domainRoutingApi', () => ({ default: api }))
 const exits = vi.hoisted(() => ({ getUnifiedExitsForUI: vi.fn(), getUnifiedExits: vi.fn() }))
@@ -123,6 +124,15 @@ describe('DomainRoutingView', () => {
     vm.newDomainInputs[1] = 'b.example'
     await vm.addDomainToGroup(1)
     expect(addToast).toHaveBeenLastCalledWith('Saved', expect.stringContaining('offline'), 'warning')
+  })
+
+  it('does not call the checks failed when the test got no answer', async () => {
+    const vm = await open([rule(1)])
+    api.testGroup.mockRejectedValue(new Error('Failed to fetch'))
+    vm.runTestGroup(rule(1))
+    await flushPromises()
+    expect(vm.showTestModal).toBe(false)
+    expect(addToast).toHaveBeenCalledWith('Error', 'Failed to fetch', 'error')
   })
 
   it('looks at the state again after a change', async () => {

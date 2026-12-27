@@ -6865,7 +6865,7 @@
 "Service registration failed: {0}": "Échec de l'enregistrement du service : {0}",
 "Service reload failed: {0}": "Échec du rechargement du service : {0}",
 "Service saved": "Service enregistré",
-"Service templates are domain pools that can be used when creating routing rules. Run migration 108 to seed built-in templates.": "Les modèles de service sont des ensembles de domaines utilisables lors de la création de règles de routage. Exécutez la migration 108 pour créer les modèles intégrés.",
+"Service templates are domain pools that can be used when creating routing rules.": "Les modèles de service sont des ensembles de domaines utilisables lors de la création de règles de routage.",
 "Service unregistration failed: {0}": "Échec du désenregistrement du service : {0}",
 "Service updated successfully": "Service mis à jour",
 "Services": "Services",
