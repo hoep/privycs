@@ -437,12 +437,12 @@
 
                 <div class="dlg-body">
                   <div class="space-y-1">
-                    <div v-for="(value, key) in selectedReport.report_data" :key="key" class="detail-row">
-                      <span style="font-size:13px;color:var(--fg-3)">{{ formatCheckType(key as string) }}</span>
+                    <div v-for="row in reportRows(selectedReport)" :key="row.key" class="detail-row">
+                      <span style="font-size:13px;color:var(--fg-3)">{{ row.label }}</span>
                       <span class="flex items-center space-x-1.5">
-                        <CheckCircleIcon v-if="isTruthyValue(value)" class="h-4 w-4" style="color:var(--ok-fg)" />
-                        <XCircleIcon v-else class="h-4 w-4" style="color:var(--danger-fg)" />
-                        <span style="font-size:13px;color:var(--fg);font-weight:500">{{ (key as string) === 'uptime' ? formatUptime(value) : formatValue(value) }}</span>
+                        <XCircleIcon v-if="row.state === 'violated'" class="h-4 w-4" style="color:var(--danger-fg)" />
+                        <CheckCircleIcon v-else-if="row.state === 'good'" class="h-4 w-4" style="color:var(--ok-fg)" />
+                        <span style="font-size:13px;color:var(--fg);font-weight:500">{{ row.value }}</span>
                       </span>
                     </div>
                   </div>
@@ -452,7 +452,7 @@
                     <h4 style="font-size:12.5px;font-weight:600;color:var(--danger-fg);margin-bottom:10px">Violations</h4>
                     <div v-for="v in selectedReport.violations" :key="v.check_type" class="violation">
                       <div style="font-size:13px;color:var(--danger-fg)">
-                        <strong>{{ formatCheckType(v.check_type) }}</strong>: expected {{ v.operator }} "{{ v.expected_value }}", got "{{ v.actual_value }}"
+                        <strong>{{ checkLabel(v.check_type) }}</strong>: expected {{ v.operator }} "{{ v.expected_value }}", got "{{ v.actual_value }}"
                       </div>
                       <div style="font-size:11.5px;color:var(--danger-fg);opacity:.8;margin-top:3px">Policy: {{ v.policy_name }} ({{ v.policy_action }})</div>
                     </div>
@@ -615,6 +615,11 @@ const sortedReports = computed(() => {
       if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * dir
       return String(av).localeCompare(String(bv)) * dir
     })
+  } else {
+    // Sites that break a policy first, then by name: a new check must not
+    // move the rows around.
+    const rank = (r: any) => (r.compliance_status === 'non_compliant' ? 0 : 1)
+    result.sort((a: any, b: any) => rank(a) - rank(b) || String(a.hostname).localeCompare(String(b.hostname)))
   }
   return result
 })
@@ -721,7 +726,7 @@ const formatTime = (t: string) => {
 const formatCheckType = (ct: string) => ct.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
 
 const formatValue = (v: any) => {
-  if (typeof v === 'boolean') return v ? tr('Yes') : tr('No')
+  if (typeof v === 'boolean' || v === 'true' || v === 'false') return String(v) === 'true' ? tr('Yes') : tr('No')
   return String(v)
 }
 
@@ -758,10 +763,27 @@ const triggerCheck = async (agentId: string) => {
   }
 }
 
-const isTruthyValue = (v: any) => {
-  if (typeof v === 'boolean') return v
-  if (typeof v === 'string') return v !== '' && v !== 'none' && v !== 'unknown' && v !== 'false' && v !== '0'
-  return !!v
+const checkLabel = (key: string) => checkTypeOptions.find(c => c.value === key)?.label || formatCheckType(key)
+
+// Checks where the good answer is not "true".
+const goodValues: Record<string, string> = { reboot_required: 'false', security_updates_pending: '0' }
+
+// The rows of a report. A cross marks only what breaks a policy; plain facts
+// (versions, counts) carry no mark. Keys with a leading underscore are notes
+// of the collector about itself.
+const reportRows = (report: PostureReport) => {
+  const violated = new Set((report.violations || []).map(v => v.check_type))
+  return Object.entries(report.report_data || {})
+    .filter(([key]) => !key.startsWith('_'))
+    .map(([key, value]) => {
+      const good = String(value) === (goodValues[key] ?? 'true')
+      return {
+        key,
+        label: checkLabel(key),
+        value: key === 'uptime' ? formatUptime(value) : formatValue(value),
+        state: violated.has(key) ? 'violated' : (good ? 'good' : 'plain')
+      }
+    })
 }
 
 // --- CRUD actions ---

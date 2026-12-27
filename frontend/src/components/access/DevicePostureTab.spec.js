@@ -7,7 +7,7 @@
  *   - sortedPolicies / sortedReports (incl. virtual 'violations' length sort)
  *   - paginated lists + totalPages: 20/page paging
  *   - checkTypeLabel / operatorLabel option-label lookups
- *   - formatStatus / formatCheckType / formatValue / formatUptime / isTruthyValue
+ *   - formatStatus / formatCheckType / formatValue / formatUptime / reportRows
  *   - resetPolicyForm / addRule mutate the policy form
  *   - confirmDeletePolicy / executeDeletePolicy confirm flow
  *
@@ -149,16 +149,37 @@ describe('DevicePostureTab', () => {
     expect(wrapper.vm.formatValue(false)).toBe('No')
   })
 
-  it('formatUptime renders compound d/h/m/s and isTruthyValue handles sentinels', async () => {
+  it('formatUptime renders compound d/h/m/s', async () => {
     const wrapper = mountTab()
     await flushPromises()
     // 1d 1h 1m 1s = 86400 + 3600 + 60 + 1
     expect(wrapper.vm.formatUptime(90061)).toBe('1d 1h 1m 1s')
     expect(wrapper.vm.formatUptime(0)).toBe('0s')
-    expect(wrapper.vm.isTruthyValue('none')).toBe(false)
-    expect(wrapper.vm.isTruthyValue('unknown')).toBe(false)
-    expect(wrapper.vm.isTruthyValue('enabled')).toBe(true)
-    expect(wrapper.vm.isTruthyValue(false)).toBe(false)
+  })
+
+  it('marks only policy violations in a report and leaves collector notes out', async () => {
+    const wrapper = mountTab()
+    await flushPromises()
+    const rows = wrapper.vm.reportRows({
+      report_data: { _errors: {}, _degraded: false, reboot_required: 'false', security_updates_pending: '0', firewall_enabled: 'true', disk_encryption: 'false', ssh_root_login_disabled: 'false', os_version: '13' },
+      violations: [{ check_type: 'ssh_root_login_disabled' }]
+    })
+    expect(Object.fromEntries(rows.map(r => [r.key, r.state]))).toEqual({
+      reboot_required: 'good', security_updates_pending: 'good', firewall_enabled: 'good',
+      disk_encryption: 'plain', ssh_root_login_disabled: 'violated', os_version: 'plain'
+    })
+    expect(rows.find(r => r.key === 'ssh_root_login_disabled')).toMatchObject({ label: 'SSH Root Login Disabled', value: 'No' })
+  })
+
+  it('lists sites that break a policy first, then by name', async () => {
+    const wrapper = mountTab()
+    await flushPromises()
+    wrapper.vm.reports = [
+      { agent_id: 'c', hostname: 'c', compliance_status: 'compliant' },
+      { agent_id: 'a', hostname: 'a', compliance_status: 'compliant' },
+      { agent_id: 'b', hostname: 'b', compliance_status: 'non_compliant' }
+    ]
+    expect(wrapper.vm.sortedReports.map(r => r.agent_id)).toEqual(['b', 'a', 'c'])
   })
 
   it('resetPolicyForm + addRule mutate the policy form', async () => {
