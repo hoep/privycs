@@ -199,4 +199,21 @@ describe('ActiveShields', () => {
     expect(wrapper.vm.overlayProviderInterfaceId).toBe(9)
     expect(wrapper.vm.showRoutingModal).toBe(true)
   })
+
+  it('stops refreshing when the page is left', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      const off = vi.fn()
+      wsOn.mockReturnValueOnce(off)
+      const wrapper = await mountView([makeConn()])
+      vi.advanceTimersByTime(60000)
+      expect(getActiveShields).toHaveBeenCalledTimes(2)
+      wrapper.unmount()
+      vi.advanceTimersByTime(180000)
+      expect(getActiveShields).toHaveBeenCalledTimes(2)
+      expect(off).toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

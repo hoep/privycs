@@ -202,14 +202,14 @@
                 </button>
               </th>
               <th>
-                <button @click="sortBy('priority')" class="sorthead">
-                  Priority
-                  <ChevronDownIcon v-if="sortColumn === 'priority' && sortOrder === 'desc'" class="sorticon" />
-                  <ChevronUpIcon v-else-if="sortColumn === 'priority' && sortOrder === 'asc'" class="sorticon" />
+                <button @click="sortBy('status')" class="sorthead">
+                  Status
+                  <ChevronDownIcon v-if="sortColumn === 'status' && sortOrder === 'desc'" class="sorticon" />
+                  <ChevronUpIcon v-else-if="sortColumn === 'status' && sortOrder === 'asc'" class="sorticon" />
                   <ChevronUpDownIcon v-else class="sorticon sortable" />
                 </button>
               </th>
-              <th>Status</th>
+              <th>Expires</th>
               <th style="text-align:right">Actions</th>
             </tr>
           </thead>
@@ -797,9 +797,9 @@ const filteredGrants = computed(() => {
         aVal = a.access_type
         bVal = b.access_type
         break
-      case 'priority':
-        aVal = a.priority || 0
-        bVal = b.priority || 0
+      case 'status':
+        aVal = a.is_active ? 1 : 0
+        bVal = b.is_active ? 1 : 0
         break
       default:
         return 0

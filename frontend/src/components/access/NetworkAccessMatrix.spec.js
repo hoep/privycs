@@ -126,8 +126,8 @@ describe('NetworkAccessMatrix', () => {
     await flushPromises()
     wrapper.vm.sortBy('subject') // same as default column
     expect(wrapper.vm.sortOrder).toBe('desc')
-    wrapper.vm.sortBy('priority')
-    expect(wrapper.vm.sortColumn).toBe('priority')
+    wrapper.vm.sortBy('status')
+    expect(wrapper.vm.sortColumn).toBe('status')
     expect(wrapper.vm.sortOrder).toBe('asc')
   })
 

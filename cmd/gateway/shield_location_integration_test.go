@@ -58,4 +58,32 @@ func TestShieldLocation_Integration(t *testing.T) {
 	if err != nil || links[7000].Country != "AT" || links[7001].Country != "DE" {
 		t.Errorf("live funnel: %v %v", links, err)
 	}
+
+	// A new assignment is shown before the site reports it, and an older one
+	// does not hide what the site reports.
+	for _, q := range []string{
+		`INSERT INTO wireguard_peers (id, interface_id, peer_name, public_key, peer_type, allowed_ips, provider_country_code, provider_city, latency_ms) VALUES
+			(7102,701,'EXIT-2','K-E2','vpn_exit','10.71.0.3/32','CH','Zurich',12)`,
+		`INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_provider_peer_id, routing_policy, enabled, updated_at) VALUES
+			(700,7000,7102,'manual',true,NOW() + INTERVAL '1 second'),
+			(700,7001,7102,'manual',true,NOW() - INTERVAL '10 minutes')`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w = httptest.NewRecorder()
+	g.HandleGetActiveShields(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || len(out.Shields) != 2 {
+		t.Fatalf("%v: %s", err, w.Body.String())
+	}
+	for _, s := range out.Shields {
+		want := "EXIT-2/CH/Zurich/manual"
+		if s.PeerName == "tablet" {
+			want = "EXIT-1/DE/Berlin/"
+		}
+		if got := s.ExitPeerName + "/" + s.ExitCountryCode + "/" + s.ExitCity + "/" + s.RoutingPolicy; got != want {
+			t.Errorf("%s: %s, want %s", s.PeerName, got, want)
+		}
+	}
 }

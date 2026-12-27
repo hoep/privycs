@@ -836,27 +836,32 @@ function getConnectionPeerType(conn) {
 }
 
 // Lifecycle
+// Vue ignores a cleanup hook registered after an await: the refresh and the
+// subscription went on after the page was left.
+let unsubscribeShields = null
+let refreshInterval = null
+let left = false
+
 onMounted(async () => {
   await Promise.all([loadShields(), loadInterfaces(), loadOpenVPNClientTypes()])
+  if (left) return
 
   // Subscribe to WebSocket updates (on() returns unsubscribe function)
-  const unsubscribeShields = subscribe('overlay_shield_update', handleShieldUpdate)
+  unsubscribeShields = subscribe('overlay_shield_update', handleShieldUpdate)
 
   // Connect WebSocket if not already connected
   connectWS()
 
   // Periodic refresh as fallback
-  const refreshInterval = setInterval(() => {
+  refreshInterval = setInterval(() => {
     loadShields()
   }, 60000) // Refresh every 60 seconds
+})
 
-  onBeforeUnmount(() => {
-    clearInterval(refreshInterval)
-    // Call the unsubscribe function returned by on()
-    if (unsubscribeShields) {
-      unsubscribeShields()
-    }
-  })
+onBeforeUnmount(() => {
+  left = true
+  clearInterval(refreshInterval)
+  if (unsubscribeShields) unsubscribeShields()
 })
 
 // Helper functions for formatting

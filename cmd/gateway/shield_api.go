@@ -44,25 +44,28 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 				'wireguard'::text as client_protocol,
 				host(osc.client_ip)::text as client_ip, COALESCE(TRIM(osc.client_country_code), '') as client_country_code, osc.client_country_name,
 				osc.client_city, osc.client_latitude, osc.client_longitude,
-				osc.exit_peer_id, osc.exit_peer_name,
+				CASE WHEN chg.exit_name IS NULL THEN osc.exit_peer_id ELSE chg.exit_id END as exit_peer_id,
+				COALESCE(chg.exit_name, osc.exit_peer_name) as exit_peer_name,
 				-- The report locates an exit by the address of its server. Without a
 				-- result (a host name, a private address) the place entered for the
 				-- exit counts. The columns are CHAR(2): an empty one is two blanks.
-				COALESCE(NULLIF(TRIM(osc.exit_country_code), ''), exit_wp.provider_country_code, '') as exit_country_code,
-				COALESCE(NULLIF(osc.exit_country_name, ''), exit_wp.provider_country_code, '') as exit_country_name,
-				CASE WHEN TRIM(osc.exit_country_code) <> '' THEN osc.exit_city
+				COALESCE(chg.country, NULLIF(TRIM(osc.exit_country_code), ''), exit_wp.provider_country_code, '') as exit_country_code,
+				COALESCE(chg.country, NULLIF(osc.exit_country_name, ''), exit_wp.provider_country_code, '') as exit_country_name,
+				CASE WHEN chg.exit_name IS NOT NULL THEN chg.city
+				     WHEN TRIM(osc.exit_country_code) <> '' THEN osc.exit_city
 				     ELSE COALESCE(exit_wp.provider_city, '') END as exit_city,
-				osc.exit_latitude, osc.exit_longitude,
-				osc.connection_status, COALESCE(exit_wp.latency_ms, osc.latency_ms) as latency_ms,
+				CASE WHEN chg.exit_name IS NULL THEN osc.exit_latitude END as exit_latitude,
+				CASE WHEN chg.exit_name IS NULL THEN osc.exit_longitude END as exit_longitude,
+				osc.connection_status, COALESCE(chg.latency_ms, exit_wp.latency_ms, osc.latency_ms) as latency_ms,
 				osc.bandwidth_up_mbps, osc.bandwidth_down_mbps, osc.packet_loss_percent,
-				COALESCE(osc.routing_policy, '') as routing_policy,
-				COALESCE(osc.routing_via, '') as routing_via,
+				COALESCE(chg.routing_policy, osc.routing_policy, '') as routing_policy,
+				COALESCE(wi.interface_name || ' -> ' || chg.exit_name, osc.routing_via, '') as routing_via,
 				wi.interface_name, wi.interface_role,
 				osc.connected_at, osc.last_handshake, osc.updated_at,
 				CASE
-					WHEN COALESCE(exit_wp.latency_ms, osc.latency_ms) < 50 THEN 'excellent'
-					WHEN COALESCE(exit_wp.latency_ms, osc.latency_ms) < 100 THEN 'good'
-					WHEN COALESCE(exit_wp.latency_ms, osc.latency_ms) < 200 THEN 'acceptable'
+					WHEN COALESCE(chg.latency_ms, exit_wp.latency_ms, osc.latency_ms) < 50 THEN 'excellent'
+					WHEN COALESCE(chg.latency_ms, exit_wp.latency_ms, osc.latency_ms) < 100 THEN 'good'
+					WHEN COALESCE(chg.latency_ms, exit_wp.latency_ms, osc.latency_ms) < 200 THEN 'acceptable'
 					ELSE 'poor'
 				END as latency_quality,
 				EXTRACT(EPOCH FROM (NOW() - osc.last_handshake))::INTEGER as seconds_since_handshake,
@@ -74,6 +77,23 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 			JOIN wireguard_interfaces wi ON osc.interface_id = wi.id
 			LEFT JOIN wireguard_peers wp ON osc.peer_id = wp.id
 			LEFT JOIN wireguard_peers exit_wp ON osc.exit_peer_id = exit_wp.id
+			-- An assignment made after the last report of the site counts until the
+			-- next report. Without it a changed exit looked unchanged for a minute.
+			LEFT JOIN LATERAL (
+				SELECT prr.routing_policy, n.exit_id, n.exit_name, n.country, n.city, n.latency_ms
+				FROM peer_routing_rules prr
+				LEFT JOIN LATERAL (
+					SELECT p.id as exit_id, p.peer_name::text as exit_name, COALESCE(p.provider_country_code, p.country_code, '')::text as country,
+					       COALESCE(p.provider_city, '')::text as city, p.latency_ms::float8 as latency_ms
+					FROM wireguard_peers p WHERE p.id = prr.routing_provider_peer_id
+					UNION ALL
+					SELECT NULL, o.exit_name::text, COALESCE(o.country_code, '')::text, COALESCE(o.city, '')::text, o.latency_ms::float8
+					FROM openvpn_overlay_exits o WHERE o.id = prr.openvpn_exit_id
+					LIMIT 1
+				) n ON n.exit_name IS DISTINCT FROM osc.exit_peer_name
+				WHERE prr.peer_id = osc.peer_id AND prr.enabled AND prr.updated_at > osc.updated_at
+				ORDER BY prr.updated_at DESC LIMIT 1
+			) chg ON true
 			WHERE osc.connection_status = 'active'
 			  AND osc.updated_at > NOW() - INTERVAL '5 minutes'
 			  AND wi.interface_role = 'overlay_clients'
