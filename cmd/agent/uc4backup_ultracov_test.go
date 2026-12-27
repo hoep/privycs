@@ -122,6 +122,9 @@ func TestUc4BackupIsAllowedRestorePath(t *testing.T) {
 		"/etc/coredns/Corefile",
 		"/etc/dnsmasq.d/00-privycs-base.conf",
 		"/var/lib/privycs/state.json",
+		"/etc/systemd/system/multi-user.target.wants/wg-quick@wg0.service",
+		"/etc/systemd/system/multi-user.target.wants/awg-quick@awg0.service",
+		"/etc/systemd/system/multi-user.target.wants/openvpn-server@ovn.service",
 	}
 	for _, p := range allowed {
 		if !isAllowedRestorePath(p) {
@@ -132,6 +135,8 @@ func TestUc4BackupIsAllowedRestorePath(t *testing.T) {
 		"/etc/passwd",
 		"/root/.ssh/authorized_keys",
 		"/etc/shadow",
+		"/etc/systemd/system/multi-user.target.wants/other.service",
+		"/etc/systemd/system/multi-user.target.wants/wg-quick@/../../other.service",
 		"relative/path",
 		"",
 	}

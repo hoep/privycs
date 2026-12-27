@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -199,15 +200,17 @@ func internalDomainsConfig(suffixCerts map[string][2]string, serviceBlocks []str
 }
 
 // installNginxSite writes and enables a site and reloads nginx. If nginx refuses
-// it, the version before is put back: a broken file in sites-enabled would make
-// every later reload fail and keep nginx, and with it the console, from starting.
+// it, the version before is put back, or the site is switched off if nginx does
+// not accept that one either: a broken file in sites-enabled would make every
+// later reload fail and keep nginx, and with it the console, from starting.
 func installNginxSite(name, content string) error {
 	configPath := filepath.Join(nginxSitesAvail, name)
 	enabledPath := filepath.Join(nginxSitesEnabl, name)
 	// #nosec G204 -- fixed directory and an internal file name
 	previous, readErr := execCommand("sudo", "cat", configPath).Output()
 
-	if err := writeFileWithSudo(configPath, content, 0644); err != nil {
+	version, _ := execCommand("sudo", "nginx", "-v").CombinedOutput() // unknown: as for a current one
+	if err := writeFileWithSudo(configPath, nginxHTTP2Compat(content, string(version)), 0644); err != nil {
 		return fmt.Errorf("failed to write nginx config: %w", err)
 	}
 	lnArgs := []string{"ln", "-sf", configPath, enabledPath}
@@ -219,20 +222,50 @@ func installNginxSite(name, content string) error {
 	}
 
 	if output, err := testNginxConfig(); err != nil {
+		usable := false
 		if readErr == nil && len(previous) > 0 {
 			if restoreErr := writeFileWithSudo(configPath, string(previous), 0644); restoreErr != nil {
 				logger.Error("Web PKI: failed to restore %s: %v", configPath, restoreErr)
+			} else {
+				again, againErr := testNginxConfig()
+				// An error in another file is no reason to switch this site off.
+				usable = againErr == nil || !strings.Contains(string(again), name)
 			}
-		} else {
+		}
+		if !usable {
 			_ = execCommand("sudo", "rm", "-f", enabledPath).Run() // #nosec G204 -- fixed directory and an internal file name
 		}
 		return fmt.Errorf("nginx config test failed: %w -- %s", err, string(output))
 	}
 
-	if err := execCommand("sudo", "systemctl", "reload", "nginx").Run(); err != nil {
+	// "or-restart": an earlier file may have kept nginx from starting.
+	if err := execCommand("sudo", "systemctl", "reload-or-restart", "nginx").Run(); err != nil {
 		return fmt.Errorf("failed to reload nginx: %w", err)
 	}
 	return nil
+}
+
+var (
+	nginxVersion   = regexp.MustCompile(`nginx/(\d+)\.(\d+)\.(\d+)`)
+	nginxHTTP2Line = regexp.MustCompile(`(?m)^[ \t]*http2 on;\n`)
+	nginxListenTLS = regexp.MustCompile(`(?m)^([ \t]*listen .*443 ssl);`)
+)
+
+// nginxHTTP2Compat replaces "http2 on;", which exists only since nginx 1.25.1, by
+// the parameter of the listen line for older versions: Debian 12, Ubuntu 22.04
+// and 24.04, RHEL 9. install.sh and update.sh do the same for the console.
+func nginxHTTP2Compat(content, version string) string {
+	m := nginxVersion.FindStringSubmatch(version)
+	if m == nil {
+		return content
+	}
+	major, _ := strconv.Atoi(m[1])
+	minor, _ := strconv.Atoi(m[2])
+	patch, _ := strconv.Atoi(m[3])
+	if major > 1 || major == 1 && (minor > 25 || minor == 25 && patch >= 1) {
+		return content
+	}
+	return nginxListenTLS.ReplaceAllString(nginxHTTP2Line.ReplaceAllString(content, ""), "$1 http2;")
 }
 
 // generateServiceServerBlock creates an Nginx server block for a specific service.

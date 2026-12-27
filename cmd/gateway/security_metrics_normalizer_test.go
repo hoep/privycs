@@ -190,6 +190,7 @@ func TestCalculateSuccessRate(t *testing.T) {
 		{"No success", 0, 100, 0.0},
 		{"Zero total", 0, 0, 0.0},
 		{"Partial success", 7500, 10000, 75.0},
+		{"More invalid than packets", -4000, 100, 0.0},
 	}
 
 	for _, tt := range tests {

@@ -1023,13 +1023,16 @@ write_dnsmasq_base_config
 # up to 1.2.1, so on Debian 12, Ubuntu 22.04/24.04 and RHEL 9 nginx rejected the
 # whole site and never started. Rewrite it to the listen-parameter form those
 # versions understand and bring nginx up. Idempotent and non-fatal.
+# The gateway wrote it to the internal domains up to 0.9.6.120: nginx kept
+# running until its next restart and then did not start any more.
 ensure_nginx_http2_compat() {
     local changed=0 site ver
     command -v nginx >/dev/null 2>&1 || return 0
     ver=$(nginx -v 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
     [ -n "$ver" ] || return 0
     [ "$(printf '%s\n' 1.25.1 "$ver" | sort -V | head -1)" = "1.25.1" ] && return 0
-    for site in /etc/nginx/sites-available/privycs.conf /etc/nginx/conf.d/privycs.conf /etc/nginx/sites-enabled/privycs.com; do
+    for site in /etc/nginx/sites-available/privycs.conf /etc/nginx/conf.d/privycs.conf /etc/nginx/sites-enabled/privycs.com \
+                /etc/nginx/sites-available/privycs-internal-domains; do
         [ -f "$site" ] || continue
         grep -qE '^[[:space:]]*http2 on;' "$site" || continue
         sed -i -e '/^[[:space:]]*http2 on;/d' \

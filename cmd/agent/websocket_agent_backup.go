@@ -32,6 +32,7 @@ import (
 //   - /etc/coredns/
 //   - /etc/dnsmasq.d/ (all .conf files)
 //   - /var/lib/privycs/ (runtime state)
+//   - the autostart links of WireGuard, AmneziaWG and OpenVPN interfaces
 
 // agentBackupDir is the local backup root; PRIVYCS_BACKUP_DIR relocates it
 // (parity with the gateway side).
@@ -68,7 +69,13 @@ var agentBackupGlobs = []string{
 	"/etc/dnsmasq.d/*.conf",
 	"/etc/swanctl/swanctl.conf",
 	"/etc/openvpn/update-resolv-conf",
+	// Which interfaces start at boot: the links "systemctl enable" creates.
+	systemdMultiUserWants + "wg-quick@*.service",
+	systemdMultiUserWants + "awg-quick@*.service",
+	systemdMultiUserWants + "openvpn-server@*.service",
 }
+
+const systemdMultiUserWants = "/etc/systemd/system/multi-user.target.wants/"
 
 // handleAgentBackupCreate collects config files and creates a tar.gz archive.
 // Uses sudo tar to read root-owned config files (WireGuard, StrongSwan, etc.).
@@ -447,6 +454,9 @@ func isAllowedRestorePath(path string) bool {
 		"/etc/coredns/",
 		"/etc/dnsmasq.d/",
 		"/var/lib/privycs/",
+		systemdMultiUserWants + "wg-quick@",
+		systemdMultiUserWants + "awg-quick@",
+		systemdMultiUserWants + "openvpn-server@",
 	}
 	for _, prefix := range allowedPrefixes {
 		if strings.HasPrefix(path, prefix) {

@@ -89,7 +89,7 @@ func (n *SecurityMetricsNormalizer) NormalizeSuricataMetrics(
 	}
 
 	// Calculate valid packets (processed OK)
-	validPackets := raw.DecoderPackets - raw.DecoderInvalid
+	validPackets := max(raw.DecoderPackets-raw.DecoderInvalid, 0)
 
 	// Calculate processing success rate
 	successRate := n.calculateSuccessRate(validPackets, raw.DecoderPackets)
@@ -172,10 +172,12 @@ func storableCPUPercent(v float64) float64 {
 	return math.Min(v, maxStorableCPUPercent)
 }
 
-// calculateSuccessRate calculates processing success rate percentage
+// calculateSuccessRate calculates processing success rate percentage. Suricata
+// counts a packet as invalid once per layer, so there can be more of those than
+// packets: the rate then was far below zero and the row could not be stored.
 func (n *SecurityMetricsNormalizer) calculateSuccessRate(success, total int64) float64 {
 	if total == 0 {
 		return 0.0
 	}
-	return float64(success) / float64(total) * 100.0
+	return math.Max(0, math.Min(100, float64(success)/float64(total)*100.0))
 }
