@@ -658,12 +658,19 @@ func (g *Gateway) buildOpenVPNClientCCDArgs(ctx context.Context, clientID int) (
 		"interface_role": interfaceRole,
 	}
 
+	// Also for a client with an address from the pool: without the gateway of the
+	// tunnel it sets up none of the routes it is given.
+	srvIP, srvNet, perr := net.ParseCIDR(serverNetwork)
+	if perr == nil && srvIP.To4() != nil {
+		ccdData["server_ipv4"] = srvIP.String()
+	} else {
+		srvNet = nil
+	}
 	if assignedIP.Valid && assignedIP.String != "" {
 		clientIPv4 := stripHostPrefix(assignedIP.String)
 		ccdData["assigned_ip"] = clientIPv4
-		if srvIP, srvNet, perr := net.ParseCIDR(serverNetwork); perr == nil && srvIP.To4() != nil {
+		if srvNet != nil {
 			ccdData["assigned_netmask"] = net.IP(srvNet.Mask).String()
-			ccdData["server_ipv4"] = srvIP.String()
 		}
 		for k, v := range g.buildOpenVPNCCDIPv6Fields(ctx, interfaceID, clientIPv4) {
 			ccdData[k] = v

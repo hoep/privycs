@@ -344,4 +344,10 @@ func TestOpenVPNClientLifecycle_Integration(t *testing.T) {
 	if !onCRL("1005") {
 		t.Error("the deleted client's certificate still works")
 	}
+
+	// An address from the pool: the client still needs the gateway of the tunnel.
+	mustCall(g.HandleCreateOpenVPNClient, 201, `{"client_name":"pooled"}`)
+	if ccd := lastCCD(); ccd["assigned_ip"] != nil || ccd["server_ipv4"] != "10.201.0.254" {
+		t.Errorf("pooled client: %v", ccd)
+	}
 }

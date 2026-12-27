@@ -490,18 +490,10 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 		}
 
 		// Add route-gateway after push-reset (required for routes to work in topology subnet mode)
-		// The gateway sends the server's address; without it, assume .254 in the client's /24.
-		if assignedIP, ok := args["assigned_ip"].(string); ok && assignedIP != "" {
-			if err := validateIPAddress(assignedIP); err == nil {
-				parts := strings.Split(assignedIP, ".")
-				if len(parts) == 4 {
-					gatewayIP := fmt.Sprintf("%s.%s.%s.254", parts[0], parts[1], parts[2])
-					if server, _ := args["server_ipv4"].(string); net.ParseIP(server).To4() != nil {
-						gatewayIP = server
-					}
-					ccdConfig.WriteString(fmt.Sprintf("push \"route-gateway %s\"\n", gatewayIP))
-				}
-			}
+		assignedIP, _ := args["assigned_ip"].(string)
+		serverIP, _ := args["server_ipv4"].(string)
+		if gatewayIP := openvpnRouteGateway(assignedIP, serverIP); gatewayIP != "" {
+			ccdConfig.WriteString(fmt.Sprintf("push \"route-gateway %s\"\n", gatewayIP))
 		}
 
 		// Re-add DNS servers after push-reset (they were cleared by push-reset)
@@ -1180,4 +1172,17 @@ func openvpnCRLUsable(interfaceName, crlPath string, validUntil time.Time) error
 		return fmt.Errorf("it expires %s", list.NextUpdate.UTC().Format(time.RFC3339))
 	}
 	return verifyCRLAgainstServerCA(interfaceName, crlPath)
+}
+
+// openvpnRouteGateway returns the tunnel address of the server. A gateway that does
+// not send it gets .254 of the client's /24; "" when neither address is known.
+func openvpnRouteGateway(assignedIP, serverIP string) string {
+	if net.ParseIP(serverIP).To4() != nil {
+		return serverIP
+	}
+	client := net.ParseIP(assignedIP).To4()
+	if client == nil {
+		return ""
+	}
+	return fmt.Sprintf("%d.%d.%d.254", client[0], client[1], client[2])
 }
