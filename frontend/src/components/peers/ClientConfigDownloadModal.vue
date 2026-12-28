@@ -424,20 +424,10 @@ const loading = ref(false)
 const error = ref(null)
 const configData = ref(null)
 
-// AmneziaWG status — derived from the rendered conf-string we received.
-// The server's RenderInterfaceFields emits lines like "Jc = 7" inside the
-// [Interface] block when the parent interface is AWG-enabled; if we see
-// any of those tokens, this is an obfuscated config. peer-specific
-// override is detected separately for the optional banner sub-line.
-const isObfuscatedConfig = computed(() => {
-  const cfg = configData.value?.config || ''
-  if (!cfg) return false
-  return /\b(Jc|Jmin|Jmax|S1|S2|S3|S4|H1|H2|H3|H4|I[1-5])\s*=/.test(cfg)
-})
-
-const hasObfuscationOverride = computed(
-  () => !!configData.value?.peer?.obfuscation_overrides,
-)
+// AmneziaWG status, as the server reports it: the interface disguises its
+// packets, and this peer has its own junk settings on top.
+const isObfuscatedConfig = computed(() => !!configData.value?.obfuscation_enabled)
+const hasObfuscationOverride = computed(() => !!configData.value?.obfuscation_overridden)
 const selectedPlatform = ref('linux')
 const qrCanvas = ref(null)
 const qrError = ref('')
@@ -551,6 +541,38 @@ const configContent = computed(() =>
   configData.value ? peerConfigText(configData.value, selectedPlatform.value) : ''
 )
 
+// The plain WireGuard tools cannot connect to an AmneziaWG interface. Phones
+// get the QR code with its own hint instead of instructions.
+const amneziaInstructions = {
+  linux: () => `
+<h3 class="font-bold mb-2">Linux Setup</h3>
+<h4 class="font-semibold mt-3 mb-1">1. Install AmneziaWG</h4>
+<pre class="bg-surface-tertiary dark:bg-black text-success-400 p-2 rounded text-xs overflow-x-auto my-2">sudo add-apt-repository ppa:amnezia/ppa  # Ubuntu
+sudo apt install amneziawg</pre>
+<p class="text-xs">${tr('Other distributions:')} <strong>https://github.com/amnezia-vpn/amneziawg-linux-kernel-module</strong></p>
+
+<h4 class="font-semibold mt-3 mb-1">2. Import Configuration</h4>
+<pre class="bg-surface-tertiary dark:bg-black text-success-400 p-2 rounded text-xs overflow-x-auto my-2">sudo mkdir -p /etc/amnezia/amneziawg
+sudo cp client.conf /etc/amnezia/amneziawg/awg0.conf
+sudo chmod 600 /etc/amnezia/amneziawg/awg0.conf</pre>
+
+<h4 class="font-semibold mt-3 mb-1">3. Start VPN</h4>
+<pre class="bg-surface-tertiary dark:bg-black text-success-400 p-2 rounded text-xs overflow-x-auto my-2">sudo awg-quick up awg0
+sudo systemctl enable awg-quick@awg0  # Start on boot</pre>
+`,
+  windows: () => `
+<h3 class="font-bold mb-2">${tr('Windows Setup')}</h3>
+<h4 class="font-semibold mt-3 mb-1">${tr('1. Install AmneziaWG')}</h4>
+<p class="text-xs">${tr('Download from:')} <strong>https://github.com/amnezia-vpn/amneziawg-windows-client/releases</strong></p>
+
+<h4 class="font-semibold mt-3 mb-1">${tr('2. Import Configuration')}</h4>
+<p class="text-xs">${tr('1. Open AmneziaWG')}<br>
+${tr('2. Click "Import tunnel(s) from file"')}<br>
+${tr('3. Select downloaded .conf file')}<br>
+${tr('4. Click "Activate"')}</p>
+`,
+}
+
 const platformInstructions = computed(() => {
   const instructions = {
     linux: `
@@ -617,6 +639,9 @@ ${tr('3. Add rule: "Wi-Fi" → "Connect"')}</p>
 `
   }
 
+  if (isObfuscatedConfig.value && amneziaInstructions[selectedPlatform.value]) {
+    return amneziaInstructions[selectedPlatform.value]()
+  }
   return instructions[selectedPlatform.value] || ''
 })
 

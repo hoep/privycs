@@ -7,7 +7,7 @@
  *   - watch(isOpen)        fetches config on open (apiRequest mocked)
  *   - configContent        renders the .conf, including conditional
  *                          DNS/MTU/PSK/keepalive lines and Linux endpoint route
- *   - isObfuscatedConfig   detects AmneziaWG tokens (Jc/Jmin/.../H1...) in config
+ *   - isObfuscatedConfig   the server's obfuscation_enabled flag
  *   - hasObfuscationOverride banner sub-line gate
  *   - error branch         "private key not available" shows the import options
  *
@@ -143,18 +143,25 @@ describe('ClientConfigDownloadModal', () => {
     expect(text).not.toContain('2001:db8::1/32')
   })
 
-  it('shows the AmneziaWG banner when the rendered config contains obfuscation tokens', async () => {
-    // isObfuscatedConfig scans configData.value.config (the rendered conf
-    // string the API embeds) for Jc/Jmin/.../H1 tokens.
-    apiRequest.mockResolvedValueOnce({
-      config: {
-        ...BASE_CONFIG,
-        config: '[Interface]\nJc = 7\nJmin = 16\nJmax = 32\nH1 = 1\n',
-      },
-    })
+  // Field names as ClientConfigData in wireguard_client_config.go sends them.
+  const AWG_CONFIG = {
+    ...BASE_CONFIG,
+    obfuscation_enabled: true,
+    obfuscation_config_lines: 'Jc = 7\nJmin = 16\nJmax = 80\n',
+  }
+
+  it('names the AmneziaWG client, not WireGuard, for an AmneziaWG interface', async () => {
+    apiRequest.mockResolvedValueOnce({ config: AWG_CONFIG })
     const wrapper = mountModal()
     await flushPromises()
     expect(wrapper.text()).toContain('AmneziaWG obfuscation')
+    expect(wrapper.text()).not.toContain('Custom junk profile applied')
+    expect(wrapper.text()).toContain('awg-quick up awg0')
+    expect(wrapper.text()).not.toContain('apt install wireguard')
+
+    await wrapper.findAll('button').find((b) => b.text() === 'Windows').trigger('click')
+    expect(wrapper.text()).toContain('amneziawg-windows-client')
+    expect(wrapper.text()).not.toContain('wireguard.com/install')
   })
 
   it('does not show the AmneziaWG banner for a vanilla config', async () => {
@@ -164,15 +171,7 @@ describe('ClientConfigDownloadModal', () => {
   })
 
   it('shows the override sub-line only when the peer has an obfuscation override', async () => {
-    // hasObfuscationOverride reads configData.value.peer.obfuscation_overrides,
-    // and the banner only renders when isObfuscatedConfig is also true.
-    apiRequest.mockResolvedValueOnce({
-      config: {
-        ...BASE_CONFIG,
-        config: '[Interface]\nJc = 7\n',
-        peer: { obfuscation_overrides: { Jc: 7 } },
-      },
-    })
+    apiRequest.mockResolvedValueOnce({ config: { ...AWG_CONFIG, obfuscation_overridden: true } })
     const wrapper = mountModal()
     await flushPromises()
     expect(wrapper.text()).toContain('Custom junk profile applied')

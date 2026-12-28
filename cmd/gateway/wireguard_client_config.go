@@ -70,6 +70,8 @@ type ClientConfigData struct {
 	// frontend's configContent stays byte-identical to pre-AWG output.
 	ObfuscationEnabled     bool   `json:"obfuscation_enabled"`
 	ObfuscationConfigLines string `json:"obfuscation_config_lines,omitempty"`
+	// ObfuscationOverridden: this peer has its own Jc/Jmin/Jmax.
+	ObfuscationOverridden bool `json:"obfuscation_overridden,omitempty"`
 }
 
 // handleGetPeerClientConfig returns complete client configuration data
@@ -460,24 +462,32 @@ func (g *Gateway) buildPeerClientConfig(ctx context.Context, peerIDStr, requestH
 	// and pre-render the conf lines so the frontend can splice them
 	// straight into the [Interface] section. Empty when ObfuscationEnabled
 	// is false — the .conf stays byte-identical to vanilla WG.
-	if config.ObfuscationEnabled && len(interfaceObfuscationConfigJSON) > 0 {
-		var ifaceObf entities.AWGObfuscationConfig
-		if uErr := json.Unmarshal(interfaceObfuscationConfigJSON, &ifaceObf); uErr == nil {
-			var peerOverrides *entities.AWGPeerObfuscationOverrides
-			if len(peerObfuscationOverridesJSON) > 0 && string(peerObfuscationOverridesJSON) != "null" {
-				var po entities.AWGPeerObfuscationOverrides
-				if oErr := json.Unmarshal(peerObfuscationOverridesJSON, &po); oErr == nil && !po.IsEmpty() {
-					peerOverrides = &po
-				}
-			}
-			merged := entities.MergeAWGObfuscation(ifaceObf, peerOverrides)
-			config.ObfuscationConfigLines = merged.RenderInterfaceFields()
-		} else {
-			logger.Warning("Failed to unmarshal interface obfuscation_config for peer %s: %v", peerIDStr, uErr)
-		}
-	}
+	config.applyObfuscation(interfaceObfuscationConfigJSON, peerObfuscationOverridesJSON)
 
 	return &config, agentID, nil
+}
+
+// applyObfuscation fills the AmneziaWG fields from the interface's settings
+// and the peer's own ones.
+func (c *ClientConfigData) applyObfuscation(interfaceJSON, overridesJSON []byte) {
+	if !c.ObfuscationEnabled || len(interfaceJSON) == 0 {
+		return
+	}
+	var ifaceObf entities.AWGObfuscationConfig
+	if err := json.Unmarshal(interfaceJSON, &ifaceObf); err != nil {
+		logger.Warning("Failed to unmarshal interface obfuscation_config for peer %s: %v", c.PeerID, err)
+		return
+	}
+	var overrides *entities.AWGPeerObfuscationOverrides
+	if len(overridesJSON) > 0 {
+		var po entities.AWGPeerObfuscationOverrides
+		if err := json.Unmarshal(overridesJSON, &po); err == nil && !po.IsEmpty() {
+			overrides = &po
+			c.ObfuscationOverridden = true
+		}
+	}
+	merged := entities.MergeAWGObfuscation(ifaceObf, overrides)
+	c.ObfuscationConfigLines = merged.RenderInterfaceFields()
 }
 
 func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Request) {

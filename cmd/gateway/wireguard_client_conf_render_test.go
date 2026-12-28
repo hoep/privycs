@@ -41,3 +41,29 @@ func TestRenderWireGuardClientConf_IPv6EndpointBracketsAndAWG(t *testing.T) {
 		}
 	}
 }
+
+func TestApplyObfuscation(t *testing.T) {
+	iface := []byte(`{"jc":7,"jmin":16,"jmax":80}`)
+	for name, tc := range map[string]struct {
+		enabled    bool
+		iface      []byte
+		overrides  []byte
+		line       string
+		overridden bool
+	}{
+		"plain WireGuard":    {false, iface, []byte(`{"jc":3}`), "", false},
+		"no settings stored": {true, nil, nil, "", false},
+		"broken settings":    {true, []byte(`{`), nil, "", false},
+		"interface settings": {true, iface, nil, "Jc = 7\n", false},
+		"null override":      {true, iface, []byte(`null`), "Jc = 7\n", false},
+		"empty override":     {true, iface, []byte(`{}`), "Jc = 7\n", false},
+		"own settings":       {true, iface, []byte(`{"jc":3}`), "Jc = 3\n", true},
+	} {
+		c := &ClientConfigData{ObfuscationEnabled: tc.enabled}
+		c.applyObfuscation(tc.iface, tc.overrides)
+		if c.ObfuscationOverridden != tc.overridden || !strings.Contains(c.ObfuscationConfigLines, tc.line) ||
+			(tc.line == "") != (c.ObfuscationConfigLines == "") {
+			t.Errorf("%s: overridden=%v lines=%q", name, c.ObfuscationOverridden, c.ObfuscationConfigLines)
+		}
+	}
+}
