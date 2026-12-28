@@ -23,7 +23,7 @@ func NewSSLConfigSQL(db *sql.DB) *SSLConfigSQL {
 // INTO the value again: once encrypted it is opaque base64, so a
 // `->>'apiToken'` yields NULL and a `length(...)` filter silently matches
 // everything. Decoding belongs in cmd/gateway/dns_credentials.go.
-const storedDNSCredentialsExpr = `COALESCE(dns_credentials_encrypted, dns_credentials::text, '')`
+const storedDNSCredentialsExpr = `COALESCE(dns_credentials_encrypted, dns_credentials::text, '')` // #nosec G101 -- SQL expression with column names, not a credential
 
 // GetSSLConfigByDomainRow -- GetConfiguration. Projects the resolved
 // credentials (see storedDNSCredentialsExpr) in place of the raw JSON column.

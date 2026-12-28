@@ -15,5 +15,5 @@ const (
 	ctxKeyUserID       contextKey = "user_id"
 	ctxKeyUser         contextKey = "user"
 	ctxKeyUsername     contextKey = "username"
-	ctxKeyAPIKeyScopes contextKey = "api_key_scopes"
+	ctxKeyAPIKeyScopes contextKey = "api_key_scopes" // #nosec G101 -- context key name, not a credential
 )

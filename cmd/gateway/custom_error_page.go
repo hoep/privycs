@@ -175,9 +175,9 @@ func renderErrorPage(cfg ErrorPageConfig) ([]byte, error) {
 		SecondaryLabel:  c.SecondaryLabel,
 		SecondaryTarget: c.SecondaryTarget,
 		Hint:            c.Hint,
-		Accent:          template.CSS(c.Accent),
+		Accent:          template.CSS(c.Accent), // #nosec G203 -- effective() lets only #rrggbb through
 		Animation:       c.Animation,
-		ImageDataURI:    template.URL(img),
+		ImageDataURI:    template.URL(img), // #nosec G203 -- matched against dataImageURI above, only used as img src
 	}
 
 	var buf bytes.Buffer

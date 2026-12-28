@@ -14,7 +14,7 @@ import (
 // jwtSecretFingerprintKey holds, in system_config, the SHA-256 of the JWT
 // secret the gateway last started with. Only the hash is stored; the secret
 // itself stays in the config file.
-const jwtSecretFingerprintKey = "auth.jwt_secret_fingerprint"
+const jwtSecretFingerprintKey = "auth.jwt_secret_fingerprint" // #nosec G101 -- settings key name, not a credential
 
 // setJWTSecret sets the secret tokens are signed and checked with, without
 // touching sessions.
