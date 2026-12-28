@@ -17,7 +17,7 @@ func UcExitRecovNewWorker(t *testing.T) *ExitRecoveryWorker {
 		t.Fatalf("sqlmock.New: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	return NewExitRecoveryWorker(db)
+	return NewExitRecoveryWorker(db, func(string, string, string) error { return nil })
 }
 
 func TestUcExitRecovNewExitRecoveryWorkerDefaults(t *testing.T) {
@@ -87,9 +87,9 @@ func TestUcExitRecovGetOfflineWireGuardExitsSuccess(t *testing.T) {
 	defer func() { _ = db.Close() }()
 
 	mock.ExpectQuery(`(?s)FROM wireguard_peers wp.+interface_role = 'overlay_providers'.+health_status IN \('offline', 'unhealthy'\)`).
-		WillReturnRows(sqlmock.NewRows([]string{"id", "peer_name", "network_namespace", "health_status", "is_connected"}).
-			AddRow(7, "peerA", "ns-a", "offline", false).
-			AddRow(8, "peerB", "ns-b", "unhealthy", false))
+		WillReturnRows(sqlmock.NewRows([]string{"id", "peer_name", "network_namespace", "health_status", "is_connected", "agent_id"}).
+			AddRow(7, "peerA", "ns-a", "offline", false, "site-a").
+			AddRow(8, "peerB", "ns-b", "unhealthy", false, "site-a"))
 
 	erw := &ExitRecoveryWorker{db: db}
 	exits, err := erw.getOfflineWireGuardExits(context.Background())
@@ -99,7 +99,7 @@ func TestUcExitRecovGetOfflineWireGuardExitsSuccess(t *testing.T) {
 	if len(exits) != 2 {
 		t.Fatalf("expected 2 exits, got %d", len(exits))
 	}
-	if exits[0].ExitType != "wireguard" || exits[0].PeerName != "peerA" || exits[0].Namespace != "ns-a" {
+	if exits[0].ExitType != "wireguard" || exits[0].PeerName != "peerA" || exits[0].AgentID != "site-a" {
 		t.Errorf("unexpected first exit: %+v", exits[0])
 	}
 	if exits[1].ID != 8 || exits[1].CurrentStatus != "unhealthy" {
@@ -137,9 +137,9 @@ func TestUcExitRecovGetOfflineOpenVPNExitsSuccess(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectQuery(`(?s)FROM openvpn_overlay_exits\s+WHERE network_namespace IS NOT NULL.+health_status IN \('offline', 'unhealthy'\)`).
-		WillReturnRows(sqlmock.NewRows([]string{"id", "exit_name", "network_namespace", "health_status", "is_active"}).
-			AddRow(3, "ovpnExit", "ns-o", "offline", true))
+	mock.ExpectQuery(`(?s)FROM openvpn_overlay_exits e.+e\.autostart.+health_status IN \('offline', 'unhealthy'\)`).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "exit_name", "network_namespace", "health_status", "is_active", "agent_id"}).
+			AddRow(3, "ovpnExit", "ns-o", "offline", true, "site-a"))
 
 	erw := &ExitRecoveryWorker{db: db}
 	exits, err := erw.getOfflineOpenVPNExits(context.Background())
@@ -149,7 +149,7 @@ func TestUcExitRecovGetOfflineOpenVPNExitsSuccess(t *testing.T) {
 	if len(exits) != 1 {
 		t.Fatalf("expected 1 exit, got %d", len(exits))
 	}
-	if exits[0].ExitType != "openvpn" || exits[0].PeerName != "ovpnExit" || exits[0].Namespace != "ns-o" {
+	if exits[0].ExitType != "openvpn" || exits[0].PeerName != "ovpnExit" || exits[0].AgentID != "site-a" {
 		t.Errorf("unexpected exit: %+v", exits[0])
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
@@ -180,7 +180,7 @@ func TestUcExitRecovGetOfflineOpenVPNExitsError(t *testing.T) {
 // its cooldown window is left untouched (early return, no state mutation).
 func TestUcExitRecovTriggerRecoveryCooldownActive(t *testing.T) {
 	erw := UcExitRecovNewWorker(t)
-	key := "wireguard:coolpeer"
+	key := "wireguard:site-a:coolpeer"
 	erw.recoveryAttempts[key] = &RecoveryAttempt{
 		ExitType:    "wireguard",
 		PeerName:    "coolpeer",
@@ -189,7 +189,7 @@ func TestUcExitRecovTriggerRecoveryCooldownActive(t *testing.T) {
 		LastAttempt: time.Now(),
 	}
 
-	erw.TriggerRecovery("wireguard", "coolpeer", "ns")
+	erw.TriggerRecovery("wireguard", "site-a", "coolpeer")
 
 	got := erw.recoveryAttempts[key]
 	if !got.InCooldown {
@@ -204,7 +204,7 @@ func TestUcExitRecovTriggerRecoveryCooldownActive(t *testing.T) {
 // the attempt into cooldown without spawning a recovery goroutine.
 func TestUcExitRecovTriggerRecoveryMaxRetries(t *testing.T) {
 	erw := UcExitRecovNewWorker(t)
-	key := "wireguard:maxpeer"
+	key := "wireguard:site-a:maxpeer"
 	// Old LastAttempt so cooldown/retry-interval gates would otherwise pass;
 	// Attempts == maxRetries and InCooldown false routes into the max-retries
 	// branch which sets cooldown and returns before launching recovery.
@@ -216,7 +216,7 @@ func TestUcExitRecovTriggerRecoveryMaxRetries(t *testing.T) {
 		LastAttempt: time.Now().Add(-time.Hour),
 	}
 
-	erw.TriggerRecovery("wireguard", "maxpeer", "ns")
+	erw.TriggerRecovery("wireguard", "site-a", "maxpeer")
 
 	got := erw.recoveryAttempts[key]
 	if !got.InCooldown {
@@ -228,7 +228,7 @@ func TestUcExitRecovTriggerRecoveryMaxRetries(t *testing.T) {
 // max retries returns early on the retry-interval gate.
 func TestUcExitRecovTriggerRecoveryRetryTooQuick(t *testing.T) {
 	erw := UcExitRecovNewWorker(t)
-	key := "wireguard:quickpeer"
+	key := "wireguard:site-a:quickpeer"
 	erw.recoveryAttempts[key] = &RecoveryAttempt{
 		ExitType:    "wireguard",
 		PeerName:    "quickpeer",
@@ -237,7 +237,7 @@ func TestUcExitRecovTriggerRecoveryRetryTooQuick(t *testing.T) {
 		LastAttempt: time.Now(),
 	}
 
-	erw.TriggerRecovery("wireguard", "quickpeer", "ns")
+	erw.TriggerRecovery("wireguard", "site-a", "quickpeer")
 
 	got := erw.recoveryAttempts[key]
 	if got.Attempts != 1 {
@@ -266,7 +266,7 @@ func TestUcExitRecovTriggerRecoveryCooldownExpired(t *testing.T) {
 		retryInterval:    1000 * time.Hour, // keeps the retry gate from firing recovery
 		cooldownPeriod:   1 * time.Minute,
 	}
-	key := "wireguard:expiredpeer"
+	key := "wireguard:site-a:expiredpeer"
 	erw.recoveryAttempts[key] = &RecoveryAttempt{
 		ExitType:    "wireguard",
 		PeerName:    "expiredpeer",
@@ -275,7 +275,7 @@ func TestUcExitRecovTriggerRecoveryCooldownExpired(t *testing.T) {
 		LastAttempt: time.Now().Add(-time.Hour), // well past the 1m cooldown
 	}
 
-	erw.TriggerRecovery("wireguard", "expiredpeer", "ns")
+	erw.TriggerRecovery("wireguard", "site-a", "expiredpeer")
 
 	got := erw.recoveryAttempts[key]
 	if got.InCooldown {
@@ -305,13 +305,13 @@ func TestUcExitRecovTriggerRecoveryNewAttempt(t *testing.T) {
 		cooldownPeriod:   15 * time.Minute,
 	}
 
-	erw.TriggerRecovery("openvpn", "freshpeer", "ns-fresh")
+	erw.TriggerRecovery("openvpn", "site-a", "freshpeer")
 
-	got, ok := erw.recoveryAttempts["openvpn:freshpeer"]
+	got, ok := erw.recoveryAttempts["openvpn:site-a:freshpeer"]
 	if !ok {
 		t.Fatal("expected new attempt to be tracked")
 	}
-	if got.ExitType != "openvpn" || got.PeerName != "freshpeer" || got.Namespace != "ns-fresh" {
+	if got.ExitType != "openvpn" || got.PeerName != "freshpeer" || got.AgentID != "site-a" {
 		t.Errorf("unexpected attempt fields: %+v", got)
 	}
 	if !got.InCooldown {
@@ -330,11 +330,11 @@ func TestUcExitRecovCheckAndRecoverExits(t *testing.T) {
 	defer func() { _ = db.Close() }()
 
 	mock.ExpectQuery(`(?s)FROM wireguard_peers wp`).
-		WillReturnRows(sqlmock.NewRows([]string{"id", "peer_name", "network_namespace", "health_status", "is_connected"}).
-			AddRow(1, "wgExit", "ns-wg", "offline", false))
+		WillReturnRows(sqlmock.NewRows([]string{"id", "peer_name", "network_namespace", "health_status", "is_connected", "agent_id"}).
+			AddRow(1, "wgExit", "ns-wg", "offline", false, "site-a"))
 	mock.ExpectQuery(`(?s)FROM openvpn_overlay_exits`).
-		WillReturnRows(sqlmock.NewRows([]string{"id", "exit_name", "network_namespace", "health_status", "is_active"}).
-			AddRow(2, "ovpnExit", "ns-ov", "unhealthy", true))
+		WillReturnRows(sqlmock.NewRows([]string{"id", "exit_name", "network_namespace", "health_status", "is_active", "agent_id"}).
+			AddRow(2, "ovpnExit", "ns-ov", "unhealthy", true, "site-a"))
 
 	erw := &ExitRecoveryWorker{
 		db:               db,
@@ -356,18 +356,5 @@ func TestUcExitRecovCheckAndRecoverExits(t *testing.T) {
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("expectations: %v", err)
-	}
-}
-
-// TestUcExitRecovRecoverExitsEmptyNamespace covers the guard clauses in the
-// per-protocol recovery helpers: an empty namespace short-circuits to false
-// without executing any privileged commands.
-func TestUcExitRecovRecoverExitsEmptyNamespace(t *testing.T) {
-	erw := UcExitRecovNewWorker(t)
-	if erw.recoverWireGuardExit("peer", "") {
-		t.Error("recoverWireGuardExit with empty namespace should return false")
-	}
-	if erw.recoverOpenVPNExit("exit", "") {
-		t.Error("recoverOpenVPNExit with empty namespace should return false")
 	}
 }

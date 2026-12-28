@@ -3,10 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
-	"fmt"
-	"os"
-	"os/exec"
-	"strings"
+	"errors"
 	"sync"
 	"time"
 
@@ -14,12 +11,19 @@ import (
 	"github.com/hoep/privycs/pkg/logger"
 )
 
-// ExitRecoveryWorker attempts to recover failed exit points
-// by restarting WireGuard interfaces or OpenVPN processes
+// exitRecoveryTimeout covers a restart on the site: OpenVPN waits 15 seconds for
+// its handshake, and WireGuard may try several server addresses.
+const exitRecoveryTimeout = 90 * time.Second
+
+// ExitRecoveryWorker has failed exits restarted by the site they run on. It
+// decides when to try; the site's agent does the restart.
 type ExitRecoveryWorker struct {
 	db       *sql.DB
 	stopChan chan struct{}
 	wg       sync.WaitGroup
+
+	// recoverOnSite asks the site to restart the exit and waits for the result
+	recoverOnSite func(agentID, exitType, exitName string) error
 
 	// Track recovery attempts to avoid infinite loops
 	recoveryAttempts map[string]*RecoveryAttempt
@@ -34,8 +38,8 @@ type ExitRecoveryWorker struct {
 // RecoveryAttempt tracks recovery attempts for an exit
 type RecoveryAttempt struct {
 	ExitType    string
+	AgentID     string
 	PeerName    string
-	Namespace   string
 	Attempts    int
 	LastAttempt time.Time
 	LastSuccess time.Time
@@ -43,9 +47,10 @@ type RecoveryAttempt struct {
 }
 
 // NewExitRecoveryWorker creates a new recovery worker
-func NewExitRecoveryWorker(db *sql.DB) *ExitRecoveryWorker {
+func NewExitRecoveryWorker(db *sql.DB, recoverOnSite func(agentID, exitType, exitName string) error) *ExitRecoveryWorker {
 	return &ExitRecoveryWorker{
 		db:               db,
+		recoverOnSite:    recoverOnSite,
 		stopChan:         make(chan struct{}),
 		recoveryAttempts: make(map[string]*RecoveryAttempt),
 		maxRetries:       3,
@@ -86,9 +91,10 @@ func (erw *ExitRecoveryWorker) recoveryLoop() {
 	}
 }
 
-// TriggerRecovery is called when an exit goes offline (callback from DirectHealthChecker)
-func (erw *ExitRecoveryWorker) TriggerRecovery(exitType, peerName, namespace string) {
-	key := exitType + ":" + peerName
+// TriggerRecovery starts the recovery of an offline exit, unless it was tried a
+// moment ago or is in its cooldown. Exits of two sites may have the same name.
+func (erw *ExitRecoveryWorker) TriggerRecovery(exitType, agentID, peerName string) {
+	key := exitType + ":" + agentID + ":" + peerName
 
 	erw.attemptsMu.Lock()
 	defer erw.attemptsMu.Unlock()
@@ -96,9 +102,9 @@ func (erw *ExitRecoveryWorker) TriggerRecovery(exitType, peerName, namespace str
 	attempt, exists := erw.recoveryAttempts[key]
 	if !exists {
 		attempt = &RecoveryAttempt{
-			ExitType:  exitType,
-			PeerName:  peerName,
-			Namespace: namespace,
+			ExitType: exitType,
+			AgentID:  agentID,
+			PeerName: peerName,
 		}
 		erw.recoveryAttempts[key] = attempt
 	}
@@ -151,7 +157,7 @@ func (erw *ExitRecoveryWorker) checkAndRecoverExits() {
 
 	recoveryCount := 0
 	for _, exit := range append(wgExits, ovpnExits...) {
-		erw.TriggerRecovery(exit.ExitType, exit.PeerName, exit.Namespace)
+		erw.TriggerRecovery(exit.ExitType, exit.AgentID, exit.PeerName)
 		recoveryCount++
 	}
 
@@ -167,17 +173,20 @@ func (erw *ExitRecoveryWorker) recoverExit(attempt *RecoveryAttempt) {
 	attempt.LastAttempt = time.Now()
 	erw.attemptsMu.Unlock()
 
-	logger.Info("[ExitRecoveryWorker] Attempting recovery for %s %s (attempt %d/%d)",
-		attempt.ExitType, attempt.PeerName, attempt.Attempts, erw.maxRetries)
+	logger.Info("[ExitRecoveryWorker] Attempting recovery for %s %s on %s (attempt %d/%d)",
+		attempt.ExitType, attempt.PeerName, attempt.AgentID, attempt.Attempts, erw.maxRetries)
 
-	var success bool
-	if attempt.ExitType == "wireguard" {
-		success = erw.recoverWireGuardExit(attempt.PeerName, attempt.Namespace)
-	} else {
-		success = erw.recoverOpenVPNExit(attempt.PeerName, attempt.Namespace)
+	err := erw.recoverOnSite(attempt.AgentID, attempt.ExitType, attempt.PeerName)
+	if errors.Is(err, ErrAgentNotFound) {
+		// The site is offline: that says nothing about the exit.
+		erw.attemptsMu.Lock()
+		attempt.Attempts--
+		erw.attemptsMu.Unlock()
+		logger.Info("[ExitRecoveryWorker] %s %s: site %s is not connected", attempt.ExitType, attempt.PeerName, attempt.AgentID)
+		return
 	}
 
-	if success {
+	if err == nil {
 		erw.attemptsMu.Lock()
 		attempt.LastSuccess = time.Now()
 		attempt.Attempts = 0
@@ -185,189 +194,9 @@ func (erw *ExitRecoveryWorker) recoverExit(attempt *RecoveryAttempt) {
 		erw.attemptsMu.Unlock()
 		logger.Info("[ExitRecoveryWorker] Successfully recovered %s %s", attempt.ExitType, attempt.PeerName)
 	} else {
-		logger.Info("[ExitRecoveryWorker] Failed to recover %s %s (attempt %d/%d)",
-			attempt.ExitType, attempt.PeerName, attempt.Attempts, erw.maxRetries)
+		logger.Info("[ExitRecoveryWorker] Failed to recover %s %s on %s (attempt %d/%d): %v",
+			attempt.ExitType, attempt.PeerName, attempt.AgentID, attempt.Attempts, erw.maxRetries, err)
 	}
-}
-
-// recoverWireGuardExit attempts to restart WireGuard interface in namespace
-func (erw *ExitRecoveryWorker) recoverWireGuardExit(peerName, namespace string) bool {
-	if namespace == "" {
-		return false
-	}
-
-	// WireGuard configs for overlay exit peers usually live at
-	// /etc/wireguard/<peerName>.conf (vanilla-WG is the dominant case
-	// inside per-peer namespaces). Fall back to /etc/amnezia/amneziawg
-	// when the vanilla path is missing so AWG-inside-namespace setups
-	// don't get stuck "config not found".
-	configPath := "/etc/wireguard/" + peerName + ".conf"
-	isAWG := false
-	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	checkCmd := exec.Command("sudo", "test", "-f", configPath)
-	if checkCmd.Run() != nil {
-		awgPath := "/etc/amnezia/amneziawg/" + peerName + ".conf"
-		// #nosec G204 -- peerName is a validated identifier from the DB
-		awgCheck := exec.Command("sudo", "test", "-f", awgPath)
-		if awgCheck.Run() == nil {
-			configPath = awgPath
-			isAWG = true
-		} else {
-			logger.Info("[ExitRecoveryWorker] WireGuard/AWG config not found for %s (tried %s)", peerName, configPath)
-			return false
-		}
-	}
-
-	// Pick quick binary based on conf path so we don't run wg-quick on
-	// an AmneziaWG config (silent failure).
-	quickBin := "wg-quick"
-	if isAWG {
-		quickBin = "awg-quick"
-	}
-	_ = configPath // path is logged for context but not passed directly to wg-quick
-
-	// Try to bring down existing interface first (ignore errors)
-	// IMPORTANT: Interface name = peerName (wg-quick derives interface name from config filename)
-	// #nosec G204 -- quickBin from fixed allowlist, namespace/peerName validated upstream
-	downCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, quickBin, "down", peerName)
-	_ = downCmd.Run()
-
-	// Small delay
-	time.Sleep(500 * time.Millisecond)
-
-	// Bring up the interface using the peer name
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-
-	// #nosec G204 -- quickBin from fixed allowlist, namespace/peerName validated upstream
-	upCmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, quickBin, "up", peerName)
-	output, err := upCmd.CombinedOutput()
-	if err != nil {
-		logger.Info("[ExitRecoveryWorker] %s up failed for %s: %v - %s", quickBin, peerName, err, string(output))
-		return false
-	}
-
-	logger.Info("[ExitRecoveryWorker] Successfully brought up WireGuard interface for %s", peerName)
-
-	// Verify connectivity
-	time.Sleep(2 * time.Second)
-	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-	pingCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "3", "8.8.8.8")
-	if err := pingCmd.Run(); err != nil {
-		logger.Info("[ExitRecoveryWorker] %s still not connected after restart", peerName)
-		return false
-	}
-
-	return true
-}
-
-// recoverOpenVPNExit attempts to restart OpenVPN process in namespace
-func (erw *ExitRecoveryWorker) recoverOpenVPNExit(exitName, namespace string) bool {
-	if namespace == "" {
-		return false
-	}
-
-	// Kill ONLY the specific OpenVPN process for this overlay exit using PID file
-	// CRITICAL: Do NOT use "pkill -9 openvpn" as it kills ALL OpenVPN processes system-wide!
-	// (ip netns exec only isolates network namespace, NOT PID namespace)
-	pidFile := fmt.Sprintf("/var/run/openvpn-overlay-%s.pid", exitName)
-	// #nosec G304 -- gateway-internal file path, not unsanitized external input
-	if pidData, err := os.ReadFile(pidFile); err == nil {
-		pid := strings.TrimSpace(string(pidData))
-		if pid != "" {
-			// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-			killCmd := exec.Command("sudo", "kill", "-9", pid)
-			if err := killCmd.Run(); err != nil {
-				logger.Info("[ExitRecoveryWorker] Failed to kill OpenVPN PID %s for %s: %v", pid, exitName, err)
-			} else {
-				logger.Info("[ExitRecoveryWorker] Killed OpenVPN PID %s for %s", pid, exitName)
-			}
-		}
-	} else {
-		// Fallback: use pkill with specific config pattern (safer than broad pkill)
-		// This matches only OpenVPN processes using this specific exit's config file
-		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		killCmd := exec.Command("sudo", "pkill", "-9", "-f", fmt.Sprintf("openvpn.*%s\\.(conf|ovpn)", exitName))
-		_ = killCmd.Run()
-		logger.Info("[ExitRecoveryWorker] No PID file found, used pattern-based kill for %s", exitName)
-	}
-
-	time.Sleep(3 * time.Second)
-
-	// Get OpenVPN config from database
-	var configPath string
-	var serverHostname string
-	var port int
-	var protocol string
-
-	err := repository.NewExitRecoverySQL(erw.db).GetOpenVPNExitConfigRow(context.Background(), exitName).Scan(&configPath, &serverHostname, &port, &protocol)
-
-	if err != nil {
-		logger.Info("[ExitRecoveryWorker] Failed to get OpenVPN config for %s: %v", exitName, err)
-		return false
-	}
-
-	// Try to find and restart OpenVPN with the config
-	// Config files are stored at /etc/openvpn/overlays/<exitName>.conf
-	// Also check for .ovpn extension as fallback
-	configLocations := []string{
-		"/etc/openvpn/overlays/" + exitName + ".conf",
-		"/etc/openvpn/overlays/" + namespace + "/" + exitName + ".conf",
-		"/etc/openvpn/overlays/" + exitName + ".ovpn",
-		"/etc/openvpn/" + exitName + ".conf",
-	}
-
-	var startedSuccessfully bool
-	for _, configPath := range configLocations {
-		// Check if config exists
-		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		checkCmd := exec.Command("sudo", "test", "-f", configPath)
-		if checkCmd.Run() != nil {
-			continue
-		}
-
-		// Start OpenVPN with PID file for proper process management
-		pidFile := fmt.Sprintf("/var/run/openvpn-overlay-%s.pid", exitName)
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		startCmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace,
-			"openvpn", "--config", configPath, "--daemon", "--writepid", pidFile,
-			"--log", "/var/log/openvpn/"+exitName+".log")
-
-		if err := startCmd.Run(); err != nil {
-			cancel()
-			logger.Info("[ExitRecoveryWorker] Failed to start OpenVPN for %s with config %s: %v",
-				exitName, configPath, err)
-			continue
-		}
-		cancel()
-		startedSuccessfully = true
-		break
-	}
-
-	if !startedSuccessfully {
-		logger.Info("[ExitRecoveryWorker] Could not find valid OpenVPN config for %s", exitName)
-		return false
-	}
-
-	// Wait for OpenVPN TLS handshake to complete (typically takes 10-15 seconds)
-	time.Sleep(15 * time.Second)
-
-	// Verify connectivity with multiple attempts (TLS handshake timing can vary)
-	for attempt := 1; attempt <= 3; attempt++ {
-		// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
-		pingCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "3", "8.8.8.8")
-		if err := pingCmd.Run(); err == nil {
-			logger.Info("[ExitRecoveryWorker] %s connectivity verified after OpenVPN restart (attempt %d)", exitName, attempt)
-			return true
-		}
-		if attempt < 3 {
-			time.Sleep(5 * time.Second)
-		}
-	}
-
-	logger.Info("[ExitRecoveryWorker] %s still not connected after OpenVPN restart (3 attempts)", exitName)
-	return false
 }
 
 // getOfflineWireGuardExits returns WireGuard exits that are offline
@@ -382,7 +211,7 @@ func (erw *ExitRecoveryWorker) getOfflineWireGuardExits(ctx context.Context) ([]
 	for rows.Next() {
 		var e ExitHealth
 		e.ExitType = "wireguard"
-		if err := rows.Scan(&e.ID, &e.PeerName, &e.Namespace, &e.CurrentStatus, &e.IsConnected); err != nil {
+		if err := rows.Scan(&e.ID, &e.PeerName, &e.Namespace, &e.CurrentStatus, &e.IsConnected, &e.AgentID); err != nil {
 			continue
 		}
 		exits = append(exits, e)
@@ -406,7 +235,7 @@ func (erw *ExitRecoveryWorker) getOfflineOpenVPNExits(ctx context.Context) ([]Ex
 	for rows.Next() {
 		var e ExitHealth
 		e.ExitType = "openvpn"
-		if err := rows.Scan(&e.ID, &e.PeerName, &e.Namespace, &e.CurrentStatus, &e.IsConnected); err != nil {
+		if err := rows.Scan(&e.ID, &e.PeerName, &e.Namespace, &e.CurrentStatus, &e.IsConnected, &e.AgentID); err != nil {
 			continue
 		}
 		exits = append(exits, e)

@@ -30,6 +30,7 @@ type DirectHealthChecker struct {
 // ExitHealth represents an exit point's health state
 type ExitHealth struct {
 	ID            int
+	AgentID       string // set by the exit recovery only
 	PeerName      string
 	Namespace     string
 	CurrentStatus string

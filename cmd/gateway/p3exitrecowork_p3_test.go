@@ -5,11 +5,11 @@ package main
 // Covers:
 //   Start / Stop -- lifecycle no-ops (goroutine started/stopped immediately,
 //                   never reaches the 1-minute ticker tick)
-//   recoverExit  -- the namespace=="" short-circuit in both the WireGuard
-//                   and OpenVPN recovery branches, which returns false
-//                   before any exec.Command/DB call
+//   recoverExit  -- asks the site of the exit and counts the attempts
 
 import (
+	"errors"
+	"fmt"
 	"testing"
 	"time"
 )
@@ -18,7 +18,7 @@ import (
 // able to shut it down promptly (closes stopChan, the loop's select picks
 // it up immediately since the ticker only fires after 1 minute).
 func TestP3ExitRecoWorkStartStop(t *testing.T) {
-	w := NewExitRecoveryWorker(nil)
+	w := NewExitRecoveryWorker(nil, nil)
 	w.Start()
 
 	done := make(chan struct{})
@@ -35,47 +35,35 @@ func TestP3ExitRecoWorkStartStop(t *testing.T) {
 	}
 }
 
-// CONTRACT PIN: recoverExit for a "wireguard" attempt with an empty
-// namespace must short-circuit to failure without touching the network or
-// filesystem (recoverWireGuardExit's `if namespace == "" { return false }`
-// guard), and must still record the attempt bookkeeping fields.
-func TestP3ExitRecoWorkRecoverExitWireGuardEmptyNamespace(t *testing.T) {
-	w := NewExitRecoveryWorker(nil)
-	attempt := &RecoveryAttempt{
-		ExitType:  "wireguard",
-		PeerName:  "test-peer",
-		Namespace: "",
-	}
+// The restart is done by the site the exit runs on, never by the gateway itself.
+func TestP3ExitRecoWorkRecoverExitAsksTheSite(t *testing.T) {
+	var asked []string
+	var answer error
+	w := NewExitRecoveryWorker(nil, func(agentID, exitType, exitName string) error {
+		asked = append(asked, agentID+"/"+exitType+"/"+exitName)
+		return answer
+	})
+	attempt := &RecoveryAttempt{ExitType: "wireguard", AgentID: "site-b", PeerName: "EXIT-1"}
 
+	answer = errors.New("no connectivity")
 	w.recoverExit(attempt)
-
-	if attempt.Attempts != 1 {
-		t.Errorf("want Attempts=1 after one failed recovery, got %d", attempt.Attempts)
-	}
-	if attempt.LastAttempt.IsZero() {
-		t.Error("LastAttempt should be set after recoverExit runs")
-	}
-	if !attempt.LastSuccess.IsZero() {
-		t.Error("LastSuccess should remain zero on a failed recovery")
-	}
-}
-
-// Same guard, but for the OpenVPN branch (recoverOpenVPNExit's
-// `if namespace == "" { return false }`).
-func TestP3ExitRecoWorkRecoverExitOpenVPNEmptyNamespace(t *testing.T) {
-	w := NewExitRecoveryWorker(nil)
-	attempt := &RecoveryAttempt{
-		ExitType:  "openvpn",
-		PeerName:  "test-exit",
-		Namespace: "",
+	if attempt.Attempts != 1 || attempt.LastAttempt.IsZero() || !attempt.LastSuccess.IsZero() {
+		t.Errorf("after a failure: %+v", attempt)
 	}
 
+	// a site that is offline says nothing about the exit
+	answer = fmt.Errorf("agent site-b not connected: %w", ErrAgentNotFound)
 	w.recoverExit(attempt)
-
 	if attempt.Attempts != 1 {
-		t.Errorf("want Attempts=1 after one failed recovery, got %d", attempt.Attempts)
+		t.Errorf("an offline site was counted: %d attempts", attempt.Attempts)
 	}
-	if !attempt.LastSuccess.IsZero() {
-		t.Error("LastSuccess should remain zero on a failed recovery")
+
+	answer = nil
+	w.recoverExit(attempt)
+	if attempt.Attempts != 0 || attempt.LastSuccess.IsZero() {
+		t.Errorf("after a success: %+v", attempt)
+	}
+	if len(asked) != 3 || asked[0] != "site-b/wireguard/EXIT-1" {
+		t.Errorf("asked %v", asked)
 	}
 }

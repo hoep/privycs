@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"sync"
@@ -36,6 +37,10 @@ type OverlayHealthRecovery struct {
 	running           bool
 	mu                sync.Mutex
 	lastForceRecovery time.Time
+
+	// cycle is held while exits are checked and restarted, so that the periodic
+	// check and a request of the gateway never work on the same tunnel.
+	cycle sync.Mutex
 }
 
 // NewOverlayHealthRecovery creates a new health recovery service
@@ -139,6 +144,9 @@ type unhealthyStats struct {
 
 // checkAndRecoverNamespaces checks all namespaces and restarts unhealthy ones in parallel
 func (r *OverlayHealthRecovery) checkAndRecoverNamespaces() {
+	r.cycle.Lock()
+	defer r.cycle.Unlock()
+
 	logger.Info("WireGuard overlay health check: starting check cycle")
 	namespaces := r.state.GetAllNamespaces()
 	logger.Info("WireGuard overlay health check: found %d namespaces in state", len(namespaces))
@@ -407,6 +415,11 @@ func (r *OverlayHealthRecovery) recoverNamespace(entry *OverlayNamespaceEntry) e
 	namespace := namespacePrefix + entry.PeerName
 	peerName := entry.PeerName
 
+	// Without its namespace the exit needs a full start.
+	if !IsNamespaceRunning(peerName) {
+		return r.rebuildNamespace(entry)
+	}
+
 	// Step 1: Stop WireGuard in namespace (ignore errors - might not be running)
 	// #nosec G204 -- namespace and peerName are validated internal identifiers
 	stopCmd := execCommand("ip", "netns", "exec", namespace, "wg-quick", "down", peerName)
@@ -520,6 +533,26 @@ func (r *OverlayHealthRecovery) recoverNamespace(entry *OverlayNamespaceEntry) e
 	entry.LastStart = time.Now()
 	entry.RetryCount = 0 // Reset on success
 	return nil
+}
+
+// rebuildNamespace starts an exit whose namespace is gone, as at agent start.
+func (r *OverlayHealthRecovery) rebuildNamespace(entry *OverlayNamespaceEntry) error {
+	err := errors.New("the namespace is missing")
+	if r.startup != nil {
+		err = r.startup.startNamespace(entry)
+	}
+	if err == nil {
+		time.Sleep(wgConnectionWaitTime)
+		if r.checkConnectivity(entry.PeerName) {
+			entry.LastStart = time.Now()
+			entry.RetryCount = 0
+			return nil
+		}
+		err = errors.New("no connectivity after the namespace was rebuilt")
+	}
+	entry.RetryCount = min(entry.RetryCount+1, wgMaxRetryCount)
+	entry.LastStart = time.Now()
+	return fmt.Errorf("recovery failed: %w (attempt %d)", err, entry.RetryCount)
 }
 
 // repairVethPairIfNeeded checks and repairs the veth pair for a WireGuard namespace.

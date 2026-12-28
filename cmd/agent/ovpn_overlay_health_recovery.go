@@ -52,6 +52,10 @@ type OvpnOverlayHealthRecovery struct {
 	running           bool
 	mu                sync.Mutex
 	lastForceRecovery time.Time
+
+	// cycle is held while exits are checked and restarted, so that the periodic
+	// check and a request of the gateway never work on the same tunnel.
+	cycle sync.Mutex
 }
 
 // NewOvpnOverlayHealthRecovery creates a new health recovery service
@@ -148,6 +152,9 @@ type ovpnUnhealthyEntry struct {
 
 // checkAndRecoverExits checks all exits and restarts unhealthy ones in parallel
 func (r *OvpnOverlayHealthRecovery) checkAndRecoverExits() {
+	r.cycle.Lock()
+	defer r.cycle.Unlock()
+
 	logger.Info("OpenVPN overlay health check: starting check cycle")
 	exits := r.state.GetAllExits()
 	logger.Info("OpenVPN overlay health check: found %d exits in state", len(exits))

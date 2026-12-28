@@ -211,6 +211,8 @@ func TestUc5OvlHealthIdentifyUnhealthy(t *testing.T) {
 func TestUc5OvlHealthRecoverNamespaceUpFails(t *testing.T) {
 	uc5OvlHealthSwapExec(t, func(joined, name string, _ []string) *exec.Cmd {
 		switch {
+		case strings.Contains(joined, "netns list"):
+			return uc5OvlHealthPrintf("ns-peerUp\n")
 		case name == "cat":
 			// Config with no DNS-Endpoint => resolveAndUpdateEndpoint no-ops.
 			return uc5OvlHealthPrintf("[Interface]\nAddress = 10.0.0.2/32\n")
@@ -242,8 +244,10 @@ func TestUc5OvlHealthRecoverNamespaceNoConnectivity(t *testing.T) {
 		if name == "cat" {
 			return uc5OvlHealthPrintf("[Interface]\nAddress = 10.0.0.2/32\n")
 		}
+		if strings.Contains(joined, "netns list") {
+			return uc5OvlHealthPrintf("ns-peerNoConn\n")
+		}
 		// wg-quick down/up, iptables nat, ns-checker start, etc. all succeed.
-		_ = joined
 		return uc5OvlHealthOK()
 	})
 	// Connectivity verification always fails.

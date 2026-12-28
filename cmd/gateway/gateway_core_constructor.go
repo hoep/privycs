@@ -189,13 +189,6 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	directHealthChecker := NewDirectHealthChecker(db, 30*time.Second)
 	logger.Info("DirectHealthChecker initialized - REAL namespace ping tests every 30s")
 
-	// Initialize ExitRecoveryWorker - auto-recovery for failed exits
-	exitRecoveryWorker := NewExitRecoveryWorker(db)
-	logger.Info("ExitRecoveryWorker initialized - auto-recovery for failed WG/OVPN exits")
-
-	// Connect health checker to recovery worker
-	directHealthChecker.SetRecoveryCallback(exitRecoveryWorker.TriggerRecovery)
-
 	gateway := &Gateway{
 		agents:         make(map[string]*AgentConnection),
 		missingExits:   make(chan struct{}, 1),
@@ -239,8 +232,17 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 		unifiedVPNRepo:          unifiedVPNRepo,                        // Protocol-agnostic VPN queries
 		peerStatusManager:       peerStatusManager,                     // Bulletproof health check system
 		directHealthChecker:     directHealthChecker,                   // REAL namespace ping tests
-		exitRecoveryWorker:      exitRecoveryWorker,                    // Auto-recovery for failed exits
 	}
+
+	// Initialize ExitRecoveryWorker - auto-recovery for failed exits, done by the
+	// agent of the site the exit runs on
+	gateway.exitRecoveryWorker = NewExitRecoveryWorker(db, func(agentID, exitType, exitName string) error {
+		_, err := gateway.SendCommandAndWait(agentID, "recover_overlay_exit",
+			map[string]interface{}{"exit_type": exitType, "exit_name": exitName}, exitRecoveryTimeout)
+		return err
+	})
+	directHealthChecker.SetRecoveryCallback(func(_, _, _ string) { gateway.exitRecoveryWorker.checkAndRecoverExits() })
+	logger.Info("ExitRecoveryWorker initialized - auto-recovery for failed WG/OVPN exits")
 
 	// Initialize system agent manager for local/hybrid deployment support
 	gateway.systemAgentManager = NewSystemAgentManager(gateway)

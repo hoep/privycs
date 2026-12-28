@@ -145,6 +145,8 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 	// New overlay commands with autostart and sync support
 	case "overlay_namespace_activate":
 		return w.overlayNamespaceActivateCommand(args)
+	case "recover_overlay_exit":
+		return w.recoverOverlayExitCommand(args)
 	case "overlay_namespace_deactivate":
 		return w.overlayNamespaceDeactivateCommand(args)
 	case "overlay_namespace_sync":
