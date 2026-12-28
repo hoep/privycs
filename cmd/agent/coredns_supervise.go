@@ -16,7 +16,12 @@ import (
 // growing is not written again and again.
 type corefileWatch struct {
 	pending string // bind list that differs from the Corefile, seen last time
+	waited  int    // checks in a row that found yet another list
 }
+
+// corefileMaxWait is how many checks a changing list may delay the write. On a
+// host whose container networks come and go the list may never settle.
+const corefileMaxWait = 4
 
 // coreDNSUnitState is the unit's state as systemd names it: "active",
 // "activating" (between two attempts), "failed" or "inactive" (stopped).
@@ -39,7 +44,7 @@ func (m *CoreDNSManager) superviseCoreDNS(watch *corefileWatch) {
 	case "active":
 	case "failed", "activating":
 		logger.Warning("CoreDNS is not running; writing its config again and starting it")
-		watch.pending = ""
+		*watch = corefileWatch{}
 		m.mutex.Lock()
 		m.isRunning = false
 		m.mutex.Unlock()
@@ -59,15 +64,16 @@ func (m *CoreDNSManager) superviseCoreDNS(watch *corefileWatch) {
 	m.mutex.Unlock()
 
 	if m.corefileUnchanged(config) {
-		watch.pending = ""
+		*watch = corefileWatch{}
 		return
 	}
 	targets := strings.Join(strings.Fields(m.getBindAddress(config.BindMode)), " ")
-	if targets != watch.pending {
+	if targets != watch.pending && watch.waited < corefileMaxWait {
 		watch.pending = targets // still changing: wait for the next check
+		watch.waited++
 		return
 	}
-	watch.pending = ""
+	*watch = corefileWatch{}
 	if err := m.WriteCorefile(config); err != nil {
 		logger.Warning("CoreDNS config not written: %v", err)
 		return

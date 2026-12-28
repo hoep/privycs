@@ -116,3 +116,26 @@ func TestSuperviseCoreDNS_WritesANewListOnceItIsComplete(t *testing.T) {
 		t.Errorf("a running CoreDNS was touched: %d %v", h.starts, h.other)
 	}
 }
+
+// Container networks that come and go must not put the write off for good.
+func TestSuperviseCoreDNS_WritesAListThatNeverSettles(t *testing.T) {
+	h, m := newSuperviseHost(t)
+	watch := &corefileWatch{}
+	h.veths("v0-10")
+	if err := m.WriteCorefile(&CoreDNSConfig{BindMode: "internal"}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i <= corefileMaxWait; i++ {
+		if strings.Contains(corefileOf(t, m), "v0-20") {
+			t.Fatalf("written at check %d already", i)
+		}
+		h.veths("v0-20", "v0-3"+string(rune('0'+i)))
+		m.superviseCoreDNS(watch)
+	}
+	if !strings.Contains(corefileOf(t, m), "v0-20") {
+		t.Errorf("never written:\n%s", corefileOf(t, m))
+	}
+	if *watch != (corefileWatch{}) {
+		t.Errorf("watch not reset: %+v", *watch)
+	}
+}
