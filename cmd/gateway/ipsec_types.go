@@ -308,6 +308,19 @@ type CreateIPSecInterfaceRequest struct {
 	PSK         *string `json:"psk,omitempty"`
 	EAPIdentity *string `json:"eap_identity,omitempty"`
 	EAPMethod   *string `json:"eap_method,omitempty"`
+	// EAPSecret is the password of the first EAP user (EAPIdentity).
+	EAPSecret  *string `json:"eap_secret,omitempty"`
+	EAPEnabled bool    `json:"-"`
+
+	// Actions of the expert form, and the IKE rekey time (the same setting
+	// as ike_lifetime). The IKE ports belong to the strongSwan daemon and
+	// cannot be chosen per interface.
+	StartAction *string `json:"start_action,omitempty"`
+	CloseAction *string `json:"close_action,omitempty"`
+	DPDAction   *string `json:"dpd_action,omitempty"`
+	RekeyTime   *string `json:"rekey_time,omitempty"`
+	LocalPort   int     `json:"local_port,omitempty"`
+	RemotePort  int     `json:"remote_port,omitempty"`
 
 	// IKE Options
 	MobIKE *bool `json:"mobike,omitempty"`

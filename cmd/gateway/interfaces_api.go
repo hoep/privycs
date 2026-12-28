@@ -438,6 +438,19 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 	if rejectTakenInterfaceName(w, r, g.dbManager.GetDB(), req.InterfaceName, "", 0) {
 		return
 	}
+	// Without the kernel module the site wrote the config, failed to start it
+	// and left the file behind.
+	if req.ObfuscationEnabled && req.InterfaceRole != "overlay_providers" {
+		caps, err := repository.NewAgentSQL(g.dbManager.GetDB()).ListAgentCapabilities(r.Context(), []string{req.AgentID})
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Failed to read the capabilities of the site", err)
+			return
+		}
+		if !caps[req.AgentID].AWGCapable {
+			respondWithError(w, http.StatusConflict, "AmneziaWG is not available on this site; install its kernel module first", nil)
+			return
+		}
+	}
 
 	// Validate Role+Mode combination (NEW: v0.7.1.2 compliance)
 	if statusCode, errMsg := validateRoleModeCombination(req); statusCode != 0 {

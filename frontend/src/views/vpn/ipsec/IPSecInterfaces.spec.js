@@ -59,8 +59,8 @@ function makeIface(over = {}) {
     agent_id: 'agent-a',
     status: 'active',
     interface_type: 'roadwarrior',
-    child_sa_count: 0,
-    connected_clients: 0,
+    connection_count: 0,
+    connected_count: 0,
     autostart: false,
     ...over,
   }
@@ -126,8 +126,8 @@ describe('IPSecInterfaces', () => {
 
   it('stats derive total/active/connections/clients', async () => {
     const wrapper = await mountView([
-      makeIface({ interface_name: 'a', status: 'active', child_sa_count: 2, connected_clients: 3 }),
-      makeIface({ interface_name: 'b', status: 'inactive', child_sa_count: 1, connected_clients: 1 }),
+      makeIface({ interface_name: 'a', status: 'active', connection_count: 2, connected_count: 3 }),
+      makeIface({ interface_name: 'b', status: 'inactive', connection_count: 1, connected_count: 1 }),
     ])
     expect(wrapper.vm.stats).toEqual({ total: 2, active: 1, totalConnections: 3, connectedClients: 4 })
   })

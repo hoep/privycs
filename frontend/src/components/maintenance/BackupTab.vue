@@ -238,7 +238,7 @@
           <div v-if="runningOperation.status === 'running'" class="op-spin"></div>
           <svg v-else-if="runningOperation.status === 'completed'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;color:var(--ok-fg)"><path d="M5 12l5 5L20 7"/></svg>
           <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;color:var(--danger-fg)"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
-          <span>{{ getOperationLabel(runningOperation.operation) }}<template v-if="runningOperation.status === 'running'">...</template></span>
+          <span>{{ getOperationLabel(runningOperation) }}<template v-if="runningOperation.status === 'running'">...</template></span>
           <span v-if="runningOperation.message" style="color:var(--fg-4);margin-left:6px">{{ runningOperation.message }}</span>
           <span v-if="runningOperation.error" style="color:var(--danger-fg);margin-left:6px">{{ runningOperation.error }}</span>
           <button v-if="runningOperation.status !== 'running'" @click="dismissOperation" style="margin-left:auto;background:none;border:none;cursor:pointer;color:var(--fg-4)">
@@ -432,7 +432,7 @@
         <div v-if="runningOperation.status === 'running'" class="op-spin"></div>
         <svg v-else-if="runningOperation.status === 'completed'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;color:var(--ok-fg)"><path d="M5 12l5 5L20 7"/></svg>
         <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;color:var(--danger-fg)"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
-        <span>{{ getOperationLabel(runningOperation.operation) }}<template v-if="runningOperation.status === 'running'">...</template></span>
+        <span>{{ getOperationLabel(runningOperation) }}<template v-if="runningOperation.status === 'running'">...</template></span>
         <span v-if="runningOperation.error" style="color:var(--danger-fg);margin-left:6px">{{ runningOperation.error }}</span>
         <button v-if="runningOperation.status !== 'running'" @click="dismissOperation" style="margin-left:auto;background:none;border:none;cursor:pointer;color:var(--fg-4)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px"><path d="M18 6L6 18M6 6l12 12"/></svg>
@@ -551,7 +551,7 @@
         <div v-if="gatewayRunningOperation.status === 'running'" class="op-spin"></div>
         <svg v-else-if="gatewayRunningOperation.status === 'completed'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;color:var(--ok-fg)"><path d="M5 12l5 5L20 7"/></svg>
         <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;color:var(--danger-fg)"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
-        <span>{{ getOperationLabel(gatewayRunningOperation.operation) }}<template v-if="gatewayRunningOperation.status === 'running'">...</template></span>
+        <span>{{ getOperationLabel(gatewayRunningOperation) }}<template v-if="gatewayRunningOperation.status === 'running'">...</template></span>
         <span v-if="gatewayRunningOperation.message" style="color:var(--fg-4);margin-left:6px">{{ gatewayRunningOperation.message }}</span>
         <span v-if="gatewayRunningOperation.error" style="color:var(--danger-fg);margin-left:6px">{{ gatewayRunningOperation.error }}</span>
         <button v-if="gatewayRunningOperation.status !== 'running'" @click="dismissGatewayOperation" style="margin-left:auto;background:none;border:none;cursor:pointer;color:var(--fg-4)">
@@ -651,7 +651,7 @@
         <div v-if="agentRunningOperation.status === 'running'" class="op-spin"></div>
         <svg v-else-if="agentRunningOperation.status === 'completed'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;color:var(--ok-fg)"><path d="M5 12l5 5L20 7"/></svg>
         <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;color:var(--danger-fg)"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
-        <span>{{ getOperationLabel(agentRunningOperation.operation) }}<template v-if="agentRunningOperation.status === 'running'">...</template></span>
+        <span>{{ getOperationLabel(agentRunningOperation) }}<template v-if="agentRunningOperation.status === 'running'">...</template></span>
         <span v-if="agentRunningOperation.message" style="color:var(--fg-4);margin-left:6px">{{ agentRunningOperation.message }}</span>
         <span v-if="agentRunningOperation.error" style="color:var(--danger-fg);margin-left:6px">{{ agentRunningOperation.error }}</span>
         <button v-if="agentRunningOperation.status !== 'running'" @click="dismissAgentOperation" style="margin-left:auto;background:none;border:none;cursor:pointer;color:var(--fg-4)">
@@ -1306,7 +1306,17 @@ function formatDate(dateStr) {
   return showDateTime(date, { seconds: false })
 }
 
-function getOperationLabel(operation) {
+function getOperationLabel({ operation, status }) {
+  if (status !== 'running') {
+    switch (operation) {
+      case 'backup_create': return tr('Database backup')
+      case 'backup_restore': return tr('Database restore')
+      case 'gateway_backup_create': return tr('Gateway config backup')
+      case 'agent_backup_create': return tr('Agent config backup')
+      case 'agent_backup_restore': return tr('Agent config restore')
+      default: return tr('Operation')
+    }
+  }
   switch (operation) {
     case 'backup_create': return tr('Creating Database Backup')
     case 'backup_restore': return tr('Restoring Database')

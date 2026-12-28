@@ -101,6 +101,9 @@ func (g *Gateway) GetOAuthProviderConfigHandler(w http.ResponseWriter, r *http.R
 	for _, provider := range providers {
 		provider.ClientSecret = ""
 	}
+	if providers == nil {
+		providers = []*OAuthProvider{} // a list, not null
+	}
 
 	response := map[string]interface{}{
 		"success":   true,

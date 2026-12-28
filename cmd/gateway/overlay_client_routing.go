@@ -473,8 +473,11 @@ func (m *OverlayClientRoutingManager) selectRoundRobinExit(
 
 	// Get exits in this region
 	exits, err := m.getExitsInRegion(ctx, providerInterfaceID, regionCode)
-	if err != nil || len(exits) == 0 {
-		return nil, fmt.Errorf("no exits in region %s: %w", regionCode, err)
+	if err != nil {
+		return nil, fmt.Errorf("exits in region %s: %w", regionCode, err)
+	}
+	if len(exits) == 0 {
+		return nil, fmt.Errorf("no exits in region %s", regionCode)
 	}
 
 	if needsRotation {

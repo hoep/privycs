@@ -81,8 +81,9 @@ func TestTunnelDeviceRules_Integration(t *testing.T) {
 	devices := map[string]int{"ipsec": 9200, "openvpn": 9300}
 
 	// Other tests use the same numbers.
-	globalOverlayAppliedState.invalidate("ovpn:9300")
-	globalOverlayAppliedState.invalidate("ipsec:9200")
+	for _, key := range []string{"ovpn:9300", "ipsec:9200", "ovpn:9301", "ipsec:9201"} {
+		globalOverlayAppliedState.invalidate(key)
+	}
 
 	// A fixed exit, slower than the one the shield would choose.
 	for protocol, id := range devices {
@@ -165,8 +166,14 @@ func TestTunnelDeviceRules_Integration(t *testing.T) {
 		if json.Unmarshal(rec.Body.Bytes(), &list) != nil || list.Count != 3 {
 			t.Errorf("%s: %d exits: %s", protocol, list.Count, rec.Body)
 		}
+		before := told(commands[protocol])
 		if rec := call(g.HandleChangeShieldExit, protocol, id, `{"new_exit_peer_id":9102}`); rec.Code != 200 || ruleOf(protocol, id)[:11] != "manual 9102" {
 			t.Errorf("%s: change exit: %d %s", protocol, rec.Code, ruleOf(protocol, id))
+		}
+		// The background work stores the exit again before it tells the site; it
+		// must not overtake the write below.
+		for i := 0; i < 100 && told(commands[protocol]) == before; i++ {
+			time.Sleep(50 * time.Millisecond)
 		}
 	}
 

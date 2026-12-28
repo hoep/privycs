@@ -339,11 +339,11 @@
                 <th>Role</th>
                 <th>Port</th>
                 <th>
-                  <button @click="sortBy('child_sa_count')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
+                  <button @click="sortBy('connection_count')" class="group inline-flex items-center" style="background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit">
                     Connections
                     <span class="ml-1 flex-none">
-                      <ChevronDownIcon v-if="sortColumn === 'child_sa_count' && sortOrder === 'desc'" class="h-4 w-4" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'child_sa_count' && sortOrder === 'asc'" class="h-4 w-4" />
+                      <ChevronDownIcon v-if="sortColumn === 'connection_count' && sortOrder === 'desc'" class="h-4 w-4" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'connection_count' && sortOrder === 'asc'" class="h-4 w-4" />
                       <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                     </span>
                   </button>
@@ -410,7 +410,7 @@
                   </td>
                   <td class="ip">{{ cluster.master.listen_port || '500/4500' }}</td>
                   <td class="if-conn">
-                    <b>{{ cluster.master.connected_clients || 0 }}</b> / {{ cluster.master.child_sa_count || 0 }}
+                    <b>{{ cluster.master.connected_count || 0 }}</b> / {{ cluster.master.connection_count || 0 }}
                   </td>
                   <td>
                     <span :class="cluster.master.status === 'active' ? 'st-active' : statusPillClass(cluster.master.status)">
@@ -476,7 +476,7 @@
                     </td>
                     <td class="ip">{{ twin.listen_port || '500/4500' }}</td>
                     <td class="if-conn">
-                      <b>{{ twin.connected_clients || 0 }}</b> / {{ twin.child_sa_count || 0 }}
+                      <b>{{ twin.connected_count || 0 }}</b> / {{ twin.connection_count || 0 }}
                     </td>
                     <td>
                       <span :class="twin.status === 'active' ? 'st-active' : statusPillClass(twin.status)">
@@ -572,7 +572,7 @@
                 <span :class="cluster.master.status === 'active' ? 'a' : ''">{{ getStatusDisplayName(cluster.master.status) }}</span>
                 <span class="c">
                   <UsersIcon class="h-3 w-3" />
-                  {{ cluster.master.connected_clients || 0 }}/{{ cluster.master.child_sa_count || 0 }}
+                  {{ cluster.master.connected_count || 0 }}/{{ cluster.master.connection_count || 0 }}
                 </span>
               </div>
               <div class="auto">
@@ -639,7 +639,7 @@
                   <span :class="twin.status === 'active' ? 'a' : ''">{{ getStatusDisplayName(twin.status) }}</span>
                   <span class="c">
                     <UsersIcon class="h-3 w-3" />
-                    {{ twin.connected_clients || 0 }}/{{ twin.child_sa_count || 0 }}
+                    {{ twin.connected_count || 0 }}/{{ twin.connection_count || 0 }}
                   </span>
                 </div>
                 <div class="auto">
@@ -939,8 +939,8 @@ const stats = computed(() => {
   const list = filteredInterfaces.value
   const total = list.length
   const active = list.filter(i => i.status === 'active').length
-  const totalConnections = list.reduce((sum, i) => sum + (i.child_sa_count || 0), 0)
-  const connectedClients = list.reduce((sum, i) => sum + (i.connected_clients || 0), 0)
+  const totalConnections = list.reduce((sum, i) => sum + (i.connection_count || 0), 0)
+  const connectedClients = list.reduce((sum, i) => sum + (i.connected_count || 0), 0)
 
   return { total, active, totalConnections, connectedClients }
 })

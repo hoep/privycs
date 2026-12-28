@@ -149,13 +149,7 @@ func (g *Gateway) HandleCreateIPSecEAPUser(w http.ResponseWriter, r *http.Reques
 	}
 
 	// Store password (EAP-MSCHAPv2 requires plaintext password for NTLM hash computation)
-	db := g.dbManager.GetDB()
-	var userID int
-	err = db.QueryRowContext(r.Context(), `
-		INSERT INTO ipsec_eap_users (interface_id, username, password_encrypted, enabled)
-		VALUES ($1, $2, $3, true)
-		RETURNING id
-	`, interfaceID, req.Username, EncryptedString(req.Password)).Scan(&userID)
+	userID, err := repository.NewIPSecSQL(g.dbManager.GetDB()).InsertEAPUser(r.Context(), interfaceID, req.Username, EncryptedString(req.Password))
 	if err != nil {
 		if pqErr, ok := err.(*pq.Error); ok && pqErr.Code == "23505" {
 			respondWithError(w, http.StatusConflict, fmt.Sprintf("User '%s' already exists for this interface", req.Username), nil)

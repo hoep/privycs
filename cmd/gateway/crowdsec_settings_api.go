@@ -1,7 +1,9 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"time"
 
@@ -55,7 +57,9 @@ func (g *Gateway) handleGetCrowdSecSettings(w http.ResponseWriter, r *http.Reque
 	)
 
 	if err != nil {
-		logger.Error("Failed to get CrowdSec settings for agent %s: %v", agentID, err)
+		if !errors.Is(err, sql.ErrNoRows) {
+			logger.Error("Failed to get CrowdSec settings for agent %s: %v", agentID, err)
+		}
 
 		// Return default settings if not found
 		w.Header().Set("Content-Type", "application/json")

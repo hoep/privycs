@@ -387,8 +387,11 @@ func (e *UnifiedRoutingEngine) selectRoundRobinExitForClient(
 
 	// Get exits in region from both protocols
 	exits, err := e.getExitsInRegion(ctx, agentID, regionCode, protocolPref)
-	if err != nil || len(exits) == 0 {
-		return nil, fmt.Errorf("no exits in region %s: %w", regionCode, err)
+	if err != nil {
+		return nil, fmt.Errorf("exits in region %s: %w", regionCode, err)
+	}
+	if len(exits) == 0 {
+		return nil, fmt.Errorf("no exits in region %s", regionCode)
 	}
 
 	// Calculate rotation index

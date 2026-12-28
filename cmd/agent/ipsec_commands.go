@@ -1780,7 +1780,7 @@ func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 		// interfaces keep the default (empty) so behaviour is byte-identical.
 		SendCertReq: publicCertSendCertReq(req.SendCert),
 		Local: &SwanctlAuth{
-			Auth:    req.AuthMethod,
+			Auth:    ipsecServerAuth(req.AuthMethod),
 			ID:      req.LocalID,
 			Certs:   req.LocalCerts,
 			CACerts: req.CACerts,
@@ -1898,6 +1898,15 @@ func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 	}
 
 	return config
+}
+
+// ipsecServerAuth is how this side proves itself: EAP is for the client only
+// (RFC 7296, 2.16), the server uses its certificate.
+func ipsecServerAuth(authMethod string) string {
+	if strings.HasPrefix(authMethod, "eap") {
+		return "pubkey"
+	}
+	return authMethod
 }
 
 // addEAPCompanionConnection adds a companion connection for EAP-MSCHAPv2 clients

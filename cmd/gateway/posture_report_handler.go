@@ -466,7 +466,7 @@ func (h *PostureReportHandler) sendPostureNotification(agent *AgentConnection, a
 		severity = SeverityCritical
 		title = "Device blocked: " + agent.Hostname
 	case "compliant":
-		severity = SeverityInfo
+		severity = SeveritySuccess
 		title = "Device compliant: " + agent.Hostname
 	default:
 		return

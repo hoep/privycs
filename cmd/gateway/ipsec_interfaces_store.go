@@ -250,6 +250,7 @@ func (g *Gateway) createIPSecInterface(ctx context.Context, req *CreateIPSecInte
 		// the IPv6 pool fell back to a derived ULA and a new Shield interface
 		// had no provider link (no dynamic routing, no exit selection).
 		req.VirtualIPPoolIPv6, req.OverlayProviderInterfaceID, nullIfEmpty(req.OverlayProviderVPNType), req.OverlayRoutingPolicy,
+		req.StartAction, req.CloseAction, req.DPDAction,
 	).Scan(&id, &createdAt, &updatedAt)
 	if err != nil {
 		return nil, err

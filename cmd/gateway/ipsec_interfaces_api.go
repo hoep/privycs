@@ -131,6 +131,10 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 	}
 	// Timers with a unit ("45s") become plain seconds before anything is
 	// sent to the site or stored; an invalid one is refused here.
+	if err := req.checkExpertOptions(); err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+		return
+	}
 	if err := normalizeIPSecTimers(&req.IKELifetime, &req.ESPLifetime, &req.DPDDelay, &req.DPDTimeout); err != nil {
 		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
 		return
@@ -174,6 +178,10 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 	// based on InterfaceType and IKEVersion respectively.
 	req.InterfaceType, req.IKEVersion, req.ListenPort =
 		services.DefaultIPSecInterfaceFields(req.InterfaceType, req.IKEVersion, req.ListenPort)
+	if err := req.prepareEAP(); err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+		return
+	}
 
 	// Validate IPSec-specific sanity (self-loop, identity collision, catch-all trap).
 	// Rejects configurations that have been observed to kill the agent host's
@@ -317,7 +325,7 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 
 	// Certificate authentication without a chosen certificate: issue the
 	// server certificate from the chosen CA, or from a new CA of its own.
-	if req.AuthMethod == "pubkey" && req.LocalCertID == nil {
+	if ipsecServerNeedsCert(req.AuthMethod) && req.LocalCertID == nil {
 		if req.CAID != nil {
 			g.provisionIPSecServerCertFromCA(persistCtx, &req, created.ID)
 		} else {
@@ -331,17 +339,13 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 	}
 
 	warning := ""
-	if req.AuthMethod == "pubkey" && created.LocalCertID == nil {
+	eapWarning := g.enableIPSecEAP(persistCtx, &req, created)
+	if ipsecServerNeedsCert(req.AuthMethod) && created.LocalCertID == nil {
 		// Certificate authentication without a server certificate cannot
 		// accept any client; say so instead of answering a plain 201.
 		warning = "no server certificate could be issued for this interface; clients cannot connect until a certificate is assigned (see the gateway log)"
 	}
-	if startWarning := g.ipsecCreateStartWarning(persistCtx, created, req.Autostart); startWarning != "" {
-		if warning != "" {
-			warning += "; "
-		}
-		warning += startWarning
-	}
+	warning = joinWarnings(joinWarnings(eapWarning, warning), g.ipsecCreateStartWarning(persistCtx, created, req.Autostart))
 	if warning == "" && req.Autostart {
 		// Report the status the start just recorded.
 		if refreshed, err := g.getIPSecInterfaceByID(persistCtx, created.ID); err == nil {
@@ -809,9 +813,7 @@ func (g *Gateway) buildIPSecStartPayload(ctx context.Context, existing *IPSecInt
 	if existing.PQSafe {
 		g.applyClientPPKs(ctx, startData, existing)
 	}
-	if existing.StartAction != nil {
-		startData["start_action"] = *existing.StartAction
-	}
+	addIPSecActions(startData, existing)
 	if existing.Mode != nil {
 		startData["mode"] = *existing.Mode
 	}
@@ -1111,9 +1113,7 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 	if existing.PSKEncrypted != nil {
 		restartData["psk"] = g.decryptKeyMaterial(existing.AgentID, *existing.PSKEncrypted)
 	}
-	if existing.StartAction != nil {
-		restartData["start_action"] = *existing.StartAction
-	}
+	addIPSecActions(restartData, existing)
 	if existing.Mode != nil {
 		restartData["mode"] = *existing.Mode
 	}

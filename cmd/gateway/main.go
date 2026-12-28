@@ -84,6 +84,9 @@ func createGateway(config *GatewayConfig) *Gateway {
 	return gateway
 }
 
+// processStart is when this gateway process started.
+var processStart = time.Now()
+
 // setupSignalHandler sets up OS signal handling
 func setupSignalHandler() chan os.Signal {
 	sigChan := make(chan os.Signal, 1)
@@ -93,7 +96,6 @@ func setupSignalHandler() chan os.Signal {
 
 // performGracefulShutdown performs graceful gateway shutdown
 func performGracefulShutdown(gateway *Gateway) {
-	startTime := time.Now()
 	logger.Info("Received shutdown signal, starting graceful shutdown")
 
 	gateway.LogGatewayStopped()
@@ -102,7 +104,7 @@ func performGracefulShutdown(gateway *Gateway) {
 		logger.Error("Error during shutdown: %v", err)
 		logger.Info("Error during shutdown: %v", err)
 	} else {
-		uptime := time.Since(startTime)
+		uptime := time.Since(processStart).Round(time.Second)
 		logger.LogGatewayShutdown("privycs-gateway", "user_signal", uptime)
 		logger.Info("Gateway shutdown completed successfully")
 	}

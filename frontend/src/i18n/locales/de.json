@@ -9540,5 +9540,10 @@
 "✓ One uppercase letter": "✓ Ein Großbuchstabe",
 "✓ Optimal profile for {0} users": "✓ Optimales Profil für {0} Benutzer",
 "✓ Valid CIDR notation": "✓ Gültige CIDR-Notation",
-"🏳️ Unknown": "🏳️ Unbekannt"
+"🏳️ Unknown": "🏳️ Unbekannt",
+"Database backup": "Datenbank-Backup",
+"Database restore": "Datenbank-Wiederherstellung",
+"Gateway config backup": "Gateway-Konfigurations-Backup",
+"Agent config backup": "Agent-Konfigurations-Backup",
+"Agent config restore": "Agent-Konfigurations-Wiederherstellung"
 }

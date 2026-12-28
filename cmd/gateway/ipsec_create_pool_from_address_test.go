@@ -13,7 +13,7 @@ import (
 // pool is derived from that network (argument 11 of the insert).
 func TestCreateIPSecInterfaceDerivesPoolFromAddress(t *testing.T) {
 	g, mock := ctdGateway(t)
-	args := make([]driver.Value, 40)
+	args := make([]driver.Value, 43)
 	for i := range args {
 		args[i] = sqlmock.AnyArg()
 	}
@@ -35,7 +35,7 @@ func TestCreateIPSecInterfaceDerivesPoolFromAddress(t *testing.T) {
 // (arguments 37-40); before they were dropped.
 func TestCreateIPSecInterfaceStoresIPv6PoolAndProviderLink(t *testing.T) {
 	g, mock := ctdGateway(t)
-	args := make([]driver.Value, 40)
+	args := make([]driver.Value, 43)
 	for i := range args {
 		args[i] = sqlmock.AnyArg()
 	}

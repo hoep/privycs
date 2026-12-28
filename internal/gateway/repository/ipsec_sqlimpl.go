@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -1120,6 +1121,25 @@ func (r *IPSecSQL) GetInterfacePublicCertDomain(ctx context.Context, interfaceID
 	return domain, err
 }
 
+// EnableInterfaceEAP lets devices sign in with user name and password.
+func (r *IPSecSQL) EnableInterfaceEAP(ctx context.Context, interfaceID int) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE ipsec_interfaces SET eap_enabled = true, updated_at = NOW() WHERE id = $1`, interfaceID)
+	return err
+}
+
+// InsertEAPUser stores an enabled EAP user. The password must be of a type
+// that encrypts itself when written (EncryptedString).
+func (r *IPSecSQL) InsertEAPUser(ctx context.Context, interfaceID int, username string, password driver.Valuer) (int, error) {
+	var id int
+	err := r.db.QueryRowContext(ctx, `
+		INSERT INTO ipsec_eap_users (interface_id, username, password_encrypted, enabled)
+		VALUES ($1, $2, $3, true)
+		RETURNING id
+	`, interfaceID, username, password).Scan(&id)
+	return id, err
+}
+
 // QueryEAPUsersByInterfaceID migrated from
 // cmd/gateway/ipsec_interfaces_api.go's getIPSecEAPUsers. SQL preserved
 // verbatim including the enabled=true filter and ORDER BY username.
@@ -1164,7 +1184,8 @@ func (r *IPSecSQL) InsertInterfaceRow(ctx context.Context, args ...interface{}) 
 			esp_proposals, esp_lifetime, local_ts, remote_ts,
 			auth_method, ca_id, local_cert_id, psk_encrypted, eap_identity, eap_method,
 			status, autostart, address, mobike, encap, pq_safe, ppk_id, ppk_secret_encrypted,
-			virtual_ip_pool_ipv6, overlay_provider_interface_id, overlay_provider_vpn_type, overlay_routing_policy
+			virtual_ip_pool_ipv6, overlay_provider_interface_id, overlay_provider_vpn_type, overlay_routing_policy,
+			start_action, close_action, dpd_action
 		) VALUES (
 			$1, $2, $3, $4, $5,
 			$6, $7, $8, $9, $10,
@@ -1173,7 +1194,8 @@ func (r *IPSecSQL) InsertInterfaceRow(ctx context.Context, args ...interface{}) 
 			$19, $20, $21, $22,
 			$23, $24, $25, $26, $27, $28,
 			$29, $30, $31, $32, $33, $34, $35, $36,
-			$37, $38, $39, $40
+			$37, $38, $39, $40,
+			COALESCE($41, 'none'), COALESCE($42, 'none'), COALESCE($43, 'restart')
 		) RETURNING id, created_at, updated_at
 	`, args...)
 }
