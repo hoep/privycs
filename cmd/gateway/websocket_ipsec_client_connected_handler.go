@@ -67,16 +67,7 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 
 	db := g.dbManager.GetDB()
 
-	// Step 0: Resolve bypass connection names back to the base interface name.
-	// When a client matches a per-identity bypass TS override connection block
-	// (e.g., "ipsShield1-bypass-user-example-com"), the SA monitor reports that
-	// name as the connection_name. But the DB stores the base interface name
-	// ("ipsShield1"). Strip the "-bypass-*" suffix for DB lookups.
-	interfaceLookupName := connectionName
-	if idx := strings.Index(connectionName, "-bypass-"); idx > 0 {
-		interfaceLookupName = connectionName[:idx]
-		logger.Info("IPSec: Resolved bypass connection '%s' to base interface '%s'", connectionName, interfaceLookupName)
-	}
+	interfaceLookupName := g.ipsecInterfaceOfConnection(ctx, agent.ID, connectionName)
 
 	// Step 1: Match connection in DB.
 	// The SA name from strongSwan (connection_name) maps to the interface name
@@ -287,11 +278,7 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 
 	db := g.dbManager.GetDB()
 
-	// Resolve bypass connection names back to base interface name (same as connect handler)
-	interfaceLookupName := connectionName
-	if idx := strings.Index(connectionName, "-bypass-"); idx > 0 {
-		interfaceLookupName = connectionName[:idx]
-	}
+	interfaceLookupName := g.ipsecInterfaceOfConnection(ctx, agent.ID, connectionName)
 
 	// Step 1: Match connection in DB using same multi-strategy lookup as connect handler.
 	// We avoid matching on virtual_ip because the SA monitor may report a different VIP

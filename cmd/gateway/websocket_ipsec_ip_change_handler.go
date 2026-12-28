@@ -46,10 +46,7 @@ func (g *Gateway) handleIPSecClientIPChanged(agent *AgentConnection, msg Gateway
 	db := g.dbManager.GetDB()
 
 	// 2. Resolve connection in DB using same multi-strategy lookup as handleIPSecClientConnected
-	interfaceLookupName := connectionName
-	if idx := strings.Index(connectionName, "-bypass-"); idx > 0 {
-		interfaceLookupName = connectionName[:idx]
-	}
+	interfaceLookupName := g.ipsecInterfaceOfConnection(ctx, agent.ID, connectionName)
 
 	var connectionID, interfaceID int
 	var interfaceRole string

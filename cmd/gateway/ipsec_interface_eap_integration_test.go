@@ -42,4 +42,19 @@ func TestIPSecEAPAndActionsStored(t *testing.T) {
 	if err != nil || len(users) != 1 || users[0].Username != "device" || users[0].PasswordEncrypted != "long-enough" {
 		t.Fatalf("EAP users: %d, err=%v", len(users), err)
 	}
+
+	// Connections of the site belong to this interface.
+	for connection, want := range map[string]string{
+		"ipsec-eap-0": "ipsec-eap-0", "ipsec-eap-0-eap": "ipsec-eap-0", "ipsec-eap-0-bypass-x": "ipsec-eap-0",
+	} {
+		if got := g.ipsecInterfaceOfConnection(ctx, agentID, connection); got != want {
+			t.Errorf("%s belongs to %s, want %s", connection, got, want)
+		}
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE ipsec_interfaces SET interface_name = 'office-eap' WHERE id = $1`, created.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := g.ipsecInterfaceOfConnection(ctx, agentID, "office-eap"); got != "office-eap" {
+		t.Errorf("interface office-eap resolved to %s", got)
+	}
 }

@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"strings"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/internal/gateway/services"
@@ -64,4 +66,26 @@ func joinWarnings(a, b string) string {
 		return a + b
 	}
 	return a + "; " + b
+}
+
+// ipsecInterfaceOfConnection returns the interface a strongSwan connection
+// belongs to. The site runs more connections for one interface: "-bypass-<id>"
+// for a client with bypass networks and "-eap" for user name and password.
+func (g *Gateway) ipsecInterfaceOfConnection(ctx context.Context, agentID, connection string) string {
+	if idx := strings.Index(connection, "-bypass-"); idx > 0 {
+		return connection[:idx]
+	}
+	base, isEAP := strings.CutSuffix(connection, "-eap")
+	if !isEAP || base == "" {
+		return connection
+	}
+	// The interface itself may be called "...-eap".
+	_, err := repository.NewIPSecSQL(g.dbManager.GetDB()).GetInterfaceIDByName(ctx, agentID, connection)
+	if errors.Is(err, sql.ErrNoRows) {
+		return base
+	}
+	if err != nil {
+		logger.Error("IPSec connection %s on %s: %v", connection, agentID, err)
+	}
+	return connection
 }
