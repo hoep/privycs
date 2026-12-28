@@ -61,7 +61,7 @@
                 <span class="h-2.5 w-2.5 rounded-full bg-transparent"></span>
               </span>
             </template>
-            <span class="absolute top-10 left-1/2 transform -translate-x-1/2 w-max text-xs font-medium" :class="currentStep >= index + 1 ? 'text-primary-600 dark:text-primary-400' : 'text-text-secondary'">
+            <span class="absolute top-10 left-1/2 transform -translate-x-1/2 w-max text-xs font-medium" :class="[currentStep >= index + 1 ? 'text-primary-600 dark:text-primary-400' : 'text-text-secondary', currentStep === index + 1 ? '' : 'hidden sm:block']">
               {{ step.name }}
             </span>
           </li>

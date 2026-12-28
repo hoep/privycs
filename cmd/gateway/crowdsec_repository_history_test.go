@@ -44,7 +44,7 @@ func TestGetDecisionsHistoryByOrigin_Happy(t *testing.T) {
 		AddRow(from, 10, 2, 1, 3, 2, 1, 1, 1, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0).
 		AddRow(to, 11, 1, 0, 3, 2, 1, 1, 2, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0)
 
-	mock.ExpectQuery(`WITH time_series AS`).
+	mock.ExpectQuery(`WITH points AS`).
 		WithArgs(from, to, "15 minutes").
 		WillReturnRows(rows)
 
@@ -78,7 +78,7 @@ func TestGetDecisionsHistoryByOrigin_WithOriginAndAgentFilters(t *testing.T) {
 func TestGetDecisionsHistoryByOrigin_QueryError(t *testing.T) {
 	t.Parallel()
 	r, mock := newCrowdSecRepoForTest(t)
-	mock.ExpectQuery(`WITH time_series AS`).
+	mock.ExpectQuery(`WITH points AS`).
 		WillReturnError(errors.New("connection lost"))
 	_, err := r.GetDecisionsHistoryByOrigin(context.Background(), time.Now(), time.Now(), "1h", "", "")
 	if err == nil {
@@ -92,7 +92,7 @@ func TestGetDecisionsHistoryByOrigin_ScanError(t *testing.T) {
 	// Wrong-typed column to force Scan error: time column receives a string.
 	bad := sqlmock.NewRows(decisionsHistoryColumns).
 		AddRow("not-a-time", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-	mock.ExpectQuery(`WITH time_series AS`).WillReturnRows(bad)
+	mock.ExpectQuery(`WITH points AS`).WillReturnRows(bad)
 	if _, err := r.GetDecisionsHistoryByOrigin(context.Background(), time.Now(), time.Now(), "1h", "", ""); err == nil {
 		t.Fatal("expected scan error")
 	}
@@ -101,7 +101,7 @@ func TestGetDecisionsHistoryByOrigin_ScanError(t *testing.T) {
 func TestGetDecisionsHistoryByOrigin_EmptyResult(t *testing.T) {
 	t.Parallel()
 	r, mock := newCrowdSecRepoForTest(t)
-	mock.ExpectQuery(`WITH time_series AS`).
+	mock.ExpectQuery(`WITH points AS`).
 		WillReturnRows(sqlmock.NewRows(decisionsHistoryColumns))
 	got, err := r.GetDecisionsHistoryByOrigin(context.Background(), time.Now(), time.Now(), "1h", "", "")
 	if err != nil {

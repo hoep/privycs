@@ -75,7 +75,7 @@
         <div class="dx-kpi">
           <div class="top">
             <span class="lab"><span class="gi"><SignalIcon /></span> VPN Tunnels</span>
-            <span class="chip up">{{ interfacesRunning }}/{{ vpnEndpoints }}</span>
+            <span class="chip" :class="interfacesRunning < vpnEndpoints ? 'warn' : 'up'">{{ interfacesRunning }}/{{ vpnEndpoints }}</span>
           </div>
           <div class="big" style="margin-top:2px;cursor:pointer" @click="router.push('/vpn/unified/interfaces')">{{ interfacesRunning }}<small>/{{ vpnEndpoints }}</small></div>
           <div v-if="vpnBreakdown.total > 0" class="dx-protos">
@@ -587,9 +587,7 @@ const vpnEndpoints = computed(() => {
 
 // Running/active interfaces count (for top-right display like Dashboard)
 const interfacesRunning = computed(() => {
-  // All configured interfaces are considered running
-  // In future, filter by status if interface status tracking is added
-  return vpnEndpoints.value
+  return agentSummary.value?.running_endpoints ?? vpnEndpoints.value
 })
 
 const connectedClients = computed(() => {

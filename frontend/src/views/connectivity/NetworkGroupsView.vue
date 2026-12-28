@@ -859,7 +859,7 @@ onMounted(async () => {
 .empty .ic{width:56px;height:56px;border-radius:16px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;margin:0 auto 16px}
 .empty .ic svg{width:28px;height:28px}
 .empty h3{font-size:15px;font-weight:600;color:var(--fg);margin:0 0 6px}
-.empty p{font-size:13px;color:var(--fg-3);margin:0}
+.empty p{font-size:13px;color:var(--fg-3);margin:0 auto}
 .empty .btn{margin-left:auto;margin-right:auto}
 
 /* ===== buttons (mockup admin-kit: inline, auto-width — overrides console-kit full-width .btn) ===== */

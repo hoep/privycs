@@ -1874,7 +1874,7 @@ const clientAvailableInterfaces = computed(() => {
 
 // Active interface count
 const activeInterfaceCount = computed(() => {
-  return interfaces.value.filter(i => i.interface_type === 'server').length
+  return interfaces.value.filter(i => i.interface_type === 'server' && i.status === 'active').length
 })
 
 // Exit Points State

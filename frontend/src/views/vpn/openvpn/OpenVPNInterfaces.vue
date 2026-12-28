@@ -9,7 +9,7 @@
             <h1>OpenVPN Interfaces</h1>
             <p class="sub">Manage OpenVPN server and client interfaces</p>
           </div>
-          <div class="flex items-center space-x-3">
+          <div class="flex flex-wrap items-center gap-3">
             <!-- Mass Delete Indicator -->
             <MassDeleteIndicator />
             <span class="dx-live"><span class="pdot"></span> Live</span>

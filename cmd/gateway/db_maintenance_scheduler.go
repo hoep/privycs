@@ -25,8 +25,8 @@ type ScheduledMaintenanceConfig struct {
 	VacuumEnabled     bool      `json:"vacuum_enabled"`
 	AnalyzeEnabled    bool      `json:"analyze_enabled"`
 	ReindexEnabled    bool      `json:"reindex_enabled"`
-	LastRun           time.Time `json:"last_run,omitempty"`
-	NextRun           time.Time `json:"next_run,omitempty"`
+	LastRun           time.Time `json:"last_run,omitzero"`
+	NextRun           time.Time `json:"next_run,omitzero"`
 	LastRunStatus     string    `json:"last_run_status,omitempty"`
 	LastRunMessage    string    `json:"last_run_message,omitempty"`
 	LastRunDurationMs int64     `json:"last_run_duration_ms,omitempty"`

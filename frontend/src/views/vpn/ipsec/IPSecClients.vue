@@ -968,7 +968,7 @@ const clientStats = computed(() => {
     total: conns.length,
     connected,
     disconnected: conns.length - connected,
-    activeInterfaces: new Set(conns.map(c => c.interface_name)).size
+    activeInterfaces: interfaces.value.filter(i => i.status === 'active').length
   }
 })
 

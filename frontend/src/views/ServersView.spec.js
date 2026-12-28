@@ -149,14 +149,15 @@ describe('ServersView.vue', () => {
       vpn_provider_peers_connected: 1,
       openvpn_exits_connected: 1,
       ipsec_connections_connected: 3,
-      total_interfaces: 6
+      total_interfaces: 6,
+      running_endpoints: 5
     }
     const { wrapper } = await mountView()
     expect(wrapper.vm.vpnBreakdown).toEqual({ total: 6, wireguard: 3, openvpn: 2, ipsec: 1 })
     // 4 + 2 + 1 + 1 + 3
     expect(wrapper.vm.connectedClients).toBe(11)
     expect(wrapper.vm.vpnEndpoints).toBe(6)
-    expect(wrapper.vm.interfacesRunning).toBe(6)
+    expect(wrapper.vm.interfacesRunning).toBe(5)
   })
 
   it('returns zeroed VPN data when no agent metrics are available', async () => {

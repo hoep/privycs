@@ -256,7 +256,7 @@ func decisionsHistoryCols() []string {
 
 func TestWS5EWeb_DecisionsHistory_Happy_Empty(t *testing.T) {
 	g, mock := newReadHandlerGateway(t)
-	mock.ExpectQuery("WITH time_series AS").
+	mock.ExpectQuery("WITH points AS").
 		WillReturnRows(sqlmock.NewRows(decisionsHistoryCols()))
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/decisions/history?range=1d&origin=crowdsec", nil)
@@ -284,7 +284,7 @@ func TestWS5EWeb_DecisionsHistory_Happy_Empty(t *testing.T) {
 
 func TestWS5EWeb_DecisionsHistory_DBError_500(t *testing.T) {
 	g, mock := newReadHandlerGateway(t)
-	mock.ExpectQuery("WITH time_series AS").WillReturnError(sql.ErrConnDone)
+	mock.ExpectQuery("WITH points AS").WillReturnError(sql.ErrConnDone)
 
 	req := httptest.NewRequest(http.MethodGet, "/x", nil)
 	w := httptest.NewRecorder()

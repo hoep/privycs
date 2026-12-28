@@ -50,10 +50,10 @@
     </div>
 
     <div class="py-8">
-      <div class="flex gap-6">
+      <div class="flex flex-col lg:flex-row gap-6">
         <!-- Sidebar with document list -->
-        <div class="w-80 flex-shrink-0">
-          <div class="bg-surface rounded-lg shadow-sm border border-border sticky top-6">
+        <div class="w-full lg:w-80 flex-shrink-0">
+          <div class="bg-surface rounded-lg shadow-sm border border-border lg:sticky lg:top-6">
             <!-- Search box -->
             <div class="p-4 border-b border-border">
               <div class="relative">

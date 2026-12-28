@@ -54,7 +54,7 @@ function makeInterface(over = {}) {
     interface_mode: 'tunnel',
     autostart: true,
     created_at: '2026-01-01T00:00:00Z',
-    address: '10.8.0.1/24',
+    network_address: '10.8.0.1/24',
     ...over,
   }
 }
@@ -66,7 +66,9 @@ function makeConn(over = {}) {
 async function mountView(opts = {}) {
   const iface = opts.iface ?? makeInterface()
   getInterface.mockResolvedValue(opts.raw ? iface : { data: iface })
-  getInterfaceConnections.mockResolvedValue({ data: { items: opts.connections ?? [] } })
+  // the shape HandleGetInterfaceConnections answers with
+  const connections = opts.connections ?? []
+  getInterfaceConnections.mockResolvedValue({ connections, total: connections.length })
   const router = createRouter({ history: createMemoryHistory(), routes })
   router.push({ name: 'detail', params: { protocol: iface?.protocol || 'wireguard', id: String(iface?.id ?? 7) } })
   await router.isReady()
@@ -99,6 +101,15 @@ describe('UnifiedInterfaceDetail', () => {
     expect(wrapper.vm.loading).toBe(false)
     expect(wrapper.vm.interfaceData.interface_name).toBe('wg0')
     expect(wrapper.vm.connections).toHaveLength(1)
+    expect(wrapper.text()).toContain('10.8.0.1/24')
+  })
+
+  it('shows the server network of an OpenVPN interface and invents no cipher', async () => {
+    const { wrapper } = await mountView({
+      iface: makeInterface({ protocol: 'openvpn', network_address: undefined, server_network: '10.9.0.0/24' }),
+    })
+    expect(wrapper.text()).toContain('10.9.0.0/24')
+    expect(wrapper.text()).not.toContain('AES-256-GCM')
   })
 
   it('unwraps a bare interface response (no .data envelope)', async () => {
@@ -150,7 +161,7 @@ describe('UnifiedInterfaceDetail', () => {
 
   it('sets error and clears loading when getInterface rejects', async () => {
     getInterface.mockRejectedValue({ response: { data: { error: 'boom' } } })
-    getInterfaceConnections.mockResolvedValue({ data: { items: [] } })
+    getInterfaceConnections.mockResolvedValue({ connections: [], total: 0 })
     const router = createRouter({ history: createMemoryHistory(), routes })
     router.push({ name: 'detail', params: { protocol: 'wireguard', id: '9' } })
     await router.isReady()

@@ -64,7 +64,7 @@
         :key="tab.id"
         :to="tab.to"
         class="ag-tab"
-        :class="{ on: $route.path.includes(tab.id) }"
+        :class="{ on: $route.path.startsWith(tab.to) }"
       >
         <component :is="tab.icon" />
         {{ tab.name }}

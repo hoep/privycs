@@ -51,7 +51,7 @@
                 ]"
               ></span>
             </div>
-            <span class="absolute -bottom-6 left-0 text-xs font-medium" :class="currentStep >= index ? 'text-info-600' : 'text-text-secondary'">
+            <span class="absolute -bottom-6 left-0 text-xs font-medium" :class="[currentStep >= index ? 'text-info-600' : 'text-text-secondary', currentStep === index ? '' : 'hidden sm:block']">
               {{ step.name }}
             </span>
           </li>

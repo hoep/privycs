@@ -135,6 +135,7 @@ describe('IPSecClients', () => {
       makeConn({ id: 2, is_connected: false, interface_name: 'a' }),
       makeConn({ id: 3, is_connected: true, interface_name: 'b' }),
     ])
+    wrapper.vm.interfaces = [{ id: 1, status: 'active' }, { id: 2, status: 'active' }, { id: 3, status: 'inactive' }]
     expect(wrapper.vm.clientStats).toEqual({
       total: 3,
       connected: 2,

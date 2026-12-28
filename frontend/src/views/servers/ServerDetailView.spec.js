@@ -30,7 +30,7 @@ function makeRouter() {
     routes: [
       { path: '/sites', name: 'sites', component: { template: '<div/>' } },
       {
-        path: '/sites/:serverId/:tab?',
+        path: '/sites/:serverId/:tab?/:section?',
         name: 'detail',
         component: { template: '<div/>' }
       }
@@ -77,6 +77,11 @@ describe('ServerDetailView.vue', () => {
 
   afterEach(() => {
     vi.clearAllMocks()
+  })
+
+  it('marks only Configuration on the IP rules page (/config/routing)', async () => {
+    const { wrapper } = await mountView('/sites/agent-77/config/routing')
+    expect(wrapper.findAll('.ag-tab.on').map(t => t.text())).toEqual(['Configuration'])
   })
 
   it('derives serverId from the route param and loads config on mount', async () => {

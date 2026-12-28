@@ -110,7 +110,7 @@ const fetchConnections = async () => {
   connectionsLoading.value = true
   try {
     const response = await getInterfaceConnections(protocol.value, interfaceId.value)
-    connections.value = response.data?.items || response.items || []
+    connections.value = response.connections || []
   } catch (err) {
     console.error('Failed to fetch connections:', err)
   } finally {
@@ -405,13 +405,13 @@ watch([protocol, interfaceId], () => {
               </template>
 
               <template v-if="interfaceData.protocol === 'openvpn'">
-                <div>
+                <div v-if="interfaceData.protocol_config?.protocol">
                   <dt class="text-sm font-medium text-text-secondary">Protocol</dt>
-                  <dd class="text-sm text-text uppercase">{{ interfaceData.protocol_config?.protocol || 'UDP' }}</dd>
+                  <dd class="text-sm text-text uppercase">{{ interfaceData.protocol_config.protocol }}</dd>
                 </div>
-                <div>
+                <div v-if="interfaceData.protocol_config?.cipher">
                   <dt class="text-sm font-medium text-text-secondary">Cipher</dt>
-                  <dd class="text-sm text-text">{{ interfaceData.protocol_config?.cipher || 'AES-256-GCM' }}</dd>
+                  <dd class="text-sm text-text">{{ interfaceData.protocol_config.cipher }}</dd>
                 </div>
               </template>
             </dl>
@@ -427,11 +427,11 @@ watch([protocol, interfaceId], () => {
             <dl class="grid grid-cols-2 gap-4">
               <div class="col-span-2">
                 <dt class="text-sm font-medium text-text-secondary">Address</dt>
-                <dd class="text-sm text-text font-mono">{{ interfaceData.address || 'N/A' }}</dd>
+                <dd class="text-sm text-text font-mono">{{ interfaceData.network_address || interfaceData.server_network || 'N/A' }}</dd>
               </div>
-              <div v-if="interfaceData.dns" class="col-span-2">
+              <div v-if="interfaceData.dns_servers" class="col-span-2">
                 <dt class="text-sm font-medium text-text-secondary">DNS</dt>
-                <dd class="text-sm text-text font-mono">{{ interfaceData.dns }}</dd>
+                <dd class="text-sm text-text font-mono">{{ interfaceData.dns_servers }}</dd>
               </div>
               <div v-if="interfaceData.endpoint" class="col-span-2">
                 <dt class="text-sm font-medium text-text-secondary">Endpoint</dt>
@@ -494,7 +494,7 @@ watch([protocol, interfaceId], () => {
                   class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary font-mono"
                  
                 >
-                  {{ conn.client_allowed_ips || conn.allowed_ips || conn.virtual_address || 'N/A' }}
+                  {{ conn.client_allowed_ips || conn.tunnel_address || conn.assigned_networks || 'N/A' }}
                 </td>
                 </AppTooltip>
                 <td class="px-6 py-4 whitespace-nowrap text-sm">

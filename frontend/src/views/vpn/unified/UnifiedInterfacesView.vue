@@ -9,7 +9,7 @@
             <h1>VPN Interfaces</h1>
             <p class="sub">Unified view of WireGuard, OpenVPN, and IPSec interfaces</p>
           </div>
-          <div class="flex items-center space-x-3">
+          <div class="flex flex-wrap items-center gap-3">
             <span class="dx-live"><span class="pdot"></span> Live</span>
             <button type="button" @click="showAddTwinModal = true" class="btn btn-ghost btn-sm">
               <ArrowsRightLeftIcon class="h-4 w-4" aria-hidden="true" />

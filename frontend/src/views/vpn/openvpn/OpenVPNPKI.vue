@@ -3,7 +3,7 @@
     <!-- Header -->
     <div class="pt-2">
       <div class="py-6">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-4">
           <div class="flex items-center space-x-4">
             <router-link
               to="/vpn"

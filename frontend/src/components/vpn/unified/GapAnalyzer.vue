@@ -151,7 +151,7 @@
         </div>
       </div>
 
-      <div class="mt-4 flex items-center gap-3">
+      <div class="mt-4 flex flex-wrap items-center gap-3">
         <button type="button" :disabled="!canCompare || isLoading" @click="runCompare"
           class="btn btn-primary" :class="{ 'opacity-50 cursor-not-allowed': !canCompare || isLoading }">
           <ArrowPathIcon v-if="isLoading" class="animate-spin" />
@@ -179,7 +179,7 @@
         </div>
 
         <!-- Not linked: marry the selected pair -->
-        <div v-else class="flex items-center gap-2 pl-2 border-l border-border">
+        <div v-else class="flex flex-wrap items-center gap-2 pl-2 border-l border-border">
           <AppSwitch v-model="marryAutosync" />
           <span class="text-sm text-text">Autosync</span>
           <AppTooltip text="Marry these two interfaces: clone becomes a managed read-only mirror of parent">
