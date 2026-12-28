@@ -348,11 +348,15 @@ func installCoreDNSServiceUnit() error {
 	// (not full DAC_OVERRIDE) so the key is readable regardless of which user owns it;
 	// running as root, not User=coredns, keeps this working even where the coredns
 	// user does not exist (in which case the key stays root-owned anyway).
+	//
+	// StartLimitIntervalSec=0: at boot CoreDNS fails until the overlay interfaces
+	// named in the Corefile exist. systemd must not give up before that.
 	unit := fmt.Sprintf(`[Unit]
 Description=CoreDNS DNS server (Privycs)
 Documentation=https://coredns.io
 After=network.target dnsmasq.service
 Requires=dnsmasq.service
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -381,7 +385,7 @@ WantedBy=multi-user.target
 }
 
 // ensureCoreDNSUnitOrdering repairs an already-installed CoreDNS unit that still
-// lacks the dnsmasq ordering/dependency.
+// lacks the dnsmasq ordering/dependency or still has a start limit.
 //
 // installCoreDNSServiceUnit only ever runs on a deploy_dns_stack command, so an
 // agent whose CoreDNS was installed before the ordering fix would keep its old
@@ -394,14 +398,14 @@ func ensureCoreDNSUnitOrdering() {
 	if err != nil {
 		return // CoreDNS not installed here -- nothing to repair
 	}
-	if strings.Contains(string(data), "Requires=dnsmasq.service") {
-		return // already ordered
+	if strings.Contains(string(data), "Requires=dnsmasq.service") && strings.Contains(string(data), "StartLimitIntervalSec=0") {
+		return // already current
 	}
 	if err := installCoreDNSServiceUnit(); err != nil {
 		logger.Warning("CoreDNS unit ordering repair failed: %v", err)
 		return
 	}
-	logger.Info("CoreDNS systemd unit repaired: now orders After/Requires=dnsmasq.service (boot-race fix)")
+	logger.Info("CoreDNS systemd unit repaired: starts after dnsmasq and without a start limit")
 }
 
 // startCoreDNSService enables and starts the CoreDNS systemd service.

@@ -210,10 +210,14 @@ func (w *WebSocketAgent) startDNSMetricsCollection() {
 		defer ticker.Stop()
 
 		logger.Info("DNS metrics collection started (30s interval)")
+		var watch corefileWatch
 
 		for {
 			select {
 			case <-ticker.C:
+				if m := w.ensureCoreDNSManager(); m != nil && dnsSyncHostApplyEnabled {
+					m.superviseCoreDNS(&watch)
+				}
 				w.collectAndSendDNSMetrics()
 			case <-w.stopChan:
 				logger.Info("DNS metrics collection stopped")

@@ -487,6 +487,11 @@ func TestUc2DnsStackInstallCoreDNSServiceUnit(t *testing.T) {
 	if !strings.Contains(wroteBody, "CAP_DAC_READ_SEARCH") {
 		t.Fatalf("unit body must grant CAP_DAC_READ_SEARCH so CoreDNS can read the DoT key: %s", wroteBody)
 	}
+	// Without a start limit systemd keeps trying until the overlay interfaces named
+	// in the Corefile exist; with one, CoreDNS stayed down after a reboot.
+	if !strings.Contains(wroteBody, "StartLimitIntervalSec=0") {
+		t.Fatalf("systemd must not give up on CoreDNS at boot: %s", wroteBody)
+	}
 
 	// Failure: writeFileWithSudo errors.
 	writeFileWithSudo = func(path string, data []byte, perm os.FileMode) error {
