@@ -336,7 +336,7 @@ async function loadExitPoints() {
 
   try {
     // Pass peer_id to get exit points filtered by routing policy
-    const response = await getExitPoints(props.connection?.peer_id)
+    const response = await getExitPoints(props.connection?.peer_id, props.connection?.client_protocol)
 
     // Keep all exit points (including current one for visual reference)
     availableExitPoints.value = response.exit_points || []

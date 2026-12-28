@@ -1630,10 +1630,14 @@ func (r *OpenVPNSQL) GetClientForAutoRoutingRow(ctx context.Context, interfaceNa
 			i.interface_role,
 			i.overlay_provider_interface_id,
 			i.overlay_provider_vpn_type,
-			COALESCE(i.overlay_routing_policy, 'lowest_latency'),
-			c.assigned_ip_ipv6::text
+			COALESCE(r.routing_policy, i.overlay_routing_policy, 'lowest_latency'),
+			c.assigned_ip_ipv6::text,
+			COALESCE(r.routing_provider_peer_id, r.openvpn_exit_id, 0),
+			CASE WHEN r.routing_provider_peer_id IS NOT NULL THEN 'wireguard' ELSE 'openvpn' END,
+			COALESCE(NULLIF(r.round_robin_region, 'all'), '')
 		FROM openvpn_clients c
 		JOIN openvpn_interfaces i ON c.interface_id = i.id
+		LEFT JOIN peer_routing_rules r ON r.openvpn_client_id = c.id AND r.enabled = true
 		WHERE i.interface_name = $1 AND i.agent_id = $2 AND c.certificate_cn = $3
 	`, interfaceName, agentID, commonName)
 }
@@ -2018,12 +2022,14 @@ func (r *OpenVPNSQL) InsertOpenVPNClientRoutingRule(ctx context.Context, args ..
 
 // GetInterfaceRoleAndRoutingPolicyRow -- handleOpenVPNClientIPChange interface
 // gate. SQL preserved verbatim.
-func (r *OpenVPNSQL) GetInterfaceRoleAndRoutingPolicyRow(ctx context.Context, interfaceName, agentID string) *sql.Row {
+func (r *OpenVPNSQL) GetInterfaceRoleAndRoutingPolicyRow(ctx context.Context, interfaceName, agentID, certCN string) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
-		SELECT i.interface_role, COALESCE(i.overlay_routing_policy, 'lowest_latency')
+		SELECT i.interface_role, COALESCE(r.routing_policy, i.overlay_routing_policy, 'lowest_latency')
 		FROM openvpn_interfaces i
+		LEFT JOIN openvpn_clients c ON c.interface_id = i.id AND c.certificate_cn = $3
+		LEFT JOIN peer_routing_rules r ON r.openvpn_client_id = c.id AND r.enabled = true
 		WHERE i.interface_name = $1 AND i.agent_id = $2
-	`, interfaceName, agentID)
+	`, interfaceName, agentID, certCN)
 }
 
 // UpdateClientRealAddress -- handleOpenVPNClientIPChange persist step. SQL

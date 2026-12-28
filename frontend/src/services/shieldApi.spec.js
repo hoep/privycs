@@ -85,7 +85,7 @@ describe('shieldApi', () => {
       await getExitPoints(11)
 
       expect(apiRequest).toHaveBeenCalledWith(
-        '/api/v1/vpn/overlay/exit-points?peer_id=11',
+        '/api/v1/vpn/overlay/exit-points?peer_id=11&client_protocol=wireguard',
         { method: 'GET' }
       )
     })

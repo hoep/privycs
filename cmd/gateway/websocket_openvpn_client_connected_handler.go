@@ -44,12 +44,14 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 	var overlayProviderVPNType sql.NullString
 	var overlayRoutingPolicy string
 	var clientAssignedIPv6 sql.NullString
+	var ruleExitID int
+	var ruleExitProtocol, ruleRegion string
 
 	ovRepo := repository.NewOpenVPNSQL(db)
 	err := ovRepo.GetClientForAutoRoutingRow(ctx, interfaceName, agentID, commonName).Scan(
 		&clientID, &interfaceID, &interfaceRole,
 		&overlayProviderID, &overlayProviderVPNType, &overlayRoutingPolicy,
-		&clientAssignedIPv6,
+		&clientAssignedIPv6, &ruleExitID, &ruleExitProtocol, &ruleRegion,
 	)
 
 	if err != nil {
@@ -106,14 +108,26 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 		return
 	}
 
-	exit, err := routingEngine.SelectExitForClient(
-		ctx,
-		clientID,
-		ClientProtocolOpenVPN,
-		agentID,
-		UnifiedRoutingPolicy(overlayRoutingPolicy),
-		protocolPref,
-	)
+	// The rule of the device counts, like for WireGuard; the rule of the shield is
+	// for devices without one. A fixed exit stays, and round robin changes the exit
+	// when the interval has passed, not when the device connects.
+	var exit *UnifiedExitSelection
+	keepsExit := overlayRoutingPolicy == "manual" || overlayRoutingPolicy == "round_robin"
+	if keepsExit && ruleExitID == 0 && overlayRoutingPolicy == "round_robin" {
+		ruleExitID, ruleExitProtocol = g.firstTurnExit(ctx, int(overlayProviderID.Int64), overlayProviderVPNType.String, ruleRegion)
+	}
+	if keepsExit && ruleExitID > 0 {
+		exit, err = routingEngine.getExitByID(ctx, ruleExitID, ExitProtocol(ruleExitProtocol))
+	} else {
+		exit, err = routingEngine.SelectExitForClient(
+			ctx,
+			clientID,
+			ClientProtocolOpenVPN,
+			agentID,
+			UnifiedRoutingPolicy(overlayRoutingPolicy),
+			protocolPref,
+		)
+	}
 
 	if err != nil {
 		logger.Error("Failed to select exit for OpenVPN client %d: %v", clientID, err)
@@ -159,16 +173,20 @@ func (g *Gateway) applyOpenVPNExit(ctx context.Context, d openVPNDevice, exit *U
 		return true
 	}
 
-	// 7. Update routing rule in database
-	err := routingEngine.UpdateRoutingRule(
-		ctx,
-		d.ID,
-		ClientProtocolOpenVPN,
-		exit.ExitID,
-		exit.Protocol,
-		UnifiedRoutingPolicy(policy),
-		protocolPref,
-	)
+	// 7. Store the exit. An existing rule keeps everything else: it may have been
+	// changed since the policy was read.
+	stored, err := repository.SetOpenVPNClientExit(ctx, g.dbManager.GetDB(), d.ID, exit.ExitID, string(exit.Protocol))
+	if err == nil && !stored {
+		err = routingEngine.UpdateRoutingRule(
+			ctx,
+			d.ID,
+			ClientProtocolOpenVPN,
+			exit.ExitID,
+			exit.Protocol,
+			UnifiedRoutingPolicy(policy),
+			protocolPref,
+		)
+	}
 
 	if err != nil {
 		logger.Error("Failed to update routing rule for OpenVPN client %d: %v", d.ID, err)

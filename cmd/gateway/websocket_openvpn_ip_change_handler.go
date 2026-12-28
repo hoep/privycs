@@ -46,11 +46,11 @@ func (g *Gateway) handleOpenVPNClientIPChanged(agent *AgentConnection, msg Gatew
 
 	db := g.dbManager.GetDB()
 
-	// 2. Look up interface routing policy from DB - skip if manual or round_robin
+	// 2. Look up the rule of the client, else of its shield - skip if manual or round_robin
 	var overlayRoutingPolicy string
 	var interfaceRole string
 	err := repository.NewOpenVPNSQL(db).
-		GetInterfaceRoleAndRoutingPolicyRow(ctx, interfaceName, agent.ID).
+		GetInterfaceRoleAndRoutingPolicyRow(ctx, interfaceName, agent.ID, clientName).
 		Scan(&interfaceRole, &overlayRoutingPolicy)
 
 	if err != nil {

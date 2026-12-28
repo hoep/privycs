@@ -332,7 +332,7 @@
                             <GlobeAltIcon class="h-4 w-4" />
                           </button>
                           </AppTooltip>
-                          <AppTooltip v-if="canChangeExit(conn)" text="Change Exit Point">
+                          <AppTooltip text="Change Exit Point">
                           <button
                             @click="handleChangeExit(conn)"
                             class="p-1.5 text-primary-600 dark:text-primary-400 hover:text-info-900 dark:hover:text-info-300 hover:bg-info-50 dark:hover:bg-info-900/20 rounded"
@@ -503,7 +503,7 @@
                           <GlobeAltIcon class="h-4 w-4" />
                         </button>
                         </AppTooltip>
-                        <AppTooltip v-if="canChangeExit(conn)" text="Change Exit Point">
+                        <AppTooltip text="Change Exit Point">
                         <button
                           @click="handleChangeExit(conn)"
                           class="p-1.5 text-primary-600 dark:text-primary-400 hover:text-info-900 dark:hover:text-info-300 hover:bg-info-50 dark:hover:bg-info-900/20 rounded"
@@ -739,11 +739,6 @@ async function reloadForNewShield() {
   } catch (err) {
     console.error('Failed to reload shields:', err)
   }
-}
-
-// Only WireGuard clients can have a fixed exit.
-function canChangeExit(connection) {
-  return connection.client_protocol === 'wireguard'
 }
 
 // Connection interaction handlers

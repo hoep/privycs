@@ -527,6 +527,7 @@ const loadData = async () => {
 
   loading.value = true
   error.value = ''
+  resolvedProviderInterfaceId.value = null
 
   // Resolve provider interface ID if not provided via props
   // Must use the client interface's overlay_provider_interface_id, not just the first provider
@@ -545,9 +546,16 @@ const loadData = async () => {
     // Load all data in parallel with individual error handling
 
 
-    const effectiveProvId = props.providerInterfaceId || resolvedProviderInterfaceId.value
+    // The answer names the provider whose exits the device uses. The page passes
+    // the first one it finds, which may belong to another site.
+    const routingRes = await getPeerRouting(peerId.value, props.clientProtocol).catch(e => {
+      console.error('Failed to load peer routing:', e)
+      return { configured: false }
+    })
+    if (routingRes?.provider_interface_id) resolvedProviderInterfaceId.value = routingRes.provider_interface_id
+    const effectiveProvId = resolvedProviderInterfaceId.value || props.providerInterfaceId
 
-    const [exitsRes, regionsRes, routingRes, bypassRes, networksRes] = await Promise.all([
+    const [exitsRes, regionsRes, bypassRes, networksRes] = await Promise.all([
       listAvailableExits(effectiveProvId).catch(e => {
         console.error('Failed to load exits:', e)
         return { exits: [] }
@@ -555,10 +563,6 @@ const loadData = async () => {
       listAvailableRegions(effectiveProvId).catch(e => {
         console.error('Failed to load regions:', e)
         return { regions: [] }
-      }),
-      getPeerRouting(peerId.value, props.clientProtocol).catch(e => {
-        console.error('Failed to load peer routing:', e)
-        return { configured: false }
       }),
       listPeerBypassNetworks(peerId.value, props.clientProtocol).catch(e => {
         console.error('Failed to load bypass networks for peer ID:', peerId.value, 'Error:', e)
@@ -661,7 +665,7 @@ const saveRouting = async () => {
       await setRoundRobin(peerId.value, props.serverInterfaceId, roundRobinRegion.value, roundRobinInterval.value, props.clientProtocol)
     } else {
       // For geo and lowest_latency, trigger exit selection and store policy
-      const provId = props.providerInterfaceId || resolvedProviderInterfaceId.value
+      const provId = resolvedProviderInterfaceId.value || props.providerInterfaceId
       if (!provId) {
         error.value = tr('Provider interface not found. Cannot save routing policy.')
         return

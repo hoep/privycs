@@ -35,11 +35,12 @@ export async function getShieldStats() {
 /**
  * Get available exit points for routing
  * @param {number} peerId - Optional peer ID to filter by routing policy
+ * @param {string} clientProtocol - wireguard, openvpn or ipsec
  * @returns {Promise<Array>} Available exit points with geo data
  */
-export async function getExitPoints(peerId = null) {
+export async function getExitPoints(peerId = null, clientProtocol = 'wireguard') {
   const url = peerId
-    ? `/api/v1/vpn/overlay/exit-points?peer_id=${peerId}`
+    ? `/api/v1/vpn/overlay/exit-points?peer_id=${peerId}&client_protocol=${encodeURIComponent(clientProtocol)}`
     : '/api/v1/vpn/overlay/exit-points'
   return apiRequest(url, { method: 'GET' })
 }

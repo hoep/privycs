@@ -16,12 +16,12 @@ func TestOpenVPNSQL_GetInterfaceRoleAndRoutingPolicyRow(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectQuery(`(?s)SELECT i.interface_role, COALESCE\(i.overlay_routing_policy, 'lowest_latency'\)\s+FROM openvpn_interfaces i\s+WHERE i.interface_name = \$1 AND i.agent_id = \$2`).
-		WithArgs("ovpn0", "agent-x").
+	mock.ExpectQuery(`(?s)SELECT i.interface_role, COALESCE\(r.routing_policy, i.overlay_routing_policy, 'lowest_latency'\)\s+FROM openvpn_interfaces i.*WHERE i.interface_name = \$1 AND i.agent_id = \$2`).
+		WithArgs("ovpn0", "agent-x", "client-cn").
 		WillReturnRows(sqlmock.NewRows([]string{"role", "policy"}).AddRow("overlay_clients", "geo_nearest"))
 
 	var role, policy string
-	err = NewOpenVPNSQL(db).GetInterfaceRoleAndRoutingPolicyRow(context.Background(), "ovpn0", "agent-x").
+	err = NewOpenVPNSQL(db).GetInterfaceRoleAndRoutingPolicyRow(context.Background(), "ovpn0", "agent-x", "client-cn").
 		Scan(&role, &policy)
 	if err != nil {
 		t.Fatalf("scan: %v", err)

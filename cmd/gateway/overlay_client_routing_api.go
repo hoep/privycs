@@ -420,15 +420,19 @@ func (g *Gateway) HandleSetPeerExit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	routingManager := NewOverlayClientRoutingManager(g)
-	// These rules are stored for WireGuard peers only. An OpenVPN or IPSec id
-	// would be looked up among the WireGuard peers.
 	clientType, err := routingManager.requestClientType(r, peerID)
 	if err != nil {
 		respondClientTypeError(w, peerID, err)
 		return
 	}
 	if clientType != ClientTypeWireGuard {
-		respondWithError(w, http.StatusBadRequest, "A fixed exit is available for WireGuard clients only; choose Lowest Latency or Geographic", nil)
+		if err := g.setTunnelDeviceExit(r.Context(), clientType, peerID, req.ExitPeerID); err != nil {
+			respondTunnelRuleError(w, clientType, peerID, err)
+			return
+		}
+		g.respondJSON(w, map[string]interface{}{
+			"success": true, "message": "Manual exit assigned", "peer_id": peerID, "exit_peer_id": req.ExitPeerID,
+		})
 		return
 	}
 	err = routingManager.SetManualExit(r.Context(), peerID, req.ExitPeerID, req.ServerInterfaceID)
@@ -506,6 +510,12 @@ func (g *Gateway) HandleGetPeerRouting(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The exits this device can use. Its interface id says nothing without the protocol.
+	_, providerID, err := repository.DeviceSite(r.Context(), db, string(clientType), clientID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		logger.Error("Shield of %s client %d not read: %v", clientType, clientID, err)
+	}
+
 	var routingPolicy, region string
 	var intervalSeconds, currentIndex int
 	var exitPeerID int
@@ -537,6 +547,8 @@ func (g *Gateway) HandleGetPeerRouting(w http.ResponseWriter, r *http.Request) {
 			"success":    true,
 			"configured": false,
 			"peer_id":    clientID,
+
+			"provider_interface_id": providerID,
 		})
 		return
 	}
@@ -552,6 +564,8 @@ func (g *Gateway) HandleGetPeerRouting(w http.ResponseWriter, r *http.Request) {
 		"region":           region,
 		"interval_seconds": intervalSeconds,
 		"current_index":    currentIndex,
+
+		"provider_interface_id": providerID,
 	})
 }
 
@@ -591,18 +605,19 @@ func (g *Gateway) HandleSetRoundRobin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	routingManager := NewOverlayClientRoutingManager(g)
-	// These rules are stored for WireGuard peers only. An OpenVPN or IPSec id
-	// would be looked up among the WireGuard peers.
 	clientType, err := routingManager.requestClientType(r, peerID)
 	if err != nil {
 		respondClientTypeError(w, peerID, err)
 		return
 	}
 	if clientType != ClientTypeWireGuard {
-		respondWithError(w, http.StatusBadRequest, "Round robin is available for WireGuard clients only; choose Lowest Latency or Geographic", nil)
-		return
+		if err := g.setTunnelDeviceRoundRobin(r.Context(), clientType, peerID, req.Region, req.IntervalSeconds); err != nil {
+			respondTunnelRuleError(w, clientType, peerID, err)
+			return
+		}
+	} else {
+		err = routingManager.SetRoundRobinConfig(r.Context(), peerID, req.ServerInterfaceID, req.Region, req.IntervalSeconds)
 	}
-	err = routingManager.SetRoundRobinConfig(r.Context(), peerID, req.ServerInterfaceID, req.Region, req.IntervalSeconds)
 
 	if err != nil {
 		logger.Error("Failed to set round robin config: %v", err)

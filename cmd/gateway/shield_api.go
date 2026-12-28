@@ -430,7 +430,7 @@ func (g *Gateway) HandleGetShieldDetails(w http.ResponseWriter, r *http.Request)
 	_ = json.NewEncoder(w).Encode(response)
 }
 
-// HandleChangeShieldExit gives a WireGuard client on a shield interface a fixed
+// HandleChangeShieldExit gives a client on a shield interface a fixed
 // exit of its own site.
 // POST /api/v1/vpn/overlay/shields/{peer_id}/change-exit?client_protocol=wireguard
 // Requires: JWT Authentication
@@ -465,7 +465,13 @@ func (g *Gateway) HandleChangeShieldExit(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if clientType != ClientTypeWireGuard {
-		respondWithError(w, http.StatusBadRequest, "A fixed exit is available for WireGuard clients only", nil)
+		if err := g.setTunnelDeviceExit(ctx, clientType, peerID, req.NewExitPeerID); err != nil {
+			respondTunnelRuleError(w, clientType, peerID, err)
+			return
+		}
+		g.respondJSON(w, map[string]interface{}{
+			"status": "success", "message": "Exit point changed successfully", "peer_id": peerID,
+		})
 		return
 	}
 
@@ -532,7 +538,23 @@ func (g *Gateway) HandleGetExitPoints(w http.ResponseWriter, r *http.Request) {
 	var clientLatency float64
 	siteAgentID := "" // exits of the client's own site only, all without a client
 
-	if peerIDStr != "" {
+	if protocol := r.URL.Query().Get("client_protocol"); peerIDStr != "" && (protocol == "openvpn" || protocol == "ipsec") {
+		// Every exit of the site: the location and policy below are known for
+		// WireGuard clients only.
+		peerID, err := strconv.Atoi(peerIDStr)
+		if err != nil {
+			respondWithError(w, http.StatusBadRequest, "Invalid peer ID", nil)
+			return
+		}
+		if siteAgentID, _, err = repository.DeviceSite(ctx, g.dbManager.GetDB(), protocol, peerID); errors.Is(err, sql.ErrNoRows) {
+			respondWithError(w, http.StatusNotFound, "Client not found", nil)
+			return
+		} else if err != nil {
+			logger.Error("Shield client %d (%s): %v", peerID, protocol, err)
+			respondWithError(w, http.StatusInternalServerError, "Failed to look up the client", nil)
+			return
+		}
+	} else if peerIDStr != "" {
 		var peerID int
 		if _, err := fmt.Sscanf(peerIDStr, "%d", &peerID); err == nil {
 			var clientInterfaceID int

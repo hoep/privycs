@@ -466,7 +466,9 @@ func (g *Gateway) processIPSecAutoRouting(ctx context.Context, agentID string, c
 	// For dynamic policies (geo, lowest_latency, round_robin), re-select the best exit
 	// rather than just using the pre-stored one. This ensures the client always gets
 	// the optimal exit based on current conditions (latency, geo proximity, load).
-	if routingPolicy != "" && routingPolicy != "manual" {
+	// Round robin changes the exit when the interval has passed, not on connect.
+	hasExit := routingProviderPeerID.Int64 > 0 || openvpnExitID.Int64 > 0
+	if routingPolicy != "" && routingPolicy != "manual" && (routingPolicy != "round_robin" || !hasExit) {
 		g.applyDynamicIPSecRouting(ctx, agentID, connectionID, clientVirtualIP, clientVirtualIPv6, connectionName, routingPolicy, ruleID)
 		return
 	}
@@ -678,8 +680,7 @@ func (g *Gateway) applyDynamicIPSecRouting(ctx context.Context, agentID string, 
 	}
 
 	// Use the routing manager to select the best exit
-	routingManager := NewOverlayClientRoutingManager(g)
-	exit, err := routingManager.SelectExitForPeerWithPool(ctx, connectionID, RoutingPolicy(routingPolicy), providerInterfaceID, clientInterfaceID, "ipsec")
+	exit, err := g.selectIPSecExit(ctx, connectionID, RoutingPolicy(routingPolicy), providerInterfaceID, clientInterfaceID)
 
 	if err != nil {
 		logger.Error("Dynamic exit selection failed for IPSec connection %d (policy=%s): %v", connectionID, routingPolicy, err)
@@ -865,8 +866,7 @@ func (g *Gateway) autoCreateIPSecRoutingRule(ctx context.Context, agentID string
 	}
 
 	// Use the routing manager to select the best exit with the resolved policy
-	routingManager := NewOverlayClientRoutingManager(g)
-	exit, err := routingManager.SelectExitForPeerWithPool(ctx, connectionID, policy, providerInterfaceID, clientInterfaceID, "ipsec")
+	exit, err := g.selectIPSecExit(ctx, connectionID, policy, providerInterfaceID, clientInterfaceID)
 
 	if err != nil {
 		logger.Error("Auto-create routing: failed to select exit for IPSec connection %d (policy=%s): %v", connectionID, policy, err)

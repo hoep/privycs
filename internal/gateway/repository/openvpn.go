@@ -415,7 +415,7 @@ type OpenVPNRepository interface {
 	// UpdateRoutingPolicyByPeerID.
 	UpdateRoutingPolicyByClientID(ctx context.Context, policy, protocolPref string, region, intervalSeconds interface{}, openvpnClientID int) (int64, error)
 
-	// GetClientForAutoRoutingRow returns *sql.Row with the 7-col
+	// GetClientForAutoRoutingRow returns *sql.Row with the 10-col
 	// projection used by processOpenVPNAutoRouting's initial load
 	// (id, interface.id, interface_role,
 	// overlay_provider_interface_id, overlay_provider_vpn_type,
@@ -562,7 +562,7 @@ type OpenVPNRepository interface {
 	// COALESCE(overlay_routing_policy, 'lowest_latency')) for an openvpn
 	// interface scoped to an agent -- the IP-change reroute gate. Pattern-D
 	// row-handoff.
-	GetInterfaceRoleAndRoutingPolicyRow(ctx context.Context, interfaceName, agentID string) *sql.Row
+	GetInterfaceRoleAndRoutingPolicyRow(ctx context.Context, interfaceName, agentID, certCN string) *sql.Row
 
 	// UpdateClientRealAddress writes real_address on an openvpn_clients row
 	// matched by certificate_cn and (interface_name, agent_id) via subquery --

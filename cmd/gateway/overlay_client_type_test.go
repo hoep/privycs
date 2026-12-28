@@ -91,17 +91,19 @@ func TestClientRoutingHandlers_RefuseAmbiguousID(t *testing.T) {
 	}
 }
 
-func TestFixedExitAndRoundRobin_WireGuardOnly(t *testing.T) {
+// A device without a shield has no exits to choose from.
+func TestFixedExitAndRoundRobin_NeedAShield(t *testing.T) {
 	for name, call := range map[string]func(*Gateway, http.ResponseWriter, *http.Request){
 		"exit": (*Gateway).HandleSetPeerExit, "round robin": (*Gateway).HandleSetRoundRobin,
 	} {
 		gw, mock := gwWithMockDB(t)
 		mock.ExpectQuery(`FROM ipsec_connections WHERE id`).WithArgs(92).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
+		mock.ExpectQuery(`FROM ipsec_connections c JOIN ipsec_interfaces`).WithArgs(92).WillReturnRows(sqlmock.NewRows([]string{"agent", "provider"}))
 		req := mux.SetURLVars(httptest.NewRequest("PUT", "/x?client_protocol=ipsec",
 			bytes.NewBufferString(`{"exit_peer_id":1,"server_interface_id":2}`)), map[string]string{"peerId": "92"})
 		rec := httptest.NewRecorder()
 		call(gw, rec, req)
-		if rec.Code != http.StatusBadRequest || !bytes.Contains(rec.Body.Bytes(), []byte("WireGuard clients only")) {
+		if rec.Code != http.StatusBadRequest || !bytes.Contains(rec.Body.Bytes(), []byte("not on a shield")) {
 			t.Errorf("%s: %d %s", name, rec.Code, rec.Body.String())
 		}
 	}

@@ -173,8 +173,7 @@ func (g *Gateway) moveTunnelDevice(ctx context.Context, d repository.TunnelDevic
 	}, exit, d.Policy, ProtocolPreference(d.Preference)) {
 		return true
 	}
-	if err := engine.UpdateRoutingRule(ctx, d.ID, ClientProtocolOpenVPN, d.ExitID, ExitProtocol(d.ExitProtocol),
-		UnifiedRoutingPolicy(d.Policy), ProtocolPreference(d.Preference)); err != nil {
+	if _, err := repository.SetOpenVPNClientExit(ctx, db, d.ID, d.ExitID, d.ExitProtocol); err != nil {
 		logger.Error("[ExitMoves] rule of OpenVPN client %d not set back: %v", d.ID, err)
 	}
 	return false

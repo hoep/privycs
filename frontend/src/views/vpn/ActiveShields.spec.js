@@ -158,11 +158,6 @@ describe('ActiveShields', () => {
     expect(wrapper.vm.connections.some(c => c.peer_public_key === 'new')).toBe(false)
   })
 
-  it('offers a fixed exit for WireGuard clients only', async () => {
-    const wrapper = await mountView([])
-    expect(['wireguard', 'openvpn', 'ipsec'].map(p => wrapper.vm.canChangeExit({ client_protocol: p }))).toEqual([true, false, false])
-  })
-
   it('formatProtocol / formatRoutingPolicy map known and unknown keys', async () => {
     const wrapper = await mountView([])
     expect(wrapper.vm.formatProtocol('wireguard')).toBe('WireGuard')

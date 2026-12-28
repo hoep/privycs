@@ -70,6 +70,22 @@ describe('PeerRoutingConfig', () => {
     expect(routingApi.deletePeerBypassNetwork).toHaveBeenCalledWith(92, 'ipsec', '10.0.0.0/24')
   })
 
+  it('offers and saves the exits of the provider the device uses, not the one the page found', async () => {
+    routingApi.getPeerRouting.mockResolvedValueOnce({ configured: false, provider_interface_id: 8 })
+    const wrapper = mountConfig({ isOpen: true, peer: { id: 92 }, clientProtocol: 'openvpn', providerInterfaceId: 3, serverInterfaceId: 27 })
+    await vi.waitFor(() => expect(routingApi.listAvailableExits).toHaveBeenCalledWith(8))
+    expect(routingApi.listAvailableRegions).toHaveBeenCalledWith(8)
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+
+    wrapper.vm.selectedPolicy = 'manual'
+    wrapper.vm.selectedExit = { exit_peer_id: 55 }
+    await wrapper.vm.saveRouting()
+    expect(routingApi.setPeerExit).toHaveBeenCalledWith(92, 55, 27, 'openvpn')
+    wrapper.vm.selectedPolicy = 'round_robin'
+    await wrapper.vm.saveRouting()
+    expect(routingApi.setRoundRobin).toHaveBeenCalledWith(92, 27, 'europe', 300, 'openvpn')
+  })
+
   it('builds a flag emoji from a valid 2-letter country code', () => {
     const vm = mountConfig().vm
     // DE -> regional indicators D(1F1E9) E(1F1EA)

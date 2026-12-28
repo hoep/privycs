@@ -156,3 +156,62 @@ func StampRuleRotation(ctx context.Context, db *sql.DB, ruleID, index int) error
 	`, ruleID, index)
 	return err
 }
+
+// DeviceSite returns the site of a shield device and the provider interface whose
+// exits it uses. protocol is openvpn or ipsec, anything else is a WireGuard device.
+func DeviceSite(ctx context.Context, db *sql.DB, protocol string, id int) (agentID string, providerID int, err error) {
+	query := `SELECT i.agent_id, i.overlay_provider_interface_id FROM wireguard_peers c JOIN wireguard_interfaces i ON i.id = c.interface_id
+		WHERE c.id = $1 AND i.interface_role = 'overlay_clients' AND i.overlay_provider_interface_id IS NOT NULL`
+	switch protocol {
+	case "openvpn":
+		query = `SELECT i.agent_id, i.overlay_provider_interface_id FROM openvpn_clients c JOIN openvpn_interfaces i ON i.id = c.interface_id
+		WHERE c.id = $1 AND i.interface_role = 'overlay_clients' AND i.overlay_provider_interface_id IS NOT NULL`
+	case "ipsec":
+		query = `SELECT i.agent_id, i.overlay_provider_interface_id FROM ipsec_connections c JOIN ipsec_interfaces i ON i.id = c.interface_id
+		WHERE c.id = $1 AND i.interface_role = 'overlay_clients' AND i.overlay_provider_interface_id IS NOT NULL`
+	}
+	err = db.QueryRowContext(ctx, query, id).Scan(&agentID, &providerID)
+	return agentID, providerID, err
+}
+
+// IsSiteExit reports whether a WireGuard exit exists at a site.
+func IsSiteExit(ctx context.Context, db *sql.DB, exitID int, agentID string) (ok bool, err error) {
+	err = db.QueryRowContext(ctx, `
+		SELECT EXISTS (SELECT 1 FROM wireguard_peers p JOIN wireguard_interfaces i ON i.id = p.interface_id
+			WHERE p.id = $1 AND i.agent_id = $2 AND i.interface_role = 'overlay_providers')`, exitID, agentID).Scan(&ok)
+	return ok, err
+}
+
+// StoreTunnelRoundRobin has an OpenVPN or IPSec device take turns through the exits
+// of a region. The device keeps its exit until the first turn, which is due at once.
+func StoreTunnelRoundRobin(ctx context.Context, db *sql.DB, protocol string, id, providerID int, region string, intervalSeconds int) error {
+	const set = ` DO UPDATE SET routing_policy = 'round_robin', round_robin_region = $3, round_robin_interval_seconds = $4,
+		round_robin_current_index = 0, round_robin_last_rotation = NULL, updated_at = NOW()`
+	const values = ` routing_policy, round_robin_region, round_robin_interval_seconds, client_protocol, exit_protocol, enabled)
+		VALUES ($1, $2, 'round_robin', $3, $4, `
+	query := `INSERT INTO peer_routing_rules (server_interface_id, openvpn_client_id,` + values + `'openvpn', 'wireguard', true)
+		ON CONFLICT (openvpn_client_id) WHERE openvpn_client_id IS NOT NULL AND enabled = true` + set
+	if protocol == "ipsec" {
+		query = `INSERT INTO peer_routing_rules (server_interface_id, ipsec_connection_id,` + values + `'ipsec', 'wireguard', true)
+		ON CONFLICT (ipsec_connection_id) WHERE ipsec_connection_id IS NOT NULL AND enabled = true` + set
+	}
+	_, err := db.ExecContext(ctx, query, providerID, id, region, intervalSeconds)
+	return err
+}
+
+// SetOpenVPNClientExit changes the exit in the rule of an OpenVPN client and nothing
+// else of it. It reports false when there is no rule.
+func SetOpenVPNClientExit(ctx context.Context, db *sql.DB, clientID, exitID int, exitProtocol string) (bool, error) {
+	query := `UPDATE peer_routing_rules SET routing_provider_peer_id = $2, openvpn_exit_id = NULL, exit_protocol = 'wireguard', updated_at = NOW()
+		WHERE openvpn_client_id = $1 AND enabled = true`
+	if exitProtocol == "openvpn" {
+		query = `UPDATE peer_routing_rules SET openvpn_exit_id = $2, routing_provider_peer_id = NULL, exit_protocol = 'openvpn', updated_at = NOW()
+		WHERE openvpn_client_id = $1 AND enabled = true`
+	}
+	res, err := db.ExecContext(ctx, query, clientID, exitID)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}

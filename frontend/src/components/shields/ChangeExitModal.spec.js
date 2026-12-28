@@ -83,7 +83,7 @@ describe('ChangeExitModal', () => {
     const wrapper = mountModal({ open: false, connection: { peer_id: 'p7' } })
     await wrapper.setProps({ open: true })
     await flushPromises()
-    expect(getExitPoints).toHaveBeenCalledWith('p7')
+    expect(getExitPoints).toHaveBeenCalledWith('p7', undefined)
   })
 
   it('normalizeCity maps German names and passes unknown ones through', () => {
