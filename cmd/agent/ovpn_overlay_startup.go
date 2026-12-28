@@ -370,10 +370,8 @@ func (m *OvpnOverlayStartupManager) startExit(entry *OvpnOverlayExitEntry) error
 		openvpnArgs = append(openvpnArgs, "--disable-dco")
 	}
 
-	// #nosec G204 -- all arguments are constructed from validated exit data
-	cmd = execCommand(openvpnArgs[0], openvpnArgs[1:]...)
-	if output, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("failed to start OpenVPN: %s", string(output))
+	if output, err := startOpenVPNDaemon(openvpnArgs); err != nil {
+		return fmt.Errorf("failed to start OpenVPN: %s", output)
 	}
 
 	// Wait for daemon to start

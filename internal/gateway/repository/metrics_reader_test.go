@@ -55,7 +55,7 @@ func TestMetricsSQL_GetInterfaceCountsRow(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	mock.ExpectQuery(`FROM openvpn_interfaces WHERE interface_role <> 'overlay_providers'`).
+	mock.ExpectQuery(`FROM unified_vpn_interfaces`).
 		WillReturnRows(sqlmock.NewRows([]string{"openvpn", "ipsec", "running"}).AddRow(3, 2, 7))
 
 	var openvpn, ipsec, running int

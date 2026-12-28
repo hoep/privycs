@@ -200,19 +200,14 @@ func (r *MetricsSQL) GetWGAgentSummaryRow(ctx context.Context) *sql.Row {
 }
 
 // GetInterfaceCountsRow counts the OpenVPN and IPSec interfaces and how many
-// interfaces of all three protocols are running. The virtual OpenVPN provider
-// interface only groups exits: it never runs.
+// interfaces of all three protocols are running. It reads the view behind the
+// interfaces page, so that the dashboard shows the same numbers: an interface
+// that only groups exits counts, and runs when it has a running exit.
 func (r *MetricsSQL) GetInterfaceCountsRow(ctx context.Context) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		SELECT COUNT(*) FILTER (WHERE protocol = 'openvpn'), COUNT(*) FILTER (WHERE protocol = 'ipsec'),
-			COUNT(*) FILTER (WHERE status IN ('active', 'degraded'))
-		FROM (
-			SELECT 'wireguard' AS protocol, status FROM wireguard_interfaces
-			UNION ALL
-			SELECT 'openvpn', status FROM openvpn_interfaces WHERE interface_role <> 'overlay_providers'
-			UNION ALL
-			SELECT 'ipsec', status FROM ipsec_interfaces
-		) i`)
+			COUNT(*) FILTER (WHERE status = 'active')
+		FROM unified_vpn_interfaces`)
 }
 
 // GetVPNProviderPeerStatsRow -- GetAgentSummary vpnProviderQuery.

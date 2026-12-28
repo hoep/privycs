@@ -64,3 +64,37 @@ func TestOvpnRecoveryWaitsForTheStart(t *testing.T) {
 		t.Error("cycle is still locked")
 	}
 }
+
+// systemd ends every process of a service that stops, so an exit must not
+// belong to the service of the agent.
+func TestStartOpenVPNDaemonInItsOwnScope(t *testing.T) {
+	before := systemdRunning
+	t.Cleanup(func() { systemdRunning = before })
+	const direct = "ip netns exec ns-US-1 openvpn --config US-1.conf"
+	const scoped = "systemd-run --scope --quiet --collect " + direct
+	for _, tc := range []struct {
+		name           string
+		systemd, fails bool
+		want           []string
+	}{
+		{"systemd", true, false, []string{scoped}},
+		{"scope fails", true, true, []string{scoped, direct}},
+		{"no systemd", false, false, []string{direct}},
+	} {
+		var ran []string
+		systemdRunning = func() bool { return tc.systemd }
+		uc5OvlHealthSwapExec(t, func(joined, name string, args []string) *exec.Cmd {
+			ran = append(ran, strings.Join(append([]string{name}, args...), " "))
+			if tc.fails && name == "systemd-run" {
+				return exec.Command("false")
+			}
+			return uc5OvlHealthOK()
+		})
+		if _, err := startOpenVPNDaemon(strings.Fields(direct)); err != nil {
+			t.Errorf("%s: %v", tc.name, err)
+		}
+		if strings.Join(ran, "\n") != strings.Join(tc.want, "\n") {
+			t.Errorf("%s: ran %q, want %q", tc.name, ran, tc.want)
+		}
+	}
+}

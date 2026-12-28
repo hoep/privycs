@@ -561,14 +561,12 @@ func (r *OvpnOverlayHealthRecovery) recoverExit(entry *OvpnOverlayExitEntry) err
 		openvpnArgs = append(openvpnArgs, "--disable-dco")
 	}
 
-	// #nosec G204 -- all arguments are constructed from validated exit data
-	startCmd := execCommand(openvpnArgs[0], openvpnArgs[1:]...)
-	if output, err := startCmd.CombinedOutput(); err != nil {
+	if output, err := startOpenVPNDaemon(openvpnArgs); err != nil {
 		entry.RetryCount++
 		if entry.RetryCount > ovpnMaxRetryCount {
 			entry.RetryCount = ovpnMaxRetryCount
 		}
-		return fmt.Errorf("openvpn start failed: %s", string(output))
+		return fmt.Errorf("openvpn start failed: %s", output)
 	}
 
 	// Step 11: Wait for OpenVPN to establish connection (TLS handshake needs 10-15s)

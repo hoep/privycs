@@ -402,11 +402,8 @@ func (w *WebSocketAgent) startOpenVPNInNamespace(namespace, exitName, configPath
 		cmdArgs = append(cmdArgs, "--disable-dco")
 	}
 
-	// Start OpenVPN - requires sudo
-	cmd := execCommand(cmdArgs[0], cmdArgs[1:]...) // #nosec G204
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("openvpn start failed: %w (output: %s)", err, string(output))
+	if output, err := startOpenVPNDaemon(cmdArgs); err != nil {
+		return fmt.Errorf("openvpn start failed: %w (output: %s)", err, output)
 	}
 
 	// Wait for daemon to start and create PID file
