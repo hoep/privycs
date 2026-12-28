@@ -251,7 +251,7 @@ func (g *Gateway) handleInterfaceSnapshot(agent *AgentConnection, msg GatewayMes
 			continue
 		}
 		if row.autostart && effectiveStatus != "active" {
-			g.notifyAutostartInterfaceDown(agent.ID, row.name, effectiveStatus)
+			g.notifyAutostartInterfaceDown(agent.ID, row.name, effectiveStatus, "wg-quick@"+row.name)
 		} else if effectiveStatus == "active" {
 			g.clearAutostartInterfaceDown(agent.ID, row.name)
 		}

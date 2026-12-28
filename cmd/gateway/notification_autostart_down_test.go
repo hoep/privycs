@@ -31,7 +31,7 @@ func TestNotifyAutostartInterfaceDown_IsActionable(t *testing.T) {
 	resetAutostartDownState()
 	g, ch := newAutostartNotifyGateway()
 
-	g.notifyAutostartInterfaceDown("agent-wireguard-branch", "wg0", "inactive")
+	g.notifyAutostartInterfaceDown("agent-wireguard-branch", "wg0", "inactive", "wg-quick@wg0")
 
 	select {
 	case ev := <-ch:
@@ -68,8 +68,8 @@ func TestNotifyAutostartInterfaceDown_SecondReportIsSuppressed(t *testing.T) {
 	resetAutostartDownState()
 	g, ch := newAutostartNotifyGateway()
 
-	g.notifyAutostartInterfaceDown("agent-a", "wg0", "inactive")
-	g.notifyAutostartInterfaceDown("agent-a", "wg0", "inactive")
+	g.notifyAutostartInterfaceDown("agent-a", "wg0", "inactive", "wg-quick@wg0")
+	g.notifyAutostartInterfaceDown("agent-a", "wg0", "inactive", "wg-quick@wg0")
 
 	if len(ch) != 1 {
 		t.Errorf("dispatched %d events for the same interface, want 1", len(ch))
@@ -81,9 +81,9 @@ func TestNotifyAutostartInterfaceDown_SeparatePerInterface(t *testing.T) {
 	resetAutostartDownState()
 	g, ch := newAutostartNotifyGateway()
 
-	g.notifyAutostartInterfaceDown("agent-a", "wg0", "inactive")
-	g.notifyAutostartInterfaceDown("agent-a", "wg1", "inactive")
-	g.notifyAutostartInterfaceDown("agent-b", "wg0", "inactive")
+	g.notifyAutostartInterfaceDown("agent-a", "wg0", "inactive", "wg-quick@wg0")
+	g.notifyAutostartInterfaceDown("agent-a", "wg1", "inactive", "wg-quick@wg1")
+	g.notifyAutostartInterfaceDown("agent-b", "wg0", "inactive", "wg-quick@wg0")
 
 	if len(ch) != 3 {
 		t.Errorf("dispatched %d events, want 3 -- interfaces are being conflated", len(ch))
@@ -96,9 +96,9 @@ func TestNotifyAutostartInterfaceDown_RecoveryReArms(t *testing.T) {
 	resetAutostartDownState()
 	g, ch := newAutostartNotifyGateway()
 
-	g.notifyAutostartInterfaceDown("agent-a", "wg0", "inactive")
+	g.notifyAutostartInterfaceDown("agent-a", "wg0", "inactive", "wg-quick@wg0")
 	(&Gateway{}).clearAutostartInterfaceDown("agent-a", "wg0")
-	g.notifyAutostartInterfaceDown("agent-a", "wg0", "inactive")
+	g.notifyAutostartInterfaceDown("agent-a", "wg0", "inactive", "wg-quick@wg0")
 
 	if len(ch) != 2 {
 		t.Errorf("dispatched %d events, want 2 -- a failure after recovery was swallowed", len(ch))
@@ -109,9 +109,9 @@ func TestNotifyAutostartInterfaceDown_RecoveryReArms(t *testing.T) {
 // handling, on every agent message.
 func TestNotifyAutostartInterfaceDown_NilDispatcher_DoesNotPanic(t *testing.T) {
 	resetAutostartDownState()
-	(&Gateway{}).notifyAutostartInterfaceDown("agent-a", "wg0", "inactive")
+	(&Gateway{}).notifyAutostartInterfaceDown("agent-a", "wg0", "inactive", "wg-quick@wg0")
 	var g *Gateway
-	g.notifyAutostartInterfaceDown("agent-a", "wg0", "inactive")
+	g.notifyAutostartInterfaceDown("agent-a", "wg0", "inactive", "wg-quick@wg0")
 }
 
 // The reconcile loop has to call it, and only on a complete snapshot -- a

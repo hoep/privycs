@@ -136,6 +136,9 @@ func (g *Gateway) startBackgroundServices() {
 	// Devices that connected to a shield while it had no healthy exit
 	go g.assignMissingExitsLoop(context.Background(), time.Minute)
 
+	// OpenVPN and IPSec servers that are down although they start by themselves
+	go g.watchAutostartServers(context.Background(), time.Minute)
+
 	// Start ProviderCatalogWorker - compares provider server lists with the
 	// overlay exits of interfaces that have a catalog selected (opt-in)
 	providerCatalog = NewProviderCatalogWorker(g)

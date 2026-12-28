@@ -30,7 +30,7 @@ var (
 //
 // Deliberately NOT reported: an interface whose autostart is off. That one is
 // down because it was meant to be.
-func (g *Gateway) notifyAutostartInterfaceDown(agentID, interfaceName, status string) {
+func (g *Gateway) notifyAutostartInterfaceDown(agentID, interfaceName, status, unit string) {
 	if g == nil || g.notificationDispatcher == nil {
 		return
 	}
@@ -53,8 +53,8 @@ func (g *Gateway) notifyAutostartInterfaceDown(agentID, interfaceName, status st
 		Category: CategoryVPNChanges,
 		Title:    fmt.Sprintf("%s is down but set to start automatically", interfaceName),
 		Message: fmt.Sprintf(
-			"Interface %s on agent %s is %s although autostart is enabled, so it should have come up by itself. On the host, check: systemctl status wg-quick@%s and journalctl -u wg-quick@%s -b",
-			interfaceName, agentID, status, interfaceName, interfaceName),
+			"Interface %s on agent %s is %s although autostart is enabled, so it should have come up by itself. On the host, check: systemctl status %s and journalctl -u %s -b",
+			interfaceName, agentID, status, unit, unit),
 		Source:   agentID,
 		SourceID: interfaceName,
 		Metadata: map[string]interface{}{

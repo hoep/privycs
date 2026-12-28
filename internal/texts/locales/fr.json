@@ -1318,7 +1318,7 @@
 "Interface {0} created successfully": "Interface {0} créée",
 "Interface {0} deleted successfully": "Interface {0} supprimée",
 "Interface {0} on agent {1} is running again.": "L'interface {0} sur l'agent {1} est de nouveau en cours.",
-"Interface {0} on agent {1} is {2} although autostart is enabled, so it should have come up by itself. On the host, check: systemctl status wg-quick@{3} and journalctl -u wg-quick@{4} -b": "L'interface {0} sur l'agent {1} est à l'état « {2} » alors que le démarrage automatique est activé ; elle aurait donc dû démarrer d'elle-même. À vérifier sur l'hôte : systemctl status wg-quick@{3} et journalctl -u wg-quick@{4} -b",
+"Interface {0} on agent {1} is {2} although autostart is enabled, so it should have come up by itself. On the host, check: systemctl status {3} and journalctl -u {4} -b": "L'interface {0} sur l'agent {1} est à l'état « {2} » alors que le démarrage automatique est activé ; elle aurait donc dû démarrer d'elle-même. À vérifier sur l'hôte : systemctl status {3} et journalctl -u {4} -b",
 "Interface {0} updated (DB only, no restart needed)": "Interface {0} mise à jour (base de données uniquement, aucun redémarrage nécessaire)",
 "Interface {0} updated successfully": "Interface {0} mise à jour",
 "Interface {0}: agent config reports a /{1} IPv4 mask, shrinking the stored /{2} (config: {3}). Applied, but the on-disk config may be stale/wrong.": "Interface {0} : la configuration de l'agent indique un masque IPv4 /{1}, plus petit que le /{2} enregistré (configuration : {3}). Appliqué, mais la configuration sur le disque est peut-être obsolète ou erronée.",
