@@ -58,3 +58,49 @@ func TestPeerCountersReachThePeer_Integration(t *testing.T) {
 		t.Errorf("after restart: %d/%d", rx, tx)
 	}
 }
+
+// A provider exit is measured on its own interface, which is named like the exit,
+// and stored as a peer of the provider interface.
+func TestExitCountersReachTheExit_Integration(t *testing.T) {
+	g, db := newIntegrationGateway(t)
+	for _, q := range []string{
+		`INSERT INTO wireguard_interfaces (id, agent_id, interface_name, interface_type, interface_role, listen_port, public_key, address) VALUES
+		 (910,'site-e','wgProv','overlay_providers','overlay_providers',0,'prov-e','10.91.0.1/24'),
+		 (911,'site-f','wgProv2','overlay_providers','overlay_providers',0,'prov-f','10.92.0.1/24'),
+		 (912,'site-e','wgSrv','server','server',51912,'srv-e','10.93.0.1/24')`,
+		`INSERT INTO wireguard_peers (id, interface_id, public_key, peer_name, allowed_ips) VALUES
+		 (920,910,'same-server','EXIT-1','0.0.0.0/0'), (921,911,'same-server','EXIT-1','0.0.0.0/0'),
+		 (922,910,'other-server','EXIT-2','0.0.0.0/0'), (923,912,'same-server','EXIT-1','10.93.0.2/32')`,
+		`INSERT INTO openvpn_interfaces (id, agent_id, interface_name, interface_role) VALUES (930,'site-e','ovnProv','overlay_providers')`,
+		`INSERT INTO openvpn_overlay_providers (id, agent_id, name, ca_certificate) VALUES (940,'site-e','prov','ca')`,
+		`INSERT INTO openvpn_overlay_exits (provider_id, interface_id, exit_name, server_hostname, port, health_status, bytes_received, bytes_sent)
+		 VALUES (940,930,'OVN-1','vpn.example.net',1194,'healthy',11,12)`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dmw := NewDatabaseMetricsWriter(g.dbManager.connectionPool)
+	if err := dmw.storePeerCounters("site-e", []PeerTrafficData{
+		{InterfaceName: "EXIT-1", PeerPublicKey: "same-server", RxBytes: 100, TxBytes: 200, Timestamp: time.Now()},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[int]int64{920: 100, 921: 0, 922: 0, 923: 0} {
+		var rx int64
+		if err := db.QueryRow(`SELECT COALESCE(rx_bytes,0) FROM wireguard_peers WHERE id=$1`, id).Scan(&rx); err != nil {
+			t.Fatal(err)
+		}
+		if rx != want {
+			t.Errorf("peer %d: rx %d, want %d", id, rx, want)
+		}
+	}
+
+	exits, err := NewUnifiedVPNRepository(db).GetOpenVPNInterfaceExits(t.Context(), 930)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(exits) != 1 || exits[0].ConnectionName != "OVN-1" || !exits[0].IsConnected || exits[0].TransferRX != 11 || exits[0].TransferTX != 12 {
+		t.Errorf("OpenVPN exits: %+v", exits)
+	}
+}

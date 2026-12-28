@@ -504,6 +504,36 @@ func (r *UnifiedVPNRepository) GetInterfaceConnections(ctx context.Context, prot
 	return connections, nil
 }
 
+// GetOpenVPNInterfaceExits returns the exits of an OpenVPN provider interface as
+// connections. They have their own table and are not in the connection view.
+func (r *UnifiedVPNRepository) GetOpenVPNInterfaceExits(ctx context.Context, interfaceID int) ([]UnifiedVPNConnection, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT e.id, e.interface_id, i.interface_name, i.agent_id, e.exit_name, e.server_hostname, e.tunnel_ip,
+		       COALESCE(e.health_status, '') IN ('healthy', 'degraded'), e.last_connected_at,
+		       COALESCE(e.bytes_received, 0), COALESCE(e.bytes_sent, 0),
+		       e.created_at, e.updated_at, COALESCE(i.interface_role, '')
+		FROM openvpn_overlay_exits e
+		JOIN openvpn_interfaces i ON i.id = e.interface_id
+		WHERE e.interface_id = $1
+		ORDER BY e.exit_name`, interfaceID)
+	if err != nil {
+		return nil, fmt.Errorf("query exits failed: %w", err)
+	}
+	defer rows.Close()
+
+	exits := []UnifiedVPNConnection{}
+	for rows.Next() {
+		conn := UnifiedVPNConnection{Protocol: "openvpn"}
+		if err := rows.Scan(&conn.ID, &conn.InterfaceID, &conn.InterfaceName, &conn.AgentID, &conn.ConnectionName,
+			&conn.Endpoint, &conn.AssignedNetworks, &conn.IsConnected, &conn.LastHandshake,
+			&conn.TransferRX, &conn.TransferTX, &conn.CreatedAt, &conn.UpdatedAt, &conn.InterfaceRole); err != nil {
+			return nil, fmt.Errorf("scan exit failed: %w", err)
+		}
+		exits = append(exits, conn)
+	}
+	return exits, rows.Err()
+}
+
 // ============================================================================
 // HELPER FUNCTIONS
 // ============================================================================

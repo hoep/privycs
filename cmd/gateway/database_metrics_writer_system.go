@@ -701,6 +701,9 @@ func (dmw *DatabaseMetricsWriter) StorePeerTrafficMetricsBatch(agentID string, i
 // only the status; without this the counters stood still until the next change of
 // a config file on the site. Peers locked by a running config sync are skipped:
 // the sync writes the counters too, and the next measurement follows shortly.
+//
+// Every provider exit has its own interface on the site, named like the exit, but
+// is stored as a peer of the provider interface: it is found by name and key.
 func (dmw *DatabaseMetricsWriter) storePeerCounters(agentID string, items []PeerTrafficData) error {
 	type key struct{ iface, peer string }
 	at := make(map[key]int, len(items))
@@ -726,8 +729,10 @@ func (dmw *DatabaseMetricsWriter) storePeerCounters(agentID string, items []Peer
 		WITH measured AS (
 			SELECT p.id, m.rx, m.tx
 			FROM unnest($2::text[], $3::text[], $4::bigint[], $5::bigint[]) AS m(iface, peer, rx, tx)
-			JOIN wireguard_interfaces i ON i.agent_id = $1 AND i.interface_name = m.iface
+			JOIN wireguard_interfaces i ON i.agent_id = $1
 			JOIN wireguard_peers p ON p.interface_id = i.id AND p.public_key = m.peer
+				AND (i.interface_name = m.iface
+					OR (i.interface_role = 'overlay_providers' AND p.peer_name = m.iface))
 			WHERE (p.rx_bytes, p.tx_bytes) IS DISTINCT FROM (m.rx, m.tx)
 			ORDER BY p.id
 			FOR UPDATE OF p SKIP LOCKED

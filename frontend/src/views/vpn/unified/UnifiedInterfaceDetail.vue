@@ -162,6 +162,11 @@ const goBack = () => {
 }
 
 const viewConnection = (conn) => {
+  // OpenVPN exits have their own ids and page, the connection page knows only clients
+  if (conn.protocol === 'openvpn' && conn.interface_role === 'overlay_providers') {
+    router.push('/vpn/openvpn/clients/exit-points')
+    return
+  }
   router.push(`/vpn/unified/connections/${conn.protocol}/${conn.id}`)
 }
 

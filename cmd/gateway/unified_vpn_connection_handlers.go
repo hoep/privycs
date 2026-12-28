@@ -173,6 +173,15 @@ func (g *Gateway) HandleGetInterfaceConnections(w http.ResponseWriter, r *http.R
 		respondWithError(w, http.StatusInternalServerError, "failed to get connections", nil)
 		return
 	}
+	if protocol == "openvpn" && iface.InterfaceRole == "overlay_providers" {
+		exits, err := g.unifiedVPNRepo.GetOpenVPNInterfaceExits(ctx, id)
+		if err != nil {
+			logger.Error("HandleGetInterfaceConnections exits: %v", err)
+			respondWithError(w, http.StatusInternalServerError, "failed to get connections", nil)
+			return
+		}
+		connections = append(connections, exits...)
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(map[string]interface{}{

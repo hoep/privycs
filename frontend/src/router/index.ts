@@ -152,12 +152,6 @@ const routes: RouteRecordRaw[] = [
             meta: { requiresAuth: true, title: tr('Monitoring Intervals') }
           },
           {
-            path: 'vpn',
-            name: 'server-config-vpn',
-            component: () => import('@/views/servers/config/VPNConfig.vue'),
-            meta: { requiresAuth: true, title: tr('VPN Configuration') }
-          },
-          {
             path: 'firewall',
             name: 'server-config-firewall',
             component: () => import('@/views/servers/config/FirewallConfig.vue'),
@@ -226,15 +220,6 @@ const routes: RouteRecordRaw[] = [
         meta: {
           requiresAuth: true,
           title: tr('Server Routing')
-        }
-      },
-      {
-        path: 'monitoring',
-        name: 'server-monitoring',
-        component: () => import('@/views/servers/tabs/ServerMonitoringTab.vue'),
-        meta: {
-          requiresAuth: true,
-          title: tr('Server Monitoring')
         }
       },
       {

@@ -128,6 +128,18 @@ describe('UnifiedInterfaceDetail', () => {
     expect(wrapper.vm.totalTransferTx).toBe('75B')
   })
 
+  it('View opens the exit page for OpenVPN exits, their ids are not client ids', async () => {
+    const { wrapper, router } = await mountView({
+      iface: makeInterface({ protocol: 'openvpn', interface_role: 'overlay_providers' }),
+      connections: [makeConn({ protocol: 'openvpn', interface_role: 'overlay_providers' })],
+    })
+    const push = vi.spyOn(router, 'push').mockResolvedValue()
+    await wrapper.findAll('button').find((b) => b.text() === 'View').trigger('click')
+    expect(push).toHaveBeenLastCalledWith('/vpn/openvpn/clients/exit-points')
+    wrapper.vm.viewConnection(makeConn({ interface_role: 'overlay_providers' }))
+    expect(push).toHaveBeenLastCalledWith('/vpn/unified/connections/wireguard/1')
+  })
+
   it('statusBadgeClass reflects the active status; protocolIcon/roleIcon dispatch', async () => {
     const { wrapper } = await mountView({ iface: makeInterface({ status: 'active', protocol: 'openvpn', interface_role: 'client' }) })
     expect(wrapper.vm.statusBadgeClass).toContain('success')
