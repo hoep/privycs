@@ -9,8 +9,8 @@ import (
 )
 
 // autostartDownCooldown keeps one interface from being reported repeatedly.
-// Snapshots arrive continuously, so without it a single down interface would
-// notify on every one.
+// The check runs every minute, so without it a single down interface would
+// notify on every run.
 const autostartDownCooldown = 6 * time.Hour
 
 var (
@@ -49,7 +49,7 @@ func (g *Gateway) notifyAutostartInterfaceDown(agentID, interfaceName, status, u
 
 	g.notificationDispatcher.Dispatch(NotificationEvent{
 		Type:     EventVPNInterfaceDown,
-		Severity: SeverityWarning,
+		Severity: SeverityCritical,
 		Category: CategoryVPNChanges,
 		Title:    fmt.Sprintf("%s is down but set to start automatically", interfaceName),
 		Message: fmt.Sprintf(

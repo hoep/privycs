@@ -8,7 +8,6 @@ package main
 // the interface is not active) and never put them together.
 
 import (
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -112,28 +111,4 @@ func TestNotifyAutostartInterfaceDown_NilDispatcher_DoesNotPanic(t *testing.T) {
 	(&Gateway{}).notifyAutostartInterfaceDown("agent-a", "wg0", "inactive", "wg-quick@wg0")
 	var g *Gateway
 	g.notifyAutostartInterfaceDown("agent-a", "wg0", "inactive", "wg-quick@wg0")
-}
-
-// The reconcile loop has to call it, and only on a complete snapshot -- a
-// partial one omits interfaces it has not covered yet, and alerting on those
-// would be noise that teaches everyone to ignore the real thing.
-func TestSnapshotReconcile_NotifiesOnlyOnCompleteSnapshots(t *testing.T) {
-	src, err := os.ReadFile("websocket_interface_handlers.go")
-	if err != nil {
-		t.Fatalf("read source: %v", err)
-	}
-	s := string(src)
-
-	if !strings.Contains(s, "notifyAutostartInterfaceDown(") {
-		t.Fatal("the snapshot reconcile never reports a down autostart interface -- the gap is open again")
-	}
-	if !strings.Contains(s, "clearAutostartInterfaceDown(") {
-		t.Error("recovery is never recorded, so a later failure would be suppressed by the cooldown")
-	}
-	// The completeness guard must sit between the two.
-	notifyAt := strings.Index(s, "notifyAutostartInterfaceDown(")
-	guardAt := strings.LastIndex(s[:notifyAt], "if !complete {")
-	if guardAt < 0 {
-		t.Error("no completeness guard before the notification -- a partial snapshot would report interfaces it simply has not covered")
-	}
 }

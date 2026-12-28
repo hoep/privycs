@@ -19,7 +19,7 @@ func TestCheckAutostartServers(t *testing.T) {
 	var down map[string]bool
 	check := func(openvpn, ipsec, offline string) []string {
 		t.Helper()
-		mock.ExpectQuery(`FROM openvpn_interfaces\s+WHERE autostart .*FROM ipsec_interfaces\s+WHERE autostart`).
+		mock.ExpectQuery(`FROM wireguard_interfaces\s+WHERE autostart .*FROM openvpn_interfaces\s+WHERE autostart .*FROM ipsec_interfaces\s+WHERE autostart`).
 			WillReturnRows(sqlmock.NewRows([]string{"agent_id", "interface_name", "status", "unit"}).
 				AddRow("site-1", "ovnOffice", openvpn, "openvpn-server@ovnOffice").
 				AddRow("site-1", "ipsOffice", ipsec, "strongswan").
@@ -32,6 +32,9 @@ func TestCheckAutostartServers(t *testing.T) {
 		for len(ch) > 0 {
 			ev := <-ch
 			got = append(got, ev.Title)
+			if ev.Type == EventVPNInterfaceDown && ev.Severity != SeverityCritical {
+				t.Errorf("%s: severity %s", ev.Title, ev.Severity)
+			}
 			if ev.Type == EventVPNInterfaceDown && ev.SourceID == "ovnOffice" &&
 				!strings.Contains(ev.Message, "journalctl -u openvpn-server@ovnOffice -b") {
 				t.Errorf("message does not name the service: %s", ev.Message)

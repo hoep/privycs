@@ -8,12 +8,12 @@ import (
 	"github.com/hoep/privycs/pkg/logger"
 )
 
-// watchAutostartServers reports OpenVPN and IPSec servers that are down although
-// they are set to start by themselves. WireGuard interfaces are reported from the
-// snapshot of the agent, which does not cover these two: on 2026-12-28 two
-// OpenVPN servers were down for seven hours and nobody was told.
+// watchAutostartServers reports the VPN interfaces of all protocols that are down
+// although they are set to start by themselves. Exits are not reported: their
+// site restarts them, and devices move to another one.
 //
-// A server must be down in two checks in a row, so a restart is not reported.
+// An interface must be down in two checks in a row. The report is critical and
+// reaches every admin, so the restart of a site must not cause it.
 func (g *Gateway) watchAutostartServers(ctx context.Context, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -25,7 +25,7 @@ func (g *Gateway) watchAutostartServers(ctx context.Context, interval time.Durat
 		case <-ticker.C:
 			next, err := g.checkAutostartServers(ctx, g.dbManager.GetDB(), down)
 			if err != nil {
-				logger.Warning("OpenVPN and IPSec servers not checked: %v", err)
+				logger.Warning("VPN interfaces not checked: %v", err)
 				continue
 			}
 			down = next
@@ -43,6 +43,11 @@ func (g *Gateway) checkAutostartServers(ctx context.Context, db *sql.DB, before 
 	defer cancel()
 	// The provider interfaces only group exits and have no service of their own.
 	rows, err := db.QueryContext(ctx, `
+		SELECT agent_id, interface_name, COALESCE(status, ''),
+			CASE WHEN obfuscation_enabled THEN 'awg-quick@' ELSE 'wg-quick@' END || interface_name
+		FROM wireguard_interfaces
+		WHERE autostart AND COALESCE(interface_role, '') NOT IN ('overlay_providers', 'overlay')
+		UNION ALL
 		SELECT agent_id, interface_name, COALESCE(status, ''), 'openvpn-server@' || interface_name
 		FROM openvpn_interfaces
 		WHERE autostart AND COALESCE(interface_role, '') <> 'overlay_providers'
