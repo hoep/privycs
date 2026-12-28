@@ -385,7 +385,7 @@ func (g *Gateway) HandleDeleteOpenVPNOverlayProvider(w http.ResponseWriter, r *h
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
 	providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(g.dbManager.GetDB())
@@ -393,6 +393,22 @@ func (g *Gateway) HandleDeleteOpenVPNOverlayProvider(w http.ResponseWriter, r *h
 	manager := services.NewOpenVPNOverlayManager(providerRepo, exitRepo)
 	if g.deleteBlockedByDomainRouting(w, r, repository.OpenVPNProvider, providerID, "An exit of this provider") {
 		return
+	}
+
+	// The exits are deleted with the provider: their files on the site go too.
+	// With an active exit the provider is not deleted at all.
+	if active, err := exitRepo.CountActiveByProvider(ctx, providerID); err == nil && active == 0 {
+		exits, err := exitRepo.GetByProviderID(ctx, providerID)
+		for _, exit := range exits {
+			if err == nil {
+				err = g.removeOpenVPNExitFromSite(ctx, providerRepo, exit)
+			}
+		}
+		if err != nil {
+			logger.Error("Failed to remove the exits of provider %d from the site: %v", providerID, err)
+			respondWithError(w, http.StatusInternalServerError, "Failed to delete provider", err)
+			return
+		}
 	}
 
 	if err := manager.DeleteProvider(ctx, providerID); err != nil {

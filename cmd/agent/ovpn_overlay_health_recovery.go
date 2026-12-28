@@ -385,15 +385,7 @@ func (r *OvpnOverlayHealthRecovery) recoverUnhealthyExits(unhealthyList []ovpnUn
 func (r *OvpnOverlayHealthRecovery) checkConnectivity(exitName string) bool {
 	namespace := GetOvpnNamespaceName(exitName)
 
-	// CRITICAL: First verify tun0 interface exists in the namespace
-	// Without tun0, traffic would go through veth to host internet (not through VPN tunnel)
-	// This prevents false-positive health status when OpenVPN process runs but tunnel is not connected
-	tunCheckCtx, tunCheckCancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
-	defer tunCheckCancel()
-
-	// #nosec G204 -- namespace is validated internal identifier derived from exitName
-	tunCheckCmd := execCommandContext(tunCheckCtx, "ip", "netns", "exec", namespace, "ip", "link", "show", "tun0")
-	if err := tunCheckCmd.Run(); err != nil {
+	if !ovpnTunnelUp(namespace, 500*time.Millisecond) {
 		logger.Debug("OpenVPN health check: tun0 not found in %s (tunnel not connected)", exitName)
 		return false
 	}
@@ -413,6 +405,16 @@ func (r *OvpnOverlayHealthRecovery) checkConnectivity(exitName string) bool {
 	// but TCP traffic works fine through their tunnels
 	logger.Debug("OpenVPN health check: ping failed for %s, trying TCP connect fallback", exitName)
 	return r.checkTCPConnectivity(exitName, namespace)
+}
+
+// ovpnTunnelUp reports whether the namespace of an OpenVPN exit has its tunnel.
+// Without tun0 traffic goes through the veth pair to the internet connection of
+// the host: every connectivity test succeeds, but not through the VPN.
+func ovpnTunnelUp(namespace string, timeout time.Duration) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	// #nosec G204 -- namespace is validated internal identifier derived from the exit name
+	return execCommandContext(ctx, "ip", "netns", "exec", namespace, "ip", "link", "show", "tun0").Run() == nil
 }
 
 // checkTCPConnectivity tests tunnel connectivity via ns-checker subprocess.

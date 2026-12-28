@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -14,6 +15,7 @@ import (
 	gwservices "github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/internal/overlay-service/application/services"
 	"github.com/hoep/privycs/internal/overlay-service/domain/entities"
+	"github.com/hoep/privycs/internal/overlay-service/domain/repositories"
 	"github.com/hoep/privycs/internal/overlay-service/infrastructure/persistence"
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -682,58 +684,14 @@ func (g *Gateway) HandleDeleteOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 		return
 	}
 
-	// If exit is active, deactivate it first via agent
-	if exit.IsActive {
-		provider, err := providerRepo.GetByID(ctx, exit.ProviderID)
-		if err != nil {
-			logger.Error("Failed to fetch provider for exit %d: %v", exitID, err)
-			respondWithError(w, http.StatusInternalServerError, "Failed to fetch provider", nil)
-			return
-		}
-
-		agent := g.GetAgentByID(provider.AgentID)
-		if agent == nil {
-			respondSiteOffline(w)
-			return
-		}
-
-		logger.Info("Exit %d (%s) is active - sending deactivate command before deletion", exitID, exit.ExitName)
-
-		// Send deactivation command to agent
-		commandMsg := GatewayMessage{
-			Type:      "command",
-			AgentID:   provider.AgentID,
-			Timestamp: time.Now(),
-			Data: map[string]interface{}{
-				"command": "ovpn_overlay_deactivate",
-				"arguments": map[string]interface{}{
-					"exit_id":          exit.ID,
-					"exit_name":        exit.ExitName,
-					"remove_autostart": true,
-				},
-			},
-			RequestID: fmt.Sprintf("delete-deactivate-ovpn-exit-%d-%d", exitID, time.Now().Unix()),
-		}
-
-		response, err := g.sendCommandWithTimeout(agent, commandMsg, 30*time.Second)
-		if err != nil {
-			logger.Error("Failed to deactivate exit %d before deletion: %v", exitID, err)
-			respondWithError(w, http.StatusInternalServerError, "Failed to deactivate exit", err)
-			return
-		}
-
-		success, _ := response.Data["success"].(bool)
-		if !success {
-			errorMsg, _ := response.Data["error"].(string)
-			logger.Error("Agent failed to deactivate exit %d: %s", exitID, errorMsg)
-			respondWithError(w, http.StatusInternalServerError, "Failed to deactivate exit: "+errorMsg, nil)
-			return
-		}
-
-		logger.Info("Successfully deactivated exit %d (%s) via agent", exitID, exit.ExitName)
-
-		// Update exit status in database
-		_ = exitRepo.SetActive(ctx, exitID, false)
+	// Stop the exit on its site and remove its files there
+	if err := g.removeOpenVPNExitFromSite(ctx, providerRepo, exit); errors.Is(err, ErrAgentNotFound) {
+		respondSiteOffline(w)
+		return
+	} else if err != nil {
+		logger.Error("Failed to remove exit %d (%s) from its site: %v", exitID, exit.ExitName, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to deactivate exit", err)
+		return
 	}
 
 	// Clean up overlay_provider_interface_exits assignments before deletion
@@ -763,6 +721,27 @@ func (g *Gateway) HandleDeleteOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 		"exit_id":   exitID,
 		"exit_name": exit.ExitName,
 	})
+}
+
+// removeOpenVPNExitFromSite has the site stop the exit and delete its files. This
+// is needed for inactive exits too: their configuration and login data are on the
+// site, and an exit without connection counts as inactive while its process runs.
+// Only an inactive exit can be deleted while its site is offline.
+func (g *Gateway) removeOpenVPNExitFromSite(ctx context.Context, providers repositories.OpenVPNOverlayProviderRepository, exit *entities.OpenVPNOverlayExit) error {
+	provider, err := providers.GetByID(ctx, exit.ProviderID)
+	if err != nil {
+		return fmt.Errorf("failed to fetch provider: %w", err)
+	}
+	_, err = g.SendCommandAndWait(provider.AgentID, "ovpn_overlay_deactivate", map[string]interface{}{
+		"exit_id":          exit.ID,
+		"exit_name":        exit.ExitName,
+		"remove_autostart": true,
+	}, 30*time.Second)
+	if errors.Is(err, ErrAgentNotFound) && !exit.IsActive {
+		logger.Warning("Site %s is offline: files of exit %s stay there", provider.AgentID, exit.ExitName)
+		return nil
+	}
+	return err
 }
 
 // MultiDeleteOpenVPNExitsRequest represents the request for bulk delete
@@ -838,69 +817,18 @@ func (g *Gateway) HandleMultiDeleteOpenVPNOverlayExits(w http.ResponseWriter, r 
 			continue
 		}
 
-		// If exit is active, deactivate it first via agent
-		if exit.IsActive {
-			provider, err := providerRepo.GetByID(ctx, exit.ProviderID)
-			if err != nil {
-				failed = append(failed, map[string]interface{}{
-					"exit_id":   exitID,
-					"exit_name": exit.ExitName,
-					"reason":    "failed to fetch provider",
-				})
-				continue
+		// Stop the exit on its site and remove its files there
+		if err := g.removeOpenVPNExitFromSite(ctx, providerRepo, exit); err != nil {
+			reason := fmt.Sprintf("deactivate failed: %v", err)
+			if errors.Is(err, ErrAgentNotFound) {
+				reason = "agent not connected - cannot deactivate"
 			}
-
-			agent := g.GetAgentByID(provider.AgentID)
-			if agent == nil {
-				failed = append(failed, map[string]interface{}{
-					"exit_id":   exitID,
-					"exit_name": exit.ExitName,
-					"reason":    "agent not connected - cannot deactivate",
-				})
-				continue
-			}
-
-			logger.Info("Exit %d (%s) is active - deactivating before deletion", exitID, exit.ExitName)
-
-			// Send deactivation command to agent
-			commandMsg := GatewayMessage{
-				Type:      "command",
-				AgentID:   provider.AgentID,
-				Timestamp: time.Now(),
-				Data: map[string]interface{}{
-					"command": "ovpn_overlay_deactivate",
-					"arguments": map[string]interface{}{
-						"exit_id":          exit.ID,
-						"exit_name":        exit.ExitName,
-						"remove_autostart": true,
-					},
-				},
-				RequestID: fmt.Sprintf("multi-delete-deactivate-%d-%d", exitID, time.Now().Unix()),
-			}
-
-			response, err := g.sendCommandWithTimeout(agent, commandMsg, 30*time.Second)
-			if err != nil {
-				failed = append(failed, map[string]interface{}{
-					"exit_id":   exitID,
-					"exit_name": exit.ExitName,
-					"reason":    fmt.Sprintf("deactivate failed: %v", err),
-				})
-				continue
-			}
-
-			success, _ := response.Data["success"].(bool)
-			if !success {
-				errorMsg, _ := response.Data["error"].(string)
-				failed = append(failed, map[string]interface{}{
-					"exit_id":   exitID,
-					"exit_name": exit.ExitName,
-					"reason":    fmt.Sprintf("deactivate failed: %s", errorMsg),
-				})
-				continue
-			}
-
-			_ = exitRepo.SetActive(ctx, exitID, false)
-			logger.Info("Deactivated exit %d (%s) before deletion", exitID, exit.ExitName)
+			failed = append(failed, map[string]interface{}{
+				"exit_id":   exitID,
+				"exit_name": exit.ExitName,
+				"reason":    reason,
+			})
+			continue
 		}
 
 		// Clean up overlay_provider_interface_exits assignments

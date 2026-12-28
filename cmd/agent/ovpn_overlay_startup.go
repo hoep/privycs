@@ -599,8 +599,8 @@ func (m *OvpnOverlayStartupManager) ActivateExit(ctx context.Context, exitName s
 func (m *OvpnOverlayStartupManager) DeactivateExit(exitName string, exitID int, removeAutostart bool) error {
 	entry, ok := m.state.GetExit(exitName)
 	if !ok {
-		// Not in state, just cleanup if exists
-		if IsOvpnOverlayNamespaceRunning(exitName) {
+		// Not in state: an exit that is being deleted may still have its files here
+		if removeAutostart || IsOvpnOverlayNamespaceRunning(exitName) {
 			return CleanupOvpnOverlayNamespace(exitName, exitID)
 		}
 		return nil
