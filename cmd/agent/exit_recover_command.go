@@ -5,8 +5,8 @@ import (
 	"fmt"
 )
 
-// errRecoveryRunning means that the periodic check is repairing exits right now.
-var errRecoveryRunning = errors.New("a recovery is already running on this site")
+// errRecoveryRunning means that exits are being started or repaired right now.
+var errRecoveryRunning = errors.New("exits are already being started or repaired on this site")
 
 // recoverOverlayExitCommand restarts one exit of this site that the gateway
 // reports as offline. args: exit_type ("wireguard" or "openvpn"), exit_name.
@@ -65,6 +65,12 @@ func (r *OvpnOverlayHealthRecovery) RecoverOne(name string) error {
 	}
 	if !entry.Autostart {
 		return fmt.Errorf("exit %s is switched off", name)
+	}
+	if r.startup != nil {
+		if !r.startup.startMu.TryLock() {
+			return errRecoveryRunning
+		}
+		defer r.startup.startMu.Unlock()
 	}
 	if !r.cycle.TryLock() {
 		return errRecoveryRunning

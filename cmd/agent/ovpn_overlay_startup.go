@@ -101,46 +101,11 @@ func (m *OvpnOverlayStartupManager) runStartupSequenceInternal(ctx context.Conte
 	// Step 3: Clean up duplicate processes in ALL running namespaces
 	// Orphaned processes from previous agent sessions may still be running
 	for _, exitName := range syncResult.Running {
-		configPath := GetOvpnConfigPath(exitName)
 		namespace := GetOvpnNamespaceName(exitName)
-		pidPath := GetOvpnPidPath(exitName)
-
-		// Count OpenVPN processes for this config
-		pgrepCmd := execCommand("pgrep", "-f", configPath) // #nosec G204
-		if pgrepOutput, err := pgrepCmd.Output(); err == nil {
-			pids := []string{}
-			for _, line := range strings.Split(strings.TrimSpace(string(pgrepOutput)), "\n") {
-				pid := strings.TrimSpace(line)
-				if pid != "" {
-					pids = append(pids, pid)
-				}
-			}
-
-			if len(pids) > 1 {
-				logger.Info("Found %d duplicate OpenVPN processes for %s, cleaning up", len(pids), exitName)
-				// Kill all, then restart one clean instance
-				for _, pid := range pids {
-					logger.Info("Killing duplicate OpenVPN PID %s for %s", pid, exitName)
-					_ = execCommand("kill", pid).Run() // #nosec G204
-				}
-				time.Sleep(time.Second)
-
-				// Remove stale tun devices
-				tunListCmd := execCommand("ip", "netns", "exec", namespace, "ip", "-br", "link") // #nosec G204
-				if tunOutput, err := tunListCmd.Output(); err == nil {
-					for _, tunLine := range strings.Split(string(tunOutput), "\n") {
-						fields := strings.Fields(tunLine)
-						if len(fields) > 0 && strings.HasPrefix(fields[0], "tun") {
-							_ = execCommand("ip", "netns", "exec", namespace, "ip", "link", "delete", fields[0]).Run() // #nosec G204
-						}
-					}
-				}
-				_ = os.Remove(pidPath)
-
-				// Add to NeedStart so it gets restarted below
-				syncResult.NeedStart = append(syncResult.NeedStart, exitName)
-				continue
-			}
+		if stopDuplicateOpenVPN(exitName) {
+			// Add to NeedStart so it gets restarted below
+			syncResult.NeedStart = append(syncResult.NeedStart, exitName)
+			continue
 		}
 
 		// Single process or no process - update status
@@ -183,6 +148,35 @@ func (m *OvpnOverlayStartupManager) runStartupSequenceInternal(ctx context.Conte
 
 	logger.Info("OpenVPN overlay startup sequence completed")
 	return nil
+}
+
+// stopDuplicateOpenVPN ends all processes of an exit that has more than one, so
+// that one clean instance can be started. An exit with one process is left alone.
+func stopDuplicateOpenVPN(exitName string) bool {
+	pids := openvpnPIDs(GetOvpnConfigPath(exitName))
+	if len(pids) < 2 {
+		return false
+	}
+	namespace := GetOvpnNamespaceName(exitName)
+	logger.Info("Found %d duplicate OpenVPN processes for %s, cleaning up", len(pids), exitName)
+	for _, pid := range pids {
+		logger.Info("Killing duplicate OpenVPN PID %s for %s", pid, exitName)
+		_ = execCommand("kill", pid).Run() // #nosec G204
+	}
+	time.Sleep(time.Second)
+
+	// Remove stale tun devices
+	tunListCmd := execCommand("ip", "netns", "exec", namespace, "ip", "-br", "link") // #nosec G204
+	if tunOutput, err := tunListCmd.Output(); err == nil {
+		for _, tunLine := range strings.Split(string(tunOutput), "\n") {
+			fields := strings.Fields(tunLine)
+			if len(fields) > 0 && strings.HasPrefix(fields[0], "tun") {
+				_ = execCommand("ip", "netns", "exec", namespace, "ip", "link", "delete", fields[0]).Run() // #nosec G204
+			}
+		}
+	}
+	_ = os.Remove(GetOvpnPidPath(exitName))
+	return true
 }
 
 // startExitWithRetry attempts to start an exit with retry logic
@@ -339,15 +333,10 @@ func (m *OvpnOverlayStartupManager) startExit(entry *OvpnOverlayExitEntry) error
 
 	// Step 11: Kill any orphaned OpenVPN processes for this config before starting
 	// This prevents duplicate processes from previous agent sessions
-	// #nosec G204 -- configPath is derived from validated exit name
-	pgrepCmd := execCommand("pgrep", "-f", configPath)
-	if pgrepOutput, err := pgrepCmd.Output(); err == nil {
-		for _, line := range strings.Split(strings.TrimSpace(string(pgrepOutput)), "\n") {
-			pid := strings.TrimSpace(line)
-			if pid != "" {
-				logger.Info("Killing orphaned OpenVPN process PID %s for %s before startup", pid, exitName)
-				_ = execCommand("kill", pid).Run() // #nosec G204
-			}
+	if pids := openvpnPIDs(configPath); len(pids) > 0 {
+		for _, pid := range pids {
+			logger.Info("Killing orphaned OpenVPN process PID %s for %s before startup", pid, exitName)
+			_ = execCommand("kill", pid).Run() // #nosec G204
 		}
 		time.Sleep(time.Second)
 

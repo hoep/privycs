@@ -152,6 +152,15 @@ type ovpnUnhealthyEntry struct {
 
 // checkAndRecoverExits checks all exits and restarts unhealthy ones in parallel
 func (r *OvpnOverlayHealthRecovery) checkAndRecoverExits() {
+	// While exits are being started they look broken, and a second start would
+	// end the first one.
+	if r.startup != nil {
+		if !r.startup.startMu.TryLock() {
+			logger.Info("OpenVPN overlay health check: exits are being started, check skipped")
+			return
+		}
+		defer r.startup.startMu.Unlock()
+	}
 	r.cycle.Lock()
 	defer r.cycle.Unlock()
 
@@ -611,31 +620,17 @@ func (r *OvpnOverlayHealthRecovery) stopOpenVPN(exitName, pidPath string) {
 
 	// Strategy 2: Kill ALL openvpn processes referencing this exit's config file.
 	// This catches processes started by older code versions with different PID file paths.
-	// #nosec G204 -- exitName is validated internal identifier
-	pgrepCmd := execCommand("pgrep", "-f", configPath)
-	if output, err := pgrepCmd.Output(); err == nil {
-		for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
-			pid := strings.TrimSpace(line)
-			if pid != "" {
-				// #nosec G204
-				_ = execCommand("kill", pid).Run()
-			}
-		}
+	for _, pid := range openvpnPIDs(configPath) {
+		// #nosec G204
+		_ = execCommand("kill", pid).Run()
 	}
 
 	time.Sleep(time.Second)
 
 	// Force-kill any remaining processes referencing this config
-	// #nosec G204
-	pgrepForce := execCommand("pgrep", "-f", configPath)
-	if output, err := pgrepForce.Output(); err == nil {
-		for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
-			pid := strings.TrimSpace(line)
-			if pid != "" {
-				// #nosec G204
-				_ = execCommand("kill", "-9", pid).Run()
-			}
-		}
+	for _, pid := range openvpnPIDs(configPath) {
+		// #nosec G204
+		_ = execCommand("kill", "-9", pid).Run()
 	}
 
 	// Clean up all known PID file patterns for this exit
@@ -646,8 +641,8 @@ func (r *OvpnOverlayHealthRecovery) stopOpenVPN(exitName, pidPath string) {
 
 	// Also kill any openvpn processes running inside the namespace that reference this config.
 	// This handles edge cases where the process is running in the namespace context.
-	// #nosec G204 -- namespace and exitName are validated
-	nsKillCmd := execCommand("ip", "netns", "exec", namespace, "pkill", "-f", exitName)
+	// #nosec G204 -- namespace and configPath are derived from a validated exit name
+	nsKillCmd := execCommand("ip", "netns", "exec", namespace, "pkill", "-f", openvpnProcessPattern(configPath))
 	_ = nsKillCmd.Run()
 }
 

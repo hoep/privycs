@@ -346,18 +346,7 @@ func (w *WebSocketAgent) ovpnOverlayStartCommand(args map[string]interface{}) *C
 func (w *WebSocketAgent) startOpenVPNInNamespace(namespace, exitName, configPath, pidPath, logPath string, useDCO bool) error {
 	// Check if exactly ONE OpenVPN process is already running correctly
 	// Count ALL openvpn processes in this namespace to detect duplicates
-	// #nosec G204 -- configPath is derived from validated exit name
-	pgrepCmd := execCommand("pgrep", "-f", configPath)
-	pgrepOutput, pgrepErr := pgrepCmd.Output()
-	existingPIDs := []string{}
-	if pgrepErr == nil {
-		for _, line := range strings.Split(strings.TrimSpace(string(pgrepOutput)), "\n") {
-			pid := strings.TrimSpace(line)
-			if pid != "" {
-				existingPIDs = append(existingPIDs, pid)
-			}
-		}
-	}
+	existingPIDs := openvpnPIDs(configPath)
 
 	if len(existingPIDs) == 1 {
 		// Exactly one process - check if it matches our PID file
