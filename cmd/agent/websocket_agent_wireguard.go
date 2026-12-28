@@ -289,8 +289,12 @@ func (w *WebSocketAgent) addWireguardPeer(args map[string]interface{}) *CommandR
 		}
 	}
 
-	cmd := execCommand(fullArgs[0], fullArgs[1:]...) // #nosec G204 -- arguments validated by security.ValidateArguments
-	if err := cmd.Run(); err != nil {
+	// wg cannot access an AmneziaWG interface; awg takes the same arguments.
+	err := execCommand("wg", cmdArgs...).Run()                     // #nosec G204 -- arguments validated by security.ValidateArguments
+	if err != nil && execCommand("awg", cmdArgs...).Run() == nil { // #nosec G204 -- same validated arguments
+		err = nil
+	}
+	if err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to add peer: %v", err),

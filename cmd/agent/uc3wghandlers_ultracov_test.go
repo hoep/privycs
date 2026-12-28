@@ -190,6 +190,28 @@ func TestUc3WgHandlersAddWireguardPeerSuccess(t *testing.T) {
 	}
 }
 
+// wg cannot access an AmneziaWG interface; the peer is then added with awg.
+func TestUc3WgHandlersAddWireguardPeerAmneziaWG(t *testing.T) {
+	w := &WebSocketAgent{}
+	var tools []string
+	uc3WgHandlersSwapExec(t, func(name string, _ ...string) *exec.Cmd {
+		tools = append(tools, name)
+		if name == "awg" {
+			return uc3WgHandlersTrue()
+		}
+		return uc3WgHandlersFalse()
+	})
+
+	r := w.addWireguardPeer(map[string]interface{}{
+		"interface":   "awg0",
+		"public_key":  uc3WgHandlersKey,
+		"allowed_ips": "10.8.0.2/32",
+	})
+	if !r.Success || len(tools) != 2 || tools[0] != "wg" || tools[1] != "awg" {
+		t.Errorf("want wg then awg and success, got tools=%v success=%v error=%s", tools, r.Success, r.Error)
+	}
+}
+
 func TestUc3WgHandlersAddWireguardPeerExecFails(t *testing.T) {
 	w := &WebSocketAgent{}
 	uc3WgHandlersSwapExec(t, func(_ string, _ ...string) *exec.Cmd { return uc3WgHandlersFalse() })

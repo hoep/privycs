@@ -2331,6 +2331,8 @@
 "allowed_ips is required": "allowed_ips è obbligatorio",
 "allowed_ips must contain the client's own address": "allowed_ips deve contenere l'indirizzo proprio del client",
 "allowed_ips, endpoint and persistent_keepalive apply to WireGuard only": "allowed_ips, endpoint e persistent_keepalive valgono solo per WireGuard",
+"allowed_ips: {0} is not a valid address or network": "allowed_ips: {0} non è un indirizzo o una rete valida",
+"allowed_ips: {0} would send all traffic of the site to this peer": "allowed_ips: {0} invierebbe a questo peer tutto il traffico della sede",
 "already in this rule": "Già presente in questa regola",
 "an account with this label already exists": "Esiste già un account con questa etichetta",
 "an interface or exit with this name already exists on this site": "In questa sede esiste già un'interfaccia o un'uscita con questo nome",

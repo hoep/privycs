@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -133,6 +134,24 @@ func (g *Gateway) handleCreateWireGuardPeer(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	// A managed twin clone is written only by the twin engine; for a twin's
+	// source this schedules the sync that brings the peer to the clone.
+	if !g.enforceNotManagedTwinClone(ctx, w, "wireguard", interfaceID) {
+		return
+	}
+
+	req.AllowedIPs, err = checkAPIPeerAllowedIPs(ctx, db, interfaceID, req.AllowedIPs)
+	if err != nil {
+		var input wgPeerInputError
+		if errors.As(err, &input) {
+			respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+			return
+		}
+		logger.Error("[PeerCreate] Failed to check the addresses of the new peer: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "failed to check the peer's addresses", nil)
+		return
+	}
+
 	// Reject per-peer AWG override on a vanilla-WG parent. The Jc/Jmin/
 	// Jmax override only makes sense when the interface itself runs
 	// awg-quick — storing it against a vanilla-WG peer would silently
@@ -216,12 +235,18 @@ func (g *Gateway) handleCreateWireGuardPeer(w http.ResponseWriter, r *http.Reque
 
 	// Step 4: Add peer to running interface via Agent command
 	logger.Info("[PeerCreate] Adding peer '%s' to running interface %s on agent %s", req.PeerName, interfaceName, agentID)
+	// peer.add writes the interface's config file and applies it with the tool
+	// of the interface's kind. The former add_wireguard_peer only ran "wg set":
+	// it dropped the preshared key the client's config carries, so the peer never
+	// connected, was gone after a restart, and failed on AmneziaWG interfaces.
 	addPeerArgs := map[string]interface{}{
-		"interface":            interfaceName,
+		"interface_name":       interfaceName,
 		"public_key":           publicKey,
-		"allowed_ips":          allowedIPsStr,
+		"wg_interface_ip":      req.AllowedIPs[0],
+		"allowed_ips":          req.AllowedIPs,
 		"preshared_key":        presharedKey,
 		"persistent_keepalive": req.PersistentKeepalive,
+		"obfuscation_enabled":  interfaceObfuscationEnabled,
 	}
 
 	// Whether the frame could have reached the agent is decided BEFORE it is
@@ -230,7 +255,7 @@ func (g *Gateway) handleCreateWireGuardPeer(w http.ResponseWriter, r *http.Reque
 	// leave the peer LIVE on the interface with no record of it anywhere.
 	mayBeOnAgent := g.GetAgentByID(agentID) != nil
 
-	if _, err = g.SendCommandAndWait(agentID, "add_wireguard_peer", addPeerArgs, 30*time.Second); err != nil {
+	if _, err = g.SendCommandAndWait(agentID, "peer.add", addPeerArgs, 30*time.Second); err != nil {
 		logger.Error("[PeerCreate] Failed to add peer '%s' to running interface %s on agent %s: %v",
 			req.PeerName, interfaceName, agentID, err)
 
@@ -295,6 +320,24 @@ func (g *Gateway) handleCreateWireGuardPeer(w http.ResponseWriter, r *http.Reque
 	_ = json.NewEncoder(w).Encode(response)
 
 	logger.Info("[PeerCreate] Peer '%s' created successfully with auto-generated keys (ID: %d)", req.PeerName, peerID)
+}
+
+// checkAPIPeerAllowedIPs returns the entries in their normal form. They end up
+// in the interface's config file, so only real networks may pass; an entry of
+// another peer would silently be taken away from that peer.
+func checkAPIPeerAllowedIPs(ctx context.Context, db *sql.DB, interfaceID int, entries []string) ([]string, error) {
+	out := make([]string, 0, len(entries))
+	for _, e := range entries {
+		p, err := parseWGPrefix(e)
+		if err != nil {
+			return nil, wgPeerInputError{fmt.Errorf("allowed_ips: %q is not a valid address or network", e)}
+		}
+		if p.Bits() == 0 {
+			return nil, wgPeerInputError{fmt.Errorf("allowed_ips: %s would send all traffic of the site to this peer", p)}
+		}
+		out = append(out, p.Masked().String())
+	}
+	return out, checkWGPeerEntriesFree(ctx, db, interfaceID, 0, out)
 }
 
 // encryptWithAgentKey is a helper to encrypt data using agent's encryption key
