@@ -26,23 +26,28 @@ func TestOvpnTunnelUp(t *testing.T) {
 	}
 }
 
-func TestOpenVPNExitWithoutTunnelIsNotHealthy(t *testing.T) {
-	probe, running := namespaceProbe, ovpnNamespaceRunning
-	t.Cleanup(func() { namespaceProbe, ovpnNamespaceRunning = probe, running })
-	namespaceProbe = func(string) (bool, float64) { return true, 5 } // the host's connection
-	ovpnNamespaceRunning = func(string) bool { return true }
-
-	for _, up := range []bool{true, false} {
-		uc5OvlHealthSwapExecCtx(t, func(string) *exec.Cmd {
-			if up {
-				return uc5OvlHealthOK()
-			}
-			return uc5OvlHealthFail()
-		})
-		e := checkOpenVPNNamespace("EXIT-5", 5)
-		if e.IsConnected != up || (e.HealthStatus == "healthy") != up {
-			t.Errorf("tunnel=%v: %+v", up, e)
+// Every check of an exit goes through the checking process, which refuses a
+// namespace without the tunnel device.
+func TestNamespaceHasTunnel(t *testing.T) {
+	for _, c := range []struct {
+		namespace, devices string
+		want               bool
+	}{
+		{"ns-VIENNA", "lo VIENNA v1-12", true},
+		{"ns-VIENNA", "lo v1-12", false},
+		{"ns-EXIT-5", "lo tun0 v1-ovpn-5", true},
+		{"ns-EXIT-5", "lo v1-ovpn-5", false},
+		{"other", "lo", true},
+	} {
+		exists := func(device string) bool {
+			return strings.Contains(" "+c.devices+" ", " "+device+" ")
 		}
+		if got := namespaceHasTunnel(c.namespace, exists); got != c.want {
+			t.Errorf("%s with %q = %v", c.namespace, c.devices, got)
+		}
+	}
+	if !deviceExists("lo") || deviceExists("no-such-device") {
+		t.Error("deviceExists is wrong")
 	}
 }
 

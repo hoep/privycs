@@ -433,12 +433,6 @@ func (r *PeerHealthReporter) collectOpenVPNOverlayHealth() []PeerHealthEntry {
 	return entries
 }
 
-// Variables, so that tests need no namespace.
-var (
-	namespaceProbe       = pingThroughNamespace
-	ovpnNamespaceRunning = isOvpnNamespaceRunning
-)
-
 // checkOpenVPNNamespace checks health of a single OpenVPN exit's namespace.
 func checkOpenVPNNamespace(exitName string, exitID int) PeerHealthEntry {
 	entry := PeerHealthEntry{
@@ -447,10 +441,10 @@ func checkOpenVPNNamespace(exitName string, exitID int) PeerHealthEntry {
 		Namespace:    namespacePrefix + exitName,
 		ExitType:     "openvpn",
 		HealthStatus: "offline",
-		NamespaceUp:  ovpnNamespaceRunning(exitName),
+		NamespaceUp:  isOvpnNamespaceRunning(exitName),
 	}
-	if entry.NamespaceUp && ovpnTunnelUp(entry.Namespace, 3*time.Second) {
-		entry.IsConnected, entry.LatencyMs = namespaceProbe(entry.Namespace)
+	if entry.NamespaceUp {
+		entry.IsConnected, entry.LatencyMs = pingThroughNamespace(entry.Namespace)
 		if entry.IsConnected {
 			entry.HealthStatus = "healthy"
 		}

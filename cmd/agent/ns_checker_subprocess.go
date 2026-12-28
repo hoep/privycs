@@ -182,6 +182,11 @@ func nsCheckNamespace(namespace, address string, timeout time.Duration) (bool, f
 			_ = nsSetns(int(origNS.Fd()))
 		}()
 
+		if !namespaceHasTunnel(namespace, deviceExists) {
+			ch <- result{false, 0}
+			return
+		}
+
 		start := time.Now()
 		conn, err := net.DialTimeout("tcp", address, timeout)
 		elapsed := float64(time.Since(start).Milliseconds())
@@ -200,6 +205,21 @@ func nsCheckNamespace(namespace, address string, timeout time.Duration) (bool, f
 	case <-time.After(timeout + 2*time.Second):
 		return false, 0
 	}
+}
+
+// namespaceHasTunnel reports whether the namespace of an exit has its tunnel
+// device: tun0 with OpenVPN, a device named like the exit with WireGuard. Without
+// it traffic leaves through the veth pair and the connection of the host. The
+// address can be reached then, but not through the VPN.
+func namespaceHasTunnel(namespace string, exists func(device string) bool) bool {
+	name, isExit := strings.CutPrefix(namespace, namespacePrefix)
+	return !isExit || exists(name) || exists("tun0")
+}
+
+// deviceExists looks in the network namespace of the calling thread.
+func deviceExists(name string) bool {
+	_, err := net.InterfaceByName(name)
+	return err == nil
 }
 
 func nsSetns(fd int) error {
