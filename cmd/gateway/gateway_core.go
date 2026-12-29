@@ -105,6 +105,7 @@ func (g *Gateway) startBackgroundServices() {
 	// Keep OpenVPN CRLs current: a server with crl-verify rejects clients
 	// once its CRL has run out, and nothing renewed them.
 	go g.startOpenVPNCRLRenewalWorker()
+	go g.startDeviceCertRenewalWorker()
 
 	// Geo routing must pick exits by the country geolocation databases see,
 	// not only by the provider's label (exit_geo_refresh.go).

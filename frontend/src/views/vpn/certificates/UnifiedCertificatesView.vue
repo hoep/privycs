@@ -718,7 +718,6 @@
                         :min="1"
                         :max="3650"
                       />
-                      <p class="fhint">Default: 365 days (1 year)</p>
                     </div>
                   </div>
 
@@ -1620,9 +1619,15 @@ const submitCreateCA = async () => {
 }
 
 // Issue Certificate Modal
-const openIssueCertModal = (ca) => {
+const openIssueCertModal = async (ca) => {
   selectedCAForCert.value = ca
   showIssueCertModal.value = true
+  try {
+    const { config } = await apiRequest('/api/v1/settings/device-certificates')
+    certForm.value.validity_days = config.validity_years * 365
+  } catch {
+    // The field keeps its preset; it can be changed by hand.
+  }
 }
 
 const closeIssueCertModal = () => {

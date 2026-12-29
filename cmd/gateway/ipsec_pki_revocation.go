@@ -108,8 +108,8 @@ func (g *Gateway) HandleRegenerateIPSecCertificate(w http.ResponseWriter, r *htt
 		return
 	}
 
-	// Recover the original validity window in days so the regenerated cert
-	// has the same lifetime (rounded down).
+	// Recover the original validity window in days so a regenerated server cert
+	// has the same lifetime (rounded down); clients get the configured one.
 	validityDays := int(existing.ExpiresAt.Sub(existing.IssuedAt).Hours() / 24)
 	if validityDays <= 0 {
 		validityDays = 365
@@ -178,6 +178,10 @@ func (g *Gateway) HandleRegenerateIPSecCertificate(w http.ResponseWriter, r *htt
 		logger.Error("Failed to allocate serial for IPSec cert regen: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to allocate serial number", nil)
 		return
+	}
+
+	if strings.EqualFold(req.CertificateType, "client") {
+		req.ValidityDays = g.deviceCertDays(r.Context(), ca.CACertificate)
 	}
 
 	caKeyPlainRe, caKeyReErr := g.decryptIPSecKey(ca.AgentID, ca.CAKeyEncrypted)

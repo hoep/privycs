@@ -74,7 +74,11 @@ func (g *Gateway) publishOpenVPNCRL(ctx context.Context, caID int, extraSerials 
 			if c.CertificateRevokedAt != nil {
 				at = *c.CertificateRevokedAt
 			}
-			if serial := openvpnClientSerial(&c); serial != nil {
+			serials, serr := g.openvpnClientSerials(ctx, &c)
+			if serr != nil {
+				return fmt.Errorf("client %s: %w", c.ClientName, serr)
+			}
+			for _, serial := range serials {
 				revoked = append(revoked, x509.RevocationListEntry{SerialNumber: serial, RevocationTime: at})
 			}
 		}
@@ -321,11 +325,14 @@ func (g *Gateway) revokeOpenVPNClientForRemoval(ctx context.Context, clientID in
 	if err != nil || iface.CAID == nil {
 		return "", nil
 	}
-	serial := openvpnClientSerial(client)
-	if serial == nil || client.CertificateRevoked {
+	serials, err := g.openvpnClientSerials(ctx, client)
+	if err != nil {
+		return "", err
+	}
+	if len(serials) == 0 || client.CertificateRevoked {
 		return "", nil
 	}
-	if perr := g.publishOpenVPNCRL(ctx, *iface.CAID, serial); perr != nil {
+	if perr := g.publishOpenVPNCRL(ctx, *iface.CAID, serials...); perr != nil {
 		if errors.Is(perr, errOpenVPNCANoCRLSign) {
 			// Nothing can be revoked for this CA; deleting stays possible.
 			logger.Info("OpenVPN client %d: %v; removed without revocation", clientID, perr)

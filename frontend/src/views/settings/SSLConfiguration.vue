@@ -128,6 +128,8 @@
         </div>
       </div>
     </div>
+
+    <DeviceCertificateSettings />
   </div>
 </template>
 
@@ -150,6 +152,7 @@ import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { API_ENDPOINTS, apiRequest } from '@/config/api'
 import { apiErrorText } from '@/utils/apiErrorText'
 import AppListbox from '@/components/ui/AppListbox.vue'
+import DeviceCertificateSettings from '@/components/settings/DeviceCertificateSettings.vue'
 
 const { addToast } = useToast()
 

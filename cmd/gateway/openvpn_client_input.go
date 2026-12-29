@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math/big"
 	"net"
 	"strings"
 
@@ -127,11 +126,14 @@ func applyOpenVPNCCDIPv6Policy(ccd map[string]interface{}) {
 // session that still runs on it. The returned text is empty when the old
 // certificate no longer works, else it says why it still does.
 func (g *Gateway) revokeReplacedOpenVPNCert(ctx context.Context, iface *OpenVPNInterface, before *OpenVPNClient) string {
-	serial := openvpnClientSerial(before)
-	if serial == nil || iface.CAID == nil {
+	serials, err := g.openvpnClientSerials(ctx, before)
+	if err == nil && (len(serials) == 0 || iface.CAID == nil) {
 		return ""
 	}
-	if err := g.publishOpenVPNCRL(ctx, *iface.CAID, []*big.Int{serial}...); err != nil {
+	if err == nil {
+		err = g.publishOpenVPNCRL(ctx, *iface.CAID, serials...)
+	}
+	if err != nil {
 		logger.Error("OpenVPN client %d: replaced certificate not revoked everywhere: %v", before.ID, err)
 		if errors.Is(err, errOpenVPNCANoCRLSign) {
 			return "The previous certificate stays valid: this CA cannot sign revocation lists."

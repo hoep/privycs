@@ -923,7 +923,7 @@ func (g *Gateway) autoIssueClientCert(ctx context.Context, iface *IPSecInterface
 		CAID:                  caID,
 		CommonName:            cn,
 		CertificateType:       "client",
-		ValidityDays:          730, // 2 years
+		ValidityDays:          g.deviceCertDays(ctx, ca.CACertificate),
 		SubjectAltNames:       sans,
 		CRLDistributionPoints: ca.CRLDistributionPoints,
 	}

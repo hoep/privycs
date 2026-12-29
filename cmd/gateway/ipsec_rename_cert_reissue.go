@@ -48,48 +48,15 @@ func (g *Gateway) reissueIPSecCertForConnection(ctx context.Context, connID, old
 		return fmt.Errorf("load existing cert %d: %w", oldCertID, err)
 	}
 
-	// Recover original validity window so the regenerated cert has the same
-	// lifetime as before.
-	validityDays := int(existing.ExpiresAt.Sub(existing.IssuedAt).Hours() / 24)
-	if validityDays <= 0 {
-		validityDays = 730 // 2 years default for client certs
-	}
-
 	ca, err := g.getIPSecCAByID(ctx, existing.CAID)
 	if err != nil {
 		return fmt.Errorf("load CA %d: %w", existing.CAID, err)
 	}
-	if ca.CACertificate == "" || ca.CAKeyEncrypted == "" {
-		return fmt.Errorf("CA %d has no certificate data", existing.CAID)
-	}
-
-	req := CreateIPSecCertificateRequest{
-		CAID:                  existing.CAID,
-		CommonName:            newCommonName,
-		CertificateType:       existing.CertificateType,
-		SubjectAltNames:       newSANs,
-		KeyUsage:              existing.KeyUsage,
-		ExtKeyUsage:           existing.ExtKeyUsage,
-		ValidityDays:          validityDays,
-		CRLDistributionPoints: ca.CRLDistributionPoints,
-	}
-
-	nextSerial, err := g.getAndIncrementCASerial(ctx, existing.CAID)
+	issued, err := g.issueIPSecCertLike(ctx, existing, ca, newCommonName, newSANs, g.deviceCertDays(ctx, ca.CACertificate))
 	if err != nil {
-		return fmt.Errorf("allocate serial: %w", err)
+		return err
 	}
-	caKeyPlain, err := g.decryptIPSecKey(ca.AgentID, ca.CAKeyEncrypted)
-	if err != nil {
-		return fmt.Errorf("decrypt CA key: %w", err)
-	}
-	certPEM, keyPEM, err := generateIPSecCertKeyPair(ca.CACertificate, caKeyPlain, &req, nextSerial)
-	if err != nil {
-		return fmt.Errorf("generate cert+key: %w", err)
-	}
-	created, err := g.createIPSecCertificate(ctx, &req, certPEM, keyPEM)
-	if err != nil {
-		return fmt.Errorf("persist new cert: %w", err)
-	}
+	created := issued.cert
 	if err := repo.SetConnectionCertificate(ctx, connID, created.ID); err != nil {
 		return fmt.Errorf("link new cert %d: %w", created.ID, err)
 	}
@@ -104,7 +71,7 @@ func (g *Gateway) reissueIPSecCertForConnection(ctx context.Context, connID, old
 
 	// Push new cert to the agent's swanctl x509/private dirs. Fire-and-forget
 	// — the agent's periodic sync will pick the cert if this push fails.
-	if deployErr := g.deployIPSecCertToAgent(ca.AgentID, created.ID, newCommonName, certPEM, keyPEM); deployErr != nil {
+	if deployErr := g.deployIPSecCertToAgent(ca.AgentID, created.ID, newCommonName, issued.certPEM, issued.keyPEM); deployErr != nil {
 		logger.Warning("Failed to deploy new IPSec cert %d to agent %s: %v", created.ID, ca.AgentID, deployErr)
 	}
 	if others == 0 {

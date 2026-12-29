@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -106,6 +107,9 @@ func (g *Gateway) HandleIssueIPSecCertificate(w http.ResponseWriter, r *http.Req
 	}
 
 	// Set defaults
+	if req.ValidityDays == 0 && strings.EqualFold(req.CertificateType, "client") {
+		req.ValidityDays = g.deviceCertDays(r.Context(), ca.CACertificate)
+	}
 	req.ValidityDays = services.DefaultIPSecCertValidityDays(req.ValidityDays)
 
 	// Inherit CRL Distribution Points from CA if not explicitly set on request.
@@ -235,6 +239,10 @@ func (g *Gateway) createIPSecCertificate(ctx context.Context, req *CreateIPSecCe
 	// Calculate issued_at and expires_at
 	issuedAt := time.Now()
 	expiresAt := issuedAt.AddDate(0, 0, req.ValidityDays)
+	// The CA may end before that, and the certificate with it.
+	if cert := parseCertificatePEM(certPEM); cert != nil {
+		expiresAt = cert.NotAfter
+	}
 
 	// Envelope the cert private key at rest (agent resolved via CA).
 	storedKey := keyPEM

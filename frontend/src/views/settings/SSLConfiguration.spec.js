@@ -57,6 +57,8 @@ vi.mock('@/composables/useToast', () => ({
   useToast: () => ({ addToast })
 }))
 
+vi.mock('@/components/settings/DeviceCertificateSettings.vue', () => ({ default: { template: '<div />' } }))
+
 if (typeof globalThis.ResizeObserver === 'undefined') {
   globalThis.ResizeObserver = class {
     observe() {}

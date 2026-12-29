@@ -11,7 +11,8 @@ import (
 
 // regenerateOpenVPNClientCertForRename re-issues the client's X.509 certificate
 // with the supplied newClientName as the new CN. Used by HandleUpdateOpenVPNClient
-// when the user renames an OpenVPN client. Without this, the .ovpn file
+// when the user renames an OpenVPN client, and with the unchanged name by the
+// automatic renewal (renewOpenVPNClientCertificate). Without this, the .ovpn file
 // embeds a cert whose CN still matches the old client name; the OpenVPN
 // server's CCD lookup keys off cert CN, so a renamed client downloads a
 // fresh .ovpn but the embedded cert silently fails to receive any
@@ -82,7 +83,7 @@ func (g *Gateway) regenerateOpenVPNClientCertForRename(ctx context.Context, clie
 			"ca_id":          *iface.CAID,
 			"ca_cert":        ca.CACert,
 			"ca_key":         caKey,
-			"days_valid":     365,
+			"days_valid":     g.deviceCertDays(ctx, ca.CACert),
 		},
 	}
 

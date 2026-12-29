@@ -36,6 +36,7 @@ const ROUTE_FILES = {
 // The System Config page embeds AutoUpdateSettings.vue, so fold its phrases in.
 const EXTRA_FILES = {
   '/settings/system': ['settings/AutoUpdateSettings.vue'],
+  '/settings/ssl': ['../components/settings/DeviceCertificateSettings.vue'],
 }
 
 const VIRTUAL_ID = 'virtual:settings-search-index'

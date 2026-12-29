@@ -187,6 +187,18 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		// Live dashboard funnels (traffic and attacks, read only)
 		NewLiveFunnelAPI(func() *sql.DB { return g.connectionPool.GetDB() }).RegisterLiveFunnelRoutes(router, authMiddleware)
 
+		// Validity of VPN device certificates
+		router.HandleFunc("/api/v1/settings/device-certificates",
+			authMiddleware.CORSMiddleware(
+				authMiddleware.SecurityHeadersMiddleware(
+					authMiddleware.LoggingMiddleware(
+						authMiddleware.RequireAdmin(g.HandleGetDeviceCertSettings))))).Methods("GET", "OPTIONS")
+		router.HandleFunc("/api/v1/settings/device-certificates",
+			authMiddleware.CORSMiddleware(
+				authMiddleware.SecurityHeadersMiddleware(
+					authMiddleware.LoggingMiddleware(
+						authMiddleware.RequireAdmin(g.HandleUpdateDeviceCertSettings))))).Methods("PUT", "OPTIONS")
+
 		// Gateway Log Rotation settings endpoints
 		router.HandleFunc("/api/v1/settings/log-rotation",
 			authMiddleware.CORSMiddleware(

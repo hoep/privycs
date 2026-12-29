@@ -80,7 +80,7 @@ func TestD1TwinAuto_propagateOpenVPNClientCertToTwins_DBError(t *testing.T) {
 
 	// Best-effort function: no return value. Just verify it does not panic
 	// when the DB errors on the first query.
-	g.propagateOpenVPNClientCertToTwins(ctx, 1)
+	g.propagateOpenVPNClientCertToTwins(ctx, 1, false)
 }
 
 func TestD1TwinAuto_propagateOpenVPNRevokeToTwins_DBError(t *testing.T) {

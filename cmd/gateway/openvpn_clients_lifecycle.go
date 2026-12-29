@@ -318,7 +318,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 			"ca_id":                   *iface.CAID,
 			"ca_cert":                 ca.CACert,
 			"ca_key":                  caKey,
-			"days_valid":              365,
+			"days_valid":              g.deviceCertDays(r.Context(), ca.CACert),
 			"tls_mode":                iface.TLSMode,
 			"tls_crypt_v2_server_key": tlsCryptV2ServerKey,
 		},
@@ -1001,7 +1001,7 @@ func (g *Gateway) HandleRegenerateOpenVPNClientCert(w http.ResponseWriter, r *ht
 			"ca_id":          *iface.CAID,
 			"ca_cert":        ca.CACert,
 			"ca_key":         caKey,
-			"days_valid":     365,
+			"days_valid":     g.deviceCertDays(r.Context(), ca.CACert),
 		},
 	}
 
@@ -1084,7 +1084,7 @@ func (g *Gateway) HandleRegenerateOpenVPNClientCert(w http.ResponseWriter, r *ht
 	// regenerate. Without this the clone keeps the stale cert blob;
 	// connect-time validation would still pass (CA is shared from initial
 	// twin) but the clone's download endpoint would serve the old cert.
-	go g.propagateOpenVPNClientCertToTwins(context.Background(), id)
+	go g.propagateOpenVPNClientCertToTwins(context.Background(), id, true)
 
 	// Regenerate .ovpn config file
 	configGenerator := NewOpenVPNConfigGenerator(g.dbManager.GetDB(), g.agentKeyManager)

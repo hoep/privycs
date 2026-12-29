@@ -35,7 +35,8 @@ func (r *IPSecSQL) DeleteCertificateAuthority(ctx context.Context, caID int) err
 // revokeIPSecCertificate. SQL preserved verbatim.
 func (r *IPSecSQL) RevokeCertificate(ctx context.Context, certID int, reason string) error {
 	_, err := r.db.ExecContext(ctx,
-		"UPDATE ipsec_certificates SET revoked = true, revoked_at = NOW(), revocation_reason = $2 WHERE id = $1",
+		"UPDATE ipsec_certificates SET revoked = true, revoked_at = NOW(), revocation_reason = $2 "+
+			"WHERE id = $1 OR (renewed_to_id = $1 AND revoked = false)",
 		certID, reason,
 	)
 	return err
@@ -1919,7 +1920,8 @@ func (r *IPSecSQL) RevokeCertsOnCloneCABySerial(ctx context.Context, cloneCAID i
 	res, err := r.db.ExecContext(ctx, `
 		UPDATE ipsec_certificates
 		SET revoked = true, revoked_at = NOW(), revocation_reason = $3
-		WHERE ca_id = $1 AND serial_number = $2 AND revoked = false`,
+		WHERE ca_id = $1 AND revoked = false AND (serial_number = $2 OR renewed_to_id IN
+			(SELECT id FROM ipsec_certificates WHERE ca_id = $1 AND serial_number = $2))`,
 		cloneCAID, serial, reason)
 	if err != nil {
 		return 0, err

@@ -393,11 +393,8 @@ func (g *Gateway) detectAvailableProtocols(ctx context.Context, agentID string) 
 }
 
 // connectOpenVPNClientType marks clients created by the Connect enrollment flow.
-// connectOpenVPNCertDays is the client-certificate lifetime, identical to the
-// one HandleCreateOpenVPNClient requests from the agent.
 const (
 	connectOpenVPNClientType  = "connect"
-	connectOpenVPNCertDays    = 365
 	connectOpenVPNCertTimeout = 60 * time.Second
 )
 
@@ -560,7 +557,7 @@ func (g *Gateway) issueConnectOpenVPNClientCert(ctx context.Context, iface *Open
 			"ca_id":                   *iface.CAID,
 			"ca_cert":                 ca.CACert,
 			"ca_key":                  caKey,
-			"days_valid":              connectOpenVPNCertDays,
+			"days_valid":              g.deviceCertDays(ctx, ca.CACert),
 			"tls_mode":                iface.TLSMode,
 			"tls_crypt_v2_server_key": tlsCryptV2ServerKey,
 		},

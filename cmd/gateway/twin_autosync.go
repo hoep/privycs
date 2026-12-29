@@ -1615,7 +1615,10 @@ func pushSetsEqual(a, b []string) bool {
 // failed propagation never fails the source-side regenerate. Errors
 // are logged for the operator to act on; the source-side action is
 // unaffected.
-func (g *Gateway) propagateOpenVPNClientCertToTwins(ctx context.Context, srcClientID int) {
+//
+// With blockOld the certificate each clone had stops working there; otherwise
+// it stays valid until it expires (automatic renewal).
+func (g *Gateway) propagateOpenVPNClientCertToTwins(ctx context.Context, srcClientID int, blockOld bool) {
 	defer func() {
 		if r := recover(); r != nil {
 			logger.Error("[TwinCertPropagation] OpenVPN propagate %d panicked: %v", srcClientID, r)
@@ -1666,6 +1669,17 @@ func (g *Gateway) propagateOpenVPNClientCertToTwins(ctx context.Context, srcClie
 			continue
 		}
 
+		var before *OpenVPNClient
+		if blockOld {
+			if before, err = NewOpenVPNClientsRepository(db).GetByID(ctx, cloneClientID); err != nil {
+				logger.Warning("[TwinCertPropagation] OpenVPN twin=%d: clone client %d not readable, skipped: %v", t.ID, cloneClientID, err)
+				continue
+			}
+		} else if err := repository.NewCertificateRenewalSQL(db).CopyPreviousOpenVPNCertificate(ctx, srcClientID, cloneClientID); err != nil {
+			logger.Warning("[TwinCertPropagation] OpenVPN twin=%d: previous certificate of clone client %d not kept, skipped: %v", t.ID, cloneClientID, err)
+			continue
+		}
+
 		// Verbatim copy of the cert columns. The encryption envelope is
 		// universal (master-key for the new regen path; tolerant decrypt
 		// handles all variants), so no re-sealing is required.
@@ -1674,8 +1688,24 @@ func (g *Gateway) propagateOpenVPNClientCertToTwins(ctx context.Context, srcClie
 			logger.Warning("[TwinCertPropagation] OpenVPN twin=%d clone UPDATE %d failed: %v", t.ID, cloneClientID, err)
 			continue
 		}
+		if before != nil {
+			g.blockReplacedOpenVPNCertOnClone(ctx, t.CloneInterfaceID, before)
+		}
 		logger.Info("[TwinCertPropagation] OpenVPN twin=%d: cert propagated src=%d -> clone=%d (client_name=%q, serial=%s)",
 			t.ID, srcClientID, cloneClientID, clientName, serial.String)
+	}
+}
+
+// blockReplacedOpenVPNCertOnClone revokes the certificate a clone's client had
+// before; the clone has a revocation list of its own.
+func (g *Gateway) blockReplacedOpenVPNCertOnClone(ctx context.Context, cloneInterfaceID int, before *OpenVPNClient) {
+	iface, err := NewOpenVPNInterfacesRepository(g.dbManager.GetDB()).GetByID(ctx, cloneInterfaceID)
+	if err != nil {
+		logger.Error("[TwinCertPropagation] OpenVPN clone interface %d not readable, its old certificate is not blocked: %v", cloneInterfaceID, err)
+		return
+	}
+	if warning := g.revokeReplacedOpenVPNCert(ctx, iface, before); warning != "" {
+		logger.Warning("[TwinCertPropagation] OpenVPN clone %s: %s", iface.InterfaceName, warning)
 	}
 }
 
@@ -1990,6 +2020,10 @@ func (g *Gateway) propagateIPSecCertRegenToTwins(ctx context.Context, srcOldCert
 		// repoint here ensures swanctl picks the new cert immediately
 		// without waiting for the next reconcile.
 		if oldCloneCertID.Valid {
+			if linkErr := repository.NewCertificateRenewalSQL(db).LinkRenewedIPSecCertificate(ctx, int(oldCloneCertID.Int64), cloneCertID); linkErr != nil {
+				logger.Warning("[TwinCertPropagation] IPSec regen: clone CA %d: old cert not linked, clients keep it: %v", t.caID, linkErr)
+				continue
+			}
 			rn, repointErr := ipsecRepo.RepointConnectionsToCloneCert(ctx, cloneCertID, oldCloneCertID.Int64)
 			if repointErr != nil {
 				logger.Warning("[TwinCertPropagation] IPSec regen: clone CA %d repoint connections failed: %v", t.caID, repointErr)

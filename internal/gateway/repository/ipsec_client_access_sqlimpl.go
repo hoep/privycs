@@ -46,9 +46,9 @@ func (r *IPSecSQL) ListSiteCertificatesForCRLRows(ctx context.Context, agentID s
 		       COALESCE(ca.ca_key_encrypted, ''), COALESCE(cert.certificate_pem, ''),
 		       COALESCE(cert.revoked, false) OR cert.revoked_at IS NOT NULL,
 		       COALESCE(cert.revoked_at, NOW()),
-		       EXISTS (SELECT 1 FROM ipsec_connections c WHERE c.remote_cert_id = cert.id
+		       EXISTS (SELECT 1 FROM ipsec_connections c WHERE c.remote_cert_id IN (cert.id, cert.renewed_to_id)
 		                 AND NOT `+clientAccessEnded+`),
-		       EXISTS (SELECT 1 FROM ipsec_connections c WHERE c.remote_cert_id = cert.id
+		       EXISTS (SELECT 1 FROM ipsec_connections c WHERE c.remote_cert_id IN (cert.id, cert.renewed_to_id)
 		                 AND `+clientAccessEnded+`)
 		FROM ipsec_certificate_authorities ca
 		LEFT JOIN ipsec_certificates cert ON cert.ca_id = ca.id
