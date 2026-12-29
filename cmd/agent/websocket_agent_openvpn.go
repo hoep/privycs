@@ -1002,7 +1002,10 @@ func fileExistsWithSudo(path string) bool {
 
 // sendOpenVPNActivityEvent sends an activity event to the gateway for logging
 func (w *WebSocketAgent) sendOpenVPNActivityEvent(eventType, interfaceName string, metadata map[string]interface{}) {
-	if w.conn == nil {
+	w.mutex.RLock()
+	connected := w.conn != nil
+	w.mutex.RUnlock()
+	if !connected {
 		logger.Warning("Cannot send activity event: no WebSocket connection")
 		return
 	}
@@ -1033,7 +1036,9 @@ func (w *WebSocketAgent) sendOpenVPNActivityEvent(eventType, interfaceName strin
 		Data:      eventData,
 	}
 
-	if err := w.conn.WriteJSON(msg); err != nil {
+	// Through the queue: a second writer on the connection ends the agent with
+	// "concurrent write to websocket connection".
+	if err := w.sendMessage(msg); err != nil {
 		logger.Error("Failed to send OpenVPN activity event: %v", err)
 	} else {
 		logger.Debug("Sent OpenVPN activity event: %s for %s", eventType, interfaceName)

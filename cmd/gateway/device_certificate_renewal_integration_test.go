@@ -241,6 +241,8 @@ func TestIPSecCertificateRenewal_Integration(t *testing.T) {
 	mustExec(t, db, `UPDATE ipsec_certificates SET issued_at=NOW()-interval '355 days', expires_at=NOW()+interval '10 days'`)
 	mustExec(t, db, `UPDATE ipsec_connections SET remote_cert_id=(SELECT id FROM ipsec_certificates WHERE renewed_to_id=remote_cert_id) WHERE id=$1`, conn)
 	mustExec(t, db, `UPDATE ipsec_certificates SET renewed_to_id=NULL`)
+	// Its lifetime is not carried over when it was a short one.
+	mustExec(t, db, `UPDATE ipsec_certificates SET issued_at=NOW() WHERE certificate_type='server'`)
 	events := g.renewDeviceCertificates(ctx, map[string]bool{})
 	if len(site.take("ipsec_start_interface")) != 1 {
 		t.Error("the running interface was not loaded again with its new certificate")

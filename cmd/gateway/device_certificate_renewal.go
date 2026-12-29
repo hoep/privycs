@@ -216,9 +216,11 @@ func (g *Gateway) renewIPSecCertificate(ctx context.Context, certID int) error {
 	server := existing.CertificateType == "server"
 	days := g.deviceCertDays(ctx, ca.CACertificate)
 	if server {
-		// Servers keep their lifetime: they are renewed without anyone's help.
+		// Servers keep their lifetime, at least a year: they are renewed
+		// without anyone's help.
 		now := time.Now()
-		days = certDaysWithinCA(now, now.Add(existing.ExpiresAt.Sub(existing.IssuedAt)), ca.CACertificate)
+		lifetime := max(existing.ExpiresAt.Sub(existing.IssuedAt), 365*24*time.Hour)
+		days = certDaysWithinCA(now, now.Add(lifetime), ca.CACertificate)
 	}
 	if !certificateGainsTime(existing.ExpiresAt, days) {
 		return errDeviceCertCAEnds
