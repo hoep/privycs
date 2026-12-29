@@ -961,7 +961,6 @@ const refreshAllData = async () => {
     await Promise.allSettled([
       updateLatencyData(),
       agentMetrics.value?.refresh?.(),
-      loadDashboardStats(),
       loadServersData(),
       loadHealthRankingData(),
       loadSitesLatencyHistory(),
@@ -1141,31 +1140,6 @@ const updateNetworkActivityFallback = () => {
 // No need for separate fallback loading
 
 // Load real dashboard stats
-const loadDashboardStats = async () => {
-  try {
-    const data = await apiRequest('/api/dashboard/stats')
-
-    // Update stats with real data from API
-    if (data.totalServers !== undefined) {
-      // Computed properties handle server count automatically
-      // Progress computed automatically
-    }
-    if (data.activeUsers !== undefined) {
-      // Computed properties handle user count automatically
-      // Progress computed automatically
-    }
-    if (data.systemUptime) {
-      // Parse uptime and update if needed
-    }
-    if (data.totalTraffic) {
-      // Computed properties handle traffic data automatically
-    }
-
-  } catch (error) {
-    console.warn('Failed to load dashboard stats from API, using metrics:', error)
-  }
-}
-
 // Load real agent data as servers from Gateway
 const recentServers = ref([])
 
@@ -1366,7 +1340,6 @@ const timers: ReturnType<typeof setInterval>[] = []
 
 onMounted(() => {
   // Load real data from API Gateway (WebSocket managed globally by App.vue)
-  loadDashboardStats()
   loadServersData()
   loadHealthRankingData() // Load health ranking for Site Health card
   loadSitesLatencyHistory() // Load latency summary for mini chart

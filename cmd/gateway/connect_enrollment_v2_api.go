@@ -655,14 +655,14 @@ func (g *Gateway) provisionConnectIPSec(ctx context.Context, d *connectDevice) (
 	}
 
 	// Load the full interface so we can issue a client cert against its CA.
-	// ConnectIPSecConfig is cert-only (no EAP/PSK fields), so a non-pubkey
+	// ConnectIPSecConfig is cert-only (no EAP/PSK fields), so any other
 	// interface can never produce a usable profile -- fail loudly here rather
 	// than ship an empty, unauthenticatable bundle.
 	iface, err := g.getIPSecInterfaceByID(ctx, ipsecIfaceID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to load IPSec interface %d: %w", ipsecIfaceID, err)
 	}
-	if iface.CAID == nil || *iface.CAID <= 0 || iface.AuthMethod != "pubkey" {
+	if !iface.issuesClientCerts() {
 		return nil, fmt.Errorf("connect IPSec requires a pubkey interface with a CA")
 	}
 
@@ -788,7 +788,7 @@ func (g *Gateway) getConnectWireGuardConfig(ctx context.Context, peerID int, age
 		Peer: ConnectPeerConfig{
 			PublicKey:           serverPubKey,
 			PresharedKey:        presharedKey,
-			Endpoint:            fmt.Sprintf("%s:%d", serverEndpoint, listenPort),
+			Endpoint:            s2sEndpoint(serverEndpoint, listenPort),
 			AllowedIPs:          clientAllowedIPs,
 			PersistentKeepalive: 25,
 		},

@@ -159,6 +159,7 @@ func (g *Gateway) startBackgroundServices() {
 
 	// Seal JWT secrets still stored in plain text (credential_secret_storage.go)
 	go g.sealLegacyCredentialSecrets(context.Background())
+	go g.ensureEAPClients(context.Background(), 0)
 
 	// Start OverlayCleanupWorker — ADR-008 Phase A log-only
 	// reconciliation of kernel-level overlay-client routing

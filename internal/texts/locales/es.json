@@ -479,6 +479,7 @@
 "Duration": "Duración",
 "EAP is not enabled on this interface": "EAP no está activado en esta interfaz",
 "EAP is only available on interfaces that devices connect to; use a certificate or a preshared key between sites": "EAP solo está disponible en interfaces a las que se conectan dispositivos; entre sitios use un certificado o una clave precompartida",
+"EAP user created.": "Usuario EAP creado.",
 "EAP user created. Restart the interface to apply changes.": "Usuario EAP creado. Reinicie la interfaz para aplicar los cambios.",
 "EAP user not found": "Usuario EAP no encontrado",
 "EAP users of interface {0}: {1}": "Usuarios EAP de la interfaz {0}: {1}",

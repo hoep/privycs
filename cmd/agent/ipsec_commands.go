@@ -1786,7 +1786,7 @@ func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 			CACerts: req.CACerts,
 		},
 		Remote: &SwanctlAuth{
-			Auth: req.AuthMethod,
+			Auth: ipsecClientAuth(req.AuthMethod),
 			ID:   req.RemoteID,
 			// cacerts on the remote block restricts peer-config selection to
 			// clients signed by these CAs. Without it, multiple connections
@@ -1885,7 +1885,9 @@ func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 
 	// Add EAP companion connection for Windows IKEv2 clients
 	if req.EAPEnabled && len(req.EAPUsers) > 0 {
-		addEAPCompanionConnection(config, req)
+		addEAPCompanionConnection(config, req, "eap-mschapv2")
+	} else if req.AuthMethod == "eap-tls" {
+		addEAPCompanionConnection(config, req, "eap-tls")
 	}
 
 	// Add per-identity connection blocks for bypass network TS narrowing.
@@ -1909,11 +1911,21 @@ func ipsecServerAuth(authMethod string) string {
 	return authMethod
 }
 
-// addEAPCompanionConnection adds a companion connection for EAP-MSCHAPv2 clients
-// (e.g. Windows native IKEv2) alongside the existing pubkey connection.
-// The server still authenticates with its certificate, but the client uses
-// username/password via EAP-MSCHAPv2 instead of a client certificate.
-func addEAPCompanionConnection(config *SwanctlConfig, req *IPSecCommandRequest) {
+// ipsecClientAuth is how clients prove themselves on the main connection. With
+// EAP-TLS they hold a certificate, which they may also present without EAP, as
+// all profiles Privycs hands out do. EAP-TLS itself is the companion connection.
+func ipsecClientAuth(authMethod string) string {
+	if authMethod == "eap-tls" {
+		return "pubkey"
+	}
+	return authMethod
+}
+
+// addEAPCompanionConnection adds a companion connection for EAP clients (e.g.
+// Windows native IKEv2) alongside the existing pubkey connection. The server
+// still authenticates with its certificate; the client uses clientAuth:
+// eap-mschapv2 (user name and password) or eap-tls (its certificate).
+func addEAPCompanionConnection(config *SwanctlConfig, req *IPSecCommandRequest, clientAuth string) {
 	// Find the primary connection to clone settings from
 	primaryConn, ok := config.Connections[req.InterfaceName]
 	if !ok {
@@ -1947,11 +1959,14 @@ func addEAPCompanionConnection(config *SwanctlConfig, req *IPSecCommandRequest) 
 			Certs:   primaryConn.Local.Certs,
 			CACerts: primaryConn.Local.CACerts,
 		},
-		// Client authenticates with EAP-MSCHAPv2 (username/password)
 		Remote: &SwanctlAuth{
-			Auth:    "eap-mschapv2",
+			Auth:    clientAuth,
 			EAPType: "%any",
 		},
+	}
+	if clientAuth == "eap-tls" {
+		// Only certificates of this interface's CA, as on the main connection.
+		eapConn.Remote.CACerts = req.RemoteCACerts
 	}
 
 	// Clone children -- EAP connections are always Windows/mobile clients behind NAT,
@@ -1976,6 +1991,9 @@ func addEAPCompanionConnection(config *SwanctlConfig, req *IPSecCommandRequest) 
 
 	config.Connections[eapName] = eapConn
 
+	if clientAuth != "eap-mschapv2" {
+		return
+	}
 	// Add EAP secrets
 	for _, user := range req.EAPUsers {
 		config.Secrets = append(config.Secrets, &SwanctlSecret{

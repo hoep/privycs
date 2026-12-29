@@ -252,7 +252,7 @@
 
                     <div v-if="formData.auth_method === 'eap-tls'" class="infobox" style="margin:0">
                       <span class="ii"><InformationCircleIcon /></span>
-                      <p>EAP-TLS requires certificate-based authentication. Ensure both local and CA certificates are configured in the PKI management section.</p>
+                      <p>The certificate authority and the server certificate are created with the interface, and every client gets its own certificate.</p>
                     </div>
                   </div>
 

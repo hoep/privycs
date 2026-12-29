@@ -152,7 +152,7 @@ func (g *Gateway) HandleDeleteIPSecCA(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Get existing CA
-	_, err = g.getIPSecCAByID(r.Context(), id)
+	ca, err := g.getIPSecCAByID(r.Context(), id)
 	if err == sql.ErrNoRows {
 		respondWithError(w, http.StatusNotFound, "CA not found", nil)
 		return
@@ -175,12 +175,21 @@ func (g *Gateway) HandleDeleteIPSecCA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The file names are only known while the certificates are in the database.
+	files, err := g.ipsecCredFilesOfCA(r.Context(), ca.AgentID, id)
+	if err != nil {
+		logger.Error("Failed to list the files of IPSec CA %d: %v", id, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete CA", nil)
+		return
+	}
+
 	// Delete CA
 	if err := g.deleteIPSecCA(r.Context(), id); err != nil {
 		logger.Error("Failed to delete IPSec CA: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete CA", nil)
 		return
 	}
+	g.removeIPSecCredFiles(ca.AgentID, ca.Name, files)
 
 	w.WriteHeader(http.StatusNoContent)
 }

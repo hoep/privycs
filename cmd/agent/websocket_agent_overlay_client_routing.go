@@ -2358,6 +2358,22 @@ func (w *WebSocketAgent) syncRoutingInterfaceRoutesToBypassTable() (int, []strin
 	return synced4 + synced6, append(failed4, failed6...)
 }
 
+// withoutRouteLifetime drops "expires 86391sec" from a listed route. Routes
+// learned from router advertisements carry it, and ip refuses it on add
+// ("expires value is invalid"), so such a network was missing for bypass
+// clients.
+func withoutRouteLifetime(route []string) []string {
+	args := make([]string, 0, len(route))
+	for i := 0; i < len(route); i++ {
+		if route[i] == "expires" {
+			i++ // and its value
+			continue
+		}
+		args = append(args, route[i])
+	}
+	return args
+}
+
 // syncRoutingInterfaceRoutesFamily copies every route that traverses a
 // wgRouter* interface from the main table into the bypass table for
 // the given family ("4" or "6"). Extracted from the old all-in-one
@@ -2459,7 +2475,7 @@ func (w *WebSocketAgent) syncRoutingInterfaceRoutesFamily(family string) (int, [
 		} else {
 			addRouteCmd = execCommand("ip", "route", "add", "table", bypassTable) // #nosec G204
 		}
-		addRouteCmd.Args = append(addRouteCmd.Args, parts...)
+		addRouteCmd.Args = append(addRouteCmd.Args, withoutRouteLifetime(parts)...)
 		if output, err := addRouteCmd.CombinedOutput(); err != nil {
 			// "File exists" means the route is already there -- that is the
 			// desired end state, not a failure. Anything else is a route the

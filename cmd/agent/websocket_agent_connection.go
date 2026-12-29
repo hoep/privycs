@@ -492,6 +492,8 @@ func (w *WebSocketAgent) dispatchInboundMessage(msg GatewayMessage) {
 	// IPSec Certificate and Key Management Commands
 	case "ipsec_load_cert":
 		w.handleIPSecCommand(msg, "ipsec_load_cert")
+	case "ipsec_remove_creds":
+		w.handleIPSecCommand(msg, "ipsec_remove_creds")
 	case "ipsec_load_crl":
 		w.handleIPSecCommand(msg, "ipsec_load_crl")
 	case "ipsec_load_key":

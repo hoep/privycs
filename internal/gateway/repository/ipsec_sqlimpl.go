@@ -41,6 +41,16 @@ func (r *IPSecSQL) RevokeCertificate(ctx context.Context, certID int, reason str
 	return err
 }
 
+// ListSiteCredentialNamesRows names the credentials whose files a site holds.
+func (r *IPSecSQL) ListSiteCredentialNamesRows(ctx context.Context, agentID string) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, `
+		SELECT id, true, name FROM ipsec_certificate_authorities WHERE agent_id = $1
+		UNION ALL
+		SELECT cert.ca_id, false, cert.common_name FROM ipsec_certificates cert
+		JOIN ipsec_certificate_authorities ca ON ca.id = cert.ca_id
+		WHERE ca.agent_id = $1`, agentID)
+}
+
 // ListCertificateAuthorityUsers names what still uses the CA or one of its
 // certificates.
 func (r *IPSecSQL) ListCertificateAuthorityUsers(ctx context.Context, caID int) ([]string, error) {

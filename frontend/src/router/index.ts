@@ -552,10 +552,7 @@ const routes: RouteRecordRaw[] = [
     }
   },
 
-  // Overlay Providers (Multi-hop VPN Exit Points). The old page
-  // (views/overlay/OverlayProvidersUnified.vue) had no menu entry and its
-  // actions were stubs or called routes that no longer exist (audit
-  // 2026-12-21); exits are managed on /vpn/unified/exits.
+  // Old addresses of the overlay page; exits are managed on /vpn/unified/exits.
   {
     path: '/overlay',
     redirect: '/vpn/unified/exits'

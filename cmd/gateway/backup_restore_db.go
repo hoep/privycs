@@ -23,9 +23,10 @@ const restoreUploadPath = "/api/v1/backup/restore"
 // restoreUploadLimit bounds an uploaded dump.
 const restoreUploadLimit = 20 << 30
 
-// restoreTimeout is generous: a full dump with all metrics takes a while, and
-// stopping half way only costs time (the restore is one transaction).
-const restoreTimeout = 2 * time.Hour
+// restoreTimeout is generous: a full dump with all metrics can take many
+// hours, and stopping half way only costs time (the restore is one
+// transaction).
+const restoreTimeout = 12 * time.Hour
 
 // dumpEndMark is written by pg_dump as the last line of a complete dump.
 const dumpEndMark = "PostgreSQL database dump complete"

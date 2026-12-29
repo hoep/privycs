@@ -161,7 +161,7 @@ func (g *Gateway) HandleCreateIPSecConnection(w http.ResponseWriter, r *http.Req
 
 	// A client that signs in with a certificate needs an identity: the
 	// certificate is issued for it, and the site recognises the client by it.
-	issuesCert := iface.CAID != nil && *iface.CAID > 0 && iface.AuthMethod == "pubkey"
+	issuesCert := iface.issuesClientCerts()
 	if issuesCert && (req.RemoteID == nil || strings.TrimSpace(*req.RemoteID) == "") {
 		derived := deriveIPSecRemoteIDFromConnectionName(req.ConnectionName, derefString(iface.LocalID))
 		req.RemoteID = &derived

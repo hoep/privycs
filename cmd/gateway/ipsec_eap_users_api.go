@@ -161,6 +161,12 @@ func (g *Gateway) HandleCreateIPSecEAPUser(w http.ResponseWriter, r *http.Reques
 	}
 
 	logger.Info("Created EAP user '%s' (id=%d) for IPSec interface %s (id=%d)", req.Username, userID, existing.InterfaceName, interfaceID)
+	g.ensureEAPClients(r.Context(), interfaceID)
+	message := "EAP user created."
+	if err := g.applyEAPUserChange(r.Context(), interfaceID); err != nil {
+		logger.Warning("EAP user '%s': the site does not know it yet: %v", req.Username, err)
+		message = "EAP user created. Restart the interface to apply changes."
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
@@ -169,7 +175,7 @@ func (g *Gateway) HandleCreateIPSecEAPUser(w http.ResponseWriter, r *http.Reques
 		"interface_id": interfaceID,
 		"username":     req.Username,
 		"enabled":      true,
-		"message":      "EAP user created. Restart the interface to apply changes.",
+		"message":      message,
 	})
 }
 
@@ -200,10 +206,28 @@ func (g *Gateway) HandleDeleteIPSecEAPUser(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	if err := repository.NewIPSecSQL(db).DeleteEAPUser(r.Context(), userID); err != nil {
-		logger.Error("Failed to delete EAP user %d: %v", userID, err)
+	repo := repository.NewIPSecSQL(db)
+	connID, err := repo.FindClientOfEAPUser(r.Context(), userID)
+	if err != nil {
+		logger.Error("Failed to look up the client of EAP user %d: %v", userID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete EAP user", nil)
 		return
+	}
+	if connID != 0 {
+		// The client signs in with this user only: both go, and its session ends.
+		if err := g.removeIPSecClient(r.Context(), connID); err != nil {
+			respondIPSecClientNotRemoved(w, connID, err)
+			return
+		}
+	} else {
+		if err := repo.DeleteEAPUser(r.Context(), userID); err != nil {
+			logger.Error("Failed to delete EAP user %d: %v", userID, err)
+			respondWithError(w, http.StatusInternalServerError, "Failed to delete EAP user", nil)
+			return
+		}
+		if err := g.applyEAPUserChange(r.Context(), interfaceID); err != nil {
+			logger.Warning("EAP user '%s' deleted, but the site still accepts it until the interface is deployed again: %v", username, err)
+		}
 	}
 
 	logger.Info("Deleted EAP user '%s' (id=%d) from interface %d", username, userID, interfaceID)

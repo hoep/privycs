@@ -62,6 +62,27 @@ func TestIPSecSQL_ClientAccess(t *testing.T) {
 				err := r.GetClientSessionRow(ctx, 3).Scan(&name)
 				return name, err
 			}, "ips0"},
+		{"client of an EAP user", `JOIN ipsec_connections c`, []interface{}{9}, one(3),
+			func(r *IPSecSQL) (interface{}, error) { return r.FindClientOfEAPUser(ctx, 9) }, 3},
+		{"clients for EAP users", `INSERT INTO ipsec_connections`, []interface{}{4}, one(4),
+			func(r *IPSecSQL) (interface{}, error) {
+				added, err := r.AddClientsForEAPUsers(ctx, 4)
+				return added[4], err
+			}, 1},
+		{"credential names of a site", `FROM ipsec_certificates cert`, []interface{}{"site"}, one(2, true, "CA"),
+			func(r *IPSecSQL) (interface{}, error) {
+				rows, err := r.ListSiteCredentialNamesRows(ctx, "site")
+				if err != nil {
+					return "", err
+				}
+				defer func() { _ = rows.Close() }()
+				var id int
+				var isCA bool
+				var name string
+				rows.Next()
+				err = rows.Scan(&id, &isCA, &name)
+				return name, err
+			}, "CA"},
 		{"conflict", `LOWER\(remote_id\)`, []interface{}{4, 3, "bob", "bob@x"}, one("Bob", "", true),
 			func(r *IPSecSQL) (interface{}, error) {
 				var name, id string
@@ -128,4 +149,21 @@ func firstInt(rows *sql.Rows, err error) (interface{}, error) {
 		}
 	}
 	return n, rows.Err()
+}
+
+func TestIPSecSQL_DeleteEAPUserOfClient(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	r := NewIPSecSQL(db)
+	mock.ExpectExec(`DELETE FROM ipsec_eap_users u`).WithArgs(3).WillReturnResult(sqlmock.NewResult(0, 1))
+	if n, err := r.DeleteEAPUserOfClient(context.Background(), 3); err != nil || n != 1 {
+		t.Fatalf("n=%d err=%v", n, err)
+	}
+	mock.ExpectExec(`DELETE FROM ipsec_eap_users u`).WithArgs(3).WillReturnError(errors.New("connection lost"))
+	if _, err := r.DeleteEAPUserOfClient(context.Background(), 3); err == nil {
+		t.Fatal("error swallowed")
+	}
 }

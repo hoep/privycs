@@ -137,6 +137,11 @@ func (g *Gateway) removeIPSecClient(ctx context.Context, connID int) error {
 	if err != nil {
 		return ipsecClientLoadError{err}
 	}
+	// First, or a device that reconnects by itself is back at once.
+	if err := g.removeEAPUserOfClient(ctx, s); err != nil {
+		logger.Error("IPSec client %d: its user name and password: %v", connID, err)
+		return errors.New("its user name and password could not be removed from the site: " + err.Error())
+	}
 	if err := g.endIPSecClientOnSite(ctx, s); err != nil {
 		return err
 	}
@@ -640,7 +645,7 @@ func (g *Gateway) issueMissingIPSecClientCert(ctx context.Context, connID int) (
 	if err != nil {
 		return nil, fmt.Errorf("the interface could not be loaded: %w", err)
 	}
-	if iface.CAID == nil || *iface.CAID <= 0 || iface.AuthMethod != "pubkey" {
+	if !iface.issuesClientCerts() {
 		return nil, errors.New("this client has no certificate, and its interface does not issue any")
 	}
 	if id := derefString(conn.RemoteID); id == "" || id == "%any" {

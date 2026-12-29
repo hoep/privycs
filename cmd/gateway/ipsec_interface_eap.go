@@ -17,6 +17,12 @@ func ipsecServerNeedsCert(authMethod string) bool {
 	return authMethod == "pubkey" || authMethod == "eap-tls"
 }
 
+// issuesClientCerts: clients of the interface sign in with a certificate of its
+// own CA.
+func (iface *IPSecInterface) issuesClientCerts() bool {
+	return iface.CAID != nil && *iface.CAID > 0 && ipsecServerNeedsCert(iface.AuthMethod)
+}
+
 // prepareEAP turns the choice "EAP-MSCHAPv2" into what the site can run: the
 // server authenticates with a certificate, the devices with user and password.
 // Stored as it was sent, the interface had neither a certificate nor a user,
@@ -58,6 +64,7 @@ func (g *Gateway) enableIPSecEAP(ctx context.Context, req *CreateIPSecInterfaceR
 		return "the interface was created, but its EAP user could not be stored; devices cannot sign in with user name and password"
 	}
 	created.EAPEnabled = true
+	g.ensureEAPClients(ctx, created.ID)
 	return ""
 }
 

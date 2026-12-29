@@ -34,6 +34,22 @@ type IPSecRepository interface {
 	// still use the CA or one of its certificates.
 	ListCertificateAuthorityUsers(ctx context.Context, caID int) ([]string, error)
 
+	// AddClientsForEAPUsers creates the missing client entry of every enabled
+	// EAP user of the interface (0: of all) and returns how many each interface
+	// got. Clones of a twin are left out.
+	AddClientsForEAPUsers(ctx context.Context, interfaceID int) (map[int]int, error)
+
+	// FindClientOfEAPUser returns the client that signs in with this EAP user
+	// and has no certificate, 0 if there is none.
+	FindClientOfEAPUser(ctx context.Context, userID int) (int, error)
+
+	// DeleteEAPUserOfClient deletes the EAP user the client signs in with.
+	DeleteEAPUserOfClient(ctx context.Context, connID int) (int64, error)
+
+	// ListSiteCredentialNamesRows returns (ca_id, is_ca, name) for every CA of
+	// the site and every certificate issued by them.
+	ListSiteCredentialNamesRows(ctx context.Context, agentID string) (*sql.Rows, error)
+
 	// SetCertificateEncryptedPrivateKey writes a pre-encrypted private key
 	// blob into the ipsec_certificates row. Used by the at-rest envelope
 	// migration in cmd/gateway/ipsec_key_crypto.go. Callers MUST encrypt

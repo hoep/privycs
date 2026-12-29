@@ -517,6 +517,8 @@ func TestHandleDeleteIPSecCA_Success_204(t *testing.T) {
 	g, mock := newIPSecPKITestGateway(t)
 	expectGetCAByID(mock, 8, "agent-x", "CA", testCAPEM, testCAKeyPEM)
 	mock.ExpectQuery(`FROM ipsec_interfaces i`).WithArgs(8).WillReturnRows(sqlmock.NewRows([]string{"user"}))
+	mock.ExpectQuery(`FROM ipsec_certificates cert`).WithArgs("agent-x").
+		WillReturnRows(sqlmock.NewRows([]string{"id", "is_ca", "name"}).AddRow(8, true, "CA"))
 	mock.ExpectExec(`DELETE FROM ipsec_certificate_authorities WHERE id = \$1`).
 		WithArgs(8).
 		WillReturnResult(sqlmock.NewResult(0, 1))

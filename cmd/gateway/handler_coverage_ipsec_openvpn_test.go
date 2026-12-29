@@ -251,9 +251,12 @@ func TestHandleDeleteIPSecEAPUser_RoundTrip_204(t *testing.T) {
 	mock.ExpectQuery(`SELECT username, interface_id FROM ipsec_eap_users WHERE id = \$1`).
 		WithArgs(9).
 		WillReturnRows(sqlmock.NewRows([]string{"username", "interface_id"}).AddRow("bob", 4))
+	mock.ExpectQuery(`FROM ipsec_eap_users u`).WithArgs(9).WillReturnRows(sqlmock.NewRows([]string{"id"}))
 	mock.ExpectExec(`DELETE FROM ipsec_eap_users WHERE id = \$1`).
 		WithArgs(9).
 		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery(`COALESCE\(ppk_required, false\)`).WithArgs(4).
+		WillReturnRows(sqlmock.NewRows([]string{"pq_safe", "ppk_required", "is_running"}).AddRow(false, false, false))
 
 	req := httptest.NewRequest(http.MethodDelete, "/api/v1/ipsec/eap-users/9", nil)
 	req = mux.SetURLVars(req, map[string]string{"id": "9"})

@@ -427,6 +427,7 @@ func TestSelfService_DeleteDevice_IPSec_Happy_200(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows([]string{"interface_id", "interface_name", "agent_id", "role", "name", "remote_id",
 			"connected", "vip", "vip6", "cert_id", "cn", "expired"}).
 			AddRow(3, "ipsec0", "agent-offline", "", "phone", "phone@vpn", false, "", "", 0, "", false))
+	mock.ExpectExec("DELETE FROM ipsec_eap_users").WithArgs(5).WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectExec("DELETE FROM ipsec_connections").WithArgs(5).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	w := httptest.NewRecorder()
