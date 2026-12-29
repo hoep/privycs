@@ -317,6 +317,7 @@ func (w *WebSocketAgent) ipsecUpdateInterfaceCommand(args map[string]interface{}
 			logger.Warning("IPSec: Failed to terminate connection %s: %v", req.InterfaceName, err)
 			// Continue - connection might not be active
 		}
+		endCompanionSessions(req.InterfaceName)
 
 		// Small delay to ensure clean termination
 		time.Sleep(500 * time.Millisecond)
@@ -423,6 +424,7 @@ func (w *WebSocketAgent) ipsecDeleteInterfaceCommand(args map[string]interface{}
 		logger.Warning("IPSec: Failed to terminate connections: %v", err)
 		// Continue anyway
 	}
+	endCompanionSessions(interfaceName)
 
 	// Delete configuration file
 	generator := NewIPSecConfigGenerator()
@@ -689,6 +691,9 @@ func (w *WebSocketAgent) ipsecStopInterfaceCommand(args map[string]interface{}) 
 			logger.Warning("IPSec: Terminate returned error (may be OK): %v - %s", err, outputStr)
 		}
 		// Continue anyway - we still want to unload the connection
+	}
+	if childName == "" {
+		endCompanionSessions(interfaceName)
 	}
 
 	// Unload the interface: park its config (.conf.off) and reload, which

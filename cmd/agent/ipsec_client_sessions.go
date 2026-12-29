@@ -17,9 +17,10 @@ import (
 
 // Ending the sessions of ONE IPSec client.
 //
-// Every client of an interface shares the interface's connection: strongSwan
+// The clients of an interface share the interface's connection: strongSwan
 // names the IKE SA "<interface>" and its child "<interface>-child", never after
-// the client. Terminating by the client's name therefore ended nothing (and
+// the client. Devices that use EAP are on "<interface>-eap", and a client with
+// bypass networks is on its own "<interface>-bypass-<identity>". Terminating by the client's name therefore ended nothing (and
 // "no matching SAs" counts as success), and terminating by the interface name
 // ended every client. The only thing that tells the clients apart is the
 // identity they authenticated with, so the sessions are looked up by it and
@@ -105,12 +106,42 @@ func commonNameOfDN(id string) string {
 	return ""
 }
 
+// isConnectionOfInterface: the interface's own connection or one of those the
+// site runs beside it.
+func isConnectionOfInterface(connection, interfaceName string) bool {
+	return connection == interfaceName || connection == interfaceName+"-eap" ||
+		strings.HasPrefix(connection, interfaceName+"-bypass-")
+}
+
+// endCompanionSessions ends the sessions beside the interface's own connection
+// (EAP devices, clients with bypass networks), which "--ike <interface>" does
+// not reach: they went on after the interface was stopped or deleted.
+func endCompanionSessions(interfaceName string) {
+	output, err := execCommand("swanctl", "--list-sas").CombinedOutput() // #nosec G204 -- fixed arguments
+	if err != nil {
+		logger.Warning("IPSec: sessions beside %s not ended: %v - %s", interfaceName, err, strings.TrimSpace(string(output)))
+		return
+	}
+	for _, s := range parseIKESessions(string(output)) {
+		if s.Connection == interfaceName || !isConnectionOfInterface(s.Connection, interfaceName) {
+			continue
+		}
+		// Another interface may be called "<interface>-eap" itself.
+		if _, err := readFileWithSudo(filepath.Join(SwanctlConfigDir, s.Connection+".conf")); err == nil {
+			continue
+		}
+		if err := terminateIKESAByUniqueID(s.UniqueID); err != nil {
+			logger.Warning("IPSec: session #%s on %s not ended: %v", s.UniqueID, s.Connection, err)
+		}
+	}
+}
+
 // sessionsOfClient picks the sessions on interfaceName that belong to the
 // client. The virtual IP only decides when no session carries its identity.
 func sessionsOfClient(sessions []ikeSession, interfaceName string, client ipsecClientMatch) []ikeSession {
 	var byIdentity, byAddress []ikeSession
 	for _, s := range sessions {
-		if s.Connection != interfaceName {
+		if !isConnectionOfInterface(s.Connection, interfaceName) {
 			continue
 		}
 		matched := client.CommonName != "" && strings.EqualFold(commonNameOfDN(s.RemoteID), client.CommonName)

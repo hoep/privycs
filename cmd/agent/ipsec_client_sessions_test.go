@@ -6,7 +6,9 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"errors"
 	"math/big"
+	"os/exec"
 	"reflect"
 	"strings"
 	"testing"
@@ -158,5 +160,56 @@ func TestReportIPSecSessionEnded(t *testing.T) {
 	w.reportIPSecSessionEnded(ikeSession{Connection: "ips0", RemoteID: "bob"})
 	if len(m.known) != 1 || m.known["ips1:alice"] == nil || len(m.pendingDisconnects) != 0 {
 		t.Errorf("after bob: %v, pending %v", m.known, m.pendingDisconnects)
+	}
+}
+
+const companionListSAs = `ipsShield1: #1, ESTABLISHED, IKEv2, 0a_i 0b_r*
+  remote 'alice' @ 198.51.100.7[4500] [10.9.0.2]
+ipsShield1-eap: #2, ESTABLISHED, IKEv2, 0a_i 0b_r*
+  remote 'laptop' @ 198.51.100.7[4500] EAP: 'laptop' [10.9.0.3]
+ipsShield1-bypass-bob: #3, ESTABLISHED, IKEv2, 0a_i 0b_r*
+  remote 'bob' @ 198.51.100.7[4500] [10.9.0.4]
+ipsShield10: #4, ESTABLISHED, IKEv2, 0a_i 0b_r*
+  remote 'bob' @ 198.51.100.7[4500] [10.7.0.4]
+`
+
+// Devices with EAP and clients with bypass networks are not on the
+// interface's own connection; their sessions have to be found all the same.
+func TestSessionsOnCompanionConnections(t *testing.T) {
+	sessions := parseIKESessions(companionListSAs)
+	for identity, want := range map[string]string{"alice": "1", "laptop": "2", "bob": "3"} {
+		got := sessionIDs(sessionsOfClient(sessions, "ipsShield1", ipsecClientMatch{Identities: []string{identity}}))
+		if !reflect.DeepEqual(got, []string{want}) {
+			t.Errorf("%s: %v, want %s", identity, got, want)
+		}
+	}
+}
+
+func TestEndCompanionSessions(t *testing.T) {
+	origExec, origRead := execCommand, readFileWithSudo
+	t.Cleanup(func() { execCommand, readFileWithSudo = origExec, origRead })
+	var ended []string
+	execCommand = func(name string, args ...string) *exec.Cmd {
+		if args[0] == "--list-sas" {
+			return exec.Command("printf", "%s", companionListSAs)
+		}
+		ended = append(ended, args[2])
+		return exec.Command("true")
+	}
+	var ownInterface bool
+	readFileWithSudo = func(path string) ([]byte, error) {
+		if ownInterface && strings.HasSuffix(path, "/ipsShield1-eap.conf") {
+			return []byte("x"), nil
+		}
+		return nil, errors.New("no such file")
+	}
+	endCompanionSessions("ipsShield1")
+	if !reflect.DeepEqual(ended, []string{"2", "3"}) {
+		t.Errorf("ended %v", ended)
+	}
+	ended, ownInterface = nil, true
+	endCompanionSessions("ipsShield1")
+	if !reflect.DeepEqual(ended, []string{"3"}) {
+		t.Errorf("with an interface named ipsShield1-eap: ended %v", ended)
 	}
 }
