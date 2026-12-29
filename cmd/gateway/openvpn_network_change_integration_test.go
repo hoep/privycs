@@ -26,6 +26,7 @@ func TestOpenVPNNetworkChange_Integration(t *testing.T) {
 		VALUES (300,'site-n','ovN','server',1194,'10.200.0.254/24','fd00:200::1/64')`)
 	mustExec(t, db, `INSERT INTO openvpn_clients (id, interface_id, client_name, certificate_cn, assigned_ip, assigned_ip_ipv6, certificate_revoked) VALUES
 		(301,300,'anna','anna','10.200.0.2','fd00:200::2',FALSE), (302,300,'pool','pool',NULL,NULL,FALSE), (303,300,'blocked','blocked','10.200.0.3',NULL,TRUE)`)
+	mustExec(t, db, `INSERT INTO dns_configurations (agent_id, is_active) VALUES ('site-n', TRUE)`)
 	put := func(body string) *httptest.ResponseRecorder {
 		r := mux.SetURLVars(httptest.NewRequest(http.MethodPut, "/", bytes.NewBufferString(body)), map[string]string{"id": "300"})
 		w := httptest.NewRecorder()
@@ -68,7 +69,7 @@ func TestOpenVPNNetworkChange_Integration(t *testing.T) {
 	}
 	var last string
 	deadline := time.Now().Add(5 * time.Second)
-	for last != "openvpn_restart" && time.Now().Before(deadline) {
+	for (last != "openvpn_restart" || len(site.take(MessageTypeDNSConfigSync)) == 0) && time.Now().Before(deadline) {
 		site.mu.Lock()
 		for _, c := range site.commands {
 			if strings.HasPrefix(c.name, "openvpn_") {
@@ -79,6 +80,10 @@ func TestOpenVPNNetworkChange_Integration(t *testing.T) {
 	}
 	if last != "openvpn_restart" {
 		t.Errorf("last command %q, want the restart", last)
+	}
+
+	if len(site.take(MessageTypeDNSConfigSync)) == 0 {
+		t.Error("the site's DNS did not get its configuration again")
 	}
 
 	// Another change leaves the clients alone.
