@@ -2099,6 +2099,7 @@
 "The service name must be a single line of at most 100 characters": "El nombre del servicio debe ser una sola línea de 100 caracteres como máximo",
 "The session timeout must be at least 5 minutes": "El tiempo de espera de la sesión debe ser de al menos 5 minutos",
 "The site already has a certificate authority with this name": "La sede ya tiene una entidad de certificación con este nombre",
+"The site could not carry out the command: {0}": "La sede no pudo ejecutar el comando: {0}",
 "The site could not create the certificate authority: {0}": "La sede no pudo crear la entidad de certificación: {0}",
 "The site could not generate the DH parameters: {0}": "La sede no pudo generar los parámetros DH: {0}",
 "The site could not generate the TLS-Auth key: {0}": "La sede no pudo generar la clave TLS-Auth: {0}",

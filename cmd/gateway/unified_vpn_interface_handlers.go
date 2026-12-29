@@ -52,7 +52,7 @@ func (g *Gateway) sendUnifiedVPNCommand(agentID string, command string, data map
 	if response != nil && response.Data != nil {
 		if success, _ := response.Data["success"].(bool); !success {
 			errStr, _ := response.Data["error"].(string)
-			return fmt.Errorf("agent error: %s", errStr)
+			return fmt.Errorf("agent error: %w", siteCommandError(errStr))
 		}
 	}
 
@@ -354,35 +354,11 @@ func (g *Gateway) HandleUpdateUnifiedInterface(w http.ResponseWriter, r *http.Re
 		return
 
 	case "openvpn":
-		cmdData := map[string]interface{}{
-			"interface_id":   id,
-			"interface_name": iface.InterfaceName,
-		}
-		if req.ListenPort != nil {
-			cmdData["listen_port"] = *req.ListenPort
-		}
-		if req.Autostart != nil {
-			cmdData["autostart"] = *req.Autostart
-		}
-		if req.ProtocolConfig != nil {
-			for k, v := range req.ProtocolConfig {
-				cmdData[k] = v
-			}
-		}
-		if err := g.sendUnifiedVPNCommand(iface.AgentID, "openvpn_update_interface", cmdData); err != nil {
-			logger.Error("HandleUpdateUnifiedInterface sendCommand: %v", err)
-			respondAgentCommandError(w, err)
-			return
-		}
+		// Runs the console's update; see unified_openvpn_update.go.
+		g.updateOpenVPNInterfaceUnified(w, r, req)
 
 	default:
 		respondWithError(w, http.StatusBadRequest, "unsupported protocol", nil)
-		return
-	}
-
-	w.WriteHeader(http.StatusAccepted)
-	if err := json.NewEncoder(w).Encode(map[string]string{"status": "updating"}); err != nil {
-		logger.Error("HandleUpdateUnifiedInterface encode: %v", err)
 	}
 }
 

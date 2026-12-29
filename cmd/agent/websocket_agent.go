@@ -414,6 +414,9 @@ func (w *WebSocketAgent) Start() error {
 	}
 	repairIPSecClientSelectors()
 	go repairOpenVPNNATRules()
+	if fileExists(SwanctlConfigDir) {
+		syncIPSecServerAddresses()
+	}
 
 	// Robust initial connection with retry mechanism for post-reboot scenarios
 	// Network stack and DNS may not be fully ready immediately after system boot

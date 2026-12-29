@@ -174,6 +174,7 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		respondWithError(w, http.StatusBadRequest, "agent_id and interface_name are required", nil)
 		return
 	}
+	req.ServerNetwork = openVPNServerNetwork(req.ServerNetwork, "")
 
 	agent := g.GetAgentByID(req.AgentID)
 	if agent == nil {
@@ -724,6 +725,9 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		logger.Error("Failed to get interface %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
+	}
+	if stored := ptrToString(existing.ServerNetwork); req.ServerNetwork != stored {
+		req.ServerNetwork = openVPNServerNetwork(req.ServerNetwork, stored)
 	}
 
 	// Validate IPv6 subnet overlap + local-interface overlap if changed.

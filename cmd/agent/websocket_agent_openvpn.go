@@ -799,6 +799,7 @@ func isOpenVPNServiceEnabled(interfaceName string) bool {
 // startOpenVPNService starts OpenVPN service
 func startOpenVPNService(interfaceName string) error {
 	serviceName := fmt.Sprintf("openvpn-server@%s", interfaceName)
+	logSize := openVPNLogSize()
 	cmd := execCommand("systemctl", "start", serviceName)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("systemctl start failed: %v", err)
@@ -809,6 +810,9 @@ func startOpenVPNService(interfaceName string) error {
 
 	// Verify it started
 	if !isOpenVPNServiceRunning(interfaceName) {
+		if reason := openVPNStartFailure(logSize); reason != "" {
+			return fmt.Errorf("service failed to start: %s", reason)
+		}
 		return fmt.Errorf("service failed to start")
 	}
 

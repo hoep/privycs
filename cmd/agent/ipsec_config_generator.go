@@ -182,6 +182,7 @@ type SwanctlAuthority struct {
 type SwanctlPool struct {
 	Name       string   `json:"-"`
 	Addrs      string   `json:"addrs,omitempty"`
+	ServerAddr string   `json:"-"` // server address taken out of Addrs, see ipsec_server_address.go
 	DNS        []string `json:"dns,omitempty"`
 	NBNS       []string `json:"nbns,omitempty"`
 	DHCPServer string   `json:"dhcp,omitempty"`
@@ -572,6 +573,9 @@ func (g *IPSecConfigGenerator) writePool(buf *bytes.Buffer, name string, pool *S
 	prefix := strings.Repeat("    ", indent)
 	buf.WriteString(fmt.Sprintf("%s%s {\n", prefix, name))
 
+	if pool.ServerAddr != "" {
+		buf.WriteString(fmt.Sprintf("%s    # server address: %s\n", prefix, pool.ServerAddr))
+	}
 	if pool.Addrs != "" {
 		buf.WriteString(fmt.Sprintf("%s    addrs = %s\n", prefix, pool.Addrs))
 	}

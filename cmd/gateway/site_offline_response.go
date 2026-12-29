@@ -39,9 +39,15 @@ func isAgentOffline(err error) bool {
 // siteTimeoutCode marks a command the site did not answer in time.
 const siteTimeoutCode = "site_timeout"
 
+// siteCommandError is the reason a site gave for not carrying out a command.
+type siteCommandError string
+
+func (e siteCommandError) Error() string { return string(e) }
+
 // respondAgentCommandError answers a failed agent command: 409 site_offline
 // when the agent is not connected, 504 site_timeout when it did not answer in
-// time (the change may still be carried out), otherwise 500.
+// time (the change may still be carried out), otherwise 500 with the reason the
+// site gave.
 func respondAgentCommandError(w http.ResponseWriter, err error) {
 	if isAgentOffline(err) {
 		respondSiteOffline(w)
@@ -53,6 +59,11 @@ func respondAgentCommandError(w http.ResponseWriter, err error) {
 			"code":    siteTimeoutCode,
 			"message": "The site did not answer in time. The change may still be carried out; check the status in a moment.",
 		})
+		return
+	}
+	var reason siteCommandError
+	if errors.As(err, &reason) && reason != "" {
+		respondWithError(w, http.StatusInternalServerError, "The site could not carry out the command: "+reason.Error(), nil)
 		return
 	}
 	respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)

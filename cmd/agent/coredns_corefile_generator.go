@@ -304,7 +304,9 @@ func (m *CoreDNSManager) getInternalIPs() string {
 	lines := strings.Split(string(output), "\n")
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
-		if !strings.HasPrefix(line, "inet ") {
+		// An IPSec server address is only there once the agent has started;
+		// CoreDNS starts earlier at boot and fails on a missing address.
+		if !strings.HasPrefix(line, "inet ") || strings.Contains(line, ipsecServerAddrLabel) {
 			continue
 		}
 
@@ -922,7 +924,7 @@ func (m *CoreDNSManager) getInternalBindTargets() string {
 
 	for _, line := range strings.Split(string(output), "\n") {
 		f := strings.Fields(line)
-		if len(f) < 4 || (f[2] != "inet" && f[2] != "inet6") {
+		if len(f) < 4 || (f[2] != "inet" && f[2] != "inet6") || strings.Contains(line, ipsecServerAddrLabel) {
 			continue
 		}
 		iface := strings.SplitN(f[1], "@", 2)[0]

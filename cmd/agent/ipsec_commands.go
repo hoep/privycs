@@ -107,6 +107,7 @@ type IPSecCommandRequest struct {
 	PoolName      string   `json:"pool_name"`
 	PoolAddrs     string   `json:"pool_addrs"`
 	PoolAddrsIPv6 string   `json:"pool_addrs_ipv6"`
+	ServerAddress string   `json:"server_address"` // the server's own address in PoolAddrs
 	PoolDNS       []string `json:"pool_dns"`
 
 	// EAP support (for Windows IKEv2 clients)
@@ -532,6 +533,7 @@ func (w *WebSocketAgent) ipsecStartInterfaceCommand(args map[string]interface{})
 				PoolName:      getStringArg(args, "pool_name", ""),
 				PoolAddrs:     getStringArg(args, "pool_addrs", ""),
 				PoolAddrsIPv6: getStringArg(args, "pool_addrs_ipv6", ""),
+				ServerAddress: getStringArg(args, "server_address", ""),
 				PoolDNS:       getStringSliceArg(args, "pool_dns", nil),
 			}
 		}
@@ -1844,10 +1846,12 @@ func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 	// strongSwan requires one subnet per pool, so for dual-stack VIP assignment
 	// we create two pools and reference both from the connection.
 	if req.PoolName != "" && req.PoolAddrs != "" {
+		addrs, serverAddr := poolWithoutServer(req.PoolAddrs, req.ServerAddress)
 		config.Pools = map[string]*SwanctlPool{
 			req.PoolName: {
 				Name:       req.PoolName,
-				Addrs:      req.PoolAddrs,
+				Addrs:      addrs,
+				ServerAddr: serverAddr,
 				DNS:        req.PoolDNS,
 				DNSDomains: req.PoolDNSDomains,
 			},
@@ -2150,6 +2154,7 @@ func loadSwanctlConfig() error {
 	}
 
 	logger.Info("IPSec: Configuration loaded: %s", string(output))
+	syncIPSecServerAddresses()
 	return nil
 }
 

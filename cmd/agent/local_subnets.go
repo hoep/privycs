@@ -54,6 +54,10 @@ func EnumerateLocalSubnets() []string {
 			if !ok {
 				continue
 			}
+			// A single address on loopback is no network (IPSec server addresses).
+			if ones, bits := ipNet.Mask.Size(); ones == bits && iface.Flags&net.FlagLoopback != 0 {
+				continue
+			}
 			if ipNet.IP.IsLoopback() || ipNet.IP.IsLinkLocalUnicast() || ipNet.IP.IsLinkLocalMulticast() {
 				continue
 			}

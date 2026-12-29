@@ -46,7 +46,7 @@ func (g *Gateway) SendCommandAndWait(agentID string, command string, args map[st
 	// Check for errors in response
 	if success, ok := result["success"].(bool); ok && !success {
 		if errMsg, ok := result["error"].(string); ok {
-			return nil, fmt.Errorf("agent command failed: %s", errMsg)
+			return nil, fmt.Errorf("agent command failed: %w", siteCommandError(errMsg))
 		}
 		return nil, fmt.Errorf("agent command failed without error message")
 	}

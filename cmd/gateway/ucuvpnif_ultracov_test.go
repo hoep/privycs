@@ -397,11 +397,14 @@ func TestUcUvpnIfUpdate_WireGuard_UsesConsoleUpdate(t *testing.T) {
 	}
 }
 
-func TestUcUvpnIfUpdate_OpenVPNAgentNil_409(t *testing.T) {
+// The OpenVPN update runs the console's PUT /api/v1/openvpn/interfaces/{id}:
+// the site used to get only the sent fields and wrote a config without the rest.
+func TestUcUvpnIfUpdate_OpenVPN_UsesConsoleUpdate(t *testing.T) {
 	g, mock := UcUvpnIfGateway(t)
 	mock.ExpectQuery(`FROM unified_vpn_interfaces`).
 		WithArgs("openvpn", 3).
 		WillReturnRows(UcUvpnIfIfaceRow("openvpn", 3))
+	mock.ExpectQuery(`FROM openvpn_interfaces`).WillReturnError(sql.ErrNoRows)
 
 	body := `{"listen_port":1195,"autostart":false}`
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/vpn/interfaces/openvpn/3",
@@ -410,8 +413,8 @@ func TestUcUvpnIfUpdate_OpenVPNAgentNil_409(t *testing.T) {
 	w := httptest.NewRecorder()
 	g.HandleUpdateUnifiedInterface(w, req)
 
-	if w.Code != http.StatusConflict {
-		t.Fatalf("want 409, got %d body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusNotFound || !strings.Contains(w.Body.String(), "Interface not found") {
+		t.Fatalf("want the console update's 404, got %d body=%s", w.Code, w.Body.String())
 	}
 }
 

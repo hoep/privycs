@@ -624,6 +624,7 @@ func (g *Gateway) regenerateIPSecInterfaceConfig(ctx context.Context, interfaceI
 	if existing.VirtualIPPool != nil {
 		startData["pool_name"] = existing.InterfaceName + "-pool"
 		startData["pool_addrs"] = *existing.VirtualIPPool
+		startData["server_address"], _, _ = strings.Cut(ptrToString(existing.Address), "/")
 		// Prefer DB-configured IPv6 pool (see other start path for full
 		// rationale; this third copy exists for the autostart code path).
 		if existing.VirtualIPPoolIPv6 != nil && *existing.VirtualIPPoolIPv6 != "" {

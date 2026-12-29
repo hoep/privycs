@@ -741,6 +741,7 @@ func (g *Gateway) buildIPSecStartPayload(ctx context.Context, existing *IPSecInt
 	if existing.VirtualIPPool != nil {
 		startData["pool_name"] = existing.InterfaceName + "-pool"
 		startData["pool_addrs"] = *existing.VirtualIPPool
+		startData["server_address"], _, _ = strings.Cut(ptrToString(existing.Address), "/")
 		// Use the DB-configured IPv6 pool when present; only fall back to
 		// auto-derivation when the column is empty.
 		if existing.VirtualIPPoolIPv6 != nil && *existing.VirtualIPPoolIPv6 != "" {
@@ -1056,6 +1057,7 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 	if existing.VirtualIPPool != nil {
 		restartData["pool_name"] = existing.InterfaceName + "-pool"
 		restartData["pool_addrs"] = *existing.VirtualIPPool
+		restartData["server_address"], _, _ = strings.Cut(ptrToString(existing.Address), "/")
 		// Prefer DB-configured IPv6 pool (see start path in this file for the
 		// detailed why; symmetrically applied here so restarts don't undo it).
 		if existing.VirtualIPPoolIPv6 != nil && *existing.VirtualIPPoolIPv6 != "" {
