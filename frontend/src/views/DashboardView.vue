@@ -223,7 +223,7 @@
       <div class="phead" style="margin-top:8px;margin-bottom:14px">
         <div><span class="k">[ QUICK ACTIONS ]</span><h1 style="font-size:18px">Common tasks</h1></div>
       </div>
-      <div class="qa-grid" style="grid-template-columns:repeat(5,1fr)">
+      <div class="qa-grid qa-5">
         <router-link to="/sites/enrollment" class="qa">
           <span class="ic"><PlusIcon /></span>
           <div><div class="t">Deploy Site</div><div class="d">Enroll new VPN site</div></div>

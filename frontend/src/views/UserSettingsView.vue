@@ -57,8 +57,8 @@
                       <label class="fl">Photo</label>
                       <div class="flex items-center gap-x-3">
                         <UserAvatar
-                          :first-name="user?.firstName"
-                          :last-name="user?.lastName"
+                          :first-name="profileForm.firstName"
+                          :last-name="profileForm.lastName"
                           :avatar="user?.avatar || null"
                           size="md"
                         />

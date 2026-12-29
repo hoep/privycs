@@ -51,7 +51,7 @@
                         :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center w-full px-4 py-2 text-sm text-text']"
                       >
                         <ArrowsRightLeftIcon class="mr-3 h-5 w-5 text-text-secondary" />
-                        <div class="flex flex-col items-start">
+                        <div class="flex flex-col items-start text-left">
                           <span class="font-medium">Digital Twin</span>
                           <span class="text-xs text-text-secondary">Clone an interface to another agent</span>
                         </div>
@@ -360,7 +360,7 @@
                 </th>
                 <th style="text-align:center">Autostart</th>
                 <th>IKE Ver</th>
-                <th style="text-align:right;white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:2;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">Actions</th>
+                <th class="act-sticky">Actions</th>
               </tr>
             </thead>
               <tbody class="bg-surface divide-y divide-border">
@@ -428,7 +428,7 @@
                   <td>
                     <span class="rb server">IKEv{{ cluster.master.ike_version || 2 }}</span>
                   </td>
-                  <td style="white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:1;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">
+                  <td class="act-sticky">
                     <div class="if-acts">
                       <AppTooltip text="Start Interface">
                         <button type="button" class="play" @click="startInterface(cluster.master)" :disabled="cluster.master.status === 'active'" :class="cluster.master.status === 'active' ? 'cursor-not-allowed opacity-50' : ''"><PlayIcon class="h-5 w-5" /></button>
@@ -494,7 +494,7 @@
                     <td>
                       <span class="rb server">IKEv{{ twin.ike_version || 2 }}</span>
                     </td>
-                    <td style="white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:1;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">
+                    <td class="act-sticky">
                       <div class="if-acts">
                         <AppTooltip text="Start"><button type="button" class="play" @click="startInterface(twin)" :disabled="twin.status === 'active'" :class="twin.status === 'active' ? 'cursor-not-allowed opacity-50' : ''"><PlayIcon class="h-5 w-5" /></button></AppTooltip>
                         <AppTooltip text="Stop"><button type="button" @click="stopInterface(twin)" :disabled="twin.status === 'inactive'" :class="twin.status === 'inactive' ? 'cursor-not-allowed opacity-50' : ''"><StopIcon class="h-5 w-5" /></button></AppTooltip>

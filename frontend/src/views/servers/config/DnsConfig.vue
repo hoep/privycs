@@ -1,12 +1,12 @@
 <template>
   <div>
     <!-- Header -->
-    <div class="sec-head" style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px">
-      <div>
+    <div class="sec-head" style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap">
+      <div style="flex:1 1 260px;min-width:0">
         <h2>DNS Configuration</h2>
         <p>Configure CoreDNS resolver settings for this site. Changes are automatically synced to the agent.</p>
       </div>
-      <div style="display:flex;align-items:center;gap:12px;flex:none">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
         <!-- Sync Status Badge -->
         <span class="dx-live" :class="'cfg-sync-' + config.sync_status">
           <span class="pdot"></span>

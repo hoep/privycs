@@ -18,7 +18,7 @@
       <div class="dx-kpi">
         <div class="top"><span class="l">Connections</span><span class="ei"><UsersIcon /></span></div>
         <div class="big">{{ totalConnections }}</div>
-        <div class="sub">Active peers + clients</div>
+        <div class="sub">All peers, clients and exits</div>
       </div>
       <div class="dx-kpi">
         <div class="top"><span class="l">Healthy Exit Points</span><span class="ei"><CheckCircleIcon /></span></div>

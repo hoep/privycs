@@ -20,7 +20,7 @@
       v-model="model"
       :disabled="disabled"
       :class="[
-        model ? 'bg-primary-600' : 'bg-surface-tertiary',
+        model ? 'bg-primary-600' : 'bg-[rgba(127,127,127,0.35)]',
         disabled && 'opacity-50 cursor-not-allowed',
         'relative inline-flex shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500/40',
         sizeClasses.track,

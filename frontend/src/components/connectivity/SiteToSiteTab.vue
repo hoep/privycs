@@ -914,12 +914,14 @@ const topology = computed((): Topology => {
   })
 
   const spokeIds = [...hostnames.keys()].filter(id => id !== hubId)
-  const radius = SVG_H * 0.38
+  // Wider than high: names stand below the nodes and would cover the hub.
+  const radiusX = SVG_W * 0.42
+  const radiusY = SVG_H * 0.4
   const spokes: TopoNode[] = spokeIds.map((id, i) => {
     // Start at the upper-left diagonal (-135°) so spokes sit on 45° axes like the mock
     const angle = (i / Math.max(1, spokeIds.length)) * 2 * Math.PI - Math.PI * 0.75
-    const svgX = hubSvgX + radius * Math.cos(angle)
-    const svgY = hubSvgY + radius * Math.sin(angle)
+    const svgX = hubSvgX + radiusX * Math.cos(angle)
+    const svgY = hubSvgY + radiusY * Math.sin(angle)
     pos.set(id, { svgX, svgY })
     return makeNode(id, svgX, svgY)
   })
@@ -1221,7 +1223,7 @@ defineExpose({ refresh: fetchLinks })
 .tnode-click:hover .nb{border-color:var(--line-teal);box-shadow:0 0 0 4px rgba(0,205,171,.12)}
 .tnode .nb{width:64px;height:64px;border-radius:18px;margin:0 auto 9px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line-2);background:var(--surface-3);position:relative}
 .tnode.hub .nb{width:78px;height:78px;border-radius:22px;border-color:var(--line-teal);background:radial-gradient(circle at 50% 35%,rgba(0,205,171,.18),rgba(0,205,171,.04));box-shadow:0 0 0 6px rgba(0,205,171,.07),0 14px 40px -16px rgba(0,205,171,.6)}
-.tnode .nb svg{width:30px;height:30px;color:var(--fg-2)}
+.tnode .nb svg{position:static;width:30px;height:30px;color:var(--fg-2)}
 .tnode.hub .nb svg{width:36px;height:36px;color:var(--teal)}
 .tnode .nb .ol{position:absolute;right:-2px;bottom:-2px;width:15px;height:15px;border-radius:50%;background:var(--ok-fg);border:3px solid var(--card);box-shadow:0 0 7px var(--ok-fg)}
 .tnode .nn{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--fg)}

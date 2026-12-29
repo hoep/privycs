@@ -1388,9 +1388,9 @@ const tokenStats = computed(() => {
   const now = new Date()
   let active = 0, used = 0
   for (const t of tokens.value) {
-    if (t.is_revoked) continue
-    if (new Date(t.expires_at) < now) continue
-    if (t.max_uses > 0 && t.use_count >= t.max_uses) { used++; continue }
+    if (t.use_count > 0) used++
+    if (t.is_revoked || new Date(t.expires_at) < now) continue
+    if (t.max_uses > 0 && t.use_count >= t.max_uses) continue
     active++
   }
   return { total: tokens.value.length, active, used }

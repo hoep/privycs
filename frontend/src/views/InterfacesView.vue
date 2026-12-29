@@ -372,7 +372,7 @@
                     </span>
                   </button>
                 </th>
-                <th style="text-align:right;white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:2;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">Actions</th>
+                <th class="act-sticky">Actions</th>
               </tr>
             </thead>
             <tbody class="bg-surface divide-y divide-border">
@@ -457,7 +457,7 @@
                     </span>
                   </td>
                   <!-- Actions -->
-                  <td style="white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:1;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">
+                  <td class="act-sticky">
                     <div class="if-acts">
                       <AppTooltip text="Start Interface">
                         <button type="button" class="play" @click="startInterface(cluster.master)" :disabled="cluster.master.status === 'active'" :class="cluster.master.status === 'active' ? 'cursor-not-allowed opacity-50' : ''">
@@ -554,7 +554,7 @@
                       <span class="rb" :class="getModeBadgeClass(twin)">{{ getModeDisplay(twin) }}</span>
                     </td>
                     <!-- Actions (same set as master) -->
-                    <td style="white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:1;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">
+                    <td class="act-sticky">
                       <div class="if-acts">
                         <AppTooltip text="Start Interface">
                           <button type="button" class="play" @click="startInterface(twin)" :disabled="twin.status === 'active'" :class="twin.status === 'active' ? 'cursor-not-allowed opacity-50' : ''">

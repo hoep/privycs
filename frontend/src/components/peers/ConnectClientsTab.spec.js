@@ -121,6 +121,21 @@ describe('ConnectClientsTab', () => {
     expect(kpiValues[2]).toBe('1')
   })
 
+  it('counts every redeemed token as used, also an expired or revoked one', async () => {
+    const past = '2020-01-01T00:00:00Z', future = '2999-01-01T00:00:00Z'
+    getEnrollmentTokens.mockResolvedValue([
+      { id: 1, expires_at: past, max_uses: 1, use_count: 1, is_revoked: false },
+      { id: 2, expires_at: future, max_uses: 1, use_count: 1, is_revoked: false },
+      { id: 3, expires_at: future, max_uses: 1, use_count: 1, is_revoked: true },
+      { id: 4, expires_at: future, max_uses: 5, use_count: 1, is_revoked: false },
+      { id: 5, expires_at: future, max_uses: 1, use_count: 0, is_revoked: false },
+      { id: 6, expires_at: past, max_uses: 1, use_count: 0, is_revoked: false },
+    ])
+    const wrapper = mountTab()
+    await flushPromises()
+    expect(wrapper.vm.tokenStats).toEqual({ total: 6, active: 2, used: 4 })
+  })
+
   it('excludes non-connect_client peers from the table', async () => {
     const wrapper = mountTab()
     await flushPromises()

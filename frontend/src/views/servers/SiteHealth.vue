@@ -84,15 +84,6 @@
         </div>
       </div>
       <SiteHealthRanking :rankings="allAgentsRanking" :is-loading="isLoading" />
-      <div class="dx-hscore">
-        <span class="lab">Health Score:</span>
-        <div class="lg">
-          <i style="color:var(--teal)">0–20 Optimal</i>
-          <i style="color:#7fd0ff">20–40 Good</i>
-          <i style="color:var(--warn-fg)">40–70 Degraded</i>
-          <i style="color:var(--danger-fg)">70+ Critical</i>
-        </div>
-      </div>
     </div>
 
     <!-- Latency chart panel — single agent only -->

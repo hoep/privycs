@@ -300,7 +300,7 @@
               <span :class="['st', activeConfig.cleanup_enabled ? 'active' : '']">
                 {{ activeConfig.cleanup_enabled ? 'Active' : 'Inactive' }}
               </span>
-              <span v-if="activeConfig.cleanup_enabled" class="fh" style="margin:0">
+              <span v-if="activeConfig.cleanup_enabled" class="fh" style="margin:0 0 0 8px">
                 Running every {{ activeConfig.cleanup_interval_hours }}h
               </span>
             </div>

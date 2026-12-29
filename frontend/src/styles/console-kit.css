@@ -63,6 +63,7 @@
 
 /* ---------- QUICK ACTIONS ---------- */
 .qa-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.qa-grid.qa-5{grid-template-columns:repeat(5,1fr)}
 .qa{display:flex;align-items:center;gap:13px;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:15px 16px;cursor:pointer;transition:.25s;text-decoration:none;color:inherit}
 .qa:hover{border-color:var(--line-teal);box-shadow:0 12px 26px -16px rgba(0,205,171,.3);transform:translateY(-2px)}
 .qa .ic{width:40px;height:40px;border-radius:11px;background:rgba(0,205,171,.1);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
@@ -185,7 +186,7 @@ table.tbl tbody tr:hover td{background:rgba(127,140,150,.06)}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:10px 20px;font-size:13px}
 .kv dt{color:var(--fg-3)}.kv dd{margin:0;color:var(--fg);font-family:var(--mono);font-size:12.5px}
 
-@media(max-width:1100px){.qa-grid,.stats{grid-template-columns:1fr 1fr}.grid2,.grid2.even{grid-template-columns:1fr}.form-row{grid-template-columns:1fr}}
+@media(max-width:1100px){.qa-grid,.qa-grid.qa-5,.stats{grid-template-columns:1fr 1fr}.grid2,.grid2.even{grid-template-columns:1fr}.form-row{grid-template-columns:1fr}}
 
 /* Standalone mono eyebrow kicker for headers not wrapped in .phead */
 .ekg{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px}
@@ -721,11 +722,6 @@ table.tbl tbody tr:hover td{background:rgba(127,140,150,.06)}
 .dx-rank .star svg{width:15px;height:15px;color:var(--teal)}
 .dx-stt{font-family:var(--mono);font-size:12px;font-weight:600}
 .dx-stt.optimal{color:var(--teal)}.dx-stt.good{color:#7fd0ff}.dx-stt.degraded{color:var(--warn-fg)}.dx-stt.critical{color:var(--danger-fg)}
-.dx-hscore{display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:13px 18px;border-top:1px solid var(--line);flex-wrap:wrap}
-.dx-hscore .lab{font-family:var(--mono);font-size:11px;color:var(--fg-3);margin-right:auto}
-.dx-hscore .lg{display:flex;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:10.5px;color:var(--fg-3)}
-.dx-hscore .lg i{display:inline-flex;align-items:center;gap:5px}
-.dx-hscore .lg i::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
 .dx-latc{height:240px;padding:8px 6px 0;position:relative}
 .dx-latc .yl{position:absolute;left:6px;top:8px;bottom:22px;display:flex;flex-direction:column;justify-content:space-between;font-family:var(--mono);font-size:9px;color:var(--fg-4)}
 .dx-latleg{display:flex;gap:20px;justify-content:center;font-family:var(--mono);font-size:11px;color:var(--fg-2);padding:12px 0 2px}
@@ -1024,4 +1020,13 @@ body.light .dx-menu{background:#fff}
     white-space: nowrap;
     -webkit-overflow-scrolling: touch;
   }
+}
+
+/* Actions column that stays visible while a wide table scrolls. On a phone it
+   would cover the name column, so there it scrolls with the rest. */
+.act-sticky{white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:1;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)}
+th.act-sticky{text-align:right;z-index:2}
+@media(max-width:640px){
+  .act-sticky{position:static;box-shadow:none}
+  .qa-grid.qa-5{grid-template-columns:1fr}
 }

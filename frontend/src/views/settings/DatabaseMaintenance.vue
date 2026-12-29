@@ -204,7 +204,7 @@
                     size="sm"
                     inputClass="w-20"
                   />
-                  <span class="fh" style="margin:0">hours</span>
+                  <span class="fh" style="margin:0 0 0 8px">hours</span>
                 </div>
               </div>
 

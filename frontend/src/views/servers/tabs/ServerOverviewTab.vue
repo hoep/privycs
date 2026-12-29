@@ -56,7 +56,7 @@
             </div>
             <div>
               <div class="ig-h">Hardware &amp; Software</div>
-              <div class="ig-row"><div class="ig-k">Operating System</div><div class="ig-v">{{ systemMetrics.os_name || 'N/A' }}<template v-if="systemMetrics.os_version"> {{ systemMetrics.os_version }}</template></div></div>
+              <div class="ig-row"><div class="ig-k">Operating System</div><div class="ig-v">{{ systemMetrics.os_name || 'N/A' }}<template v-if="systemMetrics.os_version && !(systemMetrics.os_name || '').includes(systemMetrics.os_version)"> {{ systemMetrics.os_version }}</template></div></div>
               <div class="ig-row"><div class="ig-k">Kernel</div><div class="ig-v">{{ systemMetrics.kernel_version || 'N/A' }}</div></div>
               <div class="ig-row"><div class="ig-k">Architecture</div><div class="ig-v">{{ systemMetrics.architecture || 'N/A' }}</div></div>
               <div class="ig-row"><div class="ig-k">CPU</div><div class="ig-v">{{ systemMetrics.cpu_model || 'N/A' }}<template v-if="systemMetrics.cpu_cores || systemMetrics.cpu_threads"> · {{ systemMetrics.cpu_cores || 0 }}c / {{ systemMetrics.cpu_threads || 0 }}t</template></div></div>

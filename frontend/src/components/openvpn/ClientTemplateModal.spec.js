@@ -231,4 +231,23 @@ describe('ClientTemplateModal', () => {
     wrapper.vm.applyCalculatorExcluded('192.168.0.0/16')
     expect(wrapper.vm.formData.excluded_networks).toBe('192.168.0.0/16')
   })
+
+  it('stores the networks chosen in the selector', async () => {
+    const wrapper = mountModal({ isOpen: true })
+    await flushPromises()
+    wrapper.vm.interfaces = [{ id: 5, interface_name: 'tun5', interface_role: 'server' }]
+    wrapper.vm.formData.template_name = 'networks'
+    wrapper.vm.formData.interface_id = 5
+    wrapper.vm.formData.tunnel_type = 'split'
+    await flushPromises()
+    const selectors = wrapper.findAllComponents({ name: 'NetworkSelector' })
+    expect(selectors).toHaveLength(1)
+    selectors[0].vm.$emit('update:serverNetworks', '10.0.0.0/8, 10.1.0.0/16')
+    selectors[0].vm.$emit('update:peerNetworks', '192.168.7.0/24')
+    await flushPromises()
+    await wrapper.vm.handleSubmit()
+    const payload = createClientTemplate.mock.calls[0][0]
+    expect(payload.push_routes).toEqual(['10.0.0.0/8', '10.1.0.0/16'])
+    expect(payload.iroute).toEqual(['192.168.7.0/24'])
+  })
 })

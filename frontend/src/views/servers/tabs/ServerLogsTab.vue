@@ -83,7 +83,7 @@
           <div v-for="(log, index) in paginatedLogs" :key="index">
             <div>
               <span :style="{ color: 'var(--fg-4)' }">{{ formatTimestamp(log.timestamp) }}</span>
-              <span :style="{ color: getLevelColor(log.level), fontWeight: 600 }"> {{ padLevel(log.level) }}</span>
+              <span :style="{ color: getLevelColor(log.level), fontWeight: 600 }">{{ ' ' + padLevel(log.level) }}</span>
               <span v-if="log.component || log.source" :style="{ color: 'var(--teal)' }"> [{{ log.component || log.source }}]</span>
               {{ ' ' }}{{ log.message }}
             </div>

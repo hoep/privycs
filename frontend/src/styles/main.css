@@ -659,11 +659,6 @@
     @apply text-text-tertiary uppercase tracking-wider;
   }
 
-  .table-cell {
-    @apply px-3 py-2 text-sm text-text;
-    white-space: normal;
-  }
-
   .table-row {
     @apply hover:bg-surface-secondary transition-colors duration-150;
   }

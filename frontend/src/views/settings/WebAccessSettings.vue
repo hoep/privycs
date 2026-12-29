@@ -43,9 +43,9 @@
       </div>
       <div class="scard-b">
         <div class="set-list">
-          <div v-for="domain in paginatedDomains" :key="domain.id" class="prow">
+          <div v-for="domain in paginatedDomains" :key="domain.id" class="prow" style="flex-wrap:wrap">
             <div class="pi"><GlobeAltIcon class="h-5 w-5" /></div>
-            <div class="pm">
+            <div class="pm" style="flex:1 1 200px">
               <b class="block">*.{{ domain.base_domain }}</b>
               <span class="block">
                 {{ domain.cert_expiry ? (isExpired(domain.cert_expiry) ? 'Expired ' : 'Expires ') + formatDate(domain.cert_expiry) : 'No certificate yet' }}
@@ -73,7 +73,7 @@
 
             <!-- Auto renew toggle -->
             <div class="flex items-center gap-2">
-              <span class="d">Auto Renew</span>
+              <span class="d" style="font-size:12.5px">Auto Renew</span>
               <AppSwitch
                 :model-value="domain.auto_renew"
                 size="md"
@@ -82,7 +82,7 @@
             </div>
 
             <!-- Actions -->
-            <div class="btnbar" style="margin:0">
+            <div class="btnbar" style="margin:0 0 0 auto">
               <AppTooltip :text="settingUpDNS === domain.id ? 'Setting up DNS…' : 'Setup Wildcard DNS (A + AAAA)'">
                 <button
                   @click="handleSetupDNS(domain)"

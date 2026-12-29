@@ -392,7 +392,7 @@
                     </span>
                   </button>
                 </th>
-                <th style="text-align:right;white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:2;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">Actions</th>
+                <th class="act-sticky">Actions</th>
               </tr>
             </thead>
             <tbody class="bg-surface divide-y divide-border">
@@ -464,7 +464,7 @@
                     </span>
                   </div>
                 </td>
-                <td style="white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:1;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">
+                <td class="act-sticky">
                   <div class="if-acts">
                     <AppTooltip text="Download client config with kill switch">
                       <button @click="openConfigDownloadModal(peer)">
@@ -905,7 +905,7 @@
                       </span>
                     </button>
                   </th>
-                  <th style="text-align:right;white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:2;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">Actions</th>
+                  <th class="act-sticky">Actions</th>
                 </tr>
               </thead>
               <tbody class="bg-surface divide-y divide-border">
@@ -970,7 +970,7 @@
                     </span>
                     <span v-else class="text-sm text-text-tertiary">-</span>
                   </td>
-                  <td style="white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:1;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">
+                  <td class="act-sticky">
                     <div class="if-acts">
                       <AppTooltip text="Edit Peer">
                         <button @click="openEditModal(peer)">
@@ -2287,6 +2287,7 @@ const exitPointStats = computed(() => {
   // Count unique countries from endpoint geolocation data
   const countryCodes = sourceData
     .map(p => {
+      if (p.provider_country_code) return p.provider_country_code.toUpperCase()
       if (p.endpoint) {
         const geo = getGeoData(p.endpoint)
         return geo?.country_code

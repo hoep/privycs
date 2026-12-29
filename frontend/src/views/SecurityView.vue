@@ -693,11 +693,13 @@
           <div class="cat4">
               <!-- Detection Score with Popover Details -->
               <Popover class="relative">
-                <PopoverButton class="catcard" style="width:100%;text-align:left;cursor:pointer;display:block;focus:outline-none">
+                <PopoverButton style="width:100%;height:100%;text-align:left;cursor:pointer;display:block">
+                  <div class="catcard" style="height:100%">
                   <div class="cth"><span class="cti"><ExclamationTriangleIcon /></span><span class="ctv">{{ auditData.categories?.detection || 0 }}</span></div>
                   <div class="ctn">Detection</div>
                   <div class="ctbar"><i :style="{ width: (auditData.categories?.detection || 0) + '%' }"></i></div>
                   <div class="ctd">Click for details &#8964;</div>
+                  </div>
                 </PopoverButton>
 
                 <transition
@@ -1770,7 +1772,9 @@ const mxPolar = (cx, cy, r, deg) => {
   return [cx + r * Math.cos(a), cy + r * Math.sin(a)]
 }
 // Annular sector path (donut wedge) from a0 to a1 degrees (0deg = 3 o'clock, CW).
-const mxSector = (cx, cy, ro, ri, a0, a1) => {
+// An arc whose ends meet is not drawn at all, so a single 100% slice stops just short.
+const mxSector = (cx, cy, ro, ri, a0, end) => {
+  const a1 = Math.min(end, a0 + 359.99)
   const large = a1 - a0 > 180 ? 1 : 0
   const [xo0, yo0] = mxPolar(cx, cy, ro, a0)
   const [xo1, yo1] = mxPolar(cx, cy, ro, a1)

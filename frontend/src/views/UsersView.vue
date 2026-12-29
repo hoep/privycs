@@ -1233,7 +1233,7 @@
                   <tr v-for="u in paginatedLdapUsers" :key="u.id">
                     <td>
                       <div class="uent">
-                        <div class="av" style="width:34px;height:34px;font-size:12px"><UserAvatar :user="u" size="sm" /></div>
+                        <div class="av" style="width:34px;height:34px;font-size:12px"><UserAvatar :first-name="u.first_name || ''" :last-name="u.last_name || ''" :avatar="u.avatar" size="sm" /></div>
                         <b style="font-size:13.5px;font-weight:600">{{ u.first_name }} {{ u.last_name }}</b>
                       </div>
                     </td>

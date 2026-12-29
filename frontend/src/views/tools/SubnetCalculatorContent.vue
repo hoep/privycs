@@ -1188,12 +1188,14 @@ details.how .howb{padding:0 22px 22px;font-size:13.5px;line-height:1.7;color:var
 .cloudbox .ci2 svg{width:18px;height:18px}
 .cloudbox .cl{flex:1;min-width:120px}.cloudbox .cl b{font-size:13.5px;font-weight:600;display:block}.cloudbox .cl span{font-size:11.5px;color:var(--fg-3)}
 .cloudbox select{width:auto;min-width:150px;font-size:13px;padding:9px 34px 9px 12px}
-.cloudbox .cfb{font-family:var(--sans);font-size:12.5px;font-weight:600;color:#7fd0ff;background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.28);border-radius:9px;padding:9px 14px;cursor:pointer;transition:.15s}
+.cloudbox .cfb{display:inline-flex;align-items:center;gap:7px;font-family:var(--sans);font-size:12.5px;font-weight:600;color:#7fd0ff;background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.28);border-radius:9px;padding:9px 14px;cursor:pointer;transition:.15s}
 .cloudbox .cfb:hover{background:rgba(59,130,246,.2)}
 .calcbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:220px;background:var(--teal);color:#04231d;border:0;border-radius:16px;cursor:pointer;font-family:var(--sans);transition:.18s;box-shadow:0 14px 30px -12px rgba(0,205,171,.6);padding:0 28px}
 .calcbtn:hover{background:var(--teal-2);transform:translateY(-1px)}
 .calcbtn b{font-size:15px;font-weight:700;display:flex;align-items:center;gap:9px}.calcbtn b svg{width:18px;height:18px}
 .calcbtn span{font-family:var(--mono);font-size:10.5px;opacity:.7}
+
+@media(max-width:760px){.sc-inputs,.sc-action,.pick-grid{grid-template-columns:1fr}.calcbtn{padding:14px 28px}}
 
 /* results */
 .resv2{border:1px solid var(--line-teal);border-radius:18px;background:var(--card);overflow:hidden}

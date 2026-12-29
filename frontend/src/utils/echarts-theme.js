@@ -15,7 +15,7 @@ import * as echarts from 'echarts/core'
 const lightAxisBase = {
   axisLine: { show: true, lineStyle: { color: '#cccccc' } },
   axisTick: { show: false, lineStyle: { color: '#333' } },
-  axisLabel: { show: true, color: '#666666', rotate: 0 },
+  axisLabel: { show: true, color: '#666666', rotate: 0, hideOverlap: true },
   splitLine: { show: true, lineStyle: { color: ['#eeeeee'] } },
   splitArea: { show: false, areaStyle: { color: ['rgba(250,250,250,0.05)', 'rgba(200,200,200,0.02)'] } }
 }
@@ -24,7 +24,7 @@ const lightAxisBase = {
 const darkAxisBase = {
   axisLine: { show: true, lineStyle: { color: '#4b5563' } },
   axisTick: { show: false, lineStyle: { color: '#6b7280' } },
-  axisLabel: { show: true, color: '#9ca3af', rotate: 0 },
+  axisLabel: { show: true, color: '#9ca3af', rotate: 0, hideOverlap: true },
   splitLine: { show: true, lineStyle: { color: ['rgba(75, 85, 99, 0.3)'] } },
   splitArea: { show: false, areaStyle: { color: ['rgba(55, 65, 81, 0.1)', 'rgba(75, 85, 99, 0.05)'] } }
 }

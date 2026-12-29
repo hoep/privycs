@@ -99,7 +99,7 @@
                 Interface Type <span class="text-danger-500 ml-1">*</span>
                 <HelpTooltip :text="helpTexts.interfaceType" />
               </label>
-              <div class="grid grid-cols-3 gap-4">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <button
                   v-for="type in interfaceTypes"
                   :key="type.value"

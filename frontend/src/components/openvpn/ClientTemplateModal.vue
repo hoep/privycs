@@ -183,36 +183,21 @@
                   </div>
 
                   <!-- Networks (for split tunnel, hidden for overlay_providers) -->
-                  <div v-if="formData.tunnel_type === 'split' && !isProviderInterface" class="f2" style="margin-top:18px">
-                    <!-- Push Routes -->
-                    <div>
-                      <div class="flex items-center justify-between" style="margin-bottom:8px">
-                        <AppTooltip text="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask').">
-                          <label for="push-routes" class="flabel" style="margin-bottom:0">Push Routes</label>
-                        </AppTooltip>
-                        <button type="button" @click.stop="showCalculator = true" class="flex items-center gap-1" style="font-size:12px;color:var(--teal)">
-                          <CalculatorIcon class="h-4 w-4" />
-                          Calculator
-                        </button>
-                      </div>
-                      <NetworkSelector
-                        v-model="formData.push_routes"
-                        placeholder="e.g., 10.0.0.0/8, 192.168.0.0/16"
-                      />
-                      <div class="fhint">Networks accessible through the VPN (push "route ...")</div>
+                  <div v-if="formData.tunnel_type === 'split' && !isProviderInterface" style="margin-top:18px">
+                    <div class="flex justify-end" style="margin-bottom:8px">
+                      <button type="button" @click.stop="showCalculator = true" class="flex items-center gap-1" style="font-size:12px;color:var(--teal)">
+                        <CalculatorIcon class="h-4 w-4" />
+                        Calculator
+                      </button>
                     </div>
-
-                    <!-- Networks Behind Peer -->
-                    <div>
-                      <AppTooltip text="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel.">
-                        <label for="iroute" class="flabel">Networks Behind Peer</label>
-                      </AppTooltip>
-                      <NetworkSelector
-                        v-model="formData.iroute"
-                        placeholder="e.g., 192.168.100.0/24"
-                      />
-                      <div class="fhint">Networks behind the client (internal routing)</div>
-                    </div>
+                    <NetworkSelector
+                      v-model:serverNetworks="formData.push_routes"
+                      v-model:peerNetworks="formData.iroute"
+                      serverLabel="Push Routes"
+                      peerLabel="Networks Behind Peer"
+                      serverHelpText="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask')."
+                      peerHelpText="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel."
+                    />
                   </div>
 
                   <!-- DNS Servers (hidden for overlay_providers) -->

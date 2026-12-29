@@ -230,7 +230,7 @@ watch([protocol, connectionId], () => {
         </div>
 
         <!-- Connection Header -->
-        <div v-else-if="connection" class="flex items-center justify-between">
+        <div v-else-if="connection" class="flex flex-wrap items-center justify-between gap-4">
           <div class="flex items-center space-x-4">
             <div class="w-12 h-12 bg-primary-600 rounded-lg flex items-center justify-center">
               <component :is="protocolIcon" class="h-7 w-7 text-white" />

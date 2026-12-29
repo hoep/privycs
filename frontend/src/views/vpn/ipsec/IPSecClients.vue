@@ -339,7 +339,7 @@
                       </span>
                     </button>
                   </th>
-                  <th style="text-align:right;white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:2;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">Actions</th>
+                  <th class="act-sticky">Actions</th>
                 </tr>
               </thead>
               <tbody class="bg-surface divide-y divide-border">
@@ -404,7 +404,7 @@
                     </div>
                   </td>
                   <!-- Actions -->
-                  <td style="white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:1;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">
+                  <td class="act-sticky">
                     <div class="if-acts">
                       <!-- Download Profile -->
                       <AppTooltip text="Download profile">
@@ -614,7 +614,7 @@
                   <th scope="col">Remote</th>
                   <th scope="col">Data</th>
                   <th scope="col">State</th>
-                  <th scope="col" style="text-align:right;white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:2;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">Actions</th>
+                  <th scope="col" class="act-sticky">Actions</th>
                 </tr>
               </thead>
               <tbody class="bg-surface divide-y divide-border">
@@ -644,7 +644,7 @@
                   <td>
                     <span :class="conn.is_connected ? 'pill on' : 'pill off'"><span class="pdot"></span>{{ conn.is_connected ? 'Connected' : 'Disconnected' }}</span>
                   </td>
-                  <td style="white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:1;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">
+                  <td class="act-sticky">
                     <div class="if-acts">
                       <AppTooltip text="Details">
                         <router-link :to="`/vpn/unified/connections/ipsec/${conn.id}`" style="width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:var(--fg-4)">

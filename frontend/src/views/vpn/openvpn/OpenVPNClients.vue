@@ -363,7 +363,7 @@
                   </button>
                 </th>
                 <th>Certificate</th>
-                <th style="text-align:right;white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:2;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">Actions</th>
+                <th class="act-sticky">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -437,7 +437,7 @@
                   <span v-else class="pill on">Valid</span>
                 </td>
                 <!-- Actions -->
-                <td style="white-space:nowrap;position:sticky;right:0;background:var(--card);z-index:1;box-shadow:-10px 0 10px -10px rgba(0,0,0,.18)">
+                <td class="act-sticky">
                   <div class="if-acts">
                     <!-- Regenerate Certificate Button (only if no certificate) -->
                     <AppTooltip text="Generate Certificate">

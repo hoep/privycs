@@ -25,8 +25,8 @@
         <div class="stiles" style="margin-bottom:16px">
           <div class="stile">
             <span class="l">Current Interval</span>
-            <span class="v teal">{{ formatIntervalDisplay(postureInterval) }}</span>
-            <span class="d">{{ postureIntervalUnit }}</span>
+            <div class="v teal">{{ formatIntervalDisplay(postureInterval) }}</div>
+            <div class="d">{{ postureIntervalUnit }}</div>
           </div>
         </div>
 
@@ -39,7 +39,7 @@
         </div>
 
         <!-- Custom interval -->
-        <div class="fl" style="flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap">
+        <div class="fl" style="display:flex;flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap">
           <label class="fh" style="margin:0">Custom</label>
           <div class="set-stepper">
             <button @click="customPosture = Math.max(30, customPosture - 30)" type="button" class="set-stepper-btn">
@@ -77,8 +77,8 @@
         <div class="stiles" style="margin-bottom:16px">
           <div class="stile">
             <span class="l">Current Interval</span>
-            <span class="v teal">{{ formatIntervalDisplay(trafficInterval) }}</span>
-            <span class="d">{{ trafficIntervalUnit }}</span>
+            <div class="v teal">{{ formatIntervalDisplay(trafficInterval) }}</div>
+            <div class="d">{{ trafficIntervalUnit }}</div>
           </div>
         </div>
 
