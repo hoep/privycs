@@ -413,6 +413,7 @@ func (w *WebSocketAgent) Start() error {
 		logger.Warning("IPSec boot autostart hook not installed: %v", err)
 	}
 	repairIPSecClientSelectors()
+	go repairOpenVPNNATRules()
 
 	// Robust initial connection with retry mechanism for post-reboot scenarios
 	// Network stack and DNS may not be fully ready immediately after system boot

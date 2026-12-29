@@ -311,6 +311,15 @@ func (w *WebSocketAgent) updateOpenVPNInterfaceCommand(args map[string]interface
 		}
 	}
 
+	// The scripts carry the server's network; they stayed on the former one.
+	if role, _ := args["interface_role"].(string); role == "server" {
+		if network, _ := args["server_network"].(string); network != "" {
+			if err := generateNATScripts(interfaceName, network); err != nil {
+				logger.Warning("Failed to update NAT scripts: %v", err)
+			}
+		}
+	}
+
 	// Restart if was running
 	if wasRunning {
 		if err := startOpenVPNService(interfaceName); err != nil {
@@ -376,6 +385,8 @@ func (w *WebSocketAgent) deleteOpenVPNInterfaceCommand(args map[string]interface
 	if err := cmd.Run(); err != nil {
 		logger.Warning("Failed to remove ccd directory: %v", err)
 	}
+
+	removeNATRules(interfaceName)
 
 	logger.Info("OpenVPN interface deleted: %s", interfaceName)
 
@@ -1046,7 +1057,7 @@ func getNetworkFromCIDR(cidr string) (string, error) {
 
 // generateNATScripts creates NAT up/down scripts for server role
 func generateNATScripts(interfaceName string, serverNetwork string) error {
-	scriptsDir := "/etc/openvpn/scripts"
+	scriptsDir := openVPNScriptsDir
 
 	// Get the actual network CIDR from the gateway IP/CIDR
 	networkCIDR, err := getNetworkFromCIDR(serverNetwork)
@@ -1054,6 +1065,11 @@ func generateNATScripts(interfaceName string, serverNetwork string) error {
 		return fmt.Errorf("cannot generate NAT scripts: %v", err)
 	}
 	logger.Info("Generating NAT scripts for interface %s with network %s", interfaceName, networkCIDR)
+	if old := natNetworkOfScript(interfaceName); old != "" && old != networkCIDR {
+		if err := trimRules("iptables", "nat", isNATRuleOf(old), 0); err != nil {
+			logger.Warning("NAT rule of the former network %s not removed: %v", old, err)
+		}
+	}
 
 	// Create scripts directory with sudo
 	cmd := execCommand("mkdir", "-p", scriptsDir)
@@ -1118,7 +1134,7 @@ exit 0
 	// Write NAT UP script (interface-specific filename, no shell interpolation)
 	natUpPath := filepath.Join(scriptsDir, fmt.Sprintf("%s-nat-up.sh", interfaceName))
 	cmd = execCommand("tee", natUpPath)
-	cmd.Stdin = strings.NewReader(natUpScript)
+	cmd.Stdin = strings.NewReader(onlyOnceScript(natUpScript))
 	cmd.Stdout = nil
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to write nat-up script: %v", err)
