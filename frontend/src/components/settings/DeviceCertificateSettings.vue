@@ -1,7 +1,7 @@
 <template>
   <div class="scard">
     <div class="scard-h">
-      <DevicePhoneMobileIcon class="ci" />
+      <span class="ci"><DevicePhoneMobileIcon /></span>
       <div><b>VPN Device Certificates</b><div class="sub">OpenVPN and IPSec devices</div></div>
     </div>
     <div class="scard-b">

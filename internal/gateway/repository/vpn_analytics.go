@@ -297,11 +297,12 @@ func (r *VPNAnalyticsRepository) GetPeerStats(ctx context.Context, agentID strin
 	tableName := r.selectPeerTrafficMetricsTable(from, to)
 
 	// The name of a provider exit is only stored with its key: its interface
-	// belongs to the exit, not to a configured WireGuard interface.
+	// belongs to the exit, not to a configured WireGuard interface. An exit that
+	// was deleted or moved to another server goes by its interface.
 	// #nosec G202 -- the tier is a fixed literal, every value is an argument
 	query := `
 		SELECT v.protocol, v.interface_name, v.peer,
-			COALESCE(d.name, any_peer.peer_name, CASE WHEN v.protocol = 'wireguard' THEN 'Unnamed Peer' ELSE v.peer END) AS name,
+			COALESCE(d.name, any_peer.peer_name, CASE WHEN v.protocol = 'wireguard' THEN v.interface_name ELSE v.peer END) AS name,
 			COALESCE(d.peer_type, any_peer.peer_type, 'other') AS peer_type,
 			COALESCE(NULLIF(d.endpoint, ''), v.endpoint, any_peer.endpoint, '') AS endpoint,
 			v.address, v.rx, v.tx, COALESCE(v.last_handshake, '1970-01-01'::timestamptz), v.is_connected, v.latency_ms, v.packet_loss

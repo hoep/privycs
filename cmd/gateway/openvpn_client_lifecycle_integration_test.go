@@ -81,6 +81,9 @@ func connectOVPNTestSite(t *testing.T, g *Gateway, id string, ca *x509.Certifica
 			result["issued_at"] = float64(tpl.NotBefore.Unix())
 			result["expires_at"] = float64(tpl.NotAfter.Unix())
 		}
+		if name == "openvpn_update_interface" {
+			result["restarted"] = true
+		}
 		return map[string]interface{}{"success": true, "result": result}
 	}
 	upgrader := websocket.Upgrader{}

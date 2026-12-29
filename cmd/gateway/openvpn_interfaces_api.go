@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
 
@@ -879,6 +880,18 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	oldV4, oldV6 := openvpnServerCIDRs(existing)
+	networkChanged := effServerNetwork != oldV4 || ptrToString(eff.ServerNetworkIPv6) != oldV6
+	var clientMoves []repository.OpenVPNClientAddress
+	if networkChanged {
+		var statusCode int
+		clientMoves, statusCode, err = g.openvpnClientMovesFor(r.Context(), existing, effServerNetwork, ptrToString(eff.ServerNetworkIPv6))
+		if err != nil {
+			respondWithError(w, statusCode, err.Error(), nil)
+			return
+		}
+	}
+
 	// The site has to take a config or autostart change. Before, an offline
 	// site only logged a warning and the row was updated anyway; the agent's
 	// config sync then wrote the old on-disk values back on reconnect.
@@ -898,6 +911,7 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		}
 	}
 
+	serverRunning := false
 	if configChanged {
 		// Resolve DNS: prepend agent's own CoreDNS IP for internal domain resolution
 		resolvedUpdateDNS := g.resolveOpenVPNPushDNS(r.Context(), eff.PushDNS, existing.AgentID)
@@ -947,6 +961,8 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 					failure = "agent reported failure"
 				}
 			}
+			result, _ := resp.Data["result"].(map[string]interface{})
+			serverRunning, _ = result["restarted"].(bool)
 		}
 		if failure != "" {
 			logger.Error("OpenVPN %s: update not applied on site: %s", existing.InterfaceName, failure)
@@ -1086,6 +1102,15 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 	switchedIntoV2 := effectiveTLSMode == "tls-crypt-v2" && existing.TLSMode != "tls-crypt-v2"
 	if switchedIntoV2 && agent != nil && updateTLSCryptV2ServerKeyPlain != "" {
 		g.rekeyExistingTLSCryptV2Clients(r.Context(), agent, id, existing.InterfaceName, updateTLSCryptV2ServerKeyPlain)
+	}
+
+	if networkChanged {
+		// Several round trips to the site; leaving the page must not stop them.
+		if err := g.followOpenVPNNetworkChange(context.WithoutCancel(r.Context()), existing, clientMoves, serverRunning); err != nil {
+			logger.Error("OpenVPN %s: network changed, but not for every client: %v", existing.InterfaceName, err)
+			respondWithError(w, http.StatusBadGateway, "The server uses the new network, but "+err.Error()+". Save the client again to retry.", nil)
+			return
+		}
 	}
 
 	g.logOpenVPNControlEvent(existing.AgentID, existing.InterfaceName, "update", r, true, "")

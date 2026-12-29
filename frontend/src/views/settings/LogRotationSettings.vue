@@ -43,7 +43,7 @@
     <!-- Configuration -->
     <div class="scard">
       <div class="scard-h">
-        <DocumentTextIcon class="ci" />
+        <span class="ci"><DocumentTextIcon /></span>
         <b>Rotation Configuration</b>
         <span class="sub">When and how the gateway log is rotated</span>
         <span class="st" :class="{ active: form.enabled }" style="margin-left:auto">{{ form.enabled ? 'Enabled' : 'Disabled' }}</span>
@@ -126,7 +126,7 @@
     <!-- Info Card -->
     <div class="scard">
       <div class="scard-h">
-        <InformationCircleIcon class="ci" />
+        <span class="ci"><InformationCircleIcon /></span>
         <b>How It Works</b>
         <span class="sub">logrotate copytruncate mode</span>
       </div>
