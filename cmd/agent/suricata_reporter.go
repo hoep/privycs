@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -43,6 +44,8 @@ const (
 	defaultAlertBatchSize  = 10               // Batch 10 alerts before sending
 	defaultAlertBatchDelay = 5 * time.Second  // Or send after 5 seconds
 	defaultReconnectDelay  = 10 * time.Second // Retry after 10 seconds on error
+	evePollInterval        = time.Second      // Look for new events every second
+	eveServiceCheckEvery   = time.Minute      // Is Suricata installed and running?
 	positionFile           = "/var/lib/privycs/suricata_eve_position"
 )
 
@@ -148,16 +151,21 @@ func (r *SuricataReporter) Stop() {
 
 // monitorEVELog continuously monitors EVE log file for new events
 func (r *SuricataReporter) monitorEVELog() {
+	var serviceSeen time.Time // when Suricata was last found running
 	for {
 		select {
 		case <-r.stopChan:
 			return
 		default:
-			// Check if Suricata is installed and running
-			if !isSuricataInstalled() || !isSuricataRunning() {
-				logger.Debug("Suricata not running, waiting...")
-				time.Sleep(defaultReconnectDelay)
-				continue
+			// Check if Suricata is installed and running. Not on every round:
+			// each check starts two programs.
+			if time.Since(serviceSeen) >= eveServiceCheckEvery {
+				if !isSuricataInstalled() || !isSuricataRunning() {
+					logger.Debug("Suricata not running, waiting...")
+					time.Sleep(defaultReconnectDelay)
+					continue
+				}
+				serviceSeen = time.Now()
 			}
 
 			// Check if EVE log exists
@@ -177,19 +185,31 @@ func (r *SuricataReporter) monitorEVELog() {
 	}
 }
 
-// tailEVELog tails the EVE log file from last known position using sudo
-func (r *SuricataReporter) tailEVELog() error {
-	// Get current file size using sudo stat
+// eveLogSize returns the size of the EVE log. Only its directory has to be
+// accessible for that; sudo is the fallback where it is not.
+func (r *SuricataReporter) eveLogSize() (int64, error) {
+	if info, err := os.Stat(r.eveLogPath); err == nil {
+		return info.Size(), nil
+	}
 	// #nosec G204 -- command name is a constant; arguments are validated or internally-derived identifiers (interface/namespace/path/service/table), not unsanitized end-user input
 	statCmd := execCommand("stat", "-c", "%s", r.eveLogPath)
 	statOutput, err := statCmd.Output()
 	if err != nil {
-		return fmt.Errorf("failed to stat EVE log: %w", err)
+		return 0, fmt.Errorf("failed to stat EVE log: %w", err)
 	}
 
 	fileSize, err := strconv.ParseInt(strings.TrimSpace(string(statOutput)), 10, 64)
 	if err != nil {
-		return fmt.Errorf("failed to parse file size: %w", err)
+		return 0, fmt.Errorf("failed to parse file size: %w", err)
+	}
+	return fileSize, nil
+}
+
+// tailEVELog tails the EVE log file from last known position using sudo
+func (r *SuricataReporter) tailEVELog() error {
+	fileSize, err := r.eveLogSize()
+	if err != nil {
+		return err
 	}
 
 	// Check if log was rotated (size decreased)
@@ -200,7 +220,7 @@ func (r *SuricataReporter) tailEVELog() error {
 
 	// If no new data, return early
 	if fileSize <= r.lastPosition {
-		time.Sleep(100 * time.Millisecond)
+		time.Sleep(evePollInterval)
 		return nil
 	}
 
@@ -218,8 +238,11 @@ func (r *SuricataReporter) tailEVELog() error {
 		return fmt.Errorf("failed to read EVE log with sudo: %w", err)
 	}
 
+	// A last line that is still being written is left for the next round.
+	output = output[:bytes.LastIndexByte(output, '\n')+1]
+
 	// Process each line
-	scanner := bufio.NewScanner(strings.NewReader(string(output)))
+	scanner := bufio.NewScanner(bytes.NewReader(output))
 	for scanner.Scan() {
 		select {
 		case <-r.stopChan:
@@ -248,7 +271,7 @@ func (r *SuricataReporter) tailEVELog() error {
 	}
 
 	// Sleep briefly before next check
-	time.Sleep(100 * time.Millisecond)
+	time.Sleep(evePollInterval)
 
 	return nil
 }

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"math"
 	"os"
@@ -362,16 +361,10 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 			},
 		}
 
-		// DEBUG: Log message structure before broadcasting
-		logger.Info("[BROADCAST] Sending system metrics: cpu=%.2f%%, memory=%.2f%%, disk=%.2f%%",
+		logger.Debug("[BROADCAST] Sending system metrics: cpu=%.2f%%, memory=%.2f%%, disk=%.2f%%",
 			systemData.CPUUsage, systemData.MemoryUsage, systemData.DiskUsage)
 
-		// CRITICAL DEBUG: Marshal message to JSON to see EXACTLY what's being sent
-		if jsonBytes, err := json.Marshal(message); err == nil {
-			logger.Info("[BROADCAST-JSON] Full message: %s", string(jsonBytes))
-		} else {
-			logger.Info("[BROADCAST-JSON] ERROR marshaling: %v", err)
-		}
+		logger.Debug("[BROADCAST] Full message: %v", message)
 
 		smc.gateway.BroadcastToFrontendClients(message)
 	}

@@ -66,6 +66,11 @@ const (
 	// gateway reporting and runs the routing-table health check.
 	ipsetBridgeScanInterval = 2 * time.Second
 
+	// How often the bridge reads the ipsets. That starts one program per set and
+	// only serves the report to the gateway, so it can be slower than the check
+	// of the routing tables.
+	ipsetMembershipInterval = 10 * time.Second
+
 	// Domain re-resolution interval. CDN providers (Netflix via AWS, etc.) rotate
 	// IPs frequently, so we re-resolve all domain entries periodically as fallback.
 	domainRoutingResolveInterval = 60 * time.Second
@@ -893,6 +898,7 @@ func (w *WebSocketAgent) ipsetBridgeLoop(stopChan chan struct{}) {
 	// Run first scan immediately
 	w.ensureRoutingTableDefaultRoutes()
 	w.scanIpsetsAndCreateRules()
+	lastScan := time.Now()
 
 	ticker := time.NewTicker(ipsetBridgeScanInterval)
 	defer ticker.Stop()
@@ -911,8 +917,11 @@ func (w *WebSocketAgent) ipsetBridgeLoop(stopChan chan struct{}) {
 			// Proactively resolve domains via dnsmasq to keep ipsets populated
 			// with current CDN IPs (important when clients use external DNS)
 			w.proactiveResolve()
-			w.scanIpsetsAndCreateRules()
-			w.reportLearnedIPsToGateway()
+			if time.Since(lastScan) >= ipsetMembershipInterval {
+				w.scanIpsetsAndCreateRules()
+				w.reportLearnedIPsToGateway()
+				lastScan = time.Now()
+			}
 		}
 	}
 }

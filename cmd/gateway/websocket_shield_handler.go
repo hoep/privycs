@@ -81,9 +81,9 @@ func (g *Gateway) upsertShieldConnection(conn map[string]interface{}, agentID st
 	var clientCountryCode, clientCountryName, clientCity string
 	var clientLat, clientLng float64
 
-	logger.Info("[GEOIP-DEBUG] Shield connection: clientIP='%s', geoDBAvailable=%v", clientIP, g.isGeolocationDBAvailable())
+	logger.Debug("[GEOIP-DEBUG] Shield connection: clientIP='%s', geoDBAvailable=%v", clientIP, g.isGeolocationDBAvailable())
 	if clientIP != "" && g.isGeolocationDBAvailable() {
-		logger.Info("[GEOIP-DEBUG] Calling lookupIP for client %s", clientIP)
+		logger.Debug("[GEOIP-DEBUG] Calling lookupIP for client %s", clientIP)
 		if geoData, err := g.lookupIP(clientIP); err == nil {
 			clientCountryCode = geoData.CountryCode
 			clientCountryName = geoData.Country
