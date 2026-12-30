@@ -222,8 +222,9 @@ func (g *Gateway) applyManualBan(ctx context.Context, agentID string, target *ne
 }
 
 // vanishedAfter is how long a site has to report a ban as missing before it is
-// believed. A list that was read before the ban was made does not have it.
-const vanishedAfter = 10 * time.Minute
+// believed. A list that was read before the ban was made does not have it. A
+// site sends its list every 10 minutes, so the second one without it decides.
+const vanishedAfter = 8 * time.Minute
 
 // banTracker remembers per site and address since when something is the case.
 type banTracker struct {

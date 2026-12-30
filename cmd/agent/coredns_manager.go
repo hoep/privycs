@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -436,7 +437,7 @@ func (m *CoreDNSManager) IsHealthy() bool {
 	}
 
 	cmd := execCommand("curl", "-s", "-o", "/dev/null", "-w", "%{http_code}",
-		fmt.Sprintf("http://127.0.0.1:%d/health", port))
+		"http://"+m.listenAddress("health", port)+"/health")
 	output, err := cmd.Output()
 	if err != nil {
 		m.healthStatus = false
@@ -445,6 +446,30 @@ func (m *CoreDNSManager) IsHealthy() bool {
 
 	m.healthStatus = strings.TrimSpace(string(output)) == "200"
 	return m.healthStatus
+}
+
+// listenAddress returns where CoreDNS serves plugin (health, prometheus)
+// according to its Corefile. The generator binds them to an internal address,
+// on which 127.0.0.1 does not answer.
+func (m *CoreDNSManager) listenAddress(plugin string, port int) string {
+	content, err := os.ReadFile(m.configPath)
+	if err == nil {
+		for _, line := range strings.Split(string(content), "\n") {
+			fields := strings.Fields(line)
+			if len(fields) < 2 || fields[0] != plugin {
+				continue
+			}
+			host, p, err := net.SplitHostPort(fields[1])
+			if err != nil {
+				break
+			}
+			if host == "" || host == "0.0.0.0" || host == "::" {
+				host = "127.0.0.1"
+			}
+			return net.JoinHostPort(host, p)
+		}
+	}
+	return fmt.Sprintf("127.0.0.1:%d", port)
 }
 
 // IsRunning returns if CoreDNS is running

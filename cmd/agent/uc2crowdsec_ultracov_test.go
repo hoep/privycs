@@ -2,7 +2,6 @@ package main
 
 import (
 	"os/exec"
-	"strings"
 	"testing"
 	"time"
 )
@@ -29,27 +28,20 @@ func uc2CrowdsecSwapExec(t *testing.T, fn func(name string, args ...string) *exe
 	execCommand = fn
 }
 
-// TestUc2CrowdsecGetDecisionCountsParsesCSV drives getDecisionCounts through the
-// CSV parser with a representative decision list covering every counting branch.
-func TestUc2CrowdsecGetDecisionCountsParsesCSV(t *testing.T) {
-	// Format: id,source,ip,reason,action,country,as,events_count,expiration,simulated,alert_id
-	csvData := strings.Join([]string{
-		"id,source,ip,reason,action,country,as,events_count,expiration,simulated,alert_id",
-		"1,crowdsec,1.1.1.1,crowdsecurity/ssh-bf,ban,US,AS1,3,1h,false,10",
-		"2,capi,2.2.2.2,crowdsecurity/http-probing scan,captcha,DE,AS2,1,2h,false,11",
-		"3,list,3.3.3.3,crowdsecurity/http-cve exploit,ban,FR,AS3,1,3h,false,12",
-		"4,cscli,4.4.4.4,manual,ban,GB,AS4,1,4h,false,13",
-		"5,cscli,5.5.5.5,suricata ET SCAN,ban,NL,AS5,1,5h,false,14",
-		"6,crowdsec,6.6.6.6,crowdsecurity/generic-throttle,throttle,IT,AS6,1,6h,false,15",
-		"7,weirdsource,7.7.7.7,crowdsecurity/other-thing,ban,ES,AS7,1,7h,false,16",
-	}, "\n") + "\n"
-
-	uc2CrowdsecSwapExec(t, func(name string, args ...string) *exec.Cmd {
-		return uc2CrowdsecFakeCmd(csvData)
-	})
-
-	r := NewCrowdSecReporter(&WebSocketAgent{}, "agent-uc2", time.Minute)
-	counts := r.getDecisionCounts()
+// TestUc2CrowdsecCountDecision covers every counting branch.
+func TestUc2CrowdsecCountDecision(t *testing.T) {
+	counts := newDecisionCounts()
+	for _, d := range [][3]string{
+		{"crowdsec", "crowdsecurity/ssh-bf", "ban"},
+		{"CAPI", "crowdsecurity/http-probing scan", "captcha"},
+		{"lists", "crowdsecurity/http-cve exploit", "ban"},
+		{"cscli", "manual", "ban"},
+		{"cscli", "suricata ET SCAN", "ban"},
+		{"crowdsec", "crowdsecurity/generic-throttle", "throttle"},
+		{"weirdsource", "crowdsecurity/other-thing", "ban"},
+	} {
+		countDecision(counts, d[0], d[1], d[2])
+	}
 
 	// active_bans: crowdsec ssh ban (1), list exploit ban (3). cscli manual ban (4)
 	// and weirdsource ban (7) are NOT crowdsec-only so excluded; suricata (5) excluded.
@@ -87,24 +79,6 @@ func TestUc2CrowdsecGetDecisionCountsParsesCSV(t *testing.T) {
 	// total_decisions = crowdsecOnlyCount: crowdsec(1,6), capi(2), list(3), default(7) = 5.
 	if got := counts["total_decisions"].(int); got != 5 {
 		t.Errorf("total_decisions = %d, want 5", got)
-	}
-}
-
-// TestUc2CrowdsecGetDecisionCountsCommandError verifies the command-failure
-// branch returns the zeroed default counts.
-func TestUc2CrowdsecGetDecisionCountsCommandError(t *testing.T) {
-	uc2CrowdsecSwapExec(t, func(name string, args ...string) *exec.Cmd {
-		return uc2CrowdsecFailCmd()
-	})
-
-	r := NewCrowdSecReporter(&WebSocketAgent{}, "agent-uc2", time.Minute)
-	counts := r.getDecisionCounts()
-
-	if got := counts["total_decisions"].(int); got != 0 {
-		t.Errorf("total_decisions on error = %d, want 0", got)
-	}
-	if got := counts["active_bans"].(int); got != 0 {
-		t.Errorf("active_bans on error = %d, want 0", got)
 	}
 }
 
@@ -155,8 +129,8 @@ func TestUc2CrowdsecGetIPsFromIPSetError(t *testing.T) {
 	}
 }
 
-// TestUc2CrowdsecReportMetricsNotInstalled drives reportMetrics' not-installed
-// branch: `which cscli` fails, so it sends the installed=false status (send
+// TestUc2CrowdsecReportMetricsNotInstalled sends the installed=false
+// status (send
 // itself no-ops on the unauthenticated agent, exercising the error log path).
 func TestUc2CrowdsecReportMetricsNotInstalled(t *testing.T) {
 	uc2CrowdsecSwapExec(t, func(name string, args ...string) *exec.Cmd {
@@ -165,7 +139,7 @@ func TestUc2CrowdsecReportMetricsNotInstalled(t *testing.T) {
 	})
 
 	r := NewCrowdSecReporter(&WebSocketAgent{}, "agent-uc2", time.Minute)
-	r.reportMetrics() // must not panic
+	r.sendNotInstalled() // must not panic
 }
 
 // TestUc2CrowdsecReportMetricsInstalled drives reportMetrics' installed branch
@@ -227,18 +201,7 @@ func TestUc2CrowdsecReportRecentAlertsInstalled(t *testing.T) {
 	})
 
 	r := NewCrowdSecReporter(&WebSocketAgent{}, "agent-uc2", time.Minute)
-	r.reportRecentAlerts() // must not panic
-}
-
-// TestUc2CrowdsecReportRecentAlertsNotInstalled verifies the early return when
-// CrowdSec is not installed.
-func TestUc2CrowdsecReportRecentAlertsNotInstalled(t *testing.T) {
-	uc2CrowdsecSwapExec(t, func(name string, args ...string) *exec.Cmd {
-		return uc2CrowdsecFailCmd() // which cscli fails
-	})
-
-	r := NewCrowdSecReporter(&WebSocketAgent{}, "agent-uc2", time.Minute)
-	r.reportRecentAlerts()
+	r.reportRecentAlerts(true) // must not panic
 }
 
 // TestUc2CrowdsecSyncDecisions drives syncDecisions end-to-end: ipset supplies

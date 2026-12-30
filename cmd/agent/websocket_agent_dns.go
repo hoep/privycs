@@ -265,7 +265,7 @@ func (w *WebSocketAgent) collectDNSMetrics() map[string]interface{} {
 	}
 
 	// Fetch metrics from Prometheus endpoint
-	metricsURL := fmt.Sprintf("http://127.0.0.1:%d/metrics", prometheusPort)
+	metricsURL := "http://" + w.coreDNSManager.listenAddress("prometheus", prometheusPort) + "/metrics"
 	cmd := execCommand("curl", "-s", metricsURL)
 	output, err := cmd.Output()
 	if err != nil {

@@ -373,6 +373,7 @@ func TestUc8CorednsIsHealthyCached(t *testing.T) {
 
 func TestUc8CorednsIsHealthyCustomHealthPort(t *testing.T) {
 	m := NewCoreDNSManager()
+	m.configPath = filepath.Join(t.TempDir(), "missing") // not the Corefile of this host
 	m.isRunning = true
 	m.lastHealthCheck = time.Now().Add(-time.Hour)
 	m.config = &CoreDNSConfig{HealthPort: 9153}

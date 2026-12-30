@@ -275,6 +275,15 @@ func (c *SecurityMetricsCollector) addCrowdSecProcessMetrics(metrics map[string]
 }
 
 func (c *SecurityMetricsCollector) addCrowdSecDecisionsCount(metrics map[string]interface{}) {
+	// The reporter knows the complete list. The command below is only for the
+	// time until that was read: it counts no more than the newest 100.
+	if c.wsClient != nil && c.wsClient.crowdsecReporter != nil {
+		if count, ok := c.wsClient.crowdsecReporter.ActiveDecisions(); ok {
+			metrics["cs_active_decisions_total"] = count
+			return
+		}
+	}
+
 	// Get active decisions count from cscli
 	count, err := c.getCrowdSecActiveDecisions()
 	if err != nil {

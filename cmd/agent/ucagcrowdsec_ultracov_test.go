@@ -33,11 +33,8 @@ func TestUcAgCrowdsecNewReporter(t *testing.T) {
 	if cap(r.configChangeCh) != 1 {
 		t.Errorf("configChangeCh capacity = %d, want 1", cap(r.configChangeCh))
 	}
-	if r.knownDecisions == nil {
-		t.Error("knownDecisions map not initialized")
-	}
-	if len(r.knownDecisions) != 0 {
-		t.Errorf("knownDecisions should start empty, got %d entries", len(r.knownDecisions))
+	if _, known := r.ActiveDecisions(); known {
+		t.Error("no decision count before the first full list")
 	}
 	if !r.lastDecisionSync.IsZero() {
 		t.Error("lastDecisionSync should be the zero time initially")

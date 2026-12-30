@@ -1,15 +1,26 @@
 package main
 
 import (
-	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"net"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
+)
+
+// decisionFullSyncInterval is how often the complete decision list is read. It
+// takes CrowdSec many seconds of CPU with tens of thousands of bans, so in
+// between only what is new gets reported.
+const decisionFullSyncInterval = 10 * time.Minute
+
+const (
+	recentAlertsLimit = "100"  // cheap: CrowdSec returns the newest alerts first
+	manyAlertsLimit   = "1000" // when all of the recent ones are new
 )
 
 // CrowdSecReporter handles periodic reporting of CrowdSec metrics and alerts via WebSocket
@@ -20,20 +31,26 @@ type CrowdSecReporter struct {
 	configChangeCh   chan time.Duration // Notifies when config interval changes
 	reportInterval   time.Duration
 	lastDecisionSync time.Time
-	knownDecisions   map[string]bool // Track decision IDs we've already reported
+
+	cycleMu     sync.Mutex             // one report at a time; guards the fields below
+	lastAlertID int64                  // newest alert already reported
+	counts      map[string]interface{} // decision counts of the last full list plus what came after
+
+	activeDecisions atomic.Int64 // decisions on this host, -1 until a full list was read
 }
 
 // NewCrowdSecReporter creates a new CrowdSec reporter
 func NewCrowdSecReporter(agent *WebSocketAgent, agentID string, reportInterval time.Duration) *CrowdSecReporter {
-	return &CrowdSecReporter{
+	r := &CrowdSecReporter{
 		agent:            agent,
 		agentID:          agentID,
 		stopCh:           make(chan bool),
 		configChangeCh:   make(chan time.Duration, 1), // Buffered channel for config changes
 		reportInterval:   reportInterval,
 		lastDecisionSync: time.Time{}, // Zero time
-		knownDecisions:   make(map[string]bool),
 	}
+	r.activeDecisions.Store(-1)
+	return r
 }
 
 // Start starts the CrowdSec reporter
@@ -41,9 +58,7 @@ func (r *CrowdSecReporter) Start() {
 	logger.Info("CrowdSec Reporter: Starting (interval: %v)", r.reportInterval)
 
 	// Report immediately on startup
-	go r.reportMetrics()
-	go r.reportRecentAlerts()
-	go r.syncDecisions()
+	go r.report()
 
 	// Create ticker with current interval
 	ticker := time.NewTicker(r.reportInterval)
@@ -52,9 +67,7 @@ func (r *CrowdSecReporter) Start() {
 	for {
 		select {
 		case <-ticker.C:
-			go r.reportMetrics()
-			go r.reportRecentAlerts()
-			go r.syncDecisions()
+			go r.report()
 		case newInterval := <-r.configChangeCh:
 			// Runtime config changed - restart ticker with new interval
 			logger.Info("CrowdSec Reporter: Config changed - updating interval from %v to %v", r.reportInterval, newInterval)
@@ -67,6 +80,41 @@ func (r *CrowdSecReporter) Start() {
 			return
 		}
 	}
+}
+
+// report sends what is new and, when due, the complete decision list. A report
+// that is still running makes the next one skip its turn.
+func (r *CrowdSecReporter) report() {
+	if !r.cycleMu.TryLock() {
+		logger.Debug("CrowdSec Reporter: Previous report still running, skipping this one")
+		return
+	}
+	defer r.cycleMu.Unlock()
+
+	if !r.agent.IsConnected() {
+		// Nothing can be sent; the gateway gets the full state after a reconnect.
+		r.lastDecisionSync = time.Time{}
+		return
+	}
+	if !isCrowdSecInstalled() {
+		r.sendNotInstalled()
+		return
+	}
+
+	// Half an interval of slack, so that a tick that comes a moment early counts.
+	full := time.Since(r.lastDecisionSync) >= decisionFullSyncInterval-r.reportInterval/2
+	r.reportRecentAlerts(full)
+	if full {
+		r.syncDecisions()
+	}
+	r.reportMetrics()
+}
+
+// ActiveDecisions returns the number of decisions on this host, false as long
+// as the list has not been read.
+func (r *CrowdSecReporter) ActiveDecisions() (int, bool) {
+	n := r.activeDecisions.Load()
+	return int(n), n >= 0
 }
 
 // Stop stops the CrowdSec reporter
@@ -85,31 +133,29 @@ func (r *CrowdSecReporter) UpdateInterval(newInterval time.Duration) {
 	}
 }
 
-// reportMetrics collects and reports CrowdSec metrics to gateway via WebSocket.
-// Always sends a status update even if not installed, so the gateway DB stays current.
-func (r *CrowdSecReporter) reportMetrics() {
-	installed := isCrowdSecInstalled()
-	if !installed {
-		// Send not-installed status so gateway knows
-		msg := GatewayMessage{
-			Type:      "crowdsec_metrics",
-			AgentID:   r.agentID,
-			Timestamp: time.Now(),
-			Data: map[string]interface{}{
-				"installed":    false,
-				"collections":  0,
-				"scenarios":    0,
-				"bouncers":     0,
-				"active_bans":  0,
-				"total_alerts": 0,
-			},
-		}
-		if err := r.agent.SendMessage(msg); err != nil {
-			logger.Debug("CrowdSec Reporter: Failed to send not-installed status: %v", err)
-		}
-		return
+// sendNotInstalled tells the gateway that this host has no CrowdSec, so its
+// status stays current.
+func (r *CrowdSecReporter) sendNotInstalled() {
+	msg := GatewayMessage{
+		Type:      "crowdsec_metrics",
+		AgentID:   r.agentID,
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"installed":    false,
+			"collections":  0,
+			"scenarios":    0,
+			"bouncers":     0,
+			"active_bans":  0,
+			"total_alerts": 0,
+		},
 	}
+	if err := r.agent.SendMessage(msg); err != nil {
+		logger.Debug("CrowdSec Reporter: Failed to send not-installed status: %v", err)
+	}
+}
 
+// reportMetrics collects and reports CrowdSec metrics to gateway via WebSocket.
+func (r *CrowdSecReporter) reportMetrics() {
 	logger.Debug("CrowdSec Reporter: Collecting metrics...")
 
 	// Collect metrics
@@ -143,8 +189,10 @@ func (r *CrowdSecReporter) collectMetrics() map[string]interface{} {
 	}
 
 	// Get decision counts
-	decisionCounts := r.getDecisionCounts()
-	for key, value := range decisionCounts {
+	if r.counts == nil {
+		r.counts = newDecisionCounts()
+	}
+	for key, value := range r.counts {
 		metrics[key] = value
 	}
 
@@ -168,9 +216,9 @@ func (r *CrowdSecReporter) collectMetrics() map[string]interface{} {
 	return metrics
 }
 
-// getDecisionCounts gets counts of different decision types and scenarios
-func (r *CrowdSecReporter) getDecisionCounts() map[string]interface{} {
-	counts := map[string]interface{}{
+// newDecisionCounts returns the counters of the metrics message, all zero.
+func newDecisionCounts() map[string]interface{} {
+	return map[string]interface{}{
 		"total_decisions":    0,
 		"active_bans":        0,
 		"active_captchas":    0,
@@ -184,116 +232,54 @@ func (r *CrowdSecReporter) getDecisionCounts() map[string]interface{} {
 		"http_exploit":       0,
 		"other_scenarios":    0,
 	}
+}
 
-	// Get decisions from cscli (--limit 0 removes the 100 decision default limit)
-	cmd := execCommand("cscli", "decisions", "list", "-o", "raw", "--limit", "0")
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		logger.Debug("CrowdSec Reporter: Failed to get decisions: %v", err)
-		return counts
+// countDecision adds one decision to counts. Bans that Suricata caused are
+// left out: they are counted in the Suricata metrics.
+func countDecision(counts map[string]interface{}, source, reason, action string) {
+	add := func(key string) { counts[key] = counts[key].(int) + 1 }
+	source = strings.ToLower(source)
+	reasonLower := strings.ToLower(reason)
+	if strings.Contains(reasonLower, "suricata") {
+		return
 	}
 
-	// Parse CSV output using proper CSV parser (handles quoted fields with commas)
-	// Format: id,source,ip,reason,action,country,as,events_count,expiration,simulated,alert_id
-	reader := csv.NewReader(strings.NewReader(string(output)))
-	records, err := reader.ReadAll()
-	if err != nil {
-		logger.Error("CrowdSec Reporter: Failed to parse CSV output: %v", err)
-		return counts
+	switch source {
+	case "cscli":
+		// Bans made by hand on the command line; not part of the total
+		add("manual_decisions")
+	case "capi":
+		add("capi_decisions")
+		add("total_decisions")
+	case "list", "lists":
+		add("list_decisions")
+		add("total_decisions")
+	default:
+		add("crowdsec_decisions")
+		add("total_decisions")
 	}
 
-	totalCount := 0
-	crowdsecOnlyCount := 0 // Count only decisions from CrowdSec (not Suricata/manual)
-
-	for i, record := range records {
-		// Skip header row
-		if i == 0 {
-			continue
-		}
-
-		// Validate record has enough fields
-		// Expected fields: id,source,ip,reason,action,country,as,events_count,expiration,simulated,alert_id
-		if len(record) < 5 {
-			continue
-		}
-
-		totalCount++
-
-		// Extract fields using correct indices
-		source := record[1] // Field 1: source (crowdsec, cscli, capi, etc.)
-		reason := record[3] // Field 3: reason
-		action := record[4] // Field 4: action (ban/captcha/throttle)
-
-		// Determine if this is a CrowdSec-only decision (exclude Suricata and manual bans)
-		reasonLower := strings.ToLower(reason)
-		isCrowdSecOnly := (source == "crowdsec") ||
-			(source == "capi") ||
-			(source == "list" && !strings.Contains(reasonLower, "suricata"))
-
-		// Skip Suricata bans from CrowdSec-specific counts
-		isSuricataBan := strings.Contains(reasonLower, "suricata")
-
-		// Count by action type (only for CrowdSec decisions, not Suricata)
-		if isCrowdSecOnly && !isSuricataBan {
-			switch action {
-			case "ban":
-				counts["active_bans"] = counts["active_bans"].(int) + 1
-			case "captcha":
-				counts["active_captchas"] = counts["active_captchas"].(int) + 1
-			case "throttle":
-				counts["active_throttles"] = counts["active_throttles"].(int) + 1
-			}
-		}
-
-		// Count by scenario (only for CrowdSec decisions, not Suricata)
-		if isCrowdSecOnly && !isSuricataBan {
-			switch {
-			case strings.Contains(reasonLower, "ssh") || strings.Contains(reasonLower, "bruteforce"):
-				counts["ssh_bruteforce"] = counts["ssh_bruteforce"].(int) + 1
-			case strings.Contains(reasonLower, "http") && strings.Contains(reasonLower, "scan"):
-				counts["http_scan"] = counts["http_scan"].(int) + 1
-			case strings.Contains(reasonLower, "exploit") || strings.Contains(reasonLower, "cve"):
-				counts["http_exploit"] = counts["http_exploit"].(int) + 1
-			case reason != "" && reason != "manual":
-				counts["other_scenarios"] = counts["other_scenarios"].(int) + 1
-			}
-		}
-
-		// Count by origin (use actual source field, not heuristics)
-		// Skip Suricata bans - they're counted in suricata_metrics
-		if isSuricataBan {
-			continue
-		}
-
-		// Count decisions by source
-		switch source {
-		case "crowdsec":
-			counts["crowdsec_decisions"] = counts["crowdsec_decisions"].(int) + 1
-			crowdsecOnlyCount++
-		case "cscli":
-			// Manual bans via cscli (Suricata bans already filtered out above)
-			counts["manual_decisions"] = counts["manual_decisions"].(int) + 1
-		case "capi":
-			counts["capi_decisions"] = counts["capi_decisions"].(int) + 1
-			crowdsecOnlyCount++
-		case "list":
-			counts["list_decisions"] = counts["list_decisions"].(int) + 1
-			crowdsecOnlyCount++
-		default:
-			// Unknown source - count as other CrowdSec decision
-			counts["crowdsec_decisions"] = counts["crowdsec_decisions"].(int) + 1
-			crowdsecOnlyCount++
-		}
+	if source != "crowdsec" && source != "capi" && source != "list" && source != "lists" {
+		return
 	}
-
-	// Use CrowdSec-only count for total_decisions (exclude Suricata bans)
-	// Suricata bans are counted separately in suricata_metrics
-	counts["total_decisions"] = crowdsecOnlyCount
-
-	logger.Debug("CrowdSec Reporter: Decision counts - total_all=%d, crowdsec_only=%d, active_bans=%d, ssh=%d, http_exploit=%d",
-		totalCount, crowdsecOnlyCount, counts["active_bans"], counts["ssh_bruteforce"], counts["http_exploit"])
-
-	return counts
+	switch action {
+	case "ban":
+		add("active_bans")
+	case "captcha":
+		add("active_captchas")
+	case "throttle":
+		add("active_throttles")
+	}
+	switch {
+	case strings.Contains(reasonLower, "ssh") || strings.Contains(reasonLower, "bruteforce"):
+		add("ssh_bruteforce")
+	case strings.Contains(reasonLower, "http") && strings.Contains(reasonLower, "scan"):
+		add("http_scan")
+	case strings.Contains(reasonLower, "exploit") || strings.Contains(reasonLower, "cve"):
+		add("http_exploit")
+	case reason != "" && reason != "manual":
+		add("other_scenarios")
+	}
 }
 
 // reportAlert reports a CrowdSec alert to gateway
@@ -311,47 +297,109 @@ func (r *CrowdSecReporter) reportAlert(alert map[string]interface{}) {
 		return
 	}
 
-	logger.Info("CrowdSec Reporter: Alert sent successfully via WebSocket")
+	logger.Debug("CrowdSec Reporter: Alert sent successfully via WebSocket")
 }
 
-// reportRecentAlerts collects recent CrowdSec alerts and reports them to gateway
-func (r *CrowdSecReporter) reportRecentAlerts() {
-	if !isCrowdSecInstalled() {
-		return // No alerts to report if not installed (metrics handler sends installed=false)
-	}
-
-	logger.Debug("CrowdSec Reporter: Collecting recent alerts...")
-
-	// Get alerts from last hour in JSON format
-	cmd := execCommand("cscli", "alerts", "list", "-o", "json", "--limit", "100")
-	output, err := cmd.CombinedOutput()
+// listAlerts returns the newest alerts of CrowdSec, each with its decisions.
+func listAlerts(limit string) ([]map[string]interface{}, error) {
+	output, err := execCommand("cscli", "alerts", "list", "-o", "json", "--limit", limit).Output()
 	if err != nil {
-		logger.Debug("CrowdSec Reporter: Failed to get alerts: %v", err)
-		return
+		return nil, fmt.Errorf("failed to get alerts: %w", err)
 	}
-
-	// Parse JSON output
 	var alerts []map[string]interface{}
 	if err := json.Unmarshal(output, &alerts); err != nil {
-		logger.Error("CrowdSec Reporter: Failed to parse alerts JSON: %v", err)
+		return nil, fmt.Errorf("failed to parse alerts JSON: %w", err)
+	}
+	return alerts, nil
+}
+
+// newestAndOldestAlert returns the highest and the lowest alert id.
+func newestAndOldestAlert(alerts []map[string]interface{}) (newest, oldest int64) {
+	for _, alert := range alerts {
+		id := alertID(alert)
+		if id > newest {
+			newest = id
+		}
+		if oldest == 0 || id < oldest {
+			oldest = id
+		}
+	}
+	return newest, oldest
+}
+
+func alertID(alert map[string]interface{}) int64 {
+	id, _ := alert["id"].(float64)
+	return int64(id)
+}
+
+// reportRecentAlerts sends the alerts CrowdSec raised since the last report,
+// and the bans that came with them. With all set, the known ones of the last
+// alerts go out again: a message can be lost with the connection, and the
+// gateway ignores what it has.
+func (r *CrowdSecReporter) reportRecentAlerts(all bool) {
+	alerts, err := listAlerts(recentAlertsLimit)
+	if err != nil {
+		logger.Warning("CrowdSec Reporter: %v", err)
 		return
 	}
-
-	logger.Info("CrowdSec Reporter: Found %d alerts", len(alerts))
-
-	// Report each alert to gateway
-	alertCount := 0
-	for _, alert := range alerts {
-		// Add agent_id to alert
-		alert["agent_id"] = r.agentID
-
-		// Report to gateway
-		r.reportAlert(alert)
-		alertCount++
+	newest, oldest := newestAndOldestAlert(alerts)
+	if newest < r.lastAlertID {
+		r.lastAlertID = 0 // the CrowdSec database was set up anew
+	}
+	if r.lastAlertID > 0 && oldest > r.lastAlertID+1 && strconv.Itoa(len(alerts)) == recentAlertsLimit {
+		if more, err := listAlerts(manyAlertsLimit); err == nil {
+			alerts = more
+			newest, _ = newestAndOldestAlert(alerts)
+		}
 	}
 
-	if alertCount > 0 {
-		logger.Info("CrowdSec Reporter: Reported %d alerts to gateway", alertCount)
+	sent := 0
+	for _, alert := range alerts {
+		isNew := alertID(alert) > r.lastAlertID
+		if !isNew && !all {
+			continue
+		}
+		alert["agent_id"] = r.agentID
+		r.reportAlert(alert)
+		sent++
+		// Before the first full list there is nothing to add to.
+		if isNew && r.lastAlertID > 0 {
+			r.reportNewDecisions(alert)
+		}
+	}
+	if newest > r.lastAlertID {
+		r.lastAlertID = newest
+	}
+	if sent > 0 {
+		logger.Info("CrowdSec Reporter: Reported %d alerts to gateway", sent)
+	}
+}
+
+// reportNewDecisions sends the bans CrowdSec itself decided on for an alert.
+// Bans of the gateway (Suricata, by hand) are known there already.
+func (r *CrowdSecReporter) reportNewDecisions(alert map[string]interface{}) {
+	for _, payload := range decisionPayloads(alert) {
+		if n := r.activeDecisions.Load(); n >= 0 {
+			r.activeDecisions.Store(n + 1)
+		}
+		if r.counts != nil {
+			countDecision(r.counts, payload["origin"].(string), payload["scenario"].(string), payload["decision_type"].(string))
+		}
+		// Bans of a country or an AS have no address to show.
+		scope := strings.ToLower(payload["scope"].(string))
+		if payload["origin"] != "crowdsec" || (scope != "ip" && scope != "range") {
+			continue
+		}
+		msg := GatewayMessage{
+			Type:      "crowdsec_decision",
+			AgentID:   r.agentID,
+			Timestamp: time.Now(),
+			Data:      payload,
+		}
+		if err := r.agent.SendMessage(msg); err != nil {
+			logger.Error("CrowdSec Reporter: Failed to send decision via WebSocket: %v", err)
+			return
+		}
 	}
 }
 
@@ -435,6 +483,48 @@ func (r *CrowdSecReporter) getIPsFromIPSet() map[string]int {
 	return ipsFromIPSet
 }
 
+// decisionPayloads returns the decisions of an alert the way the gateway
+// expects them.
+func decisionPayloads(alert map[string]interface{}) []map[string]interface{} {
+	decisions, _ := alert["decisions"].([]interface{})
+	payloads := make([]map[string]interface{}, 0, len(decisions))
+	text := func(decision map[string]interface{}, key, fallback string) string {
+		if val, ok := decision[key].(string); ok {
+			return val
+		}
+		return fallback
+	}
+	for _, d := range decisions {
+		decision, ok := d.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		id, ok := decision["id"].(float64)
+		if !ok {
+			continue
+		}
+		ip := canonicalDecisionIP(text(decision, "value", ""))
+		duration := text(decision, "duration", "")
+		payload := map[string]interface{}{
+			"decision_id":   fmt.Sprintf("%d", int64(id)),
+			"ip_address":    ip,
+			"decision_type": text(decision, "type", "ban"),
+			"origin":        text(decision, "origin", "crowdsec"),
+			"scenario":      text(decision, "scenario", ""),
+			"scope":         text(decision, "scope", "Ip"),
+			"value":         ip,
+			"duration":      duration,
+			"is_active":     true,
+		}
+		if parsed, err := time.ParseDuration(duration); err == nil && parsed != 0 {
+			payload["expires_at"] = time.Now().Add(parsed).Format(time.RFC3339)
+		}
+		payloads = append(payloads, payload)
+	}
+	return payloads
+}
+
+// syncDecisions sends the complete list of active decisions to the gateway.
 func (r *CrowdSecReporter) syncDecisions() {
 	logger.Debug("CrowdSec Reporter: Starting full sync of decisions with gateway")
 
@@ -462,89 +552,18 @@ func (r *CrowdSecReporter) syncDecisions() {
 	allDecisions := []map[string]interface{}{}
 	currentDecisionIPs := make(map[string]bool)
 
-	// Process each decision entry (each can contain multiple sub-decisions)
+	counts := newDecisionCounts()
 	for _, entry := range decisionsData {
-		// Each entry has a "decisions" array
-		decisions, ok := entry["decisions"].([]interface{})
-		if !ok || len(decisions) == 0 {
-			continue
-		}
-
-		// Process each sub-decision
-		for _, decisionInterface := range decisions {
-			decision, ok := decisionInterface.(map[string]interface{})
-			if !ok {
-				continue
+		for _, payload := range decisionPayloads(entry) {
+			if ip := payload["ip_address"].(string); ip != "" {
+				currentDecisionIPs[ip] = true
 			}
-
-			// Extract decision data
-			decisionIDFloat, ok := decision["id"].(float64)
-			if !ok {
-				continue
-			}
-			decisionID := fmt.Sprintf("%d", int64(decisionIDFloat))
-
-			ipAddress := ""
-			if val, ok := decision["value"].(string); ok {
-				ipAddress = canonicalDecisionIP(val)
-				currentDecisionIPs[ipAddress] = true
-			}
-
-			decisionType := "ban"
-			if val, ok := decision["type"].(string); ok {
-				decisionType = val
-			}
-
-			origin := "crowdsec"
-			if val, ok := decision["origin"].(string); ok {
-				origin = val
-			}
-
-			scenario := ""
-			if val, ok := decision["scenario"].(string); ok {
-				scenario = val
-			}
-
-			scope := "Ip"
-			if val, ok := decision["scope"].(string); ok {
-				scope = val
-			}
-
-			duration := ""
-			if val, ok := decision["duration"].(string); ok {
-				duration = val
-			}
-
-			// Calculate expiry time
-			var expiresAt *time.Time
-			if duration != "" && duration != "0s" {
-				parsedDuration, err := time.ParseDuration(duration)
-				if err == nil {
-					expiry := time.Now().Add(parsedDuration)
-					expiresAt = &expiry
-				}
-			}
-
-			// Create decision payload
-			payload := map[string]interface{}{
-				"decision_id":   decisionID,
-				"ip_address":    ipAddress,
-				"decision_type": decisionType,
-				"origin":        origin,
-				"scenario":      scenario,
-				"scope":         scope,
-				"value":         ipAddress,
-				"duration":      duration,
-				"is_active":     true,
-			}
-
-			if expiresAt != nil {
-				payload["expires_at"] = expiresAt.Format(time.RFC3339)
-			}
-
+			countDecision(counts, payload["origin"].(string), payload["scenario"].(string), payload["decision_type"].(string))
 			allDecisions = append(allDecisions, payload)
 		}
 	}
+	r.counts = counts
+	r.activeDecisions.Store(int64(len(allDecisions)))
 
 	// Count decisions from CrowdSec API
 	apiDecisionCount := len(allDecisions)
