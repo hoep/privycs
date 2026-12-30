@@ -69,13 +69,13 @@ func TestCrowdSecReporterReadsTheFullListOnlyWhenDue(t *testing.T) {
 	agent, drain := connectedTestAgent()
 	r := NewCrowdSecReporter(agent, "agent-inc", time.Minute)
 
-	r.report()
+	r.report(time.Minute)
 	if n := countTypes(drain()); n["crowdsec_decisions_full_sync"] != 1 || n["crowdsec_alert"] != 1 || n["crowdsec_decision"] != 0 || n["crowdsec_metrics"] != 1 {
 		t.Fatalf("first report sent %v", n)
 	}
 
 	// Nothing new: only the metrics.
-	r.report()
+	r.report(time.Minute)
 	if n := countTypes(drain()); len(n) != 1 || n["crowdsec_metrics"] != 1 {
 		t.Fatalf("report without news sent %v", n)
 	}
@@ -83,7 +83,7 @@ func TestCrowdSecReporterReadsTheFullListOnlyWhenDue(t *testing.T) {
 	// Two new alerts; only the ban CrowdSec made itself is sent on its own.
 	alerts = append(alerts, testAlert(2, "crowdsec", "192.0.2.2"), testAlert(3, "cscli", "192.0.2.3"),
 		strings.Replace(testAlert(4, "crowdsec", "FR"), `"Ip"`, `"Country"`, 1))
-	r.report()
+	r.report(time.Minute)
 	msgs := drain()
 	n := countTypes(msgs)
 	if n["crowdsec_alert"] != 3 || n["crowdsec_decision"] != 1 || n["crowdsec_decisions_full_sync"] != 0 {
@@ -110,7 +110,7 @@ func TestCrowdSecReporterReadsTheFullListOnlyWhenDue(t *testing.T) {
 
 	// Due again: the full list, and the known alerts once more.
 	r.lastDecisionSync = time.Now().Add(-decisionFullSyncInterval)
-	r.report()
+	r.report(time.Minute)
 	if n := countTypes(drain()); n["crowdsec_decisions_full_sync"] != 1 || n["crowdsec_alert"] != 4 || n["crowdsec_decision"] != 0 {
 		t.Fatalf("due report sent %v", n)
 	}
@@ -123,7 +123,7 @@ func TestCrowdSecReporterFullListAfterLostConnection(t *testing.T) {
 	})
 	r := NewCrowdSecReporter(&WebSocketAgent{}, "agent-inc", time.Minute)
 	r.lastDecisionSync = time.Now()
-	r.report()
+	r.report(time.Minute)
 	if !r.lastDecisionSync.IsZero() {
 		t.Error("the full list must be due after a lost connection")
 	}
@@ -199,4 +199,30 @@ func TestCoreDNSListenAddressFollowsTheCorefile(t *testing.T) {
 	if got := m.listenAddress("health", 8080); got != "127.0.0.1:8180" {
 		t.Errorf("health: %s", got)
 	}
+}
+
+// Run with -race: the interval changes while the first report is running.
+func TestCrowdSecReporterIntervalChangeDuringReport(t *testing.T) {
+	uc2CrowdsecSwapExec(t, func(name string, args ...string) *exec.Cmd {
+		if name == "cscli" && args[0] == "alerts" {
+			return exec.Command("sh", "-c", "sleep 0.1; printf '[]'")
+		}
+		return uc2CrowdsecFakeCmd("[]")
+	})
+	agent, drain := connectedTestAgent()
+	r := NewCrowdSecReporter(agent, "agent-inc", time.Hour)
+	done := make(chan struct{})
+	go func() { r.Start(); close(done) }()
+	r.UpdateInterval(30 * time.Minute)
+	deadline := time.Now().Add(10 * time.Second)
+	for countTypes(drain())["crowdsec_metrics"] == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("no report sent")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	r.Stop()
+	<-done
+	r.cycleMu.Lock() // the report has ended
+	defer r.cycleMu.Unlock()
 }

@@ -58,7 +58,7 @@ func (r *CrowdSecReporter) Start() {
 	logger.Info("CrowdSec Reporter: Starting (interval: %v)", r.reportInterval)
 
 	// Report immediately on startup
-	go r.report()
+	go r.report(r.reportInterval)
 
 	// Create ticker with current interval
 	ticker := time.NewTicker(r.reportInterval)
@@ -67,7 +67,7 @@ func (r *CrowdSecReporter) Start() {
 	for {
 		select {
 		case <-ticker.C:
-			go r.report()
+			go r.report(r.reportInterval)
 		case newInterval := <-r.configChangeCh:
 			// Runtime config changed - restart ticker with new interval
 			logger.Info("CrowdSec Reporter: Config changed - updating interval from %v to %v", r.reportInterval, newInterval)
@@ -83,8 +83,9 @@ func (r *CrowdSecReporter) Start() {
 }
 
 // report sends what is new and, when due, the complete decision list. A report
-// that is still running makes the next one skip its turn.
-func (r *CrowdSecReporter) report() {
+// that is still running makes the next one skip its turn. interval is passed in
+// because a configuration change can replace it meanwhile.
+func (r *CrowdSecReporter) report(interval time.Duration) {
 	if !r.cycleMu.TryLock() {
 		logger.Debug("CrowdSec Reporter: Previous report still running, skipping this one")
 		return
@@ -102,7 +103,7 @@ func (r *CrowdSecReporter) report() {
 	}
 
 	// Half an interval of slack, so that a tick that comes a moment early counts.
-	full := time.Since(r.lastDecisionSync) >= decisionFullSyncInterval-r.reportInterval/2
+	full := time.Since(r.lastDecisionSync) >= decisionFullSyncInterval-interval/2
 	r.reportRecentAlerts(full)
 	if full {
 		r.syncDecisions()
