@@ -1786,6 +1786,7 @@ func (w *WebSocketAgent) updatePeerBypassNetworksCommand(args map[string]interfa
 	clientIPv6 := extractClientIPv6(peerAllowedIP)
 
 	// Remove existing bypass rules for this client (both families).
+	defer lockBypassRules(clientIP)()
 	staleErrs := w.removeStaleBypassRules(clientIP, clientIPv6)
 
 	// Add bypass rules for each network, routing v6 networks through
@@ -1897,6 +1898,7 @@ func (w *WebSocketAgent) updateOverlayClientBypassNetworksCommand(args map[strin
 		clientIDInt, clientProtocol, interfaceName, clientIP, clientIPv6, len(networks))
 
 	// Remove existing bypass rules for this client (both families).
+	defer lockBypassRules(clientIP)()
 	staleErrs := w.removeStaleBypassRules(clientIP, clientIPv6)
 
 	// Calculate table number based on protocol and client ID

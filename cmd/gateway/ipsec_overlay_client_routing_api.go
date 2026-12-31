@@ -340,31 +340,55 @@ func (g *Gateway) HandleDeleteIPSecBypassNetwork(w http.ResponseWriter, r *http.
 // HELPER FUNCTIONS
 // ============================================================================
 
-// sendIPSecBypassNetworksToAgent sends current bypass and excluded networks for a connection to the agent.
-// The agent replaces its rules with this list, so nothing is sent when it
-// could not be read. changed is set after an edit: then an empty list is sent
-// too, because removing the last network has to reach the site.
-func (g *Gateway) sendIPSecBypassNetworksToAgent(ctx context.Context, connectionID int, clientIP string, clientIPv6 string, agentID string, changed bool) {
+// sendIPSecBypassNetworksToAgent sends current bypass and excluded networks of
+// a connecting client to the agent. A client without networks needs nothing.
+func (g *Gateway) sendIPSecBypassNetworksToAgent(ctx context.Context, connectionID int, clientIP string, clientIPv6 string, agentID string) {
+	if cmd := g.ipsecBypassCommand(ctx, connectionID, clientIP, clientIPv6, false); cmd != nil {
+		g.sendOverlayRoutingCommand(agentID, cmd)
+	}
+}
+
+// replaceIPSecBypassNetworksAsync sends the networks after an edit. The list is
+// read while holding the lock of the connection, so the last of several edits
+// at the same time sends the final list.
+func (g *Gateway) replaceIPSecBypassNetworksAsync(ctx context.Context, connectionID int, clientIP string, clientIPv6 string, agentID string) {
+	ctx = context.WithoutCancel(ctx) // the request ends before the site has answered
+	go func() {
+		defer lockBypassUpdate(ClientTypeIPSec, connectionID)()
+		if cmd := g.ipsecBypassCommand(ctx, connectionID, clientIP, clientIPv6, true); cmd != nil {
+			cmds := []map[string]interface{}{cmd}
+			g.runOverlayRoutingCommands(agentID, cmds, g.recordRoutingIntents(agentID, cmds))
+		}
+	}()
+}
+
+// ipsecBypassCommand builds the command with the current networks of a
+// connection. The agent replaces its rules with this list, so there is no
+// command when it could not be read. changed is set after an edit: then an
+// empty list is sent too, because removing the last network has to reach the
+// site.
+func (g *Gateway) ipsecBypassCommand(ctx context.Context, connectionID int, clientIP string, clientIPv6 string, changed bool) map[string]interface{} {
 	bypassNetworks, err := g.getIPSecNetworksByType(ctx, connectionID, "bypass")
 	if err != nil {
 		logger.Error("Bypass networks of IPSec connection %d not readable, the site keeps its current ones: %v", connectionID, err)
-		return
+		return nil
 	}
 	excludedNetworks, err := g.getIPSecNetworksByType(ctx, connectionID, "excluded")
 	if err != nil {
 		logger.Error("Excluded networks of IPSec connection %d not readable, the site keeps its current ones: %v", connectionID, err)
-		return
+		return nil
 	}
 
 	if !changed && len(bypassNetworks) == 0 && len(excludedNetworks) == 0 {
-		return
+		return nil
 	}
 
 	// clientIPv6 is passed so the agent can install bypass rules for
 	// IPv6 destinations with a matching v6 source. Without it the agent
 	// would silently drop any v6 networks because ip rule requires the
 	// source and destination families to match.
-	cmd := map[string]interface{}{
+	logger.Info("IPSec networks for connection %d: %d bypass, %d excluded (v4=%s, v6=%s)", connectionID, len(bypassNetworks), len(excludedNetworks), clientIP, clientIPv6)
+	return map[string]interface{}{
 		"command": "update_ipsec_bypass_networks",
 		"args": map[string]interface{}{
 			"connection_id":          connectionID,
@@ -374,9 +398,6 @@ func (g *Gateway) sendIPSecBypassNetworksToAgent(ctx context.Context, connection
 			"excluded_networks":      excludedNetworks,
 		},
 	}
-
-	g.sendOverlayRoutingCommand(agentID, cmd)
-	logger.Info("Sent IPSec networks for connection %d: %d bypass, %d excluded (v4=%s, v6=%s)", connectionID, len(bypassNetworks), len(excludedNetworks), clientIP, clientIPv6)
 }
 
 // getIPSecNetworksByType returns enabled networks of a specific type for a connection.
@@ -425,7 +446,7 @@ func (g *Gateway) syncIPSecBypassNetworksToAgent(ctx context.Context, connection
 				clientIPv6 = clientIPv6[:slashIdx]
 			}
 		}
-		g.sendIPSecBypassNetworksToAgent(ctx, connectionID, clientIP, clientIPv6, agentID, true)
+		g.replaceIPSecBypassNetworksAsync(ctx, connectionID, clientIP, clientIPv6, agentID)
 	}
 
 	// Trigger swanctl config regeneration with updated TS overrides.

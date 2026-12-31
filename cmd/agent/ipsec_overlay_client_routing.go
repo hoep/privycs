@@ -403,6 +403,7 @@ func (w *WebSocketAgent) updateIPSecBypassNetworksCommand(args map[string]interf
 	// Remove existing bypass rules for this client (both families). A stale rule
 	// that could not be deleted keeps bypassing a network the operator has since
 	// switched off, so its removal failure is reported, never swallowed.
+	defer lockBypassRules(clientVirtualIP)()
 	preErrs := w.removeStaleBypassRules(clientVirtualIP, clientVirtualIPv6)
 
 	// Ensure bypass routing table exists. Without it the priority-500 rules look

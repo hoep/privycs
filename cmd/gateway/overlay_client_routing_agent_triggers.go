@@ -416,29 +416,37 @@ func (g *Gateway) dispatchOverlayRoutingCommandsAsync(agentID string, cmds ...ma
 	// goroutine. Doing it here rather than inside the goroutine means the
 	// obligations exist even if the process dies before the goroutine runs --
 	// which is exactly the window a gateway restart opens.
+	hashes := g.recordRoutingIntents(agentID, cmds)
+	go g.runOverlayRoutingCommands(agentID, cmds, hashes)
+}
+
+func (g *Gateway) recordRoutingIntents(agentID string, cmds []map[string]interface{}) []string {
 	hashes := make([]string, len(cmds))
 	for i, cmd := range cmds {
 		hashes[i] = g.recordRoutingIntent(agentID, cmd)
 	}
+	return hashes
+}
 
-	go func() {
-		for i, cmd := range cmds {
-			err := g.sendOverlayRoutingCommandWithRetry(agentID, cmd)
-			g.settleRoutingIntent(agentID, cmd, hashes[i], err)
-			if err != nil {
-				forgetAppliedRouting(cmds[i:])
-				g.reportOverlayRoutingFailure(agentID, cmd, err)
-				if remaining := len(cmds) - i - 1; remaining > 0 {
-					logger.Error("[OverlayRouting] Skipping %d dependent command(s) for agent %s: the preceding command failed",
-						remaining, agentID)
-				}
-				// The skipped commands keep their recorded intents, so the agent is
-				// handed them again on its next connect rather than losing them
-				// because an earlier command in the batch failed.
-				return
+// runOverlayRoutingCommands sends the commands in order and waits for each
+// answer.
+func (g *Gateway) runOverlayRoutingCommands(agentID string, cmds []map[string]interface{}, hashes []string) {
+	for i, cmd := range cmds {
+		err := g.sendOverlayRoutingCommandWithRetry(agentID, cmd)
+		g.settleRoutingIntent(agentID, cmd, hashes[i], err)
+		if err != nil {
+			forgetAppliedRouting(cmds[i:])
+			g.reportOverlayRoutingFailure(agentID, cmd, err)
+			if remaining := len(cmds) - i - 1; remaining > 0 {
+				logger.Error("[OverlayRouting] Skipping %d dependent command(s) for agent %s: the preceding command failed",
+					remaining, agentID)
 			}
+			// The skipped commands keep their recorded intents, so the agent is
+			// handed them again on its next connect rather than losing them
+			// because an earlier command in the batch failed.
+			return
 		}
-	}()
+	}
 }
 
 // forgetAppliedRouting drops the remembered decision of clients whose routing was
@@ -504,7 +512,7 @@ func (g *Gateway) sendOverlayRoutingCommand(agentID string, cmd map[string]inter
 // handlers, so blocking is safe.
 //
 // IPSec caveat, stated plainly rather than papered over: the IPSec branch hands
-// off to sendIPSecBypassNetworksToAgent, which lives in another file and
+// off to replaceIPSecBypassNetworksAsync, which lives in another file and
 // dispatches asynchronously. Its failure IS escalated -- it routes through
 // sendOverlayRoutingCommand, which now reads the reply and raises the operator
 // notification -- but it cannot be returned from here without changing that
@@ -538,7 +546,7 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientType
 					clientV6 = clientV6[:idx]
 				}
 			}
-			g.sendIPSecBypassNetworksToAgent(ctx, clientID, clientAllowedIPs, clientV6, agentID, true)
+			g.replaceIPSecBypassNetworksAsync(ctx, clientID, clientAllowedIPs, clientV6, agentID)
 		}
 		return nil
 	case ClientTypeOpenVPN:
@@ -561,6 +569,7 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientType
 		}
 	}
 
+	defer lockBypassUpdate(clientType, clientID)()
 	networks, err := routingManager.GetPeerBypassNetworks(ctx, clientType, clientID)
 	if err != nil {
 		logger.Error("Failed to get peer bypass networks: %v", err)

@@ -258,6 +258,7 @@ func (w *WebSocketAgent) updateBypassNetworksForClient(clientIP, clientIPv6 stri
 	// Remove the client's previous bypass rules in both families. A stale rule
 	// that could not be removed is a failure of this command, not a warning, so
 	// it is carried out.
+	defer lockBypassRules(clientIP)()
 	staleErrs := w.removeStaleBypassRules(clientIP, clientIPv6)
 
 	rep := newBypassApplyReport()

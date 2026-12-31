@@ -388,7 +388,7 @@ func (g *Gateway) HandleAddPeerBypassNetwork(w http.ResponseWriter, r *http.Requ
 // pushed by different commands, which is the only reason this branch exists.
 //
 // Honest caveat about the nil return: for IPSec clients
-// triggerPeerBypassNetworkUpdate hands off to sendIPSecBypassNetworksToAgent,
+// triggerPeerBypassNetworkUpdate hands off to replaceIPSecBypassNetworksAsync,
 // which dispatches asynchronously, so nil there means "dispatched", not
 // "applied". Its failure is not lost -- it is escalated through
 // reportOverlayRoutingFailure as an operator notification -- but it cannot reach
