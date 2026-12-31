@@ -9356,5 +9356,6 @@
 "Existing CAs of this site can be shared between its servers": "Vorhandene CAs dieses Standorts können sich mehrere seiner Server teilen",
 "Create a new CA": "Neue CA erstellen",
 "Could not load the certificate authorities: {0}": "Die Zertifizierungsstellen konnten nicht geladen werden: {0}",
-"Failed to generate TLS-Auth key": "TLS-Auth-Schlüssel konnte nicht erzeugt werden"
+"Failed to generate TLS-Auth key": "TLS-Auth-Schlüssel konnte nicht erzeugt werden",
+"The site generates the DH parameters. This can take several minutes; leave this page open.": "Der Standort erzeugt die DH-Parameter. Das kann mehrere Minuten dauern; diese Seite bitte geöffnet lassen."
 }

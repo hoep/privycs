@@ -1909,6 +1909,7 @@ const renameDetailCA = async () => {
 const generateDetailDH = async () => {
   const { id, name } = detailCA.value
   detailBusy.value = 'dh'
+  showToast(tr('The site generates the DH parameters. This can take several minutes; leave this page open.'), 'info')
   try {
     const response = await generateOpenVPNDH(id, detailCAData.value?.key_size || 2048)
     const params = response?.data?.result?.dh_params
