@@ -348,6 +348,14 @@ func generateCRL(paths PKIPaths) error {
 		NextUpdate: time.Now().AddDate(1, 0, 0), // Valid for 1 year
 	}
 
+	// A CA made with "Create CA" has no key usage extension and may sign
+	// everything (RFC 5280), but CreateRevocationList insists on the bit.
+	if caCert.KeyUsage == 0 {
+		issuer := *caCert
+		issuer.KeyUsage = x509.KeyUsageCRLSign
+		caCert = &issuer
+	}
+
 	// Create the CRL
 	crlBytes, err := x509.CreateRevocationList(rand.Reader, &crlTemplate, caCert, caKey)
 	if err != nil {

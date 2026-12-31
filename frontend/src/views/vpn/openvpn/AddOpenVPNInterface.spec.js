@@ -19,6 +19,7 @@ import { createRouter, createMemoryHistory } from 'vue-router'
 
 vi.mock('@/services/openvpnApi', () => ({
   createOpenVPNInterface: vi.fn(),
+  getOpenVPNCAs: vi.fn().mockResolvedValue({ cas: [{ id: 7, name: 'Office CA' }] }),
 }))
 
 vi.mock('@/config/api', () => ({
@@ -47,6 +48,7 @@ const childStubs = {
   ThemedSelect: { template: '<div />' },
   SubnetWarning: { template: '<div />' },
   NumberInput: { template: '<input />' },
+  AppListbox: { template: '<div />' },
 }
 
 // apiRequest is called for several different URLs on mount. Route by URL so
@@ -179,6 +181,19 @@ describe('AddOpenVPNInterface', () => {
     expect(payload.push_dns).toEqual(['1.1.1.1', '8.8.8.8'])
     expect(payload.interface_type).toBe('server')
     expect(push).toHaveBeenCalledWith('/vpn/openvpn/interfaces')
+  })
+
+  it('sends an existing CA of the selected site, and none for a new CA', async () => {
+    const { wrapper } = await mountView()
+    createOpenVPNInterface.mockResolvedValue({ id: 1 })
+    wrapper.vm.formData.agent_id = 'a1'
+    await flushPromises()
+    expect(wrapper.vm.caOptions.map(o => o.value)).toEqual([0, 7])
+    await wrapper.vm.createInterface()
+    expect(createOpenVPNInterface.mock.lastCall[0]).not.toHaveProperty('ca_id')
+    wrapper.vm.formData.ca_id = 7
+    await wrapper.vm.createInterface()
+    expect(createOpenVPNInterface.mock.lastCall[0].ca_id).toBe(7)
   })
 
   it('createInterface omits server-only fields in client mode', async () => {

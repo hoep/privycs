@@ -25,6 +25,8 @@ vi.mock('@/services/openvpnApi', () => ({
   getOpenVPNClients: vi.fn().mockResolvedValue({ clients: [] }),
   getOpenVPNCRL: vi.fn(),
   generateOpenVPNDH: vi.fn(),
+  generateOpenVPNTLSAuth: vi.fn(),
+  renameOpenVPNCA: vi.fn(),
   deleteOpenVPNCA: vi.fn(),
   downloadOpenVPNClientConfig: vi.fn(),
   revokeOpenVPNClientCert: vi.fn(),
@@ -46,11 +48,15 @@ vi.mock('@/services/ipsecApi', () => ({
 
 vi.mock('@/config/api', () => ({ apiRequest: vi.fn() }))
 
+const showToast = vi.fn()
 vi.mock('@/composables/useToast', () => ({
-  useToast: () => ({ showToast: vi.fn() }),
+  useToast: () => ({ showToast }),
 }))
 
-import { getOpenVPNCAs, downloadOpenVPNClientConfig } from '@/services/openvpnApi'
+import {
+  getOpenVPNCAs, getOpenVPNCA, getOpenVPNCRL, createOpenVPNCA, renameOpenVPNCA,
+  generateOpenVPNDH, generateOpenVPNTLSAuth, downloadOpenVPNClientConfig
+} from '@/services/openvpnApi'
 import { getIPSecCAs } from '@/services/ipsecApi'
 import { apiRequest } from '@/config/api'
 import UnifiedCertificatesView from './UnifiedCertificatesView.vue'
@@ -225,5 +231,64 @@ describe('UnifiedCertificatesView OpenVPN config download', () => {
     expect(created).toHaveLength(1)
     expect(created[0].download).toBe('laptop.ovpn')
     expect(created[0].click).toHaveBeenCalled()
+  })
+})
+
+describe('UnifiedCertificatesView OpenVPN CA tools', () => {
+  beforeEach(() => vi.restoreAllMocks())
+  async function openDetail() {
+    getOpenVPNCA.mockResolvedValue({ id: 1, name: 'ca', key_size: 2048 })
+    getOpenVPNCRL.mockResolvedValue({ crl_pem: '' })
+    const { wrapper } = await mountView({ ovpnCAs: [makeCA()] })
+    await wrapper.vm.openCADetail({ ...makeCA(), protocol: 'openvpn' })
+    await flushPromises()
+    showToast.mockReset()
+    return wrapper
+  }
+
+  it('downloads the generated DH parameters and TLS-Auth key', async () => {
+    const wrapper = await openDetail()
+    const files = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () { files.push(this.download) })
+    URL.createObjectURL = vi.fn(() => 'blob:x')
+    URL.revokeObjectURL = vi.fn()
+    generateOpenVPNDH.mockResolvedValueOnce({ data: { result: { dh_params: 'DH' } } })
+    generateOpenVPNTLSAuth.mockResolvedValueOnce({ data: { result: { tls_auth_key: 'TA' } } })
+
+    await wrapper.vm.generateDetailDH()
+    await wrapper.vm.generateDetailTLSAuth()
+    expect(generateOpenVPNDH).toHaveBeenCalledWith(1, 2048)
+    expect(files).toEqual(['ca-dh.pem', 'ca-ta.key'])
+
+    // an answer without the parameters is a failure, not a success
+    generateOpenVPNDH.mockResolvedValueOnce({ data: {} })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await wrapper.vm.generateDetailDH()
+    expect(files).toHaveLength(2)
+    expect(showToast).toHaveBeenLastCalledWith('The site returned no parameters', 'error')
+  })
+
+  it('renames the CA in place and sends nothing for the same name', async () => {
+    const wrapper = await openDetail()
+    renameOpenVPNCA.mockResolvedValue({})
+    wrapper.vm.newCAName = 'ca'
+    await wrapper.vm.renameDetailCA()
+    expect(renameOpenVPNCA).not.toHaveBeenCalled()
+    expect(wrapper.vm.newCAName).toBeNull()
+
+    wrapper.vm.newCAName = ' Office '
+    await wrapper.vm.renameDetailCA()
+    expect(renameOpenVPNCA).toHaveBeenCalledWith(1, 'Office')
+    expect(wrapper.vm.detailCAData.name).toBe('Office')
+    expect(wrapper.vm.newCAName).toBeNull()
+  })
+
+  it('sends the additional subject fields for an OpenVPN CA only when filled in', async () => {
+    const { wrapper } = await mountView()
+    createOpenVPNCA.mockResolvedValue({})
+    Object.assign(wrapper.vm.caForm, { agent_id: 'a1', name: 'x', common_name: 'x', locality: 'Vienna' })
+    await wrapper.vm.submitCreateCA()
+    expect(createOpenVPNCA.mock.lastCall[0]).toMatchObject({ locality: 'Vienna' })
+    expect(createOpenVPNCA.mock.lastCall[0]).not.toHaveProperty('state')
   })
 })

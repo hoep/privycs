@@ -1,10 +1,15 @@
 package main
 
 import (
+	"crypto/rand"
+	"crypto/rsa"
 	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/pem"
+	"math/big"
 	"os/exec"
 	"testing"
+	"time"
 )
 
 // A server made with a CA from the gateway gets its certificate from that CA
@@ -62,5 +67,43 @@ func TestGeneratePKIWithAGivenCA(t *testing.T) {
 		if _, err := c.Verify(x509.VerifyOptions{Roots: pool, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// "Create CA" makes certificates without a key usage extension. Such a CA may
+// sign revocation lists too.
+func TestGenerateCRLWithACAWithoutKeyUsage(t *testing.T) {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "test CA"}, NotBefore: time.Now().Add(-time.Hour),
+		NotAfter: time.Now().Add(time.Hour), IsCA: true, BasicConstraintsValid: true}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ca, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fs := uc6OvpnPkiNewMemFS()
+	origR, origW := readFileWithSudo, writeFileWithSudo
+	t.Cleanup(func() { readFileWithSudo, writeFileWithSudo = origR, origW })
+	writeFileWithSudo, readFileWithSudo = fs.write, fs.read
+	paths := GetPKIPaths("nousage")
+	fs.files[paths.CACertPath] = pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+	fs.files[paths.CAKeyPath] = pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})
+
+	if err := generateCRL(paths); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := pem.Decode(fs.files[paths.CRLPath])
+	list, err := x509.ParseRevocationList(b.Bytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := list.CheckSignatureFrom(ca); err != nil {
+		t.Fatal(err)
 	}
 }

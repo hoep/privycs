@@ -393,6 +393,13 @@
               <p v-if="!agentSupportsV2" class="mt-1 text-xs text-text-secondary">tls-crypt-v2 hidden: this agent's OpenVPN is below 2.5.</p>
               <p v-else class="mt-1 text-xs text-text-secondary">TLS-Crypt-v2: per-client keys, best obfuscation; needs OpenVPN &ge; 2.5 clients.</p>
             </div>
+
+            <!-- Certificate authority: a new one, or one of this site -->
+            <div v-if="!isClientMode">
+              <label class="block text-sm font-medium text-text mb-2">Certificate Authority</label>
+              <AppListbox v-model="formData.ca_id" :options="caOptions" />
+              <p class="mt-1 text-xs text-text-secondary">Existing CAs of this site can be shared between its servers</p>
+            </div>
           </form>
         </div>
 
@@ -441,6 +448,10 @@
             <div v-if="formData.push_routes" class="py-4">
               <dt class="text-sm font-medium text-text-secondary">Push Routes</dt>
               <dd class="mt-1 text-sm text-text">{{ formData.push_routes }}</dd>
+            </div>
+            <div v-if="!isClientMode" class="py-4">
+              <dt class="text-sm font-medium text-text-secondary">Certificate Authority</dt>
+              <dd class="mt-1 text-sm text-text">{{ caOptions.find(o => o.value === formData.ca_id)?.label }}</dd>
             </div>
             <!-- Overlay Configuration (only shown for overlay_clients role) -->
             <template v-if="formData.interface_role === 'overlay_clients'">
@@ -525,9 +536,11 @@ import { createOpenVPNInterface } from '@/services/openvpnApi'
 import { apiRequest } from '@/config/api'
 import { supportsTLSCryptV2 } from '@/utils/openvpnVersion'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import SubnetWarning from '@/components/ui/SubnetWarning.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import { useToast } from '@/composables/useToast'
+import { useSiteCAs } from '@/composables/useSiteCAs'
 
 const { showToast } = useToast()
 
@@ -571,10 +584,14 @@ const formData = ref({
   dns_servers: '',
   push_routes: '',
   tls_mode: 'tls-crypt-v2',
+  ca_id: 0, // 0 = the site makes a new CA
   // Overlay client settings (when role is overlay_clients)
   overlay_provider_interface_id: null,
   overlay_routing_policy: 'lowest_latency'
 })
+
+// Certificate authorities of the selected site
+const { caOptions } = useSiteCAs(formData)
 
 // Whether the selected agent's OpenVPN supports tls-crypt-v2 (>= 2.5).
 // Defaults to true so we never false-block; only positively-detected old
@@ -1136,6 +1153,9 @@ const createInterface = async () => {
         payload.push_routes = push_routes
       }
       payload.tls_mode = formData.value.tls_mode
+      if (formData.value.ca_id) {
+        payload.ca_id = formData.value.ca_id
+      }
     } else {
       // Client mode: include internal network for veth pairs if provided
       if (formData.value.server_network) {

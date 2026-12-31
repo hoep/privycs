@@ -408,12 +408,13 @@ import {
   XCircleIcon,
   XMarkIcon
 } from '@heroicons/vue/24/outline'
-import { createOpenVPNInterface, getOpenVPNCAs } from '@/services/openvpnApi'
+import { createOpenVPNInterface } from '@/services/openvpnApi'
 import { apiRequest } from '@/config/api'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import { useToast } from '@/composables/useToast'
+import { useSiteCAs } from '@/composables/useSiteCAs'
 
 const props = defineProps({
   open: {
@@ -513,22 +514,7 @@ const formData = ref({
 })
 
 // Certificate authorities of the selected site
-const siteCAs = ref([])
-const caOptions = computed(() => [
-  { value: 0, label: tr('Create a new CA') },
-  ...siteCAs.value.map(ca => ({ value: ca.id, label: ca.name }))
-])
-watch(() => formData.value.agent_id, async (agentId) => {
-  formData.value.ca_id = 0
-  siteCAs.value = []
-  if (!agentId) return
-  try {
-    const { cas } = await getOpenVPNCAs({ agent_id: agentId })
-    if (formData.value.agent_id === agentId) siteCAs.value = cas || []
-  } catch (error) {
-    showToast(tr('Could not load the certificate authorities: {0}', [error.message]), 'error')
-  }
-})
+const { caOptions } = useSiteCAs(formData)
 
 // Two-page layout: 0 = Configuration (basics/role/mode/network), 1 = Advanced.
 const page = ref(0)

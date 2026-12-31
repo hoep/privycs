@@ -370,31 +370,10 @@ const routes: RouteRecordRaw[] = [
       title: tr('OpenVPN Client Detail')
     }
   },
+  // The former OpenVPN PKI pages; all certificates are managed in one place
   {
-    path: '/vpn/openvpn/pki',
-    name: 'OpenVPNPKI',
-    component: () => import('@/views/vpn/openvpn/OpenVPNPKI.vue'),
-    meta: {
-      requiresAuth: true,
-      title: tr('OpenVPN PKI Management')
-    }
-  },
-  {
-    path: '/vpn/openvpn/pki/cas/:id',
-    name: 'OpenVPNCADetail',
-    component: () => import('@/views/vpn/openvpn/OpenVPNCADetail.vue'),
-    meta: {
-      requiresAuth: true,
-      title: tr('Certificate Authority Detail')
-    }
-  },
-  {
-    path: '/vpn/openvpn/pki/cas',
-    redirect: '/vpn/openvpn/pki'
-  },
-  {
-    path: '/vpn/openvpn/pki/cas/',
-    redirect: '/vpn/openvpn/pki'
+    path: '/vpn/openvpn/pki/:rest(.*)*',
+    redirect: '/vpn/certificates/cas'
   },
 
   // Unified Certificates Management (OpenVPN + IPSec)

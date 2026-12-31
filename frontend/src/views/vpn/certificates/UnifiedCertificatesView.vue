@@ -589,6 +589,25 @@
                       </div>
                     </div>
 
+                    <div v-if="caForm.protocol === 'openvpn'" class="f2" style="margin-bottom:18px">
+                      <div>
+                        <label class="flabel">Organizational Unit</label>
+                        <input v-model="caForm.organizational_unit" type="text" maxlength="64" class="inp" />
+                      </div>
+                      <div>
+                        <label class="flabel">State/Province</label>
+                        <input v-model="caForm.state" type="text" maxlength="64" placeholder="California" class="inp" />
+                      </div>
+                      <div>
+                        <label class="flabel">City</label>
+                        <input v-model="caForm.locality" type="text" maxlength="64" placeholder="San Francisco" class="inp" />
+                      </div>
+                      <div>
+                        <label class="flabel">Email</label>
+                        <input v-model="caForm.email" type="text" maxlength="64" placeholder="admin@example.com" class="inp" />
+                      </div>
+                    </div>
+
                     <!-- Key Settings -->
                     <div class="f2" style="margin-bottom:18px">
                       <div>
@@ -836,7 +855,22 @@
                         <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
                           <div>
                             <dt class="text-[12.5px] font-medium text-[var(--fg-2)]">CA Name</dt>
-                            <dd class="mt-1 text-sm text-text">{{ detailCAData?.name || '-' }}</dd>
+                            <dd v-if="newCAName === null" class="mt-1 flex items-center gap-2 text-sm text-text">
+                              {{ detailCAData?.name || '-' }}
+                              <AppTooltip v-if="detailCA?.protocol === 'openvpn'" text="Rename">
+                                <button type="button" aria-label="Rename" class="text-[var(--fg-3)] hover:text-[var(--teal)]" @click="newCAName = detailCAData?.name || ''">
+                                  <PencilIcon class="h-4 w-4" />
+                                </button>
+                              </AppTooltip>
+                            </dd>
+                            <dd v-else class="mt-1">
+                              <form class="flex items-center gap-2" @submit.prevent="renameDetailCA">
+                                <input v-model="newCAName" type="text" maxlength="64" class="inp" aria-label="New Name" />
+                                <button type="submit" class="btn btn-primary btn-sm" :disabled="detailBusy !== '' || !newCAName.trim()">Rename</button>
+                                <button type="button" class="btn btn-ghost btn-sm" @click="newCAName = null">Cancel</button>
+                              </form>
+                              <p class="fhint">This only changes the display name in the database. It does not affect any certificate files.</p>
+                            </dd>
                           </div>
                           <div>
                             <dt class="text-[12.5px] font-medium text-[var(--fg-2)]">Common Name</dt>
@@ -866,6 +900,14 @@
                             <dt class="text-[12.5px] font-medium text-[var(--fg-2)]">Created</dt>
                             <dd class="mt-1 text-sm text-text">{{ formatDate(detailCAData?.created_at) }}</dd>
                           </div>
+                          <div v-if="detailCAData?.updated_at">
+                            <dt class="text-[12.5px] font-medium text-[var(--fg-2)]">Last Updated</dt>
+                            <dd class="mt-1 text-sm text-text">{{ formatDate(detailCAData.updated_at) }}</dd>
+                          </div>
+                          <div v-if="detailCA?.protocol === 'openvpn'">
+                            <dt class="text-[12.5px] font-medium text-[var(--fg-2)]">Interfaces</dt>
+                            <dd class="mt-1 text-sm text-text">{{ detailCAData?.interface_count ?? 0 }}</dd>
+                          </div>
                           <div v-if="detailCAData?.organization">
                             <dt class="text-[12.5px] font-medium text-[var(--fg-2)]">Organization</dt>
                             <dd class="mt-1 text-sm text-text">{{ detailCAData.organization }}</dd>
@@ -873,6 +915,22 @@
                           <div v-if="detailCAData?.country">
                             <dt class="text-[12.5px] font-medium text-[var(--fg-2)]">Country</dt>
                             <dd class="mt-1 text-sm text-text">{{ detailCAData.country }}</dd>
+                          </div>
+                          <div v-if="detailCAData?.organizational_unit">
+                            <dt class="text-[12.5px] font-medium text-[var(--fg-2)]">Organizational Unit</dt>
+                            <dd class="mt-1 text-sm text-text">{{ detailCAData.organizational_unit }}</dd>
+                          </div>
+                          <div v-if="detailCAData?.state">
+                            <dt class="text-[12.5px] font-medium text-[var(--fg-2)]">State/Province</dt>
+                            <dd class="mt-1 text-sm text-text">{{ detailCAData.state }}</dd>
+                          </div>
+                          <div v-if="detailCAData?.locality">
+                            <dt class="text-[12.5px] font-medium text-[var(--fg-2)]">City</dt>
+                            <dd class="mt-1 text-sm text-text">{{ detailCAData.locality }}</dd>
+                          </div>
+                          <div v-if="detailCAData?.email">
+                            <dt class="text-[12.5px] font-medium text-[var(--fg-2)]">Email</dt>
+                            <dd class="mt-1 text-sm text-text">{{ detailCAData.email }}</dd>
                           </div>
                         </dl>
                       </div>
@@ -981,11 +1039,23 @@
                     </button>
                     <button
                       v-if="detailCA?.protocol === 'openvpn'"
+                      type="button"
+                      :disabled="detailBusy !== ''"
                       @click="generateDetailDH"
                       class="btn btn-ghost"
                     >
                       <KeyIcon class="h-4 w-4" />
-                      Generate DH
+                      {{ detailBusy === 'dh' ? 'Generating...' : 'Generate DH' }}
+                    </button>
+                    <button
+                      v-if="detailCA?.protocol === 'openvpn'"
+                      type="button"
+                      :disabled="detailBusy !== ''"
+                      @click="generateDetailTLSAuth"
+                      class="btn btn-ghost"
+                    >
+                      <KeyIcon class="h-4 w-4" />
+                      {{ detailBusy === 'tls' ? 'Generating...' : 'Generate TLS-Auth Key' }}
                     </button>
                   </div>
                   <button
@@ -1099,6 +1169,7 @@ import {
   ArrowPathIcon,
   ShieldCheckIcon,
   KeyIcon,
+  PencilIcon,
   XMarkIcon,
   ExclamationTriangleIcon,
   GlobeAltIcon
@@ -1121,6 +1192,8 @@ import {
   getOpenVPNClients,
   getOpenVPNCRL,
   generateOpenVPNDH,
+  generateOpenVPNTLSAuth,
+  renameOpenVPNCA,
   deleteOpenVPNCA,
   downloadOpenVPNClientConfig,
   revokeOpenVPNClientCert
@@ -1240,6 +1313,8 @@ const detailActiveTab = ref('overview')
 const detailCerts = ref([])
 const detailCRL = ref(null)
 const detailCACertPEM = ref(null)
+const newCAName = ref(null) // null = not renaming
+const detailBusy = ref('') // what the site is generating or saving
 const detailStats = ref({ totalIssued: 0, active: 0, revoked: 0 })
 
 // Confirm Dialog
@@ -1254,6 +1329,10 @@ const caForm = ref({
   common_name: '',
   organization: '',
   country: '',
+  organizational_unit: '',
+  state: '',
+  locality: '',
+  email: '',
   key_type: 'rsa',
   key_size: 4096,
   validity_days: 3650
@@ -1585,7 +1664,7 @@ const closeCreateCAModal = () => {
   showCreateCAModal.value = false
   caForm.value = {
     protocol: 'openvpn', agent_id: '', name: '', common_name: '',
-    organization: '', country: '', key_type: 'rsa', key_size: 4096, validity_days: 3650
+    organization: '', country: '', organizational_unit: '', state: '', locality: '', email: '', key_type: 'rsa', key_size: 4096, validity_days: 3650
   }
 }
 
@@ -1603,6 +1682,9 @@ const submitCreateCA = async () => {
       validity_days: caForm.value.validity_days
     }
     if (caForm.value.protocol === 'openvpn') {
+      for (const field of ['organizational_unit', 'state', 'locality', 'email']) {
+        if (caForm.value[field]) data[field] = caForm.value[field]
+      }
       await createOpenVPNCA(data)
     } else {
       await createIPSecCA(data)
@@ -1666,6 +1748,7 @@ const submitIssueCert = async () => {
 // CA Detail Modal
 const openCADetail = async (ca) => {
   detailCA.value = ca
+  newCAName.value = null
   detailActiveTab.value = 'overview'
   detailCAData.value = null
   detailCerts.value = []
@@ -1781,26 +1864,79 @@ const downloadCADetailCert = () => {
     showToast(tr('No CA certificate available for download'), 'warning')
     return
   }
-  const blob = new Blob([certPEM], { type: 'application/x-pem-file' })
-  const url = window.URL.createObjectURL(blob)
+  savePEM(certPEM, `${detailCA.value?.name || 'ca'}-certificate.crt`)
+  showToast(tr('CA certificate downloaded'), 'success')
+}
+
+const savePEM = (text, filename) => {
+  const url = window.URL.createObjectURL(new Blob([text], { type: 'application/x-pem-file' }))
   const a = document.createElement('a')
   a.href = url
-  a.download = `${detailCA.value?.name || 'ca'}-certificate.crt`
+  a.download = filename
   document.body.appendChild(a)
   a.click()
   window.URL.revokeObjectURL(url)
   document.body.removeChild(a)
-  showToast(tr('CA certificate downloaded'), 'success')
 }
 
-const generateDetailDH = async () => {
-  if (!detailCA.value || detailCA.value.protocol !== 'openvpn') return
+const renameDetailCA = async () => {
+  const ca = detailCA.value
+  const name = newCAName.value.trim()
+  if (!name) return
+  if (name === detailCAData.value?.name) {
+    newCAName.value = null
+    return
+  }
+  detailBusy.value = 'rename'
   try {
-    await generateOpenVPNDH(detailCA.value.id, detailCAData.value?.key_size || 2048)
-    showToast(tr('DH parameters generation started'), 'success')
+    await renameOpenVPNCA(ca.id, name)
+    showToast(tr('CA renamed to "{0}"', [name]), 'success')
+    if (detailCA.value?.id === ca.id) {
+      detailCA.value = { ...ca, name }
+      detailCAData.value = { ...detailCAData.value, name }
+      newCAName.value = null
+    }
+    await loadData()
+  } catch (error) {
+    console.error('Failed to rename CA:', error)
+    showToast(error.message || tr('Failed to rename CA'), 'error')
+  } finally {
+    detailBusy.value = ''
+  }
+}
+
+// The site generates the parameters or the key; they are only downloaded.
+const generateDetailDH = async () => {
+  const { id, name } = detailCA.value
+  detailBusy.value = 'dh'
+  try {
+    const response = await generateOpenVPNDH(id, detailCAData.value?.key_size || 2048)
+    const params = response?.data?.result?.dh_params
+    if (!params) throw new Error(tr('The site returned no parameters'))
+    savePEM(params, `${name}-dh.pem`)
+    showToast(tr('The DH parameters were generated and downloaded. They are not applied to any interface.'), 'success')
   } catch (error) {
     console.error('Failed to generate DH params:', error)
     showToast(error.message || tr('Failed to generate DH parameters'), 'error')
+  } finally {
+    detailBusy.value = ''
+  }
+}
+
+const generateDetailTLSAuth = async () => {
+  const { id, name } = detailCA.value
+  detailBusy.value = 'tls'
+  try {
+    const response = await generateOpenVPNTLSAuth(id)
+    const key = response?.data?.result?.tls_auth_key
+    if (!key) throw new Error(tr('The site returned no key'))
+    savePEM(key, `${name}-ta.key`)
+    showToast(tr('The TLS-Auth key was generated and downloaded. It is not applied to any interface.'), 'success')
+  } catch (error) {
+    console.error('Failed to generate TLS-Auth key:', error)
+    showToast(error.message || tr('Failed to generate TLS-Auth key'), 'error')
+  } finally {
+    detailBusy.value = ''
   }
 }
 
