@@ -19,7 +19,7 @@
             <form @submit.prevent="confirm">
               <div class="dlg-head">
                 <span class="gi"><ShieldExclamationIcon aria-hidden="true" /></span>
-                <div>
+                <div style="padding-right:36px">
                   <span class="k"><span class="br">[</span> TWO-FACTOR AUTH <span class="br">]</span></span>
                   <DialogTitle as="h3">Disable Two-Factor Authentication</DialogTitle>
                   <p class="sub">Are you sure you want to disable two-factor authentication? This will reduce your account security.</p>
