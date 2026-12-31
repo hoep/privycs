@@ -244,6 +244,10 @@ func (m *OverlayNamespaceManager) ActivatePeerNamespace(
 	logger.Info("Activating peer %s (ID: %d) via agent %s (endpoint: %s)",
 		peerNameStr, peerID, agentID, endpointStr)
 
+	// The site watches and restores only the exits on its own list. Send it
+	// afterwards, also when the start fails: then the site tries again itself.
+	defer m.gateway.requestOverlayPeersSync(agentID)
+
 	// Step 1: Create namespace via agent (pass peerID for veth naming)
 	if err := m.CreateNamespaceViaAgent(ctx, agentID, peerNameStr, peerID); err != nil {
 		return fmt.Errorf("failed to create namespace: %w", err)

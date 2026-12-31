@@ -256,7 +256,7 @@ func (w *WebSocketAgent) writeOverlayConfig(interfaceName, config string) error 
 	//    sudo primitives write as root and get the ownership right the first
 	//    time.
 	//
-	// 2. Testability. writeFileWithSudo / mkdirWithSudo are package-level vars
+	// 2. Testability. writeRootConfigWithSudo / mkdirWithSudo are package-level vars
 	//    that tests swap out (they route through execCommand, which tests also
 	//    swap). Raw os.* calls cannot be intercepted -- which is how a coverage
 	//    test calling interfaceImportConfCommand(interface_name: "wg0") wrote a
@@ -268,14 +268,9 @@ func (w *WebSocketAgent) writeOverlayConfig(interfaceName, config string) error 
 		return fmt.Errorf("mkdir failed: %w", err)
 	}
 
-	// 0600: WireGuard configs hold the private key.
-	if err := writeFileWithSudo(configPath, []byte(config), 0600); err != nil {
+	// 0600, owned by root: WireGuard configs hold the private key.
+	if err := writeRootConfigWithSudo(configPath, []byte(config)); err != nil {
 		return fmt.Errorf("write file failed: %w", err)
-	}
-
-	// WireGuard configs must be owned by root for security.
-	if out, err := execCommand("chown", "root:root", configPath).CombinedOutput(); err != nil {
-		return fmt.Errorf("failed to set config ownership to root: %v (%s)", err, string(out))
 	}
 
 	logger.Info("Wrote overlay config to %s", configPath)

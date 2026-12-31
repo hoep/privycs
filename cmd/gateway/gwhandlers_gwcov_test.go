@@ -53,12 +53,12 @@ func gwcovGateway(dbm *DatabaseManager) *Gateway {
 }
 
 // ============================================================================
-// HandleHealth -- pure, no gateway dependency
+// HandleHealth
 // ============================================================================
 
 func TestGWCov_HandleHealth_ReturnsHealthy(t *testing.T) {
 	t.Parallel()
-	h := NewAPIHandlers(nil)
+	h := NewAPIHandlers(&Gateway{dbManager: newSQLMockDBManager(t)})
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
 	w := httptest.NewRecorder()
 	h.HandleHealth(w, r)

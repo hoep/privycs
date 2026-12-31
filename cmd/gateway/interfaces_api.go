@@ -741,6 +741,12 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 		}(req.AgentID, req.InterfaceName, req.OverlayProviderInterfaceID, req.OverlayProviderVPNType, req.OverlayRoutingPolicy, req.Address)
 	}
 
+	if !isVirtualInterface {
+		// The site's DNS server listens on the address of the new interface
+		// only after its settings are sent again.
+		g.RequestDebouncedDNSSync(req.AgentID)
+	}
+
 	// We return success to frontend immediately
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)

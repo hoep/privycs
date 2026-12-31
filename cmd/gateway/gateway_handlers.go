@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
@@ -135,14 +136,35 @@ func (h *APIHandlers) HandleAgentList(w http.ResponseWriter, r *http.Request) {
 	h.sendJSON(w, agents)
 }
 
-// HandleHealth returns health status
+// healthDBTimeout is how long the health check waits for the database.
+const healthDBTimeout = 2 * time.Second
+
+// databaseAnswers reports whether the database answers a ping in time.
+func (h *APIHandlers) databaseAnswers(ctx context.Context) bool {
+	if h.gateway == nil || h.gateway.dbManager == nil {
+		return false
+	}
+	db := h.gateway.dbManager.GetDB()
+	if db == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, healthDBTimeout)
+	defer cancel()
+	return db.PingContext(ctx) == nil
+}
+
+// HandleHealth answers 200 "healthy", or 503 "unhealthy" while the database
+// does not answer: without it the gateway can do next to nothing.
 func (h *APIHandlers) HandleHealth(w http.ResponseWriter, r *http.Request) {
-	// Return version information in health check
+	status, code := "healthy", http.StatusOK
+	if !h.databaseAnswers(r.Context()) {
+		status, code = "unhealthy", http.StatusServiceUnavailable
+	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
+	w.WriteHeader(code)
 
 	response := map[string]interface{}{
-		"status":  "healthy",
+		"status":  status,
 		"service": "privycs-gateway",
 		"version": version.GetInfo(),
 	}

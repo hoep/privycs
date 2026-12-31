@@ -864,6 +864,7 @@ func (h *SiteToSiteWizardHandler) deployInterface(ctx context.Context, agent *Ag
 	if req.Autostart {
 		h.gateway.enableNewS2SInterfaceAutostart(ctx, req.AgentID, result.ID, req.InterfaceName, req.ObfuscationEnabled)
 	}
+	h.gateway.RequestDebouncedDNSSync(req.AgentID)
 
 	return result.ID, nil
 }

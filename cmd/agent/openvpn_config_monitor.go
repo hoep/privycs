@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gorilla/websocket"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -45,7 +46,11 @@ type OpenVPNConfigMonitor struct {
 	// and the gateway would keep serving a stale "active" forever. Tracking it
 	// here lets checkAndSync fire on a status flip too, without re-syncing the
 	// whole config set on every tick.
-	lastStatus      map[string]string // interface name -> "active"/"inactive"
+	lastStatus map[string]string // interface name -> "active"/"inactive"
+	// lastConn is the gateway connection the last report went out on. A report
+	// queued on a connection that broke may never have arrived, so every new
+	// connection gets a complete one.
+	lastConn        *websocket.Conn
 	timestampsMutex sync.RWMutex
 	stopCh          chan struct{}
 	restartCh       chan struct{}
@@ -176,7 +181,18 @@ func (m *OpenVPNConfigMonitor) monitorLoop() {
 }
 
 // checkAndSync checks for config file changes and syncs if needed
+//
+// What was seen is remembered only once the report is on its way. Remembering
+// it before meant that a change during a lost connection was never reported:
+// the next check found nothing new.
 func (m *OpenVPNConfigMonitor) checkAndSync() error {
+	var conn *websocket.Conn
+	if m.agent != nil {
+		if conn = m.agent.loggedInConn(); conn == nil {
+			return nil // reported after the login
+		}
+	}
+
 	// List all .conf files in /etc/openvpn/server/
 	configFiles, err := m.listConfigFiles()
 	if err != nil {
@@ -184,10 +200,10 @@ func (m *OpenVPNConfigMonitor) checkAndSync() error {
 	}
 
 	// Check for changes
-	hasChanges := false
 	currentConfigs := make(map[string]int64)
 
 	m.timestampsMutex.Lock()
+	hasChanges := conn != m.lastConn
 	for _, file := range configFiles {
 		info, err := os.Stat(file)
 		if err != nil {
@@ -234,17 +250,20 @@ func (m *OpenVPNConfigMonitor) checkAndSync() error {
 		}
 	}
 
-	if hasChanges {
-		m.configTimestamps = currentConfigs
-		m.lastStatus = currentStatus
-	}
 	m.timestampsMutex.Unlock()
 
-	// Sync if changes detected
-	if hasChanges {
-		return m.syncConfigurations(configFiles)
+	if !hasChanges {
+		return nil
+	}
+	if err := m.syncConfigurations(configFiles, currentStatus); err != nil {
+		return err // nothing remembered: the next check tries again
 	}
 
+	m.timestampsMutex.Lock()
+	m.configTimestamps = currentConfigs
+	m.lastStatus = currentStatus
+	m.lastConn = conn
+	m.timestampsMutex.Unlock()
 	return nil
 }
 
@@ -258,8 +277,10 @@ func (m *OpenVPNConfigMonitor) listConfigFiles() ([]string, error) {
 	return matches, nil
 }
 
-// syncConfigurations syncs all OpenVPN configurations to Gateway
-func (m *OpenVPNConfigMonitor) syncConfigurations(configFiles []string) error {
+// syncConfigurations syncs all OpenVPN configurations to Gateway. statuses holds
+// the service state per interface as seen by the caller, so that what is sent is
+// also what is remembered.
+func (m *OpenVPNConfigMonitor) syncConfigurations(configFiles []string, statuses map[string]string) error {
 	logger.Info("Syncing OpenVPN configurations to Gateway (%d files)", len(configFiles))
 
 	interfaces := make([]*OpenVPNInterfaceConfig, 0, len(configFiles))
@@ -271,8 +292,7 @@ func (m *OpenVPNConfigMonitor) syncConfigurations(configFiles []string) error {
 			continue
 		}
 
-		// Check if service is active
-		iface.Status = m.getServiceStatus(iface.Name)
+		iface.Status = statuses[iface.Name]
 
 		interfaces = append(interfaces, iface)
 	}

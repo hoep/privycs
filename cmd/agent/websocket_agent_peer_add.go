@@ -159,20 +159,7 @@ func readConfigFile(path string) (string, error) {
 
 // writeConfigFile writes the WireGuard configuration file with sudo
 func writeConfigFile(path, content string) error {
-	cmd := execCommand("tee", path)
-	cmd.Stdin = strings.NewReader(content)
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("failed to write %s: %s - %w", path, string(output), err)
-	}
-
-	// Set proper permissions after writing
-	chmodCmd := execCommand("chmod", "600", path)
-	if err := chmodCmd.Run(); err != nil {
-		return fmt.Errorf("failed to set permissions on %s: %w", path, err)
-	}
-
-	return nil
+	return writeRootConfigWithSudo(path, []byte(content))
 }
 
 // buildPeerSection constructs the [Peer] section for WireGuard config

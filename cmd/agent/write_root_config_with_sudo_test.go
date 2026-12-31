@@ -1,14 +1,16 @@
 package main
 
 import (
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
-// The config lands via sudo mv + chmod 600 + chown root:root. Without the
-// chown the moved temp file would belong to the agent user.
-func TestWriteRootConfigWithSudo_MovesChmodsAndChowns(t *testing.T) {
+// The new content is written beside the file and renamed over it once it is on
+// disk. Written in place, a power loss left a part of a config.
+func TestWriteRootConfigWithSudo_ReplacesTheFileInOneStep(t *testing.T) {
 	var got []string
 	uc3WgHandlersSwapExec(t, func(name string, args ...string) *exec.Cmd {
 		got = append(got, name+" "+strings.Join(args, " "))
@@ -17,24 +19,37 @@ func TestWriteRootConfigWithSudo_MovesChmodsAndChowns(t *testing.T) {
 	if err := writeRootConfigWithSudo("/etc/wireguard/ovl-x.conf", []byte("[Interface]\n")); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(got) != 3 ||
-		!strings.HasPrefix(got[0], "mv ") || !strings.HasSuffix(got[0], " /etc/wireguard/ovl-x.conf") ||
-		got[1] != "chmod 600 /etc/wireguard/ovl-x.conf" ||
-		got[2] != "chown root:root /etc/wireguard/ovl-x.conf" {
-		t.Fatalf("calls = %v", got)
+	tmp := "/etc/wireguard/ovl-x.conf.privycs-new"
+	want := []string{"install -m 600 /dev/null " + tmp, "tee " + tmp, "sync " + tmp, "mv -f " + tmp + " /etc/wireguard/ovl-x.conf"}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("calls = %q, want %q", got, want)
 	}
 }
 
-func TestWriteRootConfigWithSudo_ChownFailureIsReported(t *testing.T) {
-	uc3WgHandlersSwapExec(t, func(name string, _ ...string) *exec.Cmd {
-		if name == "chown" {
-			return uc3WgHandlersStderr("chown: Operation not permitted")
+// Whatever step fails, the old file stays complete and nothing is left over.
+func TestWriteRootConfigWithSudo_FailureKeepsTheOldFile(t *testing.T) {
+	for _, failing := range []string{"install", "tee", "sync", "mv"} {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "wg9.conf")
+		if err := os.WriteFile(path, []byte("old"), 0o600); err != nil {
+			t.Fatal(err)
 		}
-		return uc3WgHandlersTrue()
-	})
-	err := writeRootConfigWithSudo("/etc/wireguard/ovl-x.conf", []byte("x"))
-	if err == nil || !strings.Contains(err.Error(), "Operation not permitted") {
-		t.Fatalf("err = %v, want the chown failure", err)
+		uc3WgHandlersSwapExec(t, func(name string, args ...string) *exec.Cmd {
+			if name == failing {
+				return uc3WgHandlersStderr("No space left on device")
+			}
+			return exec.Command(name, args...)
+		})
+		err := writeRootConfigWithSudo(path, []byte("new"))
+		if err == nil || !strings.Contains(err.Error(), "No space left on device") {
+			t.Errorf("%s: err = %v, want its message", failing, err)
+		}
+		if content, _ := os.ReadFile(path); string(content) != "old" {
+			t.Errorf("%s: file now holds %q", failing, content)
+		}
+		if entries, _ := os.ReadDir(dir); len(entries) != 1 {
+			t.Errorf("%s: %d files left, want 1", failing, len(entries))
+		}
 	}
 }
 

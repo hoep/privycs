@@ -189,6 +189,16 @@ func (w *WebSocketAgent) IsConnected() bool {
 	return w.conn != nil && w.authenticated
 }
 
+// loggedInConn returns the connection the agent is logged in on, nil without one.
+func (w *WebSocketAgent) loggedInConn() *websocket.Conn {
+	w.mutex.RLock()
+	defer w.mutex.RUnlock()
+	if !w.authenticated {
+		return nil
+	}
+	return w.conn
+}
+
 // UpdateOverlayConfig updates the overlay namespace configuration
 func (w *WebSocketAgent) UpdateOverlayConfig(baseSubnet string, prefixLength int) {
 	w.runtimeConfigMutex.Lock()

@@ -81,7 +81,7 @@ func TestAG1OpenConfMoniSyncConfigurationsNoAgent(t *testing.T) {
 	m := NewOpenVPNConfigMonitor(nil)
 	m.configDir = dir
 
-	err := m.syncConfigurations([]string{confPath})
+	err := m.syncConfigurations([]string{confPath}, nil)
 	if err == nil {
 		t.Error("expected error from syncConfigurations when agent is nil")
 	}
@@ -89,7 +89,7 @@ func TestAG1OpenConfMoniSyncConfigurationsNoAgent(t *testing.T) {
 
 func TestAG1OpenConfMoniSyncConfigurationsEmptyList(t *testing.T) {
 	m := NewOpenVPNConfigMonitor(nil)
-	err := m.syncConfigurations([]string{})
+	err := m.syncConfigurations([]string{}, nil)
 	if err == nil {
 		t.Error("expected error from syncConfigurations when agent is nil, even with no files")
 	}

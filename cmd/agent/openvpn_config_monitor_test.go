@@ -1,12 +1,15 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/gorilla/websocket"
 )
 
 // ============================================================================
@@ -227,12 +230,11 @@ func TestParseConfigLine_IndentedDirective(t *testing.T) {
 // kept serving a stale "active" forever: ovnShield2/3/US displayed as running while
 // no OpenVPN process existed on any of the three hosts.
 //
-// agent is nil here, so a sync ATTEMPT surfaces as an error from
-// sendConfigSyncToGateway -- that error is the signal "it decided to sync".
-func TestOpenVPNConfigMonitorSyncsOnStatusFlipWithoutConfigChange(t *testing.T) {
+// What was seen counts as reported only once the report is on its way: a change
+// during a lost connection used to be remembered and never sent.
+func TestOpenVPNConfigMonitorReportsEveryStatusFlip(t *testing.T) {
 	dir := t.TempDir()
-	conf := filepath.Join(dir, "ovnShield9.conf")
-	if err := os.WriteFile(conf, []byte("port 1194\nproto udp\ndev tun\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "ovnShield9.conf"), []byte("port 1194\nproto udp\ndev tun\n"), 0o600); err != nil {
 		t.Fatalf("write conf: %v", err)
 	}
 
@@ -246,39 +248,57 @@ func TestOpenVPNConfigMonitorSyncsOnStatusFlipWithoutConfigChange(t *testing.T) 
 		return exec.Command("true")
 	}
 
-	m := &OpenVPNConfigMonitor{
-		agent:            nil, // a sync attempt fails -> that failure is our probe
-		configDir:        dir,
-		configTimestamps: make(map[string]int64),
-		lastStatus:       make(map[string]string),
+	agent := &WebSocketAgent{config: &GatewayClientConfig{AgentID: "site-a"}, prioritySendCh: make(chan []byte, 1)}
+	m := NewOpenVPNConfigMonitor(agent)
+	m.configDir = dir
+	check := func(step, want string) {
+		t.Helper()
+		err := m.checkAndSync()
+		got := ""
+		select {
+		case raw := <-agent.prioritySendCh:
+			var msg struct {
+				Data struct {
+					Interfaces []struct {
+						Status string `json:"status"`
+					} `json:"interfaces"`
+				} `json:"data"`
+			}
+			if jsonErr := json.Unmarshal(raw, &msg); jsonErr != nil || len(msg.Data.Interfaces) != 1 {
+				t.Fatalf("%s: unexpected report %s (%v)", step, raw, jsonErr)
+			}
+			got = msg.Data.Interfaces[0].Status
+		default:
+		}
+		if err != nil || got != want {
+			t.Fatalf("%s: reported %q (err %v), want %q", step, got, err, want)
+		}
 	}
 
-	// 1. First pass: brand-new file -> must sync.
-	if err := m.checkAndSync(); err == nil {
-		t.Fatal("first pass must attempt a sync (new config file)")
-	}
-	if m.lastStatus["ovnShield9"] != "active" {
-		t.Fatalf("status not recorded: %v", m.lastStatus)
-	}
-
-	// 2. Nothing changed at all -> must NOT sync (this is the cheapness the
-	//    mtime check buys us, and it must survive the fix).
-	if err := m.checkAndSync(); err != nil {
-		t.Fatalf("an unchanged config with an unchanged status must not sync: %v", err)
-	}
-
-	// 3. The service dies. The config file is NOT touched. This is the regression:
-	//    before the fix, checkAndSync returned nil here and the gateway never learned.
+	check("not logged in", "")
+	agent.conn, agent.authenticated = &websocket.Conn{}, true
+	check("after the login", "active")
+	check("nothing changed", "")
 	serviceState = "inactive"
-	if err := m.checkAndSync(); err == nil {
-		t.Fatal("a status flip with an untouched config MUST trigger a sync")
-	}
-	if m.lastStatus["ovnShield9"] != "inactive" {
-		t.Fatalf("new status not recorded: %v", m.lastStatus)
-	}
+	check("the service died, its config is untouched", "inactive")
+	check("still down", "")
 
-	// 4. Still dead, still untouched -> no repeated sync storm.
-	if err := m.checkAndSync(); err != nil {
-		t.Fatalf("a stable inactive status must not re-sync every tick: %v", err)
+	agent.authenticated = false
+	serviceState = "active"
+	check("back up while the connection is lost", "")
+	agent.conn, agent.authenticated = &websocket.Conn{}, true
+	check("after the reconnect", "active")
+
+	// The queue is full: not sent, so the next check reports it.
+	serviceState = "inactive"
+	agent.prioritySendCh <- []byte("x")
+	if err := m.checkAndSync(); err == nil {
+		t.Fatal("a report that could not be queued must be an error")
 	}
+	<-agent.prioritySendCh
+	check("after the queue is free again", "inactive")
+
+	// Reports queued on the old connection may be lost with it.
+	agent.conn = &websocket.Conn{}
+	check("new connection, nothing changed", "inactive")
 }

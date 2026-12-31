@@ -671,6 +671,9 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			logger.Error("OpenVPN %s: %v", req.InterfaceName, err)
 			warning = err.Error()
 		}
+		// The site's DNS server listens on the new address only after its
+		// settings are sent again.
+		g.RequestDebouncedDNSSync(req.AgentID)
 	}
 
 	w.Header().Set("Content-Type", "application/json")

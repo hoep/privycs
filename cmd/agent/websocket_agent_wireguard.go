@@ -158,17 +158,9 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 	// only ever ran vanilla WG).
 	_ = execCommand("mkdir", "-p", variant.ConfigDir()).Run()
 
-	// Write new config via sudo tee.
-	writeCmd := execCommand("tee", configPath)
-	writeCmd.Stdin = strings.NewReader(configContent)
-	writeCmd.Stdout = nil
-	if output, err := writeCmd.CombinedOutput(); err != nil {
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("failed to write config: %v (%s)", err, string(output)),
-		}
+	if err := writeConfigFile(configPath, configContent); err != nil {
+		return &CommandResult{Success: false, Error: err.Error()}
 	}
-	_ = execCommand("chmod", "600", configPath).Run()
 
 	// Start interface with new config using the right userspace tool.
 	upArgs := []string{"up", interfaceName}

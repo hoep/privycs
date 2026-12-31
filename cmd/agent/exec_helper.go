@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
@@ -128,17 +129,39 @@ var writeFileWithSudo = func(path string, data []byte, perm os.FileMode) error {
 	return nil
 }
 
+// rootConfigTmpSuffix marks the new content of a config file until it replaces
+// the old one. Nothing that looks for *.conf picks such a file up.
+const rootConfigTmpSuffix = ".privycs-new"
+
 // writeRootConfigWithSudo writes a secret config file (WireGuard .conf with a
 // private key) into a root-owned directory: mode 0600, owner root:root.
-// writeFileWithSudo moves a temp file owned by the agent user into place, so
-// the ownership has to be fixed afterwards or the key file would belong to
-// the agent user.
+//
+// The new content is written next to the file, brought to disk and only then
+// renamed over it: after a power loss there is either the old file or the new
+// one, never a part of it. Moving a file in from /tmp does not give that, /tmp
+// is often a file system of its own and the move then is a copy.
 var writeRootConfigWithSudo = func(path string, data []byte) error {
-	if err := writeFileWithSudo(path, data, 0600); err != nil {
-		return err
+	tmp := path + rootConfigTmpSuffix
+	fail := func(step string, output []byte, err error) error {
+		_ = execCommand("rm", "-f", "--", tmp).Run()
+		return fmt.Errorf("failed to write %s (%s): %w - %s", path, step, err, strings.TrimSpace(string(output)))
 	}
-	if output, err := execCommand("chown", "root:root", path).CombinedOutput(); err != nil { // #nosec G204 -- fixed command, path is agent-built
-		return fmt.Errorf("sudo chown failed: %v - %s", err, strings.TrimSpace(string(output)))
+	// Create it empty with its final mode: the key is never readable to others.
+	if output, err := execCommand("install", "-m", "600", "/dev/null", tmp).CombinedOutput(); err != nil {
+		return fail("create", output, err)
+	}
+	write := execCommand("tee", tmp)
+	write.Stdin = bytes.NewReader(data)
+	var stderr bytes.Buffer
+	write.Stderr = &stderr // stdout repeats the content, private key included
+	if err := write.Run(); err != nil {
+		return fail("write", stderr.Bytes(), err)
+	}
+	if output, err := execCommand("sync", tmp).CombinedOutput(); err != nil {
+		return fail("sync", output, err)
+	}
+	if output, err := execCommand("mv", "-f", tmp, path).CombinedOutput(); err != nil {
+		return fail("replace", output, err)
 	}
 	return nil
 }
