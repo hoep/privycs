@@ -72,10 +72,11 @@ class PasskeyAPI {
     return tr('Unknown')
   }
 
-  // Begin passkey registration
-  async beginRegistration() {
+  // Begin passkey registration. proof is the password or code of the owner.
+  async beginRegistration(proof = {}) {
     const data = await apiRequest('/api/v1/user/passkey/register/begin', {
-      method: 'POST'
+      method: 'POST',
+      body: JSON.stringify(proof)
     })
 
     return data
@@ -208,14 +209,14 @@ class PasskeyAPI {
   }
 
   // Register a new passkey with WebAuthn
-  async registerPasskey(name) {
+  async registerPasskey(name, proof) {
     if (!this.isWebAuthnSupported()) {
       throw new Error('WebAuthn is not supported by your browser')
     }
 
     try {
       // Step 1: Begin registration
-      const beginResponse = await this.beginRegistration()
+      const beginResponse = await this.beginRegistration(proof)
 
       if (!beginResponse.success) {
         throw new Error(beginResponse.message || tr('Failed to start passkey registration'))

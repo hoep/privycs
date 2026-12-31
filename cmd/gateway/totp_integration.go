@@ -63,7 +63,7 @@ func (ti *TOTPIntegration) RegisterTOTPRoutes(router *mux.Router, authMiddleware
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireUserOrAdmin(authMiddleware.SessionOnly(ti.totpApi.GetBackupCodes)))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireUserOrAdmin(authMiddleware.SessionOnly(ti.totpApi.GetBackupCodes)))))).Methods("GET", "POST", "OPTIONS")
 
 	// TOTP Challenge Routes (public during login flow)
 	router.HandleFunc("/api/v1/auth/mfa/totp",

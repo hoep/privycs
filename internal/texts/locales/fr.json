@@ -4055,5 +4055,6 @@
 "Please enter a code from your authenticator app": "Veuillez saisir un code de votre application d'authentification",
 "Your email address is managed by your identity provider (LDAP/SSO) and cannot be changed here": "Votre adresse e-mail est gérée par votre fournisseur d'identité (LDAP/SSO) et ne peut pas être modifiée ici",
 "This is not a valid email address": "Cette adresse e-mail n'est pas valide",
-"The email address must not be empty": "L'adresse e-mail ne doit pas être vide"
+"The email address must not be empty": "L'adresse e-mail ne doit pas être vide",
+"Your identity could not be checked": "Votre identité n'a pas pu être vérifiée"
 }

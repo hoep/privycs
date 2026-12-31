@@ -17,9 +17,10 @@ describe('passkeyApi', () => {
   describe('beginRegistration', () => {
     it('should POST the register/begin endpoint', async () => {
       apiRequest.mockResolvedValue({ success: true })
-      const r = await passkeyApi.beginRegistration()
+      const r = await passkeyApi.beginRegistration({ current_password: 'my-password' })
       expect(apiRequest).toHaveBeenCalledWith('/api/v1/user/passkey/register/begin', {
-        method: 'POST'
+        method: 'POST',
+        body: JSON.stringify({ current_password: 'my-password' })
       })
       expect(r).toEqual({ success: true })
     })

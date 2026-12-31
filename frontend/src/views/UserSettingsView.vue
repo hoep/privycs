@@ -353,7 +353,7 @@
                           </button>
                           <template v-else>
                             <button
-                              @click="showBackupCodes"
+                              @click="askForBackupCodes = true"
                               type="button"
                               class="text-sm font-medium text-primary-800 dark:text-primary-200 hover:text-success-900 dark:hover:text-success-100"
                             >
@@ -1856,6 +1856,17 @@
         </div>
       </Dialog>
     </TransitionRoot>
+    <ConfirmOwnerDialog
+      :show="askForBackupCodes"
+      field-id="backup-codes"
+      caption="TWO-FACTOR AUTH"
+      title="Backup Codes"
+      message="Each code signs in once in place of your authenticator app. Please confirm that it is you."
+      confirm-text="Show"
+      :action="loadBackupCodes"
+      @done="showBackupCodes"
+      @close="askForBackupCodes = false"
+    />
     <DisableTotpDialog :show="showDisableTotp" @close="showDisableTotp = false" @disabled="onTotpDisabled" />
   </div>
 </template>
@@ -1878,6 +1889,7 @@ import TimezoneModal from '@/components/ui/TimezoneModal.vue'
 import AppCheckboxGroup from '@/components/ui/AppCheckboxGroup.vue'
 import AppColorPicker from '@/components/ui/AppColorPicker.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
+import ConfirmOwnerDialog from '@/components/ui/ConfirmOwnerDialog.vue'
 import DisableTotpDialog from '@/components/ui/DisableTotpDialog.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import PasskeyManager from '@/components/auth/PasskeyManager.vue'
@@ -3002,31 +3014,18 @@ const onTotpDisabled = async () => {
   })
 }
 
-const showBackupCodes = async () => {
-  try {
-    const data = await apiRequest('/api/v1/user/mfa/backup-codes')
-
-    if (data.success && data.backup_codes) {
-      // Show backup codes in a modal or dedicated view
-      const codes = data.backup_codes.join('\n')
-      await showAlert({
-        title: tr('Backup Codes'),
-        message: tr("Your backup codes:\n\n{0}\n\nSave these codes in a secure location.", [codes]),
-        type: 'info'
-      })
-    } else {
-      throw new Error(data.message || tr('No backup codes available'))
-    }
-  } catch (error) {
-    console.error('Backup codes error:', error)
-    addToast({
-      type: 'error',
-      title: tr('Backup Codes Error'),
-      message: apiErrorText(error) || tr('Failed to retrieve backup codes.'),
-      duration: 5000
-    })
-  }
+const askForBackupCodes = ref(false)
+const loadBackupCodes = async (proof) => {
+  const data = await apiRequest('/api/v1/user/mfa/backup-codes', { method: 'POST', data: proof })
+  if (!data.success || !data.backup_codes) throw new Error(data.message || tr('No backup codes available'))
+  return data.backup_codes
 }
+
+const showBackupCodes = (codes) => showAlert({
+  title: tr('Backup Codes'),
+  message: tr("Your backup codes:\n\n{0}\n\nSave these codes in a secure location.", [codes.join('\n')]),
+  type: 'info'
+})
 
 const downloadBackupCodes = () => {
   if (totpSetupData.value && totpSetupData.value.backup_codes) {

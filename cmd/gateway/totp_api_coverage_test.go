@@ -184,7 +184,7 @@ func TestTaCovDisableTOTP_Unauthorized(t *testing.T) {
 
 func TestTaCovDisableTOTP_Success(t *testing.T) {
 	api, mock := taCovAPI(t)
-	mock.ExpectQuery(`FROM users u`).WillReturnRows(sqlmock.NewRows([]string{"external", "password_hash"}).AddRow(false, ownerTestHash(t)))
+	mock.ExpectQuery(`FROM users u`).WillReturnRows(ownerRow(t, false, true))
 	mock.ExpectBegin()
 	mock.ExpectExec(`DELETE FROM user_totp_secrets`).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(`UPDATE users SET totp_enabled = false`).WillReturnResult(sqlmock.NewResult(0, 1))
@@ -205,7 +205,7 @@ func TestTaCovDisableTOTP_Success(t *testing.T) {
 
 func TestTaCovDisableTOTP_DBError(t *testing.T) {
 	api, mock := taCovAPI(t)
-	mock.ExpectQuery(`FROM users u`).WillReturnRows(sqlmock.NewRows([]string{"external", "password_hash"}).AddRow(false, ownerTestHash(t)))
+	mock.ExpectQuery(`FROM users u`).WillReturnRows(ownerRow(t, false, true))
 	mock.ExpectBegin().WillReturnError(errors.New("no tx"))
 
 	rec := httptest.NewRecorder()
@@ -273,11 +273,12 @@ func TestTaCovGetBackupCodes_Unauthorized(t *testing.T) {
 
 func TestTaCovGetBackupCodes_Success(t *testing.T) {
 	api, mock := taCovAPI(t)
+	mock.ExpectQuery(`FROM users u`).WillReturnRows(ownerRow(t, false, true))
 	mock.ExpectQuery(`SELECT unnest\(backup_codes\) FROM user_totp_secrets`).
 		WillReturnRows(sqlmock.NewRows([]string{"unnest"}).AddRow("33333333"))
 
 	rec := httptest.NewRecorder()
-	api.GetBackupCodes(rec, taCovReq(t, http.MethodGet, ``, taCovClaims()))
+	api.GetBackupCodes(rec, taCovReq(t, http.MethodPost, `{"current_password":"right"}`, taCovClaims()))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("want 200, got %d -- body=%s", rec.Code, rec.Body.String())
 	}
@@ -290,11 +291,12 @@ func TestTaCovGetBackupCodes_Success(t *testing.T) {
 
 func TestTaCovGetBackupCodes_DBError(t *testing.T) {
 	api, mock := taCovAPI(t)
+	mock.ExpectQuery(`FROM users u`).WillReturnRows(ownerRow(t, false, true))
 	mock.ExpectQuery(`SELECT unnest\(backup_codes\) FROM user_totp_secrets`).
 		WillReturnError(errors.New("db down"))
 
 	rec := httptest.NewRecorder()
-	api.GetBackupCodes(rec, taCovReq(t, http.MethodGet, ``, taCovClaims()))
+	api.GetBackupCodes(rec, taCovReq(t, http.MethodPost, `{"current_password":"right"}`, taCovClaims()))
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("want 500, got %d", rec.Code)
 	}

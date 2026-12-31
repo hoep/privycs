@@ -1035,7 +1035,6 @@
 "Backup Code": "Backup-Code",
 "Backup Codes": "Backup-Codes",
 "Backup Codes Downloaded": "Backup-Codes heruntergeladen",
-"Backup Codes Error": "Fehler bei den Backup-Codes",
 "Backup codes are available.": "Backup-Codes sind verfügbar.",
 "Backup codes — store these somewhere safe": "Backup-Codes — an einem sicheren Ort aufbewahren",
 "Backup completed": "Backup abgeschlossen",
@@ -3192,7 +3191,6 @@
 "Failed to restart interface: {0}": "Interface konnte nicht neu gestartet werden: {0}",
 "Failed to restart service": "Dienst konnte nicht neu gestartet werden",
 "Failed to restart {0}: {1}": "{0} konnte nicht neu gestartet werden: {1}",
-"Failed to retrieve backup codes.": "Backup-Codes konnten nicht abgerufen werden.",
 "Failed to revoke API key": "API-Schlüssel konnte nicht widerrufen werden",
 "Failed to revoke access": "Zugriff konnte nicht widerrufen werden",
 "Failed to revoke certificate": "Zertifikat konnte nicht widerrufen werden",
@@ -5539,7 +5537,6 @@
 "Passkey name must be at least 2 characters long": "Der Passkey-Name muss mindestens 2 Zeichen lang sein",
 "Passkey name must be less than 50 characters": "Der Passkey-Name muss kürzer als 50 Zeichen sein",
 "Passkey registration failed": "Passkey-Registrierung fehlgeschlagen",
-"Passkey registration was cancelled or failed": "Passkey-Registrierung abgebrochen oder fehlgeschlagen",
 "Passkey registration was cancelled. Please try again.": "Die Passkey-Registrierung wurde abgebrochen. Bitte erneut versuchen.",
 "Passkeys": "Passkeys",
 "Passkeys are not supported on this device": "Passkeys werden auf diesem Gerät nicht unterstützt",
@@ -8148,7 +8145,6 @@
 "Waiting for data...": "Warten auf Daten …",
 "Waiting for job to start...": "Warten auf den Start des Auftrags …",
 "Waiting for the site": "Warten auf den Standort",
-"Waiting…": "Warten …",
 "Warm beige and sand tones": "Warme Beige- und Sandtöne",
 "Warm coffee and chocolate tones": "Warme Kaffee- und Schokoladentöne",
 "Warm earth tones": "Warme Erdtöne",
@@ -9463,5 +9459,10 @@
 "Connected sites": "Verbundene Standorte",
 "Site-to-site tunnels": "Site-to-Site-Tunnel",
 "Every client with its interface, site and exit country, from the VPN byte counters. Updated every 5 seconds.": "Jeder Client mit seinem Interface, Standort und Exit-Land, aus den Bytezählern des VPN. Alle 5 Sekunden aktualisiert.",
-"particle size and line width = throughput": "Punktgröße und Linienbreite = Durchsatz"
+"particle size and line width = throughput": "Punktgröße und Linienbreite = Durchsatz",
+"This did not work. Please try again.": "Das hat nicht geklappt. Bitte versuche es erneut.",
+"PASSKEY": "PASSKEY",
+"A passkey signs in to your account on its own. Please confirm that it is you.": "Ein Passkey meldet allein an deinem Konto an. Bitte bestätige, dass du es bist.",
+"Each code signs in once in place of your authenticator app. Please confirm that it is you.": "Jeder Code gilt einmal anstelle deiner Authenticator-App. Bitte bestätige, dass du es bist.",
+"TWO-FACTOR AUTH": "ZWEI-FAKTOR-ANMELDUNG"
 }

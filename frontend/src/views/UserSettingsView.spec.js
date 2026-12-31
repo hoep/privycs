@@ -192,6 +192,15 @@ describe('UserSettingsView.vue', () => {
     expect(typeof wrapper.vm.formatKeyDate(new Date().toISOString())).toBe('string')
   })
 
+  it('loads the backup codes only with the proof of the owner', async () => {
+    const wrapper = await mountView()
+    const calls = () => apiRequest.mock.calls.filter(([u]) => u === '/api/v1/user/mfa/backup-codes')
+    expect(calls()).toHaveLength(0)
+    apiRequest.mockResolvedValueOnce({ success: true, backup_codes: ['11111111'] })
+    expect(await wrapper.vm.loadBackupCodes({ current_password: 'my-password' })).toEqual(['11111111'])
+    expect(calls()[0][1]).toEqual({ method: 'POST', data: { current_password: 'my-password' } })
+  })
+
   it('userInitials computes the upper-cased first+last initials', async () => {
     const wrapper = await mountView()
     expect(typeof wrapper.vm.userInitials).toBe('string')

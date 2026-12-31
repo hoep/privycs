@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/mail"
 	"strings"
@@ -111,4 +113,69 @@ func respondProfileError(w http.ResponseWriter, userID string, err error) {
 	}
 	logger.Error("Failed to update profile of user %s: %v", userID, err)
 	respondWithError(w, http.StatusInternalServerError, "Failed to update profile", nil)
+}
+
+// confirmOwner reads the proof of the account's owner from the request and
+// checks it. It answers the request and returns false when the proof is missing
+// or wrong.
+func confirmOwner(w http.ResponseWriter, r *http.Request, totp *TOTPService, userID string, codeRequired bool) bool {
+	var req struct {
+		CurrentPassword string `json:"current_password"`
+		Code            string `json:"code"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
+		return false
+	}
+	err := checkOwner(r.Context(), totp, userID, req.CurrentPassword, req.Code, codeRequired)
+	var input *profileInputError
+	switch {
+	case err == nil:
+		return true
+	case errors.As(err, &input):
+		respondWithError(w, http.StatusBadRequest, input.message, nil)
+	default:
+		logger.Error("Failed to check the owner of account %s: %v", userID, err)
+		respondWithError(w, http.StatusInternalServerError, "Your identity could not be checked", nil)
+	}
+	return false
+}
+
+// checkOwner wants the password, or a current code where a directory or single
+// sign-on service holds the password. Such an account has nothing to prove
+// itself with until an authenticator app is set up; codeRequired false lets it
+// pass then.
+func checkOwner(ctx context.Context, totp *TOTPService, userID, password, code string, codeRequired bool) error {
+	var external, hasCodes bool
+	var hash string
+	if err := totp.getDB().QueryRowContext(ctx, `
+		SELECT COALESCE(u.ldap_source, false)
+		       OR EXISTS (SELECT 1 FROM user_oauth_accounts o WHERE o.user_id = u.id),
+		       COALESCE(u.totp_enabled, false),
+		       COALESCE(u.password_hash, '')
+		FROM users u WHERE u.id = $1`, userID).Scan(&external, &hasCodes, &hash); err != nil {
+		return err
+	}
+	if !external {
+		return checkOwnPassword(userID, hash, password)
+	}
+	if !hasCodes && !codeRequired {
+		return nil
+	}
+	if ownerChecks.blocked(userID, time.Now()) {
+		return &profileInputError{message: "Too many wrong codes. Try again in 15 minutes."}
+	}
+	if code == "" {
+		return &profileInputError{message: "Please enter a code from your authenticator app"}
+	}
+	valid, err := totp.ValidateTOTPCode(ctx, userID, code)
+	if err != nil {
+		return err
+	}
+	if !valid {
+		ownerChecks.failed(userID, time.Now())
+		return &profileInputError{message: "Invalid TOTP code"}
+	}
+	ownerChecks.clear(userID)
+	return nil
 }

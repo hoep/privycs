@@ -75,8 +75,8 @@
             </b>
             <span>Sign in with Face ID, Touch ID or a security key</span>
           </div>
-          <button class="pbtn pbtn-ghost" style="font-size:13px;padding:9px 16px" :disabled="passkeyBusy" @click="addPasskey">
-            {{ passkeyBusy ? 'Waiting…' : (passkeyEnabled ? 'Add Another' : 'Add Passkey') }}
+          <button class="pbtn pbtn-ghost" style="font-size:13px;padding:9px 16px" @click="askForPasskey">
+            {{ passkeyEnabled ? 'Add Another' : 'Add Passkey' }}
           </button>
         </div>
         <div v-if="twoFAError" class="pnote err" style="margin-top:4px">{{ twoFAError }}</div>
@@ -125,6 +125,18 @@
     </div>
 
     <DisableTotpDialog :show="showDisableTotp" @close="showDisableTotp = false" @disabled="onTotpDisabled" />
+
+    <ConfirmOwnerDialog
+      :show="showAddPasskey"
+      field-id="add-passkey"
+      caption="PASSKEY"
+      title="Add Passkey"
+      message="A passkey signs in to your account on its own. Please confirm that it is you."
+      confirm-text="Continue"
+      :action="addPasskey"
+      @done="onPasskeyAdded"
+      @close="showAddPasskey = false"
+    />
 
     <!-- TOTP SETUP MODAL -->
     <TransitionRoot as="template" :show="showTotpModal">
@@ -240,6 +252,7 @@ import { useAuthStore } from '@/stores/auth'
 import PortalShell from '@/components/layout/PortalShell.vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
+import ConfirmOwnerDialog from '@/components/ui/ConfirmOwnerDialog.vue'
 import DisableTotpDialog from '@/components/ui/DisableTotpDialog.vue'
 import PortalSignInDevices from '@/components/portal/PortalSignInDevices.vue'
 import passkeyApi from '@/services/passkeyApi'
@@ -332,7 +345,7 @@ async function changePassword() {
 const twoFAError = ref('')
 const twoFASuccess = ref('')
 const showDisableTotp = ref(false)
-const passkeyBusy = ref(false)
+const showAddPasskey = ref(false)
 const signInDevices = ref(null)
 
 // TOTP setup modal state
@@ -398,20 +411,21 @@ function closeTotpModal() {
   showTotpModal.value = false
 }
 
-async function addPasskey() {
+function askForPasskey() {
   twoFAError.value = ''
   twoFASuccess.value = ''
-  passkeyBusy.value = true
-  try {
-    const name = `Passkey ${showDate(new Date())}`
-    const res = await passkeyApi.registerPasskey(name)
-    if (res && res.success === false) throw new Error(res.message || tr('Passkey registration failed'))
-    passkeyEnabled.value = true
-    twoFASuccess.value = tr('Passkey added successfully.')
-    signInDevices.value?.loadPasskeys()
-  } catch (e) {
-    twoFAError.value = e.message || tr('Passkey registration was cancelled or failed')
-  } finally { passkeyBusy.value = false }
+  showAddPasskey.value = true
+}
+
+async function addPasskey(proof) {
+  const res = await passkeyApi.registerPasskey(`Passkey ${showDate(new Date())}`, proof)
+  if (res && res.success === false) throw new Error(res.message || tr('Passkey registration failed'))
+}
+
+function onPasskeyAdded() {
+  passkeyEnabled.value = true
+  twoFASuccess.value = tr('Passkey added successfully.')
+  signInDevices.value?.loadPasskeys()
 }
 
 /* ---- sessions ---- */

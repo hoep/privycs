@@ -12,7 +12,7 @@ const stubs = { TransitionRoot: box, TransitionChild: box, Dialog: box, DialogPa
 
 async function open(passwordHere, answer) {
   apiRequest.mockImplementation((url) => url === '/api/v1/self/profile'
-    ? Promise.resolve({ profile: { password_change_allowed: passwordHere } })
+    ? Promise.resolve({ profile: { password_change_allowed: passwordHere, totp_enabled: true } })
     : answer())
   const wrapper = mount(DisableTotpDialog, { props: { show: true }, global: { stubs } })
   await flushPromises()

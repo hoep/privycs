@@ -90,6 +90,12 @@ func (api *PasskeyAPI) BeginPasskeyRegistration(w http.ResponseWriter, r *http.R
 
 	userID := claims.UserID
 
+	// A passkey signs in on its own and outlives a changed password, so an
+	// open session alone does not add one.
+	if !confirmOwner(w, r, NewTOTPService(api.gateway.dbManager.GetDB), userID, false) {
+		return
+	}
+
 	// Begin registration
 	creation, sessionID, err := api.passkeyService.BeginRegistration(r.Context(), userID)
 	if err != nil {

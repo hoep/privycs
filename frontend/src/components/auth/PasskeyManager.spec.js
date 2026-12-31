@@ -31,6 +31,7 @@ const { api, addToast } = vi.hoisted(() => ({
 }))
 
 vi.mock('../../services/passkeyApi.js', () => ({ passkeyApi: api }))
+vi.mock('@/config/api', () => ({ apiRequest: vi.fn().mockResolvedValue({ profile: { password_change_allowed: true } }) }))
 vi.mock('../../composables/useToast.js', () => ({ useToast: () => ({ addToast }) }))
 
 import PasskeyManager from './PasskeyManager.vue'
@@ -116,9 +117,11 @@ describe('PasskeyManager', () => {
     api.listPasskeys.mockClear()
     wrapper.vm.openAddPasskey()
     wrapper.vm.newPasskeyName = 'My iPhone'
+    await flushPromises()
+    await wrapper.find('#passkey-password').setValue('my-password')
     await wrapper.vm.addPasskey()
     await flushPromises()
-    expect(api.registerPasskey).toHaveBeenCalledWith('My iPhone')
+    expect(api.registerPasskey).toHaveBeenCalledWith('My iPhone', { current_password: 'my-password' })
     expect(wrapper.vm.showAddPasskey).toBe(false)
     expect(api.listPasskeys).toHaveBeenCalledTimes(1)
     expect(addToast).toHaveBeenCalledWith(expect.objectContaining({ type: 'success' }))

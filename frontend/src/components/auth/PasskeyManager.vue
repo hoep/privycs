@@ -130,6 +130,9 @@
               />
               <p class="fhint">Give your passkey a recognizable name</p>
             </div>
+            <div style="margin-top:18px">
+              <OwnerProofField ref="proofField" v-model="proof" field-id="passkey" />
+            </div>
 
             <!-- Error display -->
             <div
@@ -162,7 +165,7 @@
             <button
               type="button"
               @click="addPasskey"
-              :disabled="registering || !newPasskeyName.trim()"
+              :disabled="registering || !newPasskeyName.trim() || !proof"
               class="btn btn-primary"
             >
               <svg v-if="registering" class="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
@@ -227,6 +230,8 @@
 import { tr } from '@/i18n'
 import { ref, onMounted, computed, watch } from 'vue'
 import { passkeyApi } from '../../services/passkeyApi.js'
+import OwnerProofField from '../ui/OwnerProofField.vue'
+import { apiErrorText } from '../../utils/apiErrorText.js'
 import { useToast } from '../../composables/useToast.js'
 import { KeyIcon, FingerPrintIcon, ComputerDesktopIcon, DevicePhoneMobileIcon, ShieldCheckIcon, XMarkIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
 
@@ -237,6 +242,8 @@ const passkeys = ref([])
 const loading = ref(true)
 const showAddPasskey = ref(false)
 const newPasskeyName = ref('')
+const proof = ref(null)
+const proofField = ref(null)
 const registering = ref(false)
 const registrationError = ref('')
 const passkeyToDelete = ref(null)
@@ -293,7 +300,7 @@ async function addPasskey() {
     registering.value = true
     registrationError.value = ''
 
-    await passkeyApi.registerPasskey(newPasskeyName.value.trim())
+    await passkeyApi.registerPasskey(newPasskeyName.value.trim(), proof.value)
 
     addToast({
       type: 'success',
@@ -325,8 +332,9 @@ async function addPasskey() {
     } else if (error.message.includes('network')) {
       errorMessage = tr('Network error. Please check your connection and try again.')
     } else if (error.message) {
-      errorMessage = error.message
+      errorMessage = apiErrorText(error)
     }
+    proofField.value?.clear()
 
     registrationError.value = errorMessage
     addToast({
