@@ -73,6 +73,7 @@ type LiveAttackStats struct {
 	Agents      []LiveCount       `json:"agents"`
 	Signatures  []LiveCount       `json:"signatures"`
 	Ports       []LiveCount       `json:"ports"`
+	TopSources  []LiveCount       `json:"top_sources"`
 }
 
 // LiveAttackCursor marks what the browser has already received.
@@ -193,6 +194,8 @@ var liveAttackStatQueries = map[string]string{
 		WHERE "timestamp" > now() - interval '1 hour' GROUP BY 1 ORDER BY 2 DESC LIMIT 12`,
 	"signatures": `SELECT COALESCE(signature, ''), COUNT(*) FROM suricata_alerts
 		WHERE "timestamp" > now() - interval '1 hour' GROUP BY 1 ORDER BY 2 DESC LIMIT 8`,
+	"top_sources": `SELECT COALESCE(host(src_ip), ''), COUNT(*) FROM suricata_alerts
+		WHERE "timestamp" > now() - interval '1 hour' GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 8`,
 	"ports": `SELECT COALESCE(dest_port, 0)::text, COUNT(*) FROM suricata_alerts
 		WHERE "timestamp" > now() - interval '1 hour' GROUP BY 1`, // every port: folded into services below
 }
@@ -231,7 +234,8 @@ func loadLiveAttackStats(ctx context.Context, db *sql.DB) (LiveAttackStats, erro
 	if s.PerMinute, err = loadLiveAttackMinutes(ctx, db); err != nil {
 		return s, err
 	}
-	targets := map[string]*[]LiveCount{"categories": &s.Categories, "agents": &s.Agents, "signatures": &s.Signatures, "ports": &s.Ports}
+	targets := map[string]*[]LiveCount{"categories": &s.Categories, "agents": &s.Agents, "signatures": &s.Signatures, "ports": &s.Ports,
+		"top_sources": &s.TopSources}
 	for name, q := range liveAttackStatQueries {
 		if *targets[name], err = loadLiveCounts(ctx, db, q); err != nil {
 			return s, err

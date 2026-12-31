@@ -1,7 +1,7 @@
 <template>
   <LiveFunnelLayout
     title="Live traffic"
-    subtitle="Client interfaces through agent and provider interface to the exit country, from the VPN byte counters. Updated every 5 seconds."
+    subtitle="Every client with its interface, site and exit country, from the VPN byte counters. Updated every 5 seconds."
     :status="statusText"
     :error="error"
     tone="teal"
@@ -11,9 +11,9 @@
     <template #left>
       <div class="lf-box">
         <div class="lf-box-h">Client interfaces <span class="k">Mbit/s</span></div>
-        <table v-if="data.client_interfaces.length" class="lf-tbl">
+        <table v-if="clientIfaces.length" class="lf-tbl">
           <tbody>
-            <tr v-for="i in data.client_interfaces.slice(0, 12)" :key="i.agent + i.name">
+            <tr v-for="i in clientIfaces.slice(0, 12)" :key="i.agent + i.name">
               <td :class="{ dim: i.mbps < 0.01 }">{{ i.name }}<div class="sub">{{ protoLabel(i.protocol) }} · {{ i.agent }} · {{ i.active_peers }} active</div></td>
               <td>{{ fmt(i.mbps) }}</td>
             </tr>
@@ -39,8 +39,8 @@
       <div class="lf-legend">
         <span><span class="lf-dot" style="background: var(--teal)"></span>through an exit</span>
         <span><span class="lf-dot" style="background: var(--fg-3)"></span>direct (no exit)</span>
-        <span><span class="lf-dot" style="background: rgb(var(--color-info-500))"></span>site-to-site</span>
-        <span>particle size = throughput · split of an interface across providers follows its clients' exits</span>
+        <span><span class="lf-dot" style="background: var(--fg)"></span>site-to-site</span>
+        <span>particle size and line width = throughput</span>
       </div>
     </template>
     <template #right>
@@ -61,7 +61,7 @@
         <table v-if="data.exits.length" class="lf-tbl">
           <tbody>
             <tr v-for="e in data.exits.slice(0, 8)" :key="e.country">
-              <td>{{ e.country }}<div class="sub">{{ e.busy }} of {{ e.exits }} carrying traffic</div></td>
+              <td>{{ countryName(e.country) }}<div class="sub">{{ e.busy }} of {{ e.exits }} carrying traffic</div></td>
               <td>{{ fmt(e.mbps) }}</td>
             </tr>
           </tbody>
@@ -89,12 +89,12 @@
 import { ref, computed, onMounted } from 'vue'
 import { ArrowsRightLeftIcon } from '@heroicons/vue/24/outline'
 import { createFunnel, funnelLogo } from '@/composables/useLiveFunnel'
-import { useLiveTraffic } from '@/composables/useLiveTraffic'
+import { useLiveTraffic, countryName } from '@/composables/useLiveTraffic'
 import LiveSparkTile from '@/components/dashboard/LiveSparkTile.vue'
 import LiveFunnelLayout from './LiveFunnelLayout.vue'
 
 const live = useLiveTraffic()
-const { data, error, statusText, tiles, fmt, protoLabel } = live
+const { data, error, statusText, tiles, clientIfaces, fmt, protoLabel } = live
 const topClients = computed(() => data.clients.slice(0, 8))
 const fullCanvas = ref(null)
 

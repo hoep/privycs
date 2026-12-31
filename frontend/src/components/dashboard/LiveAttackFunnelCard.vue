@@ -15,7 +15,7 @@
 </template>
 
 <script setup>
-// Dashboard card: live attack funnel (sources -> detection -> target ->
+// Dashboard card: live attack funnel (source -> detection -> site ->
 // response). The full view is the Analytics tab "Attacks live".
 import { ref, onMounted } from 'vue'
 import { ShieldExclamationIcon } from '@heroicons/vue/24/outline'
@@ -46,7 +46,7 @@ defineExpose({ poll, stats, feed, cursor, rings, particleFor, statusText })
 .lf-btn:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 .lf-canvas { display: block; width: 100%; height: 400px; }
 .lf-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); }
-@media (max-width: 640px) { .lf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lf-canvas { height: 320px; } }
+@media (max-width: 640px) { .lf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lf-canvas { height: 400px; } }
 @keyframes lf-pulse { 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .lf-live i { animation: none; } }
 </style>

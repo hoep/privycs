@@ -2,6 +2,8 @@
  * Live attack data for the dashboard card and the Analytics "Attacks live"
  * tab: polls GET /api/v1/live/attack-funnel with cursors every 5 s while the
  * component is mounted and replays each batch over the next interval.
+ *
+ * Rings: source address -> detection -> site -> response.
  */
 import { tr } from '@/i18n'
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
@@ -10,12 +12,16 @@ import { apiRequest } from '@/config/api'
 const POLL_MS = 5000
 const HISTORY = 180
 const FEED = 14
-export const RESPONSE = [tr('Alert only'), tr('Auto-ban'), tr('Whitelisted')]
+const RESPONSES = ['alert', 'banned', 'whitelisted']
+const MORE = 'more'
+// nodes per ring in the card and in the full view; the rest is "n more"
+const MAX_NODES = { card: [7, 5, 6], full: [9, 8, 10] }
+const LISTS = ['per_minute', 'categories', 'agents', 'signatures', 'ports', 'top_sources']
 
 export const shortSig = (s) => String(s || '').replace(/^Suricata IDS Alert \(severity:\w+\): /, '').replace(/^(ET|GPL|SURICATA) /, '')
 
 export function useLiveAttacks() {
-  const stats = reactive({ alerts: 0, sources: 0, bans: 0, critical: 0, whitelisted: 0, per_minute: [], categories: [], agents: [], signatures: [], ports: [] })
+  const stats = reactive({ alerts: 0, sources: 0, bans: 0, critical: 0, whitelisted: 0, per_minute: [], categories: [], agents: [], signatures: [], ports: [], top_sources: [] })
   const hist = reactive({ sources: [], bans: [], critical: [] })
   const feed = ref([])
   const cursor = reactive({ alert: 0, ban: 0, decision: 0 })
@@ -44,19 +50,38 @@ export function useLiveAttacks() {
     { label: tr('High / critical · 1 h'), value: String(stats.critical), color: 'danger', points: hist.critical, sub: tr('{0} whitelisted', [stats.whitelisted]) },
   ])
 
-  function rings() {
-    return [
-      { name: tr('SOURCES'), nodes: [] },
-      { name: tr('DETECTION'), nodes: stats.categories.slice(0, 5).map((c) => c.name) },
-      { name: tr('TARGET'), nodes: stats.agents.map((a) => a.name) },
-      { name: tr('RESPONSE'), nodes: RESPONSE },
-    ]
+  // A list of the hour as nodes. Whatever is not listed is "n more"; its events
+  // use that node.
+  function countNodes(list, max, total) {
+    const known = total || list.length
+    const keep = known > max ? max - 1 : max
+    const nodes = list.slice(0, keep).map((x) => ({ id: x.name, label: x.name || tr('Unknown'), value: String(x.count), color: 'teal' }))
+    const rest = known - nodes.length
+    if (rest > 0) nodes.push({ id: MORE, label: tr('{0} more', [rest]), color: 'teal' })
+    return nodes
   }
 
+  function buildView(max) {
+    return [
+      { name: tr('SOURCES'), nodes: countNodes(stats.top_sources, max[0], stats.sources).map((n) => ({ ...n, color: 'warn' })) },
+      { name: tr('DETECTION'), nodes: countNodes(stats.categories, max[1]) },
+      { name: tr('SITES'), nodes: countNodes(stats.agents, max[2]) },
+      { name: tr('RESPONSE'), nodes: [
+        { id: RESPONSES[0], label: tr('Alert only'), color: 'warn' },
+        { id: RESPONSES[1], label: tr('Banned'), value: String(stats.bans), color: 'danger' },
+        { id: RESPONSES[2], label: tr('Whitelisted'), value: String(stats.whitelisted), color: 'teal', dim: !stats.whitelisted },
+      ] },
+    ]
+  }
+  const views = { card: computed(() => buildView(MAX_NODES.card)), full: computed(() => buildView(MAX_NODES.full)) }
+  const rings = (compact) => views[compact ? 'card' : 'full'].value
+
   function particleFor(e, compact) {
-    const response = e.whitelisted ? RESPONSE[2] : e.banned ? RESPONSE[1] : RESPONSE[0]
+    const response = e.whitelisted ? RESPONSES[2] : e.banned ? RESPONSES[1] : RESPONSES[0]
+    const shown = rings(compact)
+    const node = (l, id) => (shown[l].nodes.some((n) => n.id === id) ? id : MORE)
     return {
-      path: [null, e.category, e.agent, response], stop: e.banned && !e.whitelisted ? 4 : 3,
+      path: [node(0, e.source), node(1, e.category), node(2, e.agent), response], stop: e.banned && !e.whitelisted ? 4 : 3,
       // colour = response only (red means banned); severity sets the size
       color: e.whitelisted ? 'teal' : e.banned ? 'danger' : 'warn',
       size: (e.banned ? 3.4 : isHigh(e.severity) ? 2.8 : 1.7) * (compact ? 0.9 : 1), flash: 1,
@@ -84,10 +109,9 @@ export function useLiveAttacks() {
 
   function funnelCfg(compact, logo) {
     return {
-      compact, rings, logo, labels: compact ? [2, 3] : [1, 2, 3],
+      compact, logo,
+      rings: () => rings(compact),
       dust: () => stats.sources,
-      nodeColor: (l, n) => (l === 3 ? (n === RESPONSE[1] ? 'danger' : n === RESPONSE[2] ? 'teal' : 'warn') : 'teal'),
-      nodeDim: () => false,
       center: () => {
         const max = Math.max(...perMinute.value, 1)
         return { value: String(stats.bans), unit: 'banned', label: tr('{0} ALERTS/MIN · 1 H', [currentRate.value]), frac: currentRate.value / max, color: 'danger' }
@@ -96,10 +120,10 @@ export function useLiveAttacks() {
   }
 
   function applyResponse(r) {
-    Object.assign(stats, { per_minute: [], categories: [], agents: [], signatures: [], ports: [] }, r.stats || {})
+    Object.assign(stats, Object.fromEntries(LISTS.map((k) => [k, []])), r.stats || {})
     // The gateway sends null for an empty list (no alerts in the hour); a null
     // here broke the dashboard with "Cannot read properties of null (reading 'map')".
-    for (const k of ['per_minute', 'categories', 'agents', 'signatures', 'ports']) {
+    for (const k of LISTS) {
       if (!Array.isArray(stats[k])) stats[k] = []
     }
     Object.assign(cursor, r.cursor || {})

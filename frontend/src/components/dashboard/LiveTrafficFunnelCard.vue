@@ -15,8 +15,7 @@
 </template>
 
 <script setup>
-// Dashboard card: live traffic funnel (client interface -> agent -> provider
-// interface -> exit country).
+// Dashboard card: live traffic funnel (client -> interface -> site -> exit).
 // The full view is the Analytics tab "Live traffic".
 import { ref, onMounted } from 'vue'
 import { ArrowsRightLeftIcon } from '@heroicons/vue/24/outline'
@@ -25,14 +24,14 @@ import { useLiveTraffic } from '@/composables/useLiveTraffic'
 import LiveSparkTile from './LiveSparkTile.vue'
 
 const live = useLiveTraffic()
-const { data, hist, error, statusText, tiles, rings, flowPath, poll } = live
+const { data, hist, error, statusText, tiles, view, poll } = live
 const cardCanvas = ref(null)
 
 onMounted(() => {
   if (cardCanvas.value) live.attach(createFunnel(cardCanvas.value, live.funnelCfg(true, funnelLogo())), true)
 })
 
-defineExpose({ poll, data, hist, rings, flowPath, statusText })
+defineExpose({ poll, data, hist, view, statusText })
 </script>
 
 <style scoped>
@@ -47,7 +46,7 @@ defineExpose({ poll, data, hist, rings, flowPath, statusText })
 .lf-btn:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 .lf-canvas { display: block; width: 100%; height: 400px; }
 .lf-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); }
-@media (max-width: 640px) { .lf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lf-canvas { height: 320px; } }
+@media (max-width: 640px) { .lf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lf-canvas { height: 400px; } }
 @keyframes lf-pulse { 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .lf-live i { animation: none; } }
 </style>

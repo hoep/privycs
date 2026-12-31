@@ -110,6 +110,7 @@ type LiveTrafficResponse struct {
 	Interfaces   []LiveTrafficIface    `json:"client_interfaces"`
 	Providers    []LiveTrafficProvider `json:"provider_interfaces"`
 	Flows        []LiveTrafficFlow     `json:"flows"`
+	ClientFlows  []LiveClientFlow      `json:"client_flows"`
 }
 
 // LiveTrafficIface is one client-side interface (WireGuard, AmneziaWG,
@@ -140,6 +141,20 @@ type LiveTrafficFlow struct {
 	Agent     string  `json:"agent"`
 	Provider  string  `json:"provider"`
 	Country   string  `json:"country"`
+	Mbps      float64 `json:"mbps"`
+}
+
+// LiveClientFlow is the traffic of one device through one client interface to
+// its exit country (Country empty: direct, without an exit). Device is the
+// same for the twins of a device on several agents.
+type LiveClientFlow struct {
+	Device    string  `json:"device"`
+	Name      string  `json:"name"`
+	Protocol  string  `json:"protocol"`
+	Agent     string  `json:"agent"`
+	Interface string  `json:"interface"`
+	Country   string  `json:"country"`
+	Direct    bool    `json:"direct"`
 	Mbps      float64 `json:"mbps"`
 }
 
@@ -310,7 +325,45 @@ func buildLiveTraffic(in liveTrafficInput) LiveTrafficResponse {
 	}
 	finishLiveTraffic(&resp, clients, exits, s2s, ingress, agents)
 	resp.Interfaces, resp.Providers, resp.Flows = buildLiveInterfaces(in)
+	resp.ClientFlows = buildLiveClientFlows(in)
 	return resp
+}
+
+// buildLiveClientFlows lists every device with traffic, largest first. A
+// device without an exit is listed only above the idle rate: the unused twin
+// of a device carries nothing but keepalives.
+func buildLiveClientFlows(in liveTrafficInput) []LiveClientFlow {
+	out := []LiveClientFlow{}
+	add := func(f LiveClientFlow, rate float64) {
+		f.Agent, f.Mbps = shortAgentName(f.Agent), round3(rate)
+		if f.Mbps <= 0 || (f.Direct && rate < liveIdleMbps) {
+			return
+		}
+		out = append(out, f)
+	}
+	for k, m := range in.Meta {
+		rate, seen := in.Rates[k]
+		if !seen || m.Kind != "client" {
+			continue
+		}
+		l, linked := in.Links[m.PeerID]
+		add(LiveClientFlow{Device: k.Key, Name: m.Name, Protocol: m.Protocol, Agent: k.Agent, Interface: k.Iface,
+			Country: l.Country, Direct: !linked}, rate)
+	}
+	for _, c := range in.Extra {
+		add(LiveClientFlow{Device: c.Protocol + "/" + c.Agent + "/" + c.Name, Name: c.Name, Protocol: c.Protocol, Agent: c.Agent,
+			Interface: c.Interface, Country: c.ExitCC, Direct: !c.ExitLinked}, c.Mbps)
+	}
+	sort.Slice(out, func(a, b int) bool {
+		if out[a].Mbps != out[b].Mbps {
+			return out[a].Mbps > out[b].Mbps
+		}
+		return out[a].Name+out[a].Agent+out[a].Interface < out[b].Name+out[b].Agent+out[b].Interface
+	})
+	if len(out) > liveMaxFlows {
+		out = out[:liveMaxFlows]
+	}
+	return out
 }
 
 type liveExitRef struct{ agent, name string }

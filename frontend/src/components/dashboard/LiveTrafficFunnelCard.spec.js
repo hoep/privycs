@@ -42,6 +42,12 @@ const sample = {
     { interface: 'wgShield1', agent: 'us', provider: 'other', country: 'US', mbps: 0.2 },
     { interface: 'awgShield1', agent: 'dev', provider: 'direct', country: '', mbps: 0.004 },
   ],
+  client_flows: [
+    { device: 'K1', name: 'Phone', protocol: 'wireguard', agent: 'dev', interface: 'wgShield1', country: 'AT', direct: false, mbps: 2.7 },
+    { device: 'K2', name: 'Laptop', protocol: 'wireguard', agent: 'dev', interface: 'wgMobile1', country: '', direct: true, mbps: 1 },
+    { device: 'K1', name: 'Phone', protocol: 'wireguard', agent: 'us', interface: 'wgShield1', country: 'US', direct: false, mbps: 0.2 },
+    { device: 'K3', name: 'Tablet', protocol: 'amneziawg', agent: 'dev', interface: 'awgShield1', country: 'AT', direct: false, mbps: 0.004 },
+  ],
 }
 
 beforeEach(() => {
@@ -64,28 +70,49 @@ describe('LiveTrafficFunnelCard', () => {
     expect(tiles).toHaveLength(4)
     expect(tiles[0].text()).toContain('3.79')
     expect(tiles[1].text()).toContain('5.7')
-    expect(tiles[2].text()).toContain('3') // three interfaces above keepalive
-    expect(tiles[2].text()).toContain('of 4 client interfaces')
+    expect(tiles[2].text()).toContain('Active clients2') // Phone and Laptop; Tablet only keepalives
+    expect(tiles[2].text()).toContain('on 3 of 3 interfaces') // tunnels between sites are not client interfaces
     expect(tiles[3].text()).toContain('of 259 reporting')
     expect(w.vm.statusText).toBe('live')
     w.unmount()
   })
 
-  it('builds the rings from live data', async () => {
+  const labels = (view) => view.rings.map((r) => r.nodes.map((n) => n.label))
+
+  it('shows every client, interface, site and exit once', async () => {
     apiRequest.mockResolvedValue(sample)
     const w = mount(LiveTrafficFunnelCard)
     await flushPromises()
-    const rings = w.vm.rings()
-    // the same interface name on two agents is labelled with its agent
-    expect(rings[0].nodes).toEqual(['wgRouter1', 'wgShield1@dev', 'wgShield1@us', 'awgShield1'])
-    expect(rings[1].nodes).toEqual(['site2site', 'dev'])
-    expect(rings[2].nodes).toEqual(['wgVPNProviders1', 'Direct', 'Site-to-site']) // idle provider hidden
-    expect(rings[3].nodes).toEqual(['AT', 'Other']) // US has no busy exit
-    const r3 = rings[3].nodes
-    expect(w.vm.flowPath(sample.flows[1], r3)).toEqual(['wgShield1@dev', 'dev', 'wgVPNProviders1', 'AT'])
-    expect(w.vm.flowPath(sample.flows[0], r3)).toEqual(['wgRouter1', 'dev', 'Site-to-site', null])
-    expect(w.vm.flowPath(sample.flows[2], r3)).toEqual(['wgShield1@us', 'us', null, 'Other'])
-    expect(w.vm.flowPath(sample.flows[3], r3)).toEqual(['awgShield1', 'dev', 'Direct', null])
+    const view = w.vm.view(true)
+    expect(view.rings.map((r) => r.name)).toEqual(['CLIENTS', 'INTERFACES', 'SITES', 'EXITS'])
+    expect(labels(view)).toEqual([
+      ['Phone', 'Laptop', 'Tablet', 'Connected sites'], // Phone is on two sites, still one client
+      ['wgShield1 · dev', 'wgMobile1', 'wgShield1 · us', 'awgShield1', 'Site-to-site tunnels'],
+      ['dev', 'us'],
+      ['Austria', 'United States', 'Direct, no exit', 'Site-to-site'],
+    ])
+    expect(view.rings[0].nodes[0].value).toBe('2.9')
+    expect(view.rings[0].nodes.map((n) => n.dim)).toEqual([false, false, true, false])
+    expect(view.links.map((l) => l.path)).toEqual([
+      ['c:K1', 'i:dev/wgShield1', 'a:dev', 'e:AT'], ['c:K2', 'i:dev/wgMobile1', 'a:dev', 'direct'],
+      ['c:K1', 'i:us/wgShield1', 'a:us', 'e:US'], ['c:K3', 'i:dev/awgShield1', 'a:dev', 'e:AT'], ['s2s', 's2s', 'a:dev', 's2s'],
+    ])
+    w.unmount()
+  })
+
+  it('folds the smallest clients and tells apart devices of the same name', async () => {
+    const client_flows = Array.from({ length: 12 }, (_, i) => ({ device: 'K' + i, name: i < 2 ? 'iPhone' : 'Client ' + i,
+      protocol: 'wireguard', agent: 'dev', interface: i ? 'wgShield1' : 'wgMobile1', country: i === 3 ? '' : 'AT', direct: false, mbps: 12 - i }))
+    apiRequest.mockResolvedValue({ ...sample, client_flows, flows: [] })
+    const w = mount(LiveTrafficFunnelCard)
+    await flushPromises()
+    const [clients, , , exits] = labels(w.vm.view(true))
+    expect(clients).toEqual(['iPhone · wgMobile1', 'iPhone · wgShield1', 'Client 2', 'Client 3', 'Client 4', 'Client 5', 'Client 6', '5 more'])
+    expect(exits).toEqual(['Austria', 'Unknown'])
+    const rest = w.vm.view(true).links.filter((l) => l.path[0] === 'more')
+    expect(rest).toHaveLength(1)
+    expect(rest[0].mbps).toBe(15)
+    expect(labels(w.vm.view(false))[0]).toHaveLength(12) // the full view has room for all
     w.unmount()
   })
 
@@ -96,7 +123,7 @@ describe('LiveTrafficFunnelCard', () => {
     await flushPromises()
     await vi.advanceTimersByTimeAsync(5000)
     expect(apiRequest).toHaveBeenCalledTimes(2)
-    expect(w.vm.hist.ifaces).toEqual([3, 3])
+    expect(w.vm.hist.clients).toEqual([2, 2])
     w.unmount()
   })
 

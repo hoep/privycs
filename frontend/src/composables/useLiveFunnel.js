@@ -2,11 +2,16 @@
  * Live funnel canvas engine for the dashboard cards "Live traffic" and
  * "Attacks live".
  *
- * Rings from outside in: ring 0 (sources), ring 1..3 (labelled nodes), the
- * Privycs logo at the bottom. Particles travel ring to ring along a path of
- * node NAMES (nodes come and go as live data changes; a name that vanished
- * falls back to a fixed angle). A particle either stops on a ring and fades
- * (stop = ring index) or falls into the logo (stop = 4), which lights up.
+ * Four labelled rings from outside in, then the Privycs logo at the bottom.
+ * Each ring has its own list beside the funnel: a heading and one line per
+ * node with its value, joined to the node by a thin line. Rings alternate
+ * between the left and the right list and keep their nodes on that side, so a
+ * list never crosses the funnel and every node is written exactly once.
+ *
+ * Particles travel ring to ring along a path of node IDS (nodes come and go as
+ * live data changes; an id that vanished continues straight in). A particle
+ * either stops on a ring and fades (stop = ring index) or falls into the logo
+ * (stop = 4), which lights up.
  *
  * Colours come from the console theme tokens and are re-read when the theme
  * changes. The engine renders nothing when the canvas has no 2D context
@@ -14,7 +19,10 @@
  */
 
 const SQUASH = 0.36
-const NARROW_PX = 560
+const NARROW_PX = 460
+const ARC = 1.15 // nodes of a ring spread over +/- this angle on their side
+const SANS = 'Inter, system-ui, sans-serif'
+const MONO = '"Fira Code", monospace'
 
 function rgbVar(cs, name, fallback) {
   const v = cs.getPropertyValue(name).trim()
@@ -43,11 +51,9 @@ export function readFunnelColors() {
  * Create a funnel on a canvas.
  * cfg: {
  *   compact: bool,
- *   rings: () => [{ name, nodes: [string] } x4],
+ *   rings: () => [{ name, nodes: [{ id, label, value, color, dim }] } x4],
+ *   links: () => [{ path: [id x4], color, frac }], // current connections (optional)
  *   dust: () => number,                 // points in the outer cloud
- *   nodeColor: (ring, name) => key,     // colour key for a node marker
- *   nodeDim: (ring, name) => bool,
- *   labels: [ringIndex...],             // rings whose node names are drawn
  *   center: () => ({ value, unit, label, frac, color }),
  *   logo: HTMLImageElement | null,
  * }
@@ -57,10 +63,10 @@ export function createFunnel(canvas, cfg) {
   const parts = []
   let dust = []
   let colors = readFunnelColors()
-  let W = 0, H = 0, cx = 0, cy = 0, R = 0
-  // narrow: phone width. The funnel then stretches downwards to use the
-  // canvas height (stretch = depth factor), labels are kept inside the
-  // canvas and the ring names are left out.
+  let W = 0, H = 0, cx = 0, cy = 0, R = 0, colW = 0
+  let view = [] // the rings with the place of every node, set once per frame
+  // narrow: phone width. Smaller type, and the lists reach over the edge of
+  // the funnel. stretch = depth factor, uses the height of the canvas.
   let narrow = false, stretch = 1.9
   let flash = 0, gauge = 0, last = 0, raf = 0, stopped = false
   const compact = !!cfg.compact
@@ -76,23 +82,48 @@ export function createFunnel(canvas, cfg) {
     canvas.height = H * dpr
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     narrow = W < NARROW_PX
-    R = Math.min(W * (narrow ? 0.4 : 0.42), H / (SQUASH * 2 + 1.42))
+    colW = narrow ? W * 0.36 : Math.min(compact ? 194 : 240, W * 0.33)
+    const free = W / 2 - colW + (narrow ? 16 : 2)
+    R = Math.max(40, Math.min(free, H / (SQUASH * 2 + 1.42)))
     cx = W / 2
-    cy = H * 0.22
-    stretch = 1.9
-    if (narrow) fitNarrow()
+    fitHeight()
+    layout()
     seedDust()
   }
 
-  // On a narrow canvas the width limits R, so the default depth leaves the
-  // lower part of a tall canvas empty: stretch the depth (capped) and centre
-  // the funnel vertically in what is left.
-  function fitNarrow() {
-    cy = R * SQUASH * 1.15 + 24
-    const below = gaugeR() + plateGap() + plateH() + 10
-    const free = H - cy - below
-    stretch = Math.max(1.9, Math.min(3, free / (R * depth[4])))
+  // The lists limit the width of the funnel, so its default depth would leave
+  // the lower part of the canvas empty: stretch it (capped) and centre the
+  // funnel in what is left.
+  function fitHeight() {
+    cy = R * SQUASH * 1.15 + 14
+    const free = H - cy - (gaugeR() + plateGap() + plateH() + 10)
+    stretch = Math.max(1.9, Math.min(6, free / (R * depth[4])))
     cy += Math.max(0, (free - R * depth[4] * stretch) / 2)
+  }
+
+  const isLeft = (l) => l % 2 === 0
+  const rowH = () => (compact ? 15 : 18)
+  const headH = () => (compact ? 17 : 21)
+
+  // Places every ring's list and its nodes. The upper list of a side starts at
+  // the top, the lower one beside its ring, both kept inside the canvas.
+  function layout() {
+    const rings = cfg.rings()
+    view = rings.map((ring, l) => {
+      const n = ring.nodes.length
+      return {
+        name: ring.name,
+        nodes: ring.nodes.map((node, i) => {
+          const spread = n > 1 ? -ARC + (i / (n - 1)) * 2 * ARC : 0
+          return { ...node, a: isLeft(l) ? Math.PI - spread : spread }
+        }),
+      }
+    })
+    for (const side of [[0, 2], [1, 3]]) {
+      const h = side.map((l) => (view[l]?.nodes.length ? headH() + view[l].nodes.length * rowH() : 0))
+      const lower = Math.max(h[0] + 22, Math.min(ringY(side[1]) - h[1] / 2, H - h[1] - 8))
+      ;[8, lower].forEach((top, i) => { if (view[side[i]]) view[side[i]].top = top })
+    }
   }
 
   const logoR = () => Math.max(compact ? 22 : 30, R * radii[4] * 1.05)
@@ -111,25 +142,21 @@ export function createFunnel(canvas, cfg) {
   const ringY = (l) => cy + R * depth[l] * stretch
   const ringPt = (l, a) => ({ x: cx + Math.cos(a) * R * radii[l], y: ringY(l) + Math.sin(a) * R * radii[l] * SQUASH })
 
-  function angleOf(l, name, fallback) {
-    const nodes = cfg.rings()[l]?.nodes || []
-    const i = nodes.indexOf(name)
-    if (i < 0) return fallback
-    return -Math.PI / 2 + ((i + 0.5) / nodes.length) * Math.PI * 2 + l * 0.35
+  function angleOf(l, id) {
+    const node = view[l]?.nodes.find((x) => x.id === id)
+    return node ? node.a : null
   }
 
   // A path entry that is null or not (any more) a node continues the
   // particle straight in from the previous ring instead of jumping.
   function baseAngle(p, l) {
-    if (l === 0) return p.a0
-    const a = p.path[l] == null ? null : angleOf(l, p.path[l], null)
-    return a == null ? baseAngle(p, l - 1) : a
+    const a = p.path[l] == null ? null : angleOf(l, p.path[l])
+    if (a != null) return a
+    return l === 0 ? p.a0 : baseAngle(p, l - 1)
   }
 
   function pointOf(p, l) {
-    if (l >= 4) return { x: cx, y: ringY(4) }
-    if (l === 0) return ringPt(0, p.a0)
-    return ringPt(l, baseAngle(p, l) + p.jit)
+    return l >= 4 ? { x: cx, y: ringY(4) } : ringPt(l, baseAngle(p, l) + p.jit)
   }
 
   function position(p) {
@@ -141,16 +168,17 @@ export function createFunnel(canvas, cfg) {
     return { x: A.x + (B.x - A.x) * e, y: A.y + (B.y - A.y) * e }
   }
 
-  /** Add a particle: { path: [_, n1, n2, n3], stop: 3|4, color, size, alpha } */
+  /** Add a particle: { path: [id0, id1, id2, id3], stop: 3|4, color, size, alpha } */
   function add(p) {
     if (!ctx || parts.length > 900) return
     parts.push({
-      ...p, t: 0, a0: p.a0 ?? Math.random() * Math.PI * 2, jit: (Math.random() - 0.5) * 0.22,
+      ...p, t: 0, a0: Math.random() * Math.PI * 2, jit: (Math.random() - 0.5) * 0.1,
       v: (0.004 + Math.random() * 0.003) * (compact ? 1.2 : 1),
     })
   }
 
   function drawFrame(dt) {
+    layout()
     ctx.clearRect(0, 0, W, H)
     ctx.fillStyle = colors.fg3
     ctx.globalAlpha = 0.45
@@ -160,13 +188,13 @@ export function createFunnel(canvas, cfg) {
     }
     ctx.globalAlpha = 1
     drawGrid()
+    drawLinks()
     drawParticles(dt)
-    drawNodes()
+    view.forEach(drawRing)
     drawCenter(dt)
   }
 
   function drawGrid() {
-    const rings = cfg.rings()
     ctx.strokeStyle = colors.line
     ctx.lineWidth = 1
     for (let i = 0; i < 36; i++) {
@@ -180,10 +208,6 @@ export function createFunnel(canvas, cfg) {
       ctx.strokeStyle = l === 0 ? colors.line : colors.teal
       ctx.globalAlpha = l === 0 ? 1 : 0.35
       ctx.stroke(); ctx.globalAlpha = 1
-      if (!compact && !narrow && l > 0 && l < 4) {
-        ctx.fillStyle = colors.fg3; ctx.font = '500 10px "Fira Code", monospace'; ctx.textAlign = 'left'
-        ctx.fillText(rings[l].name, cx + r + 6, ringY(l) + 3)
-      }
     }
   }
 
@@ -208,41 +232,66 @@ export function createFunnel(canvas, cfg) {
     ctx.globalAlpha = 1
   }
 
-  function drawNodes() {
-    const rings = cfg.rings()
-    for (const l of cfg.labels) {
-      // ring 0 (up to 12 sources) is too crowded to label on a phone; the
-      // tables next to the funnel list them
-      if (narrow && l === 0) continue
-      const nodes = rings[l]?.nodes || []
-      nodes.forEach((name) => {
-        const q = ringPt(l, angleOf(l, name, 0))
-        ctx.globalAlpha = cfg.nodeDim && cfg.nodeDim(l, name) ? 0.4 : 1
-        ctx.fillStyle = colors.card; ctx.strokeStyle = colors[cfg.nodeColor(l, name)] || colors.teal; ctx.lineWidth = 1.4
-        ctx.beginPath(); ctx.arc(q.x, q.y, l === 0 ? 2.5 : 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
-        ctx.fillStyle = l === 0 ? colors.fg3 : colors.fg2
-        const px = (l === 0 ? 9.5 : 10.5) - (narrow ? 1 : 0)
-        ctx.font = `${l === 0 ? 400 : 500} ${px}px "Fira Code", monospace`
-        drawLabel(name, q, q.x < cx - 4)
-        ctx.globalAlpha = 1
-      })
+  // The current connections as faint lines, so the way of a client stays
+  // readable between two particles.
+  function drawLinks() {
+    for (const link of cfg.links ? cfg.links() : []) {
+      const p = { path: link.path, a0: 0, jit: 0 }
+      ctx.strokeStyle = colors[link.color] || colors.teal
+      ctx.lineWidth = 1 + 3 * Math.max(0, Math.min(1, link.frac || 0))
+      ctx.globalAlpha = 0.28
+      ctx.beginPath()
+      for (let l = 0; l <= 4; l++) {
+        const q = pointOf(p, l)
+        if (l) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y)
+      }
+      ctx.stroke()
     }
+    ctx.globalAlpha = 1
   }
 
-  // A node label sits beside its marker, on the outer side. When it does not
-  // fit there it is centred above the marker, shifted into the canvas and
-  // shortened only if it is wider than the canvas.
-  function drawLabel(text, q, left) {
-    const w = ctx.measureText(text).width
-    if (left ? q.x - 8 - w >= 4 : q.x + 8 + w <= W - 4) {
-      ctx.textAlign = left ? 'right' : 'left'
-      ctx.fillText(text, q.x + (left ? -8 : 8), q.y - 6)
-      return
+  // One ring: the heading and the lines of its list, and its markers.
+  function drawRing(ring, l) {
+    if (!ring.nodes.length) return
+    const left = isLeft(l), pad = narrow ? 6 : 12
+    const outer = left ? pad : W - pad, inner = left ? colW : W - colW
+    const px = narrow ? 9.5 : compact ? 11 : 12
+    ctx.textAlign = left ? 'left' : 'right'
+    ctx.font = `500 ${narrow ? 8.5 : 9.5}px ${MONO}`
+    ctx.fillStyle = colors.teal
+    ctx.fillText(ring.name, outer, ring.top + 9)
+    ring.nodes.forEach((node, i) => {
+      const y = ring.top + headH() + i * rowH() + rowH() / 2
+      const q = ringPt(l, node.a)
+      const color = colors[node.color] || colors.teal
+      const width = drawRow(node, { left, outer, y, px, max: colW - pad - 6 })
+      ctx.strokeStyle = color; ctx.lineWidth = 0.8; ctx.globalAlpha = node.dim ? 0.18 : 0.4
+      ctx.beginPath(); ctx.moveTo(outer + (left ? 1 : -1) * (width + 5), y); ctx.lineTo(inner, y); ctx.lineTo(q.x, q.y); ctx.stroke()
+      ctx.globalAlpha = node.dim ? 0.5 : 1
+      ctx.fillStyle = colors.card; ctx.lineWidth = 1.5
+      ctx.beginPath(); ctx.arc(q.x, q.y, narrow ? 3 : 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+      ctx.globalAlpha = 1
+    })
+  }
+
+  // Name and value of a node; the name is shortened, never the value. The
+  // name is on the outside, returns the width used.
+  function drawRow(node, { left, outer, y, px, max }) {
+    const dir = left ? 1 : -1
+    const nameFont = `500 ${px}px ${SANS}`, valueFont = `500 ${px - 0.5}px ${MONO}`
+    ctx.font = valueFont
+    const vw = node.value ? ctx.measureText(node.value).width + 6 : 0
+    ctx.font = nameFont
+    const name = fitWidth(node.label, max - vw)
+    const nw = ctx.measureText(name).width
+    ctx.fillStyle = node.dim ? colors.fg3 : colors.fg
+    ctx.fillText(name, outer, y + px * 0.35)
+    if (vw) {
+      ctx.font = valueFont
+      ctx.fillStyle = node.dim ? colors.fg3 : colors[node.color] || colors.teal
+      ctx.fillText(node.value, outer + dir * (nw + 6), y + px * 0.35)
     }
-    const t = fitWidth(text, W - 8)
-    const tw = ctx.measureText(t).width
-    ctx.textAlign = 'center'
-    ctx.fillText(t, Math.min(Math.max(q.x, 4 + tw / 2), W - 4 - tw / 2), q.y - 9)
+    return nw + vw
   }
 
   function fitWidth(text, max) {

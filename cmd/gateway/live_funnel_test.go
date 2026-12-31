@@ -434,3 +434,42 @@ func TestAddLiveExtraSeries(t *testing.T) {
 		t.Fatalf("no links must add nothing, got %+v", out)
 	}
 }
+
+// The funnel shows every device once per interface it uses. The twin of a
+// device keeps the device id, a device without an exit appears only with real
+// traffic, and names are never merged across devices.
+func TestBuildLiveClientFlows(t *testing.T) {
+	phoneDev, phoneUS := lk("agent-privycs-dev", "wgShield1", "K1"), lk("agent-privycs-us", "wgShieldUS", "K1")
+	other, idle := lk("agent-privycs-dev", "wgMobile1", "K2"), lk("agent-privycs-dev", "wgMobile1", "K3")
+	home := lk("agent-privycs-dev", "wgRouter1", "R")
+	got := buildLiveClientFlows(liveTrafficInput{
+		Meta: map[liveSeriesKey]livePeerMeta{
+			phoneDev: {Kind: "client", Name: "Phone", Protocol: liveProtoWireGuard, PeerID: 1},
+			phoneUS:  {Kind: "client", Name: "Phone", Protocol: liveProtoWireGuard, PeerID: 2},
+			other:    {Kind: "client", Name: "Phone", Protocol: liveProtoWireGuard, PeerID: 3},
+			idle:     {Kind: "client", Name: "Tablet", Protocol: liveProtoWireGuard, PeerID: 4},
+			home:     {Kind: "s2s", Name: "Home", Protocol: liveProtoSiteToSite, PeerID: 5},
+		},
+		Rates: map[liveSeriesKey]float64{phoneDev: 3, phoneUS: 0.002, other: 1, idle: 0.004, home: 9},
+		Links: map[int64]liveShieldLink{1: {ExitName: "AT-VIE-MV-001", Country: "AT"}, 2: {ExitName: "US-NYC-MV-001", Country: "US"}},
+		Extra: []LiveTrafficClient{{Name: "alice", Agent: "agent-privycs-dev", Interface: "ovnShield1", Protocol: liveProtoOpenVPN,
+			Mbps: 0.5, Exit: "DE-FRA-MV-101", ExitCC: "DE", ExitLinked: true}},
+	})
+	want := []LiveClientFlow{
+		{Device: "K1", Name: "Phone", Protocol: liveProtoWireGuard, Agent: "dev", Interface: "wgShield1", Country: "AT", Mbps: 3},
+		{Device: "K2", Name: "Phone", Protocol: liveProtoWireGuard, Agent: "dev", Interface: "wgMobile1", Direct: true, Mbps: 1},
+		{Device: "openvpn/agent-privycs-dev/alice", Name: "alice", Protocol: liveProtoOpenVPN, Agent: "dev", Interface: "ovnShield1", Country: "DE", Mbps: 0.5},
+		{Device: "K1", Name: "Phone", Protocol: liveProtoWireGuard, Agent: "us", Interface: "wgShieldUS", Country: "US", Mbps: 0.002},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("flows = %+v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("flow %d = %+v, want %+v", i, got[i], want[i])
+		}
+	}
+	if none := buildLiveClientFlows(liveTrafficInput{}); none == nil || len(none) != 0 {
+		t.Fatalf("no traffic must give an empty list, not null: %+v", none)
+	}
+}
