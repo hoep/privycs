@@ -114,7 +114,7 @@ func TestSetWireguardPeerPSK_WritesAndSyncs(t *testing.T) {
 			"interface": "wg_DC1_US", "public_key": pskTestPubB, "preshared_key": pskTestKey,
 		})
 		joined := strings.Join(calls, "|")
-		if !strings.Contains(joined, "tee /etc/wireguard/wg_DC1_US.conf") || !strings.Contains(joined, "wg syncconf wg_DC1_US /dev/stdin") {
+		if !strings.Contains(joined, "tee /etc/wireguard/.wg_DC1_US.conf.privycs-new") || !strings.Contains(joined, "wg syncconf wg_DC1_US /dev/stdin") {
 			t.Fatalf("calls = %q", calls)
 		}
 		if strings.Contains(joined, " down ") || strings.Contains(joined, "wg-quick up") {

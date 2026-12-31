@@ -37,6 +37,9 @@ func (g *Gateway) startIPSecInterfaceOnSite(ctx context.Context, existing *IPSec
 		return errIPSecSiteOffline
 	}
 
+	// Not while another full configuration of it is on its way.
+	defer lockIPSecDeploy(id)()
+
 	// Build the full ipsec_start_interface payload. Shared with the
 	// digital-twin deploy path (deployIPSecInterfaceToAgent) so a cloned
 	// interface renders a byte-identical, working swanctl config.

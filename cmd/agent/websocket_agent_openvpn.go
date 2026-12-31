@@ -134,10 +134,16 @@ func (w *WebSocketAgent) createOpenVPNInterfaceCommand(args map[string]interface
 			}
 		}
 	} else {
-		// Generate PKI (CA, server cert, DH params, TLS-Auth key, CRL)
+		// Generate PKI (CA unless one is sent, server cert, DH params, TLS-Auth key, CRL)
 		logger.Info("Generating new PKI for interface: %s", interfaceName)
+		var ca *openvpnCAMaterial
+		if cert, _ := args["ca_cert"].(string); cert != "" {
+			key, _ := args["ca_key"].(string)
+			crl, _ := args["ca_crl"].(string)
+			ca = &openvpnCAMaterial{cert: cert, key: key, crl: crl}
+		}
 		var err error
-		pkiPaths, err = GeneratePKI(interfaceName)
+		pkiPaths, err = generatePKI(interfaceName, ca)
 		if err != nil {
 			return &CommandResult{
 				Success: false,
@@ -887,11 +893,8 @@ func generateOpenVPNServerConfig(configPath string, args map[string]interface{})
 	}
 
 	// Write config file with sudo (no shell interpolation of configPath)
-	cmd := execCommand("tee", configPath)
-	cmd.Stdin = strings.NewReader(config)
-	cmd.Stdout = nil // Discard tee stdout echo
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("failed to write config file: %v", err)
+	if err := writeRootFile(configPath, []byte(config), 0600); err != nil {
+		return fmt.Errorf("failed to write config file: %w", err)
 	}
 	return nil
 }
@@ -1142,31 +1145,14 @@ exit 0
 
 	// Write NAT UP script (interface-specific filename, no shell interpolation)
 	natUpPath := filepath.Join(scriptsDir, fmt.Sprintf("%s-nat-up.sh", interfaceName))
-	cmd = execCommand("tee", natUpPath)
-	cmd.Stdin = strings.NewReader(onlyOnceScript(natUpScript))
-	cmd.Stdout = nil
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("failed to write nat-up script: %v", err)
+	if err := writeRootFile(natUpPath, []byte(onlyOnceScript(natUpScript)), 0755); err != nil {
+		return fmt.Errorf("failed to write nat-up script: %w", err)
 	}
 
 	// Write NAT DOWN script (interface-specific filename, no shell interpolation)
 	natDownPath := filepath.Join(scriptsDir, fmt.Sprintf("%s-nat-down.sh", interfaceName))
-	cmd = execCommand("tee", natDownPath)
-	cmd.Stdin = strings.NewReader(natDownScript)
-	cmd.Stdout = nil
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("failed to write nat-down script: %v", err)
-	}
-
-	// Make scripts executable
-	cmd = execCommand("chmod", "0755", natUpPath)
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("failed to set nat-up permissions: %v", err)
-	}
-
-	cmd = execCommand("chmod", "0755", natDownPath)
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("failed to set nat-down permissions: %v", err)
+	if err := writeRootFile(natDownPath, []byte(natDownScript), 0755); err != nil {
+		return fmt.Errorf("failed to write nat-down script: %w", err)
 	}
 
 	// Set ownership to root:root
@@ -1337,8 +1323,7 @@ func (w *WebSocketAgent) getOpenVPNPKIDataCommand(args map[string]interface{}) *
 
 	// Read server config to extract settings
 	configPath := filepath.Join("/etc/openvpn/server", interfaceName+".conf")
-	// #nosec G304 -- agent reads a system file at an internally-constructed path (config/PID/PKI/sysfs), not unsanitized external input
-	if configData, err := os.ReadFile(configPath); err == nil {
+	if configData, err := readFileWithSudo(configPath); err == nil {
 		config := string(configData)
 		result["config_file"] = config
 

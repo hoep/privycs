@@ -120,6 +120,10 @@ func (g *Gateway) buildLegacyWireGuardConfig(req InterfaceCreateRequest) string 
 	return config.String()
 }
 
+// answerAfterClose is how long an answer received before the connection ended
+// may take to be processed.
+const answerAfterClose = 2 * time.Second
+
 // sendCommandWithTimeout sends command to agent and waits for response
 func (g *Gateway) sendCommandWithTimeout(agent *AgentConnection, msg GatewayMessage, timeout time.Duration) (*GatewayMessage, error) {
 	// Extract command name for logging
@@ -176,6 +180,16 @@ func (g *Gateway) sendCommandWithTimeout(agent *AgentConnection, msg GatewayMess
 	case response := <-responseChan:
 		logger.Debug("sendCommandWithTimeout: Received response for requestID=%s, success=%v", msg.RequestID, response.Data["success"])
 		return response, nil
+	case <-agent.done:
+		// The site is gone. Its answer may be among the messages already
+		// received; nothing comes after them. To the caller it is a timeout:
+		// the change may have been carried out.
+		select {
+		case response := <-responseChan:
+			return response, nil
+		case <-time.After(answerAfterClose):
+			return nil, fmt.Errorf("the connection to the site ended before it answered: %w", ErrCommandTimeout)
+		}
 	case <-time.After(timeout):
 		logger.Error("sendCommandWithTimeout: Timeout after %v for agent %s, command=%s, requestID=%s", timeout, agent.ID, cmdName, msg.RequestID)
 		return nil, fmt.Errorf("%w after %v", ErrCommandTimeout, timeout)

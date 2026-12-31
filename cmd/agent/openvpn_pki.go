@@ -67,8 +67,21 @@ func GetPKIPaths(interfaceName string) PKIPaths {
 	}
 }
 
+// openvpnCAMaterial is a stored CA the gateway sends for a new server.
+type openvpnCAMaterial struct {
+	cert, key string
+	crl       string // empty: none was signed yet
+}
+
 // GeneratePKI generates complete PKI for OpenVPN interface
 func GeneratePKI(interfaceName string) (*PKIPaths, error) {
+	return generatePKI(interfaceName, nil)
+}
+
+// generatePKI makes the files a server needs. With a CA given the server gets
+// its certificate from it and takes over its revocation list; otherwise it gets
+// a CA of its own.
+func generatePKI(interfaceName string, ca *openvpnCAMaterial) (*PKIPaths, error) {
 	logger.Info("Generating PKI for OpenVPN interface: %s", interfaceName)
 
 	paths := GetPKIPaths(interfaceName)
@@ -78,8 +91,13 @@ func GeneratePKI(interfaceName string) (*PKIPaths, error) {
 		return nil, fmt.Errorf("failed to create PKI directory: %v", err)
 	}
 
-	// Generate CA
-	if err := generateCA(paths, interfaceName); err != nil {
+	if ca != nil {
+		for path, content := range map[string]string{paths.CACertPath: ca.cert, paths.CAKeyPath: ca.key} {
+			if err := writeFileWithSudo(path, []byte(content), 0600); err != nil {
+				return nil, fmt.Errorf("failed to write CA: %w", err)
+			}
+		}
+	} else if err := generateCA(paths, interfaceName); err != nil {
 		return nil, fmt.Errorf("failed to generate CA: %v", err)
 	}
 
@@ -98,8 +116,13 @@ func GeneratePKI(interfaceName string) (*PKIPaths, error) {
 		return nil, fmt.Errorf("failed to generate TLS-Auth key: %v", err)
 	}
 
-	// Generate initial CRL (required for crl-verify in OpenVPN config)
-	if err := generateCRL(paths); err != nil {
+	// The CRL (required for crl-verify in OpenVPN config): the CA's own, so
+	// that revoked clients stay out here too, or an empty one.
+	if ca != nil && ca.crl != "" {
+		if err := writeFileWithSudo(paths.CRLPath, []byte(ca.crl), 0600); err != nil {
+			return nil, fmt.Errorf("failed to write CRL: %w", err)
+		}
+	} else if err := generateCRL(paths); err != nil {
 		return nil, fmt.Errorf("failed to generate CRL: %v", err)
 	}
 
@@ -188,9 +211,15 @@ func generateServerCert(paths PKIPaths, interfaceName string) error {
 		return fmt.Errorf("failed to generate server key: %v", err)
 	}
 
+	// Random: several servers can share a CA, and a serial is unique per CA.
+	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 127))
+	if err != nil {
+		return fmt.Errorf("failed to generate serial number: %w", err)
+	}
+
 	// Server Certificate Template
 	serverTemplate := x509.Certificate{
-		SerialNumber: big.NewInt(2),
+		SerialNumber: serial,
 		Subject: pkix.Name{
 			Organization: []string{"Privycs OpenVPN"},
 			Country:      []string{"DE"},
@@ -371,7 +400,13 @@ func loadCA(paths PKIPaths) (*x509.Certificate, *rsa.PrivateKey, error) {
 
 	caKey, err := x509.ParsePKCS1PrivateKey(block.Bytes)
 	if err != nil {
-		return nil, nil, fmt.Errorf("failed to parse CA key: %v", err)
+		// Imported and openssl-made keys are PKCS#8.
+		parsed, pkcs8Err := x509.ParsePKCS8PrivateKey(block.Bytes)
+		rsaKey, isRSA := parsed.(*rsa.PrivateKey)
+		if pkcs8Err != nil || !isRSA {
+			return nil, nil, fmt.Errorf("failed to parse CA key: %v", err)
+		}
+		caKey = rsaKey
 	}
 
 	return caCert, caKey, nil

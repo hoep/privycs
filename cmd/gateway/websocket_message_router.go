@@ -301,6 +301,9 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 	case "ipsec_loaded_conns":
 		// Which IPsec connections strongSwan has loaded on the site.
 		go safelyHandle(agent.ID, msg.Type, func() { g.handleIPSecLoadedConns(agent.ID, msg.Data) })
+	case "ipsec_live_clients":
+		// Who is connected, sent once after each login of the site.
+		go safelyHandle(agent.ID, msg.Type, func() { g.handleIPSecLiveClients(agent, msg) })
 	case "ipsec_client_disconnected":
 		// Agent detected IPSec client SA removal - cleanup routing
 		logger.Info("Received ipsec_client_disconnected from agent %s", agent.ID)

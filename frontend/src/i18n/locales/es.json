@@ -9465,5 +9465,8 @@
 "A passkey signs in to your account on its own. Please confirm that it is you.": "Una passkey inicia sesión en su cuenta por sí sola. Confirme que es usted.",
 "Each code signs in once in place of your authenticator app. Please confirm that it is you.": "Cada código sirve una vez en lugar de su aplicación de autenticación. Confirme que es usted.",
 "TWO-FACTOR AUTH": "AUTENTICACIÓN EN DOS PASOS",
-"After this, signing in with your password also needs a passkey or a code from your authenticator app. Set up a second one of them, so that a lost device does not lock you out.": "Después, iniciar sesión con su contraseña también requiere una passkey o un código de su aplicación de autenticación. Configure una segunda opción para que un dispositivo perdido no le deje sin acceso."
+"After this, signing in with your password also needs a passkey or a code from your authenticator app. Set up a second one of them, so that a lost device does not lock you out.": "Después, iniciar sesión con su contraseña también requiere una passkey o un código de su aplicación de autenticación. Configure una segunda opción para que un dispositivo perdido no le deje sin acceso.",
+"Existing CAs of this site can be shared between its servers": "Los servidores de este sitio pueden compartir sus CA existentes",
+"Create a new CA": "Crear una CA nueva",
+"Could not load the certificate authorities: {0}": "No se pudieron cargar las autoridades de certificación: {0}"
 }

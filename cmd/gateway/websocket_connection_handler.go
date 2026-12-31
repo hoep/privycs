@@ -240,8 +240,8 @@ func (g *Gateway) sendCommandsToAgent(agent *AgentConnection) {
 		}
 		// Use thread-safe SendMessage instead of direct WriteJSON
 		if err := agent.SendMessage(cmd); err != nil {
+			// The next command may work; agent.done ends the loop.
 			logger.Info("Failed to send command to agent %s: %v", agent.ID, err)
-			break
 		} else {
 			logger.Debug("Command sent successfully to agent %s", agent.ID)
 		}

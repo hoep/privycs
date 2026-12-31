@@ -705,21 +705,13 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 
 	logger.Debug("Writing CCD file: %s with content length: %d", ccdPath, len(ccdContent))
 
-	// Use sudo tee to write as root since /etc/openvpn is owned by root
-	cmd := execCommand("tee", ccdPath)
-	cmd.Stdin = strings.NewReader(ccdContent)
-	if output, err := cmd.CombinedOutput(); err != nil {
-		logger.Error("Failed to write CCD file: %v, output: %s", err, string(output))
+	// In one step: the server reads the file whenever the client connects.
+	if err := writeRootFile(ccdPath, []byte(ccdContent), 0644); err != nil {
+		logger.Error("Failed to write CCD file: %v", err)
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to write ccd file: %v", err),
 		}
-	}
-
-	// Set proper permissions
-	chmodCmd := execCommand("chmod", "644", ccdPath)
-	if err := chmodCmd.Run(); err != nil {
-		logger.Warning("Failed to set ccd file permissions: %v", err)
 	}
 
 	logger.Info("CCD file updated: %s", ccdPath)

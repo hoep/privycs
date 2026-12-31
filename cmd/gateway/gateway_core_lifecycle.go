@@ -90,6 +90,15 @@ func (g *Gateway) Stop() error {
 	// the agents are closed, and all of them still need the database.
 	httpDone := g.shutdownHTTPServer(10 * time.Second)
 
+	// A change on its way to a site gets its answer and is saved.
+	var httpErr error
+	httpEnded := false
+	select {
+	case httpErr = <-httpDone:
+		httpEnded = true
+	case <-time.After(finishRequestsTimeout):
+	}
+
 	// Close all agent connections
 	g.agentsMutex.Lock()
 	for _, agent := range g.agents {
@@ -133,13 +142,19 @@ func (g *Gateway) Stop() error {
 	}
 
 	// Close the database last: everything above may still write to it.
-	httpErr := <-httpDone
+	if !httpEnded {
+		httpErr = <-httpDone
+	}
 	if g.dbManager != nil {
 		_ = g.dbManager.Close()
 	}
 
 	return httpErr
 }
+
+// finishRequestsTimeout is how long Stop lets running requests finish before it
+// closes the agent connections.
+const finishRequestsTimeout = 5 * time.Second
 
 // agentTeardownTimeout bounds how long Stop waits for closed agent connections
 // to record their disconnect. With the HTTP shutdown running in parallel, Stop

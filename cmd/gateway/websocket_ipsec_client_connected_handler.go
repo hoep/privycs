@@ -283,45 +283,8 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 	// Step 1: Match connection in DB using same multi-strategy lookup as connect handler.
 	// We avoid matching on virtual_ip because the SA monitor may report a different VIP
 	// than what's stored in DB (e.g., after re-key events or parser edge cases).
-	var connectionID int
-	var storedVIP sql.NullString
-
 	ipsecRepo := repository.NewIPSecSQL(db)
-
-	// Strategy 1: Match by interface_name + remote_id (most precise)
-	err := ipsecRepo.FindConnectionForDisconnectByRemoteIDRow(ctx, interfaceLookupName, agent.ID, remoteID).Scan(
-		&connectionID, &storedVIP,
-	)
-
-	if err == sql.ErrNoRows && remoteID != "" {
-		// Strategy 2: Match by connection_name containing remote_id prefix
-		remoteUser := remoteID
-		if atIdx := strings.Index(remoteID, "@"); atIdx > 0 {
-			remoteUser = remoteID[:atIdx]
-		}
-		err = ipsecRepo.FindConnectionForDisconnectByConnectionNameRow(ctx, interfaceLookupName, agent.ID, remoteUser).Scan(
-			&connectionID, &storedVIP,
-		)
-	}
-
-	if err == sql.ErrNoRows && remoteID != "" {
-		// Strategy 2b: Match by certificate CN extracted from DN.
-		// See connect handler for full explanation.
-		cn := services.ExtractCNFromDN(remoteID)
-		if cn != "" {
-			err = ipsecRepo.FindConnectionForDisconnectByCertCNRow(ctx, interfaceLookupName, agent.ID, cn).Scan(
-				&connectionID, &storedVIP,
-			)
-		}
-	}
-
-	if err == sql.ErrNoRows {
-		// Strategy 3: The interface's only connection (single-client case)
-		err = ipsecRepo.FindOnlyConnectionForDisconnectOnInterfaceRow(ctx, interfaceLookupName, agent.ID, remoteID).Scan(
-			&connectionID, &storedVIP,
-		)
-	}
-
+	connectionID, storedVIP, err := g.findIPSecConnectionOfClient(ctx, agent.ID, interfaceLookupName, remoteID)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			logger.Warning("IPSec connection not found for disconnect: interface_name=%s, remote=%s, agent=%s", connectionName, remoteID, agent.ID)

@@ -483,6 +483,7 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	// What follows spans several round trips to the site; leaving the page
 	// must not stop it half-way.
 	ctx := context.WithoutCancel(r.Context())
+	defer lockChange("openvpn-client", id)()
 	repo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
 	existing, err := repo.GetByID(ctx, id)
 	if err == sql.ErrNoRows {

@@ -383,6 +383,8 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	defer lockChange("ipsec-interface", id)()
+
 	// Get existing interface
 	existing, err := g.getIPSecInterfaceByID(r.Context(), id)
 	if err == sql.ErrNoRows {
@@ -588,6 +590,10 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 	// payload start, create and the twin deploy already use.
 	if err := g.deployIPSecUpdateToAgent(r.Context(), agent, id, restartRequired, identityChanged); err != nil {
 		logger.Error("IPSec %s: saved but not applied on site: %v", existing.InterfaceName, err)
+		if errors.Is(err, ErrCommandTimeout) {
+			respondAgentCommandError(w, err)
+			return
+		}
 		respondWithError(w, http.StatusBadGateway, "Saved, but the site did not apply the change: "+err.Error(), nil)
 		return
 	}

@@ -56,3 +56,25 @@ func (m *ipsecSAMonitor) reportLoadedConns() {
 	}
 	m.lastLoaded, m.loadedSent = key, true
 }
+
+// reportLiveClients sends once per connection who is connected right now. The
+// connect and disconnect events of the time without a connection are lost; with
+// the list the gateway notices the clients that left meanwhile.
+func (m *ipsecSAMonitor) reportLiveClients(sas map[string]*ipsecSAState) {
+	if m.liveSent {
+		return
+	}
+	clients := make([]map[string]string, 0, len(sas))
+	for _, sa := range sas {
+		clients = append(clients, map[string]string{"connection_name": sa.ConnectionName, "remote_id": sa.RemoteID})
+	}
+	if err := m.agent.sendMessage(GatewayMessage{
+		Type:      "ipsec_live_clients",
+		Timestamp: time.Now(),
+		Data:      map[string]interface{}{"clients": clients},
+	}); err != nil {
+		logger.Debug("IPSec: connected clients not sent: %v", err)
+		return
+	}
+	m.liveSent = true
+}

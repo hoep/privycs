@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/internal/gateway/services"
 	"github.com/hoep/privycs/pkg/logger"
@@ -603,116 +602,11 @@ func (g *Gateway) regenerateIPSecInterfaceConfig(ctx context.Context, interfaceI
 		return
 	}
 
-	agent := g.GetAgentByID(existing.AgentID)
-	if agent == nil {
-		logger.Warning("regenerateIPSecInterfaceConfig: agent not connected for interface %d", interfaceID)
-		return
-	}
-
-	// Resolve certs (needed for config regeneration)
-	localCerts, caCerts := g.resolveIPSecCertPaths(ctx, existing)
-
-	// Build the same start data as HandleStartIPSecInterface
-	startData := map[string]interface{}{
-		"interface_name": existing.InterfaceName,
-		"interface_id":   interfaceID,
-		"interface_type": existing.InterfaceType,
-		"create_config":  true,
-		"auth_method":    existing.AuthMethod,
-	}
-	g.applyIPSecServerCertData(ctx, startData, existing, existing.ID, localCerts, caCerts)
-	if existing.VirtualIPPool != nil {
-		startData["pool_name"] = existing.InterfaceName + "-pool"
-		startData["pool_addrs"] = *existing.VirtualIPPool
-		startData["server_address"], _, _ = strings.Cut(ptrToString(existing.Address), "/")
-		// Prefer DB-configured IPv6 pool (see other start path for full
-		// rationale; this third copy exists for the autostart code path).
-		if existing.VirtualIPPoolIPv6 != nil && *existing.VirtualIPPoolIPv6 != "" {
-			startData["pool_addrs_ipv6"] = *existing.VirtualIPPoolIPv6
-		} else if ipv6Pool := services.GenerateIPv6PoolFromIPv4(*existing.VirtualIPPool); ipv6Pool != "" {
-			startData["pool_addrs_ipv6"] = ipv6Pool
-		}
-	}
-	if poolDNS := g.resolveIPSecPoolDNS(ctx, existing.PushDNS, existing.AgentID); len(poolDNS) > 0 {
-		startData["pool_dns"] = poolDNS
-	}
-	if dnsDomains := g.resolveIPSecPoolDNSDomains(ctx); len(dnsDomains) > 0 {
-		startData["pool_dns_domains"] = dnsDomains
-	}
-	if len(existing.IKEProposals) > 0 {
-		startData["ike_proposals"] = existing.IKEProposals
-	}
-	if len(existing.ESPProposals) > 0 {
-		startData["esp_proposals"] = existing.ESPProposals
-	}
-	if len(existing.LocalAddrs) > 0 {
-		startData["local_addrs"] = existing.LocalAddrs
-	}
-	if len(existing.RemoteAddrs) > 0 {
-		startData["remote_addrs"] = existing.RemoteAddrs
-	}
-	if len(existing.LocalTS) > 0 {
-		startData["local_ts"] = existing.LocalTS
-	}
-	// Default local_ts = full-tunnel (0.0.0.0/0, ::/0). push_routes is
-	// reserved for client-side route injection, NOT local_ts narrowing.
-	// See HandleStartIPSecInterface for the full reasoning.
-	if _, hasLocalTS := startData["local_ts"]; !hasLocalTS {
-		localTS := []string{"0.0.0.0/0"}
-		if existing.VirtualIPPoolIPv6 != nil && strings.TrimSpace(*existing.VirtualIPPoolIPv6) != "" {
-			localTS = append(localTS, "::/0")
-		}
-		startData["local_ts"] = localTS
-	}
-	if len(existing.RemoteTS) > 0 {
-		startData["remote_ts"] = existing.RemoteTS
-	}
-	if existing.MobIKE != nil && *existing.MobIKE {
-		startData["mobike"] = true
-	}
-	if existing.Encap != nil && *existing.Encap {
-		startData["encap"] = true
-	}
-	if existing.EAPEnabled {
-		startData["eap_enabled"] = true
-		eapUsers, err := g.getIPSecEAPUsers(ctx, interfaceID)
-		if err != nil {
-			logger.Error("IPSec interface %s keeps its current configuration: %v", existing.InterfaceName, err)
-			return
-		}
-		if len(eapUsers) > 0 {
-			var users []map[string]string
-			for _, u := range eapUsers {
-				users = append(users, map[string]string{
-					"username": u.Username,
-					"password": u.PasswordEncrypted,
-				})
-			}
-			startData["eap_users"] = users
-		}
-	}
-
-	// Add TS overrides
-	connectionOverrides, err := g.buildIPSecConnectionTSOverrides(ctx, interfaceID)
-	if err != nil {
+	// The same complete configuration as a start: a copy of it kept here left
+	// out the PSK, the clients' PPKs, lifetimes and DPD.
+	if err := g.deployIPSecInterfaceToAgent(ctx, interfaceID); err != nil {
 		logger.Error("IPSec interface %s keeps its current configuration: %v", existing.InterfaceName, err)
 		return
 	}
-	if len(connectionOverrides) > 0 {
-		startData["connection_overrides"] = connectionOverrides
-	}
-
-	msg := GatewayMessage{
-		Type:      "ipsec_start_interface",
-		AgentID:   existing.AgentID,
-		Timestamp: time.Now(),
-		RequestID: uuid.New().String(),
-		Data:      startData,
-	}
-
-	logger.Info("Regenerating IPSec config for interface %s (bypass network change, %d TS overrides)", existing.InterfaceName, len(connectionOverrides))
-	_, err = g.sendCommandWithTimeout(agent, msg, 60*time.Second)
-	if err != nil {
-		logger.Warning("Failed to regenerate IPSec config for interface %s: %v", existing.InterfaceName, err)
-	}
+	logger.Info("IPSec interface %s: configuration sent again after a client changed", existing.InterfaceName)
 }

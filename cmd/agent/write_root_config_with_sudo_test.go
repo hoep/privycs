@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -19,7 +20,7 @@ func TestWriteRootConfigWithSudo_ReplacesTheFileInOneStep(t *testing.T) {
 	if err := writeRootConfigWithSudo("/etc/wireguard/ovl-x.conf", []byte("[Interface]\n")); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	tmp := "/etc/wireguard/ovl-x.conf.privycs-new"
+	tmp := "/etc/wireguard/.ovl-x.conf.privycs-new"
 	want := []string{"install -m 600 /dev/null " + tmp, "tee " + tmp, "sync " + tmp, "mv -f " + tmp + " /etc/wireguard/ovl-x.conf"}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("calls = %q, want %q", got, want)
@@ -50,6 +51,41 @@ func TestWriteRootConfigWithSudo_FailureKeepsTheOldFile(t *testing.T) {
 		if entries, _ := os.ReadDir(dir); len(entries) != 1 {
 			t.Errorf("%s: %d files left, want 1", failing, len(entries))
 		}
+	}
+}
+
+// Two writers of one file prepare it under the same name. Without the lock they
+// mixed their contents or took the prepared file away from each other.
+func TestWriteFileWithSudo_ConcurrentWritersDoNotMix(t *testing.T) {
+	uc3WgHandlersSwapExec(t, func(name string, args ...string) *exec.Cmd { return exec.Command(name, args...) })
+	path := filepath.Join(t.TempDir(), "client")
+	valid := map[string]bool{}
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		content := strings.Repeat(string(rune('a'+i)), 5000)
+		valid[content] = true
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			write := func() error { return writeFileWithSudo(path, []byte(content), 0o640) }
+			if i%2 == 0 {
+				write = func() error { return writeRootFile(path, []byte(content), 0o640) }
+			}
+			if err := write(); err != nil {
+				t.Errorf("writer %d: %v", i, err)
+			}
+		}(i)
+	}
+	wg.Wait()
+	got, err := os.ReadFile(path)
+	if err != nil || !valid[string(got)] {
+		t.Fatalf("file holds a mix (%d bytes), err %v", len(got), err)
+	}
+	if info, _ := os.Stat(path); info.Mode().Perm() != 0o640 {
+		t.Errorf("mode = %v", info.Mode().Perm())
+	}
+	if entries, _ := os.ReadDir(filepath.Dir(path)); len(entries) != 1 {
+		t.Errorf("%d files left, want 1", len(entries))
 	}
 }
 

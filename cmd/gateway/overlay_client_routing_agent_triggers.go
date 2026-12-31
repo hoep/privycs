@@ -738,6 +738,8 @@ func (g *Gateway) buildOpenVPNClientCCDArgs(ctx context.Context, clientID int) (
 // handlers, the twin autosync worker and the migration service -- none of them
 // run on the agent's message-queue workers, so blocking is safe.
 func (g *Gateway) triggerExcludedNetworkCCDUpdate(ctx context.Context, clientID int) error {
+	// An older file must not reach the site after a newer one.
+	defer lockChange("openvpn-client-ccd", clientID)()
 	ccdData, agentID, err := g.buildOpenVPNClientCCDArgs(ctx, clientID)
 	if err != nil {
 		logger.Error("Failed to build CCD update for OpenVPN client %d: %v", clientID, err)

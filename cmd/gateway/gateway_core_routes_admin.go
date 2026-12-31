@@ -453,7 +453,7 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(systemUpdatesHandler.HandleCheckUpdates))))).Methods("POST", "OPTIONS")
 
-	router.HandleFunc("/api/v1/system/updates/upgrade",
+	router.HandleFunc(systemUpgradePath,
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(

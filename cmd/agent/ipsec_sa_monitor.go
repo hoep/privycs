@@ -80,6 +80,7 @@ type ipsecSAMonitor struct {
 	running            bool
 	lastLoaded         string // loaded connection names last reported
 	loadedSent         bool
+	liveSent           bool // the connected clients were sent on this connection
 }
 
 // startIPSecSAMonitor launches the SA polling goroutine.
@@ -154,6 +155,7 @@ func (m *ipsecSAMonitor) checkSAChanges() {
 
 	outputStr := string(output)
 	currentSAs := m.parseSAStates(outputStr)
+	m.reportLiveClients(currentSAs)
 
 	m.mu.Lock()
 	defer m.mu.Unlock()

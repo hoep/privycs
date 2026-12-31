@@ -45,6 +45,8 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	// into vanilla WireGuard.
 	obfuscationSent := jsonHasKey(body, "obfuscation_enabled")
 
+	defer lockChange("wireguard-interface", interfaceID)()
+
 	// Get existing interface to retrieve agent_id, name, encrypted private key, and
 	// existing config-affecting fields for smart restart detection
 	var agentID, interfaceName string
@@ -565,6 +567,12 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	// current port).
 	if req.ListenPort > 0 && req.ListenPort != existingListenPort && !testing.Testing() {
 		go g.pushTCPTunnelsToAgent(agentID)
+	}
+
+	if newAddressStr != existingAddress {
+		// The site's DNS server listens on the new address only after its
+		// settings are sent again.
+		g.RequestDebouncedDNSSync(agentID)
 	}
 
 	// Log system activity event for interface update

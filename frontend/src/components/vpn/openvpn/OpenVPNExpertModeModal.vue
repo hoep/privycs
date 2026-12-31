@@ -304,6 +304,15 @@
                         </div>
                       </div>
 
+                      <!-- Certificate authority: a new one, or one of this site -->
+                      <div v-if="formData.interface_mode !== 'client'" class="adv4" style="margin-bottom:22px">
+                        <div style="grid-column:span 2">
+                          <label class="flabel">Certificate Authority</label>
+                          <AppListbox v-model="formData.ca_id" :options="caOptions" />
+                          <div class="fhint">Existing CAs of this site can be shared between its servers</div>
+                        </div>
+                      </div>
+
                       <!-- Row 3: connection -->
                       <div class="adv4">
                         <div>
@@ -399,9 +408,10 @@ import {
   XCircleIcon,
   XMarkIcon
 } from '@heroicons/vue/24/outline'
-import { createOpenVPNInterface } from '@/services/openvpnApi'
+import { createOpenVPNInterface, getOpenVPNCAs } from '@/services/openvpnApi'
 import { apiRequest } from '@/config/api'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
+import AppListbox from '@/components/ui/AppListbox.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import { useToast } from '@/composables/useToast'
 
@@ -498,7 +508,26 @@ const formData = ref({
   keepalive_timeout: 60,
   max_clients: 100,
   client_to_client: false,
-  verbosity: 3
+  verbosity: 3,
+  ca_id: 0 // 0 = the site makes a new CA
+})
+
+// Certificate authorities of the selected site
+const siteCAs = ref([])
+const caOptions = computed(() => [
+  { value: 0, label: tr('Create a new CA') },
+  ...siteCAs.value.map(ca => ({ value: ca.id, label: ca.name }))
+])
+watch(() => formData.value.agent_id, async (agentId) => {
+  formData.value.ca_id = 0
+  siteCAs.value = []
+  if (!agentId) return
+  try {
+    const { cas } = await getOpenVPNCAs({ agent_id: agentId })
+    if (formData.value.agent_id === agentId) siteCAs.value = cas || []
+  } catch (error) {
+    showToast(tr('Could not load the certificate authorities: {0}', [error.message]), 'error')
+  }
 })
 
 // Two-page layout: 0 = Configuration (basics/role/mode/network), 1 = Advanced.
@@ -1011,20 +1040,23 @@ const handleSubmit = async () => {
       tun_mtu: formData.value.tun_mtu || 1500,
       description: formData.value.description || '',
       autostart: formData.value.autostart,
-      compression: formData.value.compression || 'none',
+      compress: formData.value.compression || 'none',
       cipher: formData.value.cipher || 'AES-256-GCM',
-      auth: formData.value.auth || 'SHA256',
+      auth_digest: formData.value.auth || 'SHA256',
       keepalive_interval: formData.value.keepalive_interval || 10,
       keepalive_timeout: formData.value.keepalive_timeout || 60,
       max_clients: formData.value.max_clients || 100,
       client_to_client: formData.value.client_to_client || false,
-      verbosity: formData.value.verbosity || 3
+      log_verbosity: formData.value.verbosity || 3
     }
 
     if (!clientMode) {
       payload.listen_port = formData.value.port
       payload.protocol = formData.value.protocol
       payload.server_network = formData.value.server_network
+      if (formData.value.ca_id) {
+        payload.ca_id = formData.value.ca_id
+      }
       if (formData.value.server_network_ipv6) {
         payload.server_network_ipv6 = formData.value.server_network_ipv6
       }

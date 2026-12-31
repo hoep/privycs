@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 )
 
 // ============================================================================
@@ -91,8 +93,8 @@ var execCommandWithoutSudo = func(name string, args ...string) *exec.Cmd { //nol
 // ============================================================================
 
 // writeFileWithSudo writes a file to a privileged location using sudo.
-// It writes to a temp file first, then uses sudo mv to place it at the target path,
-// and finally sets the requested permissions via sudo chmod.
+// The content goes to a temp file, from there next to the target, and replaces the
+// target in one step once it is on disk (see replaceFileInOneStep).
 //
 // Usage:
 //
@@ -114,56 +116,78 @@ var writeFileWithSudo = func(path string, data []byte, perm os.FileMode) error {
 	// Clean up temp file on any error path
 	defer func() { _ = os.Remove(tmpFile) }()
 
-	// Move with sudo to target location
-	cmd := execCommand("mv", tmpFile, path)
-	if output, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("sudo mv failed: %v - %s", err, string(output))
+	defer lockFileWrite(path)()
+	next := nextToFile(path)
+	if output, err := execCommand("mv", "-f", tmpFile, next).CombinedOutput(); err != nil {
+		_ = execCommand("rm", "-f", "--", next).Run()
+		return fmt.Errorf("sudo mv failed: %w - %s", err, strings.TrimSpace(string(output)))
 	}
-
-	// Set permissions with sudo
-	cmd = execCommand("chmod", fmt.Sprintf("%o", perm), path)
-	if output, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("sudo chmod failed: %v - %s", err, string(output))
+	if output, err := execCommand("chmod", fmt.Sprintf("%o", perm), next).CombinedOutput(); err != nil {
+		_ = execCommand("rm", "-f", "--", next).Run()
+		return fmt.Errorf("sudo chmod failed: %w - %s", err, strings.TrimSpace(string(output)))
 	}
+	return replaceFileInOneStep(next, path)
+}
 
+// fileWriteLocks holds one lock per file.
+var fileWriteLocks sync.Map
+
+// lockFileWrite keeps two writers of the same file apart: both prepare it under
+// the same name. Usage: defer lockFileWrite(path)()
+func lockFileWrite(path string) func() {
+	l, _ := fileWriteLocks.LoadOrStore(path, &sync.Mutex{})
+	mu := l.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
+}
+
+// nextToFile names the new content of a file until it replaces the old one. It
+// is hidden: nothing that reads a whole directory (*.conf, dnsmasq) picks it up.
+func nextToFile(path string) string {
+	return filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".privycs-new")
+}
+
+// replaceFileInOneStep brings next to disk and renames it over path. After a
+// power loss there is either the old file or the new one, never a part of it.
+// Moving a file in from /tmp does not give that: /tmp is often a file system of
+// its own, and the move then is a copy.
+func replaceFileInOneStep(next, path string) error {
+	for _, step := range [][]string{{"sync", next}, {"mv", "-f", next, path}} {
+		if output, err := execCommand(step[0], step[1:]...).CombinedOutput(); err != nil {
+			_ = execCommand("rm", "-f", "--", next).Run()
+			return fmt.Errorf("failed to replace %s (%s): %w - %s", path, step[0], err, strings.TrimSpace(string(output)))
+		}
+	}
 	return nil
 }
 
-// rootConfigTmpSuffix marks the new content of a config file until it replaces
-// the old one. Nothing that looks for *.conf picks such a file up.
-const rootConfigTmpSuffix = ".privycs-new"
-
 // writeRootConfigWithSudo writes a secret config file (WireGuard .conf with a
 // private key) into a root-owned directory: mode 0600, owner root:root.
-//
-// The new content is written next to the file, brought to disk and only then
-// renamed over it: after a power loss there is either the old file or the new
-// one, never a part of it. Moving a file in from /tmp does not give that, /tmp
-// is often a file system of its own and the move then is a copy.
 var writeRootConfigWithSudo = func(path string, data []byte) error {
-	tmp := path + rootConfigTmpSuffix
+	return writeRootFile(path, data, 0600)
+}
+
+// writeRootFile writes a file that belongs to root and replaces the old one in
+// one step.
+func writeRootFile(path string, data []byte, perm os.FileMode) error {
+	defer lockFileWrite(path)()
+	next := nextToFile(path)
 	fail := func(step string, output []byte, err error) error {
-		_ = execCommand("rm", "-f", "--", tmp).Run()
+		_ = execCommand("rm", "-f", "--", next).Run()
 		return fmt.Errorf("failed to write %s (%s): %w - %s", path, step, err, strings.TrimSpace(string(output)))
 	}
-	// Create it empty with its final mode: the key is never readable to others.
-	if output, err := execCommand("install", "-m", "600", "/dev/null", tmp).CombinedOutput(); err != nil {
+	// Create it empty with its final mode: a key is never readable to others.
+	if output, err := execCommand("install", "-m", fmt.Sprintf("%o", perm), "/dev/null", next).CombinedOutput(); err != nil {
 		return fail("create", output, err)
 	}
-	write := execCommand("tee", tmp)
+	write := execCommand("tee", next)
 	write.Stdin = bytes.NewReader(data)
 	var stderr bytes.Buffer
 	write.Stderr = &stderr // stdout repeats the content, private key included
 	if err := write.Run(); err != nil {
 		return fail("write", stderr.Bytes(), err)
 	}
-	if output, err := execCommand("sync", tmp).CombinedOutput(); err != nil {
-		return fail("sync", output, err)
-	}
-	if output, err := execCommand("mv", "-f", tmp, path).CombinedOutput(); err != nil {
-		return fail("replace", output, err)
-	}
-	return nil
+	return replaceFileInOneStep(next, path)
 }
 
 // removeFilesWithSudo is the counterpart of writeFileWithSudo: it deletes

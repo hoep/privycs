@@ -4056,5 +4056,10 @@
 "Your email address is managed by your identity provider (LDAP/SSO) and cannot be changed here": "O seu endereço de e-mail é gerido pelo fornecedor de identidade (LDAP/SSO) e não pode ser alterado aqui",
 "This is not a valid email address": "Este não é um endereço de e-mail válido",
 "The email address must not be empty": "O endereço de e-mail não pode estar vazio",
-"Your identity could not be checked": "Não foi possível verificar a sua identidade"
+"Your identity could not be checked": "Não foi possível verificar a sua identidade",
+"The selected certificate authority does not exist": "A autoridade de certificação selecionada não existe",
+"Failed to load the certificate authority": "Não foi possível carregar a autoridade de certificação",
+"The selected certificate authority belongs to another site": "A autoridade de certificação selecionada pertence a outro site",
+"The selected certificate authority is expired or cannot sign certificates": "A autoridade de certificação selecionada expirou ou não pode assinar certificados",
+"The site did not use the selected certificate authority. Update its agent, delete the interface there and try again.": "O site não usou a autoridade de certificação selecionada. Atualize o agente, elimine lá a interface e tente novamente."
 }

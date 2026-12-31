@@ -303,6 +303,8 @@ func (g *Gateway) HandleUpdateIPSecConnection(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	defer lockChange("ipsec-connection", id)()
+
 	// Get existing connection
 	conn, err := g.getIPSecConnectionByID(r.Context(), id)
 	if err == sql.ErrNoRows {

@@ -620,6 +620,36 @@ func (r *IPSecSQL) FindOnlyConnectionForDisconnectOnInterfaceRow(ctx context.Con
 	`, interfaceName, agentID, remoteID)
 }
 
+// ConnectedIPSecClient is a client stored as connected.
+type ConnectedIPSecClient struct {
+	ID                                              int
+	InterfaceName, RemoteID, VirtualIP, VirtualIPv6 string
+}
+
+// ConnectedClientsOfAgent lists the clients of a site stored as connected.
+func (r *IPSecSQL) ConnectedClientsOfAgent(ctx context.Context, agentID string) ([]ConnectedIPSecClient, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT ic.id, ii.interface_name, COALESCE(ic.remote_id, ''),
+		       COALESCE(ic.virtual_ip::text, ''), COALESCE(ic.virtual_ip_ipv6::text, '')
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ii.agent_id = $1 AND ic.is_connected = true
+	`, agentID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []ConnectedIPSecClient
+	for rows.Next() {
+		var c ConnectedIPSecClient
+		if err := rows.Scan(&c.ID, &c.InterfaceName, &c.RemoteID, &c.VirtualIP, &c.VirtualIPv6); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
 // MarkConnectionDisconnected migrated from
 // handleIPSecClientDisconnected's immediate-status-update step. SQL
 // preserved verbatim. Crucially does NOT touch virtual_ip -- the 30s

@@ -27,6 +27,7 @@ func (g *Gateway) Start() error {
 	// the earlier security layers take.
 	router.Use(RequestIDMiddleware)       // X-Request-ID stamping for log correlation
 	router.Use(ClientIPContextMiddleware) // record peer + claimed origin for audit logging
+	router.Use(FinishChangesMiddleware)   // a change survives leaving the page
 	router.Use(BodySizeLimitMiddleware)   // 10MB max request body
 	router.Use(WriteRateLimitMiddleware)  // 60 writes/min per IP
 	router.Use(CSRFMiddleware)            // CSRF token validation for browser requests

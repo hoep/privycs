@@ -21,13 +21,15 @@ var caRowFullColumns = []string{
 	"interface_count", "client_count", "certificates_issued", "certificates_revoked",
 }
 
-func caRowFull() *sqlmock.Rows {
+func caRowFull() *sqlmock.Rows { return caRowFullWith("CERT", "ENCKEY", nil) }
+
+func caRowFullWith(cert, key string, crl interface{}) *sqlmock.Rows {
 	now := time.Now().Truncate(time.Second)
 	return sqlmock.NewRows(caRowFullColumns).AddRow(
-		1, "ca-1", "agent-1", "CERT", "ENCKEY", 1,
+		1, "ca-1", "agent-1", cert, key, 1,
 		4096, "sha256", 3650,
 		"US", "CA", "SF", "Privycs", "VPN", "ca.privycs.local", "ca@privycs.local",
-		nil, nil, nil, now, now,
+		crl, nil, nil, now, now,
 		2, 10, 10, 1,
 	)
 }

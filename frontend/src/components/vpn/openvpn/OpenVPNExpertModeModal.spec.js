@@ -21,7 +21,12 @@ import { mount, flushPromises } from '@vue/test-utils'
 
 const apiRequest = vi.fn()
 vi.mock('@/config/api', () => ({ apiRequest: (...a) => apiRequest(...a) }))
-vi.mock('@/services/openvpnApi', () => ({ createOpenVPNInterface: vi.fn() }))
+const createOpenVPNInterface = vi.fn()
+const getOpenVPNCAs = vi.fn()
+vi.mock('@/services/openvpnApi', () => ({
+  createOpenVPNInterface: (...a) => createOpenVPNInterface(...a),
+  getOpenVPNCAs: (...a) => getOpenVPNCAs(...a),
+}))
 vi.mock('@/services/overlayApi.js', () => ({
   getProviderInterfaces: vi.fn().mockResolvedValue({ interfaces: [] }),
 }))
@@ -47,10 +52,12 @@ const stubs = {
   MenuItem: passthrough('MenuItem'),
   ThemedSelect: true,
   NumberInput: true,
+  AppListbox: true,
 }
 
 async function mountModal(props = {}) {
   apiRequest.mockResolvedValue({ interfaces: [] })
+  getOpenVPNCAs.mockResolvedValue({ cas: [{ id: 7, name: 'Office CA' }] })
   const wrapper = mount(OpenVPNExpertModeModal, {
     props: { open: true, agents: [], existingInterfaces: [], ...props },
     global: { stubs },
@@ -71,6 +78,28 @@ describe('OpenVPNExpertModeModal', () => {
   it('renders the expert title', async () => {
     const wrapper = await mountModal()
     expect(wrapper.text()).toContain('OpenVPN Expert Configuration')
+  })
+
+  it('offers the CAs of the selected site and sends the chosen one with the security settings', async () => {
+    createOpenVPNInterface.mockResolvedValue({ id: 1 })
+    const wrapper = await mountModal({ agents: [{ id: 'a1' }, { id: 'a2' }] })
+    wrapper.vm.formData.agent_id = 'a1'
+    await flushPromises()
+    expect(getOpenVPNCAs).toHaveBeenLastCalledWith({ agent_id: 'a1' })
+    expect(wrapper.vm.caOptions.map(o => o.value)).toEqual([0, 7])
+
+    Object.assign(wrapper.vm.formData, { ca_id: 7, auth: 'SHA512', compression: 'lz4', verbosity: 5 })
+    await wrapper.vm.handleSubmit()
+    expect(createOpenVPNInterface).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ca_id: 7, auth_digest: 'SHA512', compress: 'lz4', log_verbosity: 5 })
+    )
+
+    // another site: its own CAs, the former choice is gone
+    wrapper.vm.formData.agent_id = 'a2'
+    await flushPromises()
+    expect(wrapper.vm.formData.ca_id).toBe(0)
+    await wrapper.vm.handleSubmit()
+    expect(createOpenVPNInterface.mock.lastCall[0]).not.toHaveProperty('ca_id')
   })
 
   it('sortedAgents orders agents by their label', async () => {
