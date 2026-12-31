@@ -254,6 +254,16 @@ func (m *WireGuardMonitor) enumerateActiveInterfaces() ([]string, bool) {
 	// stay vanilla-WG even when the host parent is AWG, so wg-only is correct
 	// inside namespaces — but we still try awg as a fallback for customised
 	// setups. Errors here do NOT taint completeness (see doc comment).
+	if m.NamespaceInterfaces != nil {
+		names, err := m.NamespaceInterfaces()
+		if err == nil {
+			for _, name := range names {
+				add(name)
+			}
+			return allInterfaces, complete
+		}
+		logger.Warning("agent: Asking for the namespace interfaces with ip and wg instead: %v", err)
+	}
 	namespaces, nsErr := m.getNetworkNamespaces()
 	if nsErr != nil {
 		logger.Warning("Failed to list network namespaces: %v", nsErr)

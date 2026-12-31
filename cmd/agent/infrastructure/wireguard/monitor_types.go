@@ -7,6 +7,11 @@ import (
 
 // WireGuardMonitor handles monitoring and syncing WireGuard configurations (WebSocket-only)
 type WireGuardMonitor struct {
+	// NamespaceInterfaces lists the WireGuard interfaces in all network
+	// namespaces as "<namespace>:<interface>" without starting programs. Without
+	// it, or when it fails, the monitor asks with ip and wg.
+	NamespaceInterfaces func() ([]string, error)
+
 	agentID            string
 	configDir          string
 	checkInterval      time.Duration

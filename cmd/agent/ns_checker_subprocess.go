@@ -77,6 +77,9 @@ func runNSCheckerSubprocess() {
 		case "HTTPBATCH":
 			nsHandleHTTPBatch(scanner, fields, os.Stdout)
 
+		case "WGIFACES":
+			nsHandleWGInterfaces(os.Stdout)
+
 		default:
 			fmt.Printf("FAIL unknown_command:%s\n", fields[0])
 		}

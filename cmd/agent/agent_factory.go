@@ -92,6 +92,7 @@ func initWireGuardMonitor(dbConnString, serverID string) *wireguard.WireGuardMon
 		logger.Warning("WireGuard configuration sync will not be available")
 		return nil
 	}
+	monitor.NamespaceInterfaces = namespaceWGInterfaces
 	logger.Info("WireGuard configuration monitor initialized (WebSocket-only, %v interval)", interval)
 	return monitor
 }
