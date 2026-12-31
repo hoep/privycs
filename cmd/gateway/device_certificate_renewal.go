@@ -49,13 +49,21 @@ func (g *Gateway) startDeviceCertRenewalWorker() {
 	if testing.Testing() {
 		return
 	}
-	alerted := map[string]bool{}
+	var alerted map[string]bool
 	timer := time.NewTimer(deviceCertRenewalFirstRun)
 	defer timer.Stop()
 	for range timer.C {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+		db := g.dbManager.GetDB()
+		if alerted == nil {
+			alerted = loadReportedCerts(ctx, db, reportedDeviceCertsKey)
+		}
+		known := len(alerted)
 		for _, event := range g.renewDeviceCertificates(ctx, alerted) {
 			g.notificationDispatcher.Dispatch(event)
+		}
+		if len(alerted) != known {
+			saveReportedCerts(ctx, db, reportedDeviceCertsKey, alerted)
 		}
 		cancel()
 		timer.Reset(deviceCertRenewalInterval)
@@ -73,7 +81,8 @@ type deviceCert struct {
 func (c deviceCert) place() string { return c.protocol + ", " + c.interfaceName }
 
 // renewDeviceCertificates renews what is due and returns the messages to send.
-// alerted remembers what was reported before.
+// alerted remembers what was reported before, also across restarts: its keys
+// carry the expiry date, so the next certificate is reported again.
 func (g *Gateway) renewDeviceCertificates(ctx context.Context, alerted map[string]bool) []NotificationEvent {
 	criticalDays := 7
 	if g.healthMonitor != nil {
@@ -97,13 +106,13 @@ func (g *Gateway) renewDeviceCertificates(ctx context.Context, alerted map[strin
 		daysLeft := int(time.Until(cert.expiresAt).Hours() / 24)
 		if errors.Is(err, errDeviceCertCAEnds) || errors.Is(err, errServerCertNotOnSite) || daysLeft <= criticalDays {
 			stage := certificateExpiryStage(daysLeft, time.Now().After(cert.expiresAt), criticalDays)
-			once(fmt.Sprintf("failed|%s|%s|%s", cert.place(), cert.name, stage), certificateNotRenewedEvent(cert, err))
+			once(fmt.Sprintf("failed|%s|%s|%s|%s", cert.place(), cert.name, cert.expiresAt.UTC().Format(time.RFC3339), stage), certificateNotRenewedEvent(cert, err))
 		}
 	}
 	g.renewDueOpenVPNCertificates(ctx, done)
 	g.renewDueIPSecCertificates(ctx, done)
 	for _, cert := range g.replacedCertificatesEndingSoon(ctx, criticalDays) {
-		once(fmt.Sprintf("reminder|%s|%s|%s", cert.place(), cert.name, cert.expiresAt), certificateReminderEvent(cert))
+		once(fmt.Sprintf("reminder|%s|%s|%s", cert.place(), cert.name, cert.expiresAt.UTC().Format(time.RFC3339)), certificateReminderEvent(cert))
 	}
 	return events
 }

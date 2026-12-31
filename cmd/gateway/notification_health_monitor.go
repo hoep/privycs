@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"maps"
 	"sync"
 	"time"
 
@@ -336,8 +337,14 @@ func (h *HealthMonitor) checkVPNMetrics() {
 func (h *HealthMonitor) monitorCertificates() {
 	defer h.wg.Done()
 
+	h.mutex.Lock()
+	for name := range loadReportedCerts(context.Background(), h.getDB(), reportedWebCertsKey) {
+		h.alertedCerts[name] = true
+	}
+	h.mutex.Unlock()
+
 	// Initial check
-	h.checkCertificates()
+	h.checkCertificatesOnce()
 
 	// The interval is a setting: read it again before every wait.
 	for {
@@ -351,8 +358,23 @@ func (h *HealthMonitor) monitorCertificates() {
 			timer.Stop()
 			return
 		case <-timer.C:
-			h.checkCertificates()
+			h.checkCertificatesOnce()
 		}
+	}
+}
+
+// checkCertificatesOnce runs a check and stores what it reported, so that a
+// restart does not report it again.
+func (h *HealthMonitor) checkCertificatesOnce() {
+	h.mutex.Lock()
+	known := len(h.alertedCerts)
+	h.mutex.Unlock()
+	h.checkCertificates()
+	h.mutex.Lock()
+	reported := maps.Clone(h.alertedCerts)
+	h.mutex.Unlock()
+	if len(reported) != known {
+		saveReportedCerts(context.Background(), h.getDB(), reportedWebCertsKey, reported)
 	}
 }
 

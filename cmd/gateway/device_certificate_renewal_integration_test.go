@@ -156,6 +156,10 @@ func TestOpenVPNCertificateRenewal_Integration(t *testing.T) {
 	if events := g.renewDeviceCertificates(ctx, alerted); len(events) != 0 {
 		t.Errorf("reminded twice: %q", eventTitles(events))
 	}
+	saveReportedCerts(ctx, db, reportedDeviceCertsKey, alerted)
+	if events := g.renewDeviceCertificates(ctx, loadReportedCerts(ctx, db, reportedDeviceCertsKey)); len(events) != 0 {
+		t.Errorf("reminded again after a restart: %q", eventTitles(events))
+	}
 
 	// Renewed by hand: everything before is refused, on the clone as well.
 	renewalCall(t, g.HandleRegenerateOpenVPNClientCert, id, `{}`)
