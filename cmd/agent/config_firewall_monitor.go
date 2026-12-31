@@ -168,6 +168,9 @@ func firewallRuleOwner(chain, ruleStr, inIface, outIface string) string {
 	if owner, ok := privycsSubsystemChains[chain]; ok {
 		return owner
 	}
+	if isAccessPart(chain) {
+		return ownerNetworkAccess
+	}
 
 	// The jump rules that hook those chains into the builtin chains are placed
 	// and re-asserted by the same subsystems.

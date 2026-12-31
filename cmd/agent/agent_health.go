@@ -88,7 +88,7 @@ func (a *Agent) sendHealthStatusToGateway(healthyCount, totalServices int, healt
 
 	logger.Debug("Sending health status to gateway: %d/%d healthy (%.1f%%)", healthyCount, totalServices, healthPercentage)
 	if err := a.wsAgent.SendMessage(message); err != nil {
-		logger.Error("Failed to send health status to gateway: %v", err)
+		logNotSent(logger.Error, "Failed to send health status to gateway: %v", err)
 	} else {
 		logger.Debug("Health status sent successfully")
 	}

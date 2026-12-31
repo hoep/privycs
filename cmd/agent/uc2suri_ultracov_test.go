@@ -59,13 +59,16 @@ func TestUc2SuriServiceControlSuccess(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			uc2SuriSwapExec(t, func(name string, args ...string) *exec.Cmd {
-				return uc2SuriCmdOK("systemd-ok")
+				return uc2SuriCmdOK("active")
 			})
 			res := tc.call()
 			if res == nil || !res.Success {
 				t.Fatalf("%s: expected Success=true, got %+v", tc.name, res)
 			}
-			if s, ok := res.Result.(string); !ok || s != "systemd-ok" {
+			if tc.name == "reload" {
+				return // several commands, no single output
+			}
+			if s, ok := res.Result.(string); !ok || s != "active" {
 				t.Fatalf("%s: expected Result carrying command output, got %#v", tc.name, res.Result)
 			}
 		})

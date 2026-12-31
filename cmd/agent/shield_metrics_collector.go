@@ -140,14 +140,14 @@ func (c *ShieldMetricsCollector) Start(ctx context.Context) {
 
 	// Send initial metrics immediately
 	if err := c.SendShieldMetrics(ctx); err != nil {
-		logger.Error("Initial shield metrics send failed: %v", err)
+		logNotSent(logger.Error, "Initial shield metrics send failed: %v", err)
 	}
 
 	for {
 		select {
 		case <-ticker.C:
 			if err := c.SendShieldMetrics(ctx); err != nil {
-				logger.Error("Shield metrics send failed: %v", err)
+				logNotSent(logger.Error, "Shield metrics send failed: %v", err)
 			}
 		case <-c.restartCh:
 			// Restart ticker with new interval

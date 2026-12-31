@@ -180,6 +180,7 @@ func (r *SuricataRepository) RecordAlert(ctx context.Context, alert *SuricataAle
 		) ON CONFLICT (alert_id) DO NOTHING
 	`
 
+	fitAlertToColumns(alert)
 	_, err := r.getDB().ExecContext(ctx, query,
 		alert.AlertID, alert.AgentID, alert.Timestamp, alert.FlowID, alert.InIface, alert.EventType,
 		alert.SrcIP, alert.SrcPort, alert.DestIP, alert.DestPort, alert.Proto,
@@ -194,6 +195,28 @@ func (r *SuricataRepository) RecordAlert(ctx context.Context, alert *SuricataAle
 		return fmt.Errorf("failed to record alert %s for agent %s: %w", alert.AlertID, alert.AgentID, err)
 	}
 	return nil
+}
+
+// fitAlertToColumns shortens what an attacker controls to the size of its column.
+// PostgreSQL refuses the whole row otherwise, so a request with an invented method
+// longer than ten characters left no alert. It also refuses zero bytes.
+func fitAlertToColumns(alert *SuricataAlert) {
+	for _, f := range []struct {
+		value *string
+		size  int // 0: no limit
+	}{
+		{&alert.HTTPMethod, 10},
+		{&alert.HTTPHostname, 255},
+		{&alert.HTTPURL, 0},
+		{&alert.HTTPUserAgent, 0},
+		{&alert.PayloadPrintable, 0},
+		{&alert.Proto, 20},
+	} {
+		*f.value = strings.ReplaceAll(*f.value, "\x00", "")
+		if r := []rune(*f.value); f.size > 0 && len(r) > f.size {
+			*f.value = string(r[:f.size])
+		}
+	}
 }
 
 // suricataTimeRangeInterval maps a time-range token onto the PostgreSQL interval

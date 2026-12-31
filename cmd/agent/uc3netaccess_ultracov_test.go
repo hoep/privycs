@@ -611,7 +611,7 @@ func TestUc3NetAccessApplyFallbackSuccess(t *testing.T) {
 		"-A " + privycsAccessChain + " -m state --state ESTABLISHED,RELATED -j ACCEPT",
 		"-A " + privycsAccessChain + " -j RETURN",
 	}
-	if err := (&WebSocketAgent{}).applyNetworkAccessRulesFallback(lines); err != nil {
+	if err := (&WebSocketAgent{}).applyNetworkAccessRulesFallback("iptables", lines); err != nil {
 		t.Fatalf("expected success, got %v", err)
 	}
 	if !flushed {
@@ -629,7 +629,7 @@ func TestUc3NetAccessApplyFallbackFlushError(t *testing.T) {
 		}
 		return uc3NetAccessTrue()
 	})
-	if err := (&WebSocketAgent{}).applyNetworkAccessRulesFallback([]string{"-A X -j RETURN"}); err == nil {
+	if err := (&WebSocketAgent{}).applyNetworkAccessRulesFallback("iptables", []string{"-A X -j RETURN"}); err == nil {
 		t.Fatalf("expected error when flush fails")
 	}
 }

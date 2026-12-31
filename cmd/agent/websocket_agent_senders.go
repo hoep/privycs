@@ -1,11 +1,33 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
 )
+
+// errNotLoggedIn: there is no connection to the gateway at the moment, or its
+// login is not confirmed yet. That is normal while either side restarts, and the
+// loss of the connection itself is logged.
+var errNotLoggedIn = errors.New("not authenticated with gateway")
+
+// logNotSent logs that a message did not reach the gateway. Without a connection
+// every collector fails in every round, which buried all other errors.
+func logNotSent(log func(string, ...interface{}), format string, err error) {
+	if errors.Is(err, errNotLoggedIn) {
+		log = logger.Debug
+	}
+	log(format, err)
+}
+
+// LoggedIn reports whether messages can be sent to the gateway at the moment.
+func (w *WebSocketAgent) LoggedIn() bool {
+	w.mutex.RLock()
+	defer w.mutex.RUnlock()
+	return w.authenticated
+}
 
 // SendMetrics sends metrics to gateway via the metricsCh buffer.
 // metricsSender goroutine will route to priority or bulk channel based on content.
@@ -15,7 +37,7 @@ func (w *WebSocketAgent) SendMetrics(metrics interface{}) error {
 	w.mutex.RUnlock()
 
 	if !authenticated {
-		return fmt.Errorf("not authenticated with gateway")
+		return errNotLoggedIn
 	}
 
 	select {
@@ -33,7 +55,7 @@ func (w *WebSocketAgent) SendStatus(status interface{}) error {
 	w.mutex.RUnlock()
 
 	if !authenticated {
-		return fmt.Errorf("not authenticated with gateway")
+		return errNotLoggedIn
 	}
 
 	select {
@@ -52,7 +74,7 @@ func (w *WebSocketAgent) SendMessage(msg GatewayMessage) error {
 	w.mutex.RUnlock()
 
 	if !authenticated {
-		return fmt.Errorf("not authenticated with gateway")
+		return errNotLoggedIn
 	}
 
 	if msg.AgentID == "" {

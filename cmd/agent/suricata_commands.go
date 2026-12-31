@@ -320,23 +320,11 @@ func (w *WebSocketAgent) suricataReloadRules(args map[string]interface{}) *Comma
 		}
 	}
 
-	if err := security.ValidateCommand("kill"); err != nil {
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("kill validation failed: %v", err),
-		}
-	}
-
-	// Send USR2 signal to Suricata to reload rules
-	cmd := execCommand("killall", "-USR2", "suricata") // #nosec G204
-	output, err := cmd.CombinedOutput()
-
-	if err != nil {
-		logger.Error("Failed to reload Suricata rules: %v, output: %s", err, string(output))
+	if err := reloadSuricataService(); err != nil {
+		logger.Error("Failed to reload Suricata rules: %v", err)
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to reload rules: %v", err),
-			Result:  string(output),
 		}
 	}
 
@@ -345,6 +333,5 @@ func (w *WebSocketAgent) suricataReloadRules(args map[string]interface{}) *Comma
 	return &CommandResult{
 		Success: true,
 		Error:   "Suricata rules reloaded successfully",
-		Result:  string(output),
 	}
 }

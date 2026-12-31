@@ -170,7 +170,7 @@ func (c *PostureCollector) TriggerCollection() {
 
 func (c *PostureCollector) collectAndSend() {
 	if err := c.collectAndSendOnce(); err != nil {
-		logger.Warning("Failed to send posture report: %v", err)
+		logNotSent(logger.Warning, "Failed to send posture report: %v", err)
 		return
 	}
 	logger.Debug("Posture report sent successfully")

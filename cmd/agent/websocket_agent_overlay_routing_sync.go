@@ -41,7 +41,7 @@ func (w *WebSocketAgent) syncOverlayClientRouting() {
 	}
 
 	if err := w.SendMessage(msg); err != nil {
-		logger.Error("Failed to send overlay routing sync request: %v", err)
+		logNotSent(logger.Error, "Failed to send overlay routing sync request: %v", err)
 		return
 	}
 

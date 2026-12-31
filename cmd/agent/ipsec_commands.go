@@ -324,12 +324,6 @@ func (w *WebSocketAgent) ipsecUpdateInterfaceCommand(args map[string]interface{}
 		time.Sleep(500 * time.Millisecond)
 	}
 
-	// Unload existing connection configuration
-	if err := unloadConnection(req.InterfaceName); err != nil {
-		logger.Warning("IPSec: Failed to unload existing connection: %v", err)
-		// Continue anyway - connection might not exist
-	}
-
 	// Build and write new configuration
 	config := buildSwanctlConfigFromRequest(req)
 	generator := NewIPSecConfigGenerator()
@@ -349,7 +343,8 @@ func (w *WebSocketAgent) ipsecUpdateInterfaceCommand(args map[string]interface{}
 		}
 	}
 
-	// Reload configuration
+	// Reload configuration. This replaces the loaded connection of the same name;
+	// swanctl has no command to unload a single one.
 	if err := loadSwanctlConfig(); err != nil {
 		return &CommandResult{
 			Success: false,
@@ -2177,27 +2172,6 @@ func loadSwanctlSecrets() error {
 	}
 
 	logger.Info("IPSec: Secrets loaded: %s", string(output))
-	return nil
-}
-
-// unloadConnection unloads a connection from strongSwan
-func unloadConnection(name string) error {
-	if err := security.ValidateCommand("sudo"); err != nil {
-		return err
-	}
-
-	cmdArgs := []string{"--unload-conn", "--ike", name}
-	if err := security.ValidateArguments(cmdArgs); err != nil {
-		return err
-	}
-
-	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("swanctl", cmdArgs...)
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("swanctl --unload-conn failed: %v - %s", err, string(output))
-	}
-
 	return nil
 }
 

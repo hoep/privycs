@@ -189,7 +189,7 @@ func (r *PeerHealthReporter) send(allEntries []PeerHealthEntry) {
 	}
 
 	if err := r.agent.SendMessage(msg); err != nil {
-		logger.Warning("[PeerHealthReporter] Failed to send health report: %v", err)
+		logNotSent(logger.Warning, "[PeerHealthReporter] Failed to send health report: %v", err)
 	}
 }
 

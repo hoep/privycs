@@ -118,6 +118,9 @@ func restoreFilterTable(command, saved string) (int, error) {
 	cmd := execCommand(command+"-restore", "--noflush", "-w", "5")
 	cmd.Stdin = strings.NewReader(input)
 	if out, err := cmd.CombinedOutput(); err != nil {
+		if strings.Contains(string(out), "Message too long") {
+			return count, restoreMergedInParts(command+"-restore", input)
+		}
 		return 0, fmt.Errorf("%s-restore: %w (%s)", command, err, strings.TrimSpace(string(out)))
 	}
 	return count, nil

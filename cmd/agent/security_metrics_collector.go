@@ -194,7 +194,7 @@ func (c *SecurityMetricsCollector) collectCrowdSecMetrics() {
 	}
 
 	if err := c.wsClient.SendMessage(message); err != nil {
-		logger.Error("Failed to send CrowdSec metrics to Gateway: %v", err)
+		logNotSent(logger.Error, "Failed to send CrowdSec metrics to Gateway: %v", err)
 		return
 	}
 
@@ -326,7 +326,7 @@ func (c *SecurityMetricsCollector) collectSuricataMetrics() {
 	}
 
 	if err := c.wsClient.SendMessage(message); err != nil {
-		logger.Error("Failed to send Suricata metrics to Gateway: %v", err)
+		logNotSent(logger.Error, "Failed to send Suricata metrics to Gateway: %v", err)
 		return
 	}
 

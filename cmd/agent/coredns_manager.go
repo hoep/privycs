@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -8,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -39,6 +41,7 @@ import (
 // CoreDNSManager manages CoreDNS service lifecycle
 type CoreDNSManager struct {
 	mutex           sync.RWMutex
+	installTried    atomic.Int64 // Unix time of the last failed installation
 	config          *CoreDNSConfig
 	process         *os.Process
 	isRunning       bool
@@ -157,12 +160,25 @@ func (m *CoreDNSManager) IsInstalled() bool {
 	return true
 }
 
+// coreDNSInstallRetry is how long a failed installation is not tried again.
+const coreDNSInstallRetry = 24 * time.Hour
+
+var errCoreDNSNotInstalled = errors.New("CoreDNS not installed. Run: sudo scripts/prepare_system.sh")
+
 // EnsureInstalled ensures CoreDNS is installed
 func (m *CoreDNSManager) EnsureInstalled() error {
 	if m.IsInstalled() {
 		logger.Debug("CoreDNS already installed at %s", m.binaryPath)
 		return nil
 	}
+
+	// Every DNS sync gets here. Where the package does not exist, trying each
+	// time only costs time.
+	last := m.installTried.Load()
+	if last != 0 && time.Since(time.Unix(last, 0)) < coreDNSInstallRetry {
+		return errCoreDNSNotInstalled
+	}
+	m.installTried.Store(time.Now().Unix())
 
 	logger.Info("CoreDNS not found, attempting installation...")
 
@@ -187,7 +203,7 @@ func (m *CoreDNSManager) EnsureInstalled() error {
 func (m *CoreDNSManager) installFromBinary() error {
 	// This is a fallback - in production, use package manager or prepared_system.sh
 	logger.Warning("Manual CoreDNS installation not recommended - use scripts/prepare_system.sh")
-	return fmt.Errorf("CoreDNS not installed. Run: sudo scripts/prepare_system.sh")
+	return errCoreDNSNotInstalled
 }
 
 // ============================================================================

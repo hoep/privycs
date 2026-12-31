@@ -165,7 +165,7 @@ func (c *TrafficFlowCollector) collectAndSend() {
 	}
 
 	if err := c.wsAgent.SendMessage(msg); err != nil {
-		logger.Warning("Failed to send traffic flow report: %v", err)
+		logNotSent(logger.Warning, "Failed to send traffic flow report: %v", err)
 	} else {
 		logger.Debug("Traffic flow report sent: %d aggregated flows", len(flowData))
 	}

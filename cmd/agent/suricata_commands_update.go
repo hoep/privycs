@@ -304,9 +304,13 @@ func (w *WebSocketAgent) suricataUpdateRules(args map[string]interface{}) *Comma
 	// Reload rules in running Suricata instance
 	if isSuricataRunning() {
 		logger.Info("Reloading Suricata rules after update")
-		cmd = execCommand("killall", "-USR2", "suricata") // #nosec G204
-		if reloadOutput, err := cmd.CombinedOutput(); err != nil {
-			logger.Warning("Failed to reload rules: %v, output: %s", err, string(reloadOutput))
+		if err := reloadSuricataService(); err != nil {
+			logger.Error("Suricata did not load the updated rules: %v", err)
+			return &CommandResult{
+				Success: false,
+				Error:   fmt.Sprintf("rulesets updated, but Suricata did not load them: %v", err),
+				Result:  string(output),
+			}
 		}
 	}
 

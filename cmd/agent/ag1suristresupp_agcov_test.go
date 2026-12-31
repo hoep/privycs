@@ -100,7 +100,7 @@ func TestAG1SuriStreSuppEnsureReloadOnBlockChange(t *testing.T) {
 	}
 	foundReload, foundRestart := false, false
 	for _, c := range execLog {
-		if strings.Contains(c, "killall") && strings.Contains(c, "USR2") {
+		if strings.Contains(c, "systemctl reload suricata") {
 			foundReload = true
 		}
 		if strings.Contains(c, "systemctl restart suricata") {
@@ -108,7 +108,7 @@ func TestAG1SuriStreSuppEnsureReloadOnBlockChange(t *testing.T) {
 		}
 	}
 	if !foundReload {
-		t.Errorf("expected a killall -USR2 suricata reload, exec log: %v", execLog)
+		t.Errorf("expected a reload of suricata, exec log: %v", execLog)
 	}
 	if foundRestart {
 		t.Errorf("did not expect a systemctl restart, exec log: %v", execLog)

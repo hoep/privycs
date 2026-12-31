@@ -172,7 +172,7 @@ func (r *CrowdSecReporter) reportMetrics() {
 	}
 
 	if err := r.agent.SendMessage(msg); err != nil {
-		logger.Error("CrowdSec Reporter: Failed to send metrics via WebSocket: %v", err)
+		logNotSent(logger.Error, "CrowdSec Reporter: Failed to send metrics via WebSocket: %v", err)
 		return
 	}
 
@@ -294,7 +294,7 @@ func (r *CrowdSecReporter) reportAlert(alert map[string]interface{}) {
 	}
 
 	if err := r.agent.SendMessage(msg); err != nil {
-		logger.Error("CrowdSec Reporter: Failed to send alert via WebSocket: %v", err)
+		logNotSent(logger.Error, "CrowdSec Reporter: Failed to send alert via WebSocket: %v", err)
 		return
 	}
 
@@ -621,7 +621,7 @@ func (r *CrowdSecReporter) syncDecisions() {
 	}
 
 	if err := r.agent.SendMessage(fullSyncMsg); err != nil {
-		logger.Error("CrowdSec Reporter: Failed to send full sync via WebSocket: %v", err)
+		logNotSent(logger.Error, "CrowdSec Reporter: Failed to send full sync via WebSocket: %v", err)
 		return
 	}
 

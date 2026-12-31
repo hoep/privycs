@@ -403,17 +403,6 @@ func TestUc5IpsecCmdLoadSecretsSuccessAndFail(t *testing.T) {
 	}
 }
 
-func TestUc5IpsecCmdUnloadConnection(t *testing.T) {
-	Uc5IpsecCmdSwapExec(t, Uc5IpsecCmdOK())
-	if err := unloadConnection("ipsec0"); err != nil {
-		t.Errorf("expected success, got %v", err)
-	}
-	Uc5IpsecCmdSwapExec(t, Uc5IpsecCmdFail())
-	if err := unloadConnection("ipsec0"); err == nil {
-		t.Error("expected failure")
-	}
-}
-
 func TestUc5IpsecCmdTerminateConnection(t *testing.T) {
 	Uc5IpsecCmdSwapExec(t, Uc5IpsecCmdOK())
 	if err := terminateConnection("ipsec0", "child0", true); err != nil {

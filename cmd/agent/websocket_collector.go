@@ -386,7 +386,7 @@ func (c *WSMetricsCollector) collectAndSendVPNMetrics() {
 	logger.Info("collectAndSendVPNMetrics() - SENDING VPN metrics: connected_peers=%d, total_peers=%d", totalConnected, totalPeers)
 	err := c.wsAgent.SendMetrics(consolidatedMetrics)
 	if err != nil {
-		logger.Error("collectAndSendVPNMetrics() - FAILED to send: %v", err)
+		logNotSent(logger.Error, "collectAndSendVPNMetrics() - FAILED to send: %v", err)
 	} else {
 		logger.Info("collectAndSendVPNMetrics() - SENT successfully")
 	}

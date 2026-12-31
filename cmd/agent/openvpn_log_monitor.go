@@ -194,7 +194,7 @@ func (m *OpenVPNLogMonitor) sendFullStatusUpdate() {
 		},
 	})
 	if err != nil {
-		logger.Error("Failed to send openvpn_status_sync: %v", err)
+		logNotSent(logger.Error, "Failed to send openvpn_status_sync: %v", err)
 	}
 }
 

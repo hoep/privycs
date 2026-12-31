@@ -451,7 +451,7 @@ func (r *SuricataReporter) flushAlertBuffer() {
 		}
 
 		if err := r.agent.SendMessage(msg); err != nil {
-			logger.Error("Failed to send alert to Gateway: %v", err)
+			logNotSent(logger.Error, "Failed to send alert to Gateway: %v", err)
 			// Continue with remaining alerts
 		}
 	}
@@ -567,7 +567,7 @@ func (r *SuricataReporter) reportStatus() {
 
 	// Send to Gateway
 	if err := r.agent.SendMessage(statusMsg); err != nil {
-		logger.Error("Failed to send status update to Gateway: %v", err)
+		logNotSent(logger.Error, "Failed to send status update to Gateway: %v", err)
 	} else {
 		logger.Debug("Status update sent (running=%v, packets/s=%v)",
 			running, metrics["packets_per_second"])

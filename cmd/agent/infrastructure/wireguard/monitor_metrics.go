@@ -389,6 +389,9 @@ func (m *WireGuardMonitor) sendInterfaceSnapshot(interfaces []string, complete b
 		logger.Warning("agent: Cannot send interface snapshot - WebSocket agent not available")
 		return
 	}
+	if !m.canSend() {
+		return // the next round sends the state as it is then
+	}
 
 	upNames := make([]string, 0, len(interfaces))
 	seen := make(map[string]bool)
@@ -537,8 +540,18 @@ func (m *WireGuardMonitor) getInterfaceStats(interfaceName string) (*InterfaceSt
 	return stats, nil
 }
 
+// canSend reports whether the agent is logged in to the gateway at the moment. An
+// implementation that does not tell counts as logged in.
+func (m *WireGuardMonitor) canSend() bool {
+	a, tells := m.getWebSocketAgent().(interface{ LoggedIn() bool })
+	return !tells || a.LoggedIn()
+}
+
 // collectPeerTrafficMetrics collects individual peer traffic statistics
 func (m *WireGuardMonitor) collectPeerTrafficMetrics() error {
+	if !m.canSend() {
+		return nil // every peer would fail and log it, in every round
+	}
 	// Get active interfaces first
 	interfaces, err := m.getActiveInterfaces()
 	if err != nil {

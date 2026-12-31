@@ -289,7 +289,7 @@ func (lm *LatencyMonitor) sendMeasurementToGateway(measurement *LatencyMeasureme
 
 	// Send via agent's SendMessage method
 	if err := lm.agent.SendMessage(msg); err != nil {
-		logger.Error("Failed to send latency measurement to gateway: %v", err)
+		logNotSent(logger.Error, "Failed to send latency measurement to gateway: %v", err)
 	}
 }
 

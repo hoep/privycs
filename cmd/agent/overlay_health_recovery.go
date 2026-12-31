@@ -283,7 +283,7 @@ func (r *OverlayHealthRecovery) syncHealthStatusToGateway() {
 	}
 
 	if err := r.startup.agent.SendMessage(msg); err != nil {
-		logger.Warning("Failed to sync health status to Gateway: %v", err)
+		logNotSent(logger.Warning, "Failed to sync health status to Gateway: %v", err)
 	} else {
 		logger.Debug("Synced overlay health status to Gateway")
 	}

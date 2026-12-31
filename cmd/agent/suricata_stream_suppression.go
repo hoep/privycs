@@ -19,7 +19,7 @@ import (
 // We suppress that whole SID block via Suricata's threshold.config. The
 // threshold-file directive is commented out in the stock suricata.yaml, so we
 // also activate it (which requires a restart, since suricata.yaml is read only
-// at startup); subsequent threshold.config changes are picked up by a USR2
+// at startup); subsequent threshold.config changes are picked up by a
 // rule reload.
 
 const (
@@ -61,9 +61,12 @@ func ensureSuricataStreamEventSuppression() {
 			logger.Info("Suricata restarted to activate stream-event suppression")
 		}
 	case changedBlock:
-		// threshold-file already active → USR2 reloads rules + thresholds.
-		_ = execCommand("killall", "-USR2", "suricata").Run()
-		logger.Info("Reloaded Suricata for updated stream-event suppression")
+		// threshold-file already active → a reload loads rules + thresholds.
+		if err := reloadSuricataService(); err != nil {
+			logger.Warning("Suricata not reloaded for updated stream-event suppression: %v", err)
+		} else {
+			logger.Info("Reloaded Suricata for updated stream-event suppression")
+		}
 	}
 }
 

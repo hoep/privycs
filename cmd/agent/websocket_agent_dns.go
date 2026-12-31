@@ -91,7 +91,7 @@ func (w *WebSocketAgent) handleDNSConfigSync(msg *GatewayMessage) {
 		logger.Warning("CoreDNS upgrade: %v", err)
 	}
 	if err := w.coreDNSManager.EnsureInstalled(); err != nil {
-		logger.Warning("CoreDNS not installed; applying dnsmasq-only DNS config: %v", err)
+		logger.Info("CoreDNS not installed; applying dnsmasq-only DNS config: %v", err)
 	} else if err := w.coreDNSManager.ApplyConfig(&config); err != nil {
 		logger.Warning("CoreDNS config apply failed; applying dnsmasq-only DNS config: %v", err)
 	} else {

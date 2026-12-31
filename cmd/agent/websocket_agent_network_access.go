@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -230,24 +231,24 @@ func (w *WebSocketAgent) applyNetworkAccessRules(rules []NetworkAccessRuleAgent,
 	// Step 3: Build IPv6 rules (mirror with IPv6 source addresses)
 	ruleLines6 := withClientSubnetDrops(w.buildAccessRuleLines(rules, vpnSubnets6, mgmtIPv6s, true), clientSubnets, true)
 
-	// Step 4: Apply IPv4 atomically
-	if err := w.applyRestoreRules("iptables-restore", ruleLines4); err != nil {
-		logger.Error("IPv4 iptables-restore failed, falling back: %v", err)
-		if err := w.applyNetworkAccessRulesFallback(ruleLines4); err != nil {
-			return fmt.Errorf("IPv4 fallback failed: %w", err)
-		}
+	// Step 4: Apply IPv4
+	if err := w.applyAccessRules("iptables", ruleLines4); err != nil {
+		return fmt.Errorf("IPv4: %w", err)
 	}
 
-	// Step 5: Apply IPv6 atomically
+	// Step 5: Apply IPv6. A failure is reported once the IPv4 rules, which are
+	// in place, have been saved and are enforced for open connections.
+	var err6 error
 	if len(ruleLines6) > 2 { // more than just ESTABLISHED + RETURN
-		if err := w.applyRestoreRules("ip6tables-restore", ruleLines6); err != nil {
-			logger.Error("IPv6 ip6tables-restore failed: %v", err)
-			// Non-fatal: IPv4 enforcement is primary
+		if err := w.applyAccessRules("ip6tables", ruleLines6); err != nil {
+			err6 = fmt.Errorf("IPv6: %w", err)
 		}
 	}
 
-	logger.Info("PRIVYCS-ACCESS chain rebuilt: IPv4=%d rules, IPv6=%d rules, %d client rules",
-		len(ruleLines4), len(ruleLines6), len(rules))
+	if err6 == nil {
+		logger.Info("PRIVYCS-ACCESS chain rebuilt: IPv4=%d rules, IPv6=%d rules, %d client rules",
+			len(ruleLines4), len(ruleLines6), len(rules))
+	}
 
 	// Step 6: Persist rules to disk for reboot survival
 	go w.persistIPTablesRules()
@@ -255,7 +256,25 @@ func (w *WebSocketAgent) applyNetworkAccessRules(rules []NetworkAccessRuleAgent,
 	// Flush conntrack entries for all clients with deny rules
 	go w.flushConntrackForDeniedClients(rules)
 
-	return nil
+	return err6
+}
+
+// applyAccessRules replaces the rules of the PRIVYCS-ACCESS chain in one step:
+// all at once, or in parts where they are too many for that. Only when the rules
+// themselves are refused are they added one by one, so that a single bad rule
+// does not keep out the others; the refused ones are then an error.
+func (w *WebSocketAgent) applyAccessRules(iptablesCmd string, ruleLines []string) error {
+	err := w.applyRestoreRules(iptablesCmd+"-restore", ruleLines)
+	if errors.Is(err, errRestoreTooLong) {
+		if err = applyAccessRulesInParts(iptablesCmd, ruleLines); err == nil {
+			logger.Info("PRIVYCS-ACCESS chain loaded in parts (%s, %d rules)", iptablesCmd, len(ruleLines))
+		}
+	}
+	if err == nil {
+		return nil
+	}
+	logger.Error("%s-restore failed, adding the rules one by one: %v", iptablesCmd, err)
+	return w.applyNetworkAccessRulesFallback(iptablesCmd, ruleLines)
 }
 
 // buildAccessRuleLines generates iptables-restore format rule lines for the
@@ -437,20 +456,7 @@ func appendListedAccess(accept func(match string), network NetworkAccessEntryAge
 
 // applyRestoreRules applies rules atomically via iptables-restore or ip6tables-restore
 func (w *WebSocketAgent) applyRestoreRules(restoreCmd string, ruleLines []string) error {
-	var restoreInput strings.Builder
-	restoreInput.WriteString("*filter\n")
-	restoreInput.WriteString(fmt.Sprintf(":%s - [0:0]\n", privycsAccessChain))
-	for _, line := range ruleLines {
-		restoreInput.WriteString(line + "\n")
-	}
-	restoreInput.WriteString("COMMIT\n")
-
-	cmd := execCommand(restoreCmd, "--noflush")
-	cmd.Stdin = strings.NewReader(restoreInput.String())
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("%s failed: %w (%s)", restoreCmd, err, strings.TrimSpace(string(out)))
-	}
-	return nil
+	return runRestore(restoreCmd, append([]string{":" + privycsAccessChain + " - [0:0]"}, ruleLines...))
 }
 
 // iptablesPersistDir holds rules.v4/rules.v6 (a variable for tests).
@@ -796,23 +802,29 @@ func (w *WebSocketAgent) flushConntrackForDeniedClients(rules []NetworkAccessRul
 	}
 }
 
-// applyNetworkAccessRulesFallback applies rules one by one when iptables-restore fails
-func (w *WebSocketAgent) applyNetworkAccessRulesFallback(ruleLines []string) error {
+// applyNetworkAccessRulesFallback adds the rules one by one. It returns an error
+// if any of them was refused.
+func (w *WebSocketAgent) applyNetworkAccessRulesFallback(iptablesCmd string, ruleLines []string) error {
 	// Flush chain first
-	flushCmd := execCommand("iptables", "-F", privycsAccessChain)
+	flushCmd := execCommand(iptablesCmd, "-F", privycsAccessChain)
 	if out, err := flushCmd.CombinedOutput(); err != nil {
 		logger.Error("Failed to flush %s chain: %v (%s)", privycsAccessChain, err, strings.TrimSpace(string(out)))
 		return fmt.Errorf("flush chain failed: %w", err)
 	}
 
+	refused, first := 0, ""
 	for _, line := range ruleLines {
 		// Convert "-A PRIVYCS-ACCESS ..." to iptables args
 		args := strings.Fields(line)
-		cmd := execCommand("iptables", args...)
+		cmd := execCommand(iptablesCmd, args...)
 		if out, err := cmd.CombinedOutput(); err != nil {
-			logger.Debug("Failed to add access rule: iptables %s: %v (%s)",
-				line, err, strings.TrimSpace(string(out)))
+			if refused++; refused == 1 {
+				first = fmt.Sprintf("%s: %v (%s)", line, err, strings.TrimSpace(string(out)))
+			}
 		}
+	}
+	if refused > 0 {
+		return fmt.Errorf("%d of %d access rules refused by %s, first: %s", refused, len(ruleLines), iptablesCmd, first)
 	}
 
 	logger.Info("PRIVYCS-ACCESS chain rebuilt via fallback: %d rules", len(ruleLines))
