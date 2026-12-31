@@ -26,6 +26,7 @@ func (w *WebSocketAgent) setWireguardPeerPSK(args map[string]interface{}) *Comma
 
 	variant := VariantFromObfuscationEnabled(obfuscated)
 	path := variant.ConfigPath(ifaceName)
+	defer lockInterfaceConf(ifaceName)()
 	original, err := readConfigFile(path)
 	if err != nil {
 		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to read config: %v", err)}

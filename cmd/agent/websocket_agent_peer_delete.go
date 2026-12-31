@@ -65,6 +65,7 @@ func (w *WebSocketAgent) deletePeerFromInterface(args map[string]interface{}) *C
 	}
 
 	configPath := getWireGuardConfigPath(payload.InterfaceName)
+	defer lockInterfaceConf(payload.InterfaceName)()
 	originalContent, err := readConfigFile(configPath)
 	if err != nil {
 		return &CommandResult{

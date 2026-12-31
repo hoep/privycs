@@ -183,6 +183,7 @@ func planAssignedPeerNetworks(routes []AgentRouteExpanded, peers []assignedRoute
 // applyAssignedPeerNetworks changes one peer, first on its site, then in the
 // database.
 func (g *Gateway) applyAssignedPeerNetworks(ctx context.Context, db *sql.DB, p assignedRoutePeer, wanted []assignedPeerNetwork) error {
+	defer lockWGPeer(p.id)()
 	cur, err := loadWGPeerTunnel(ctx, db, p.id)
 	if err != nil {
 		return err

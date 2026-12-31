@@ -26,6 +26,8 @@ func (w *WebSocketAgent) renameWireguardInterfaceCommand(args map[string]interfa
 		}
 	}
 
+	defer lockInterfaceConf(oldName)()
+
 	// Which variant holds the interface (wg-quick or awg-quick)?
 	var variant InterfaceVariant
 	found := false

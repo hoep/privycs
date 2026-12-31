@@ -355,6 +355,7 @@ func (g *Gateway) bulkSetPeerKeepalive(ctx context.Context, db *sql.DB, peerID, 
 	if keepalive < 0 || keepalive > 65535 {
 		return "", errors.New("keepalive must be between 0 and 65535")
 	}
+	defer lockWGPeer(peerID)()
 	t, name, err := g.loadPeerForBulk(ctx, db, peerID)
 	if err != nil {
 		return name, err

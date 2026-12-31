@@ -290,6 +290,9 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	unlock := lockWGPeer(peerID)
+	defer unlock()
+
 	// The peer as the site has it, before the update.
 	cur, err := loadWGPeerTunnel(r.Context(), db, peerID)
 	if err != nil {
@@ -451,6 +454,8 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		respondWithError(w, http.StatusNotFound, "Peer not found", nil)
 		return
 	}
+
+	unlock()
 
 	// The other clients of an enrolled device share its owner and end of access.
 	if userID != cur.userID || updateData.ClearExpiry || updateData.ExpiresAt != nil {

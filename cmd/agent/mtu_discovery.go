@@ -311,6 +311,7 @@ func (w *WebSocketAgent) updateInterfaceMTU(args map[string]interface{}) *Comman
 			isAWG = true
 		}
 	}
+	defer lockInterfaceConf(interfaceName)()
 	logger.Info("Updating MTU for %s to %d in %s (awg=%v)", interfaceName, mtu, confPath, isAWG)
 
 	// Read current config. Use readFileWithSudo (stdout only), not

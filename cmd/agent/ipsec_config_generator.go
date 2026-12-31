@@ -614,6 +614,7 @@ func (g *IPSecConfigGenerator) writePool(buf *bytes.Buffer, name string, pool *S
 
 // WriteConfig writes the configuration to a file
 func (g *IPSecConfigGenerator) WriteConfig(name string, config *SwanctlConfig) (string, error) {
+	defer lockInterfaceConf(name)()
 	// Generate configuration content
 	content, err := g.GenerateConfig(config)
 	if err != nil {

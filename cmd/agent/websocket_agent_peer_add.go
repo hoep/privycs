@@ -81,6 +81,7 @@ func (w *WebSocketAgent) addPeerToInterface(args map[string]interface{}) *Comman
 	// the running awg interface never sees it.
 	variant := VariantFromObfuscationEnabled(peerPayload.ObfuscationEnabled)
 	configPath := variant.ConfigPath(peerPayload.InterfaceName)
+	defer lockInterfaceConf(peerPayload.InterfaceName)()
 	originalContent, err := readConfigFile(configPath)
 	if err != nil {
 		return &CommandResult{

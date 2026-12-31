@@ -955,6 +955,7 @@ func (w *WebSocketAgent) ipsecAddConnectionCommand(args map[string]interface{}) 
 	logger.Info("IPSec: Adding child SA %s to interface %s", childName, interfaceName)
 
 	configPath := ipsecInterfaceConfigPath(interfaceName)
+	defer lockInterfaceConf(interfaceName)()
 	original, err := readFileWithSudo(configPath)
 	if err != nil {
 		return &CommandResult{
@@ -1048,6 +1049,7 @@ func (w *WebSocketAgent) ipsecRemoveConnectionCommand(args map[string]interface{
 		}
 	}
 
+	defer lockInterfaceConf(interfaceName)()
 	original, err := readFileWithSudo(configPath)
 	if err != nil {
 		return &CommandResult{

@@ -104,6 +104,7 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 
 	// Determine destination conf path from the variant, NOT hardcoded.
 	configPath := variant.ConfigPath(interfaceName)
+	defer lockInterfaceConf(interfaceName)()
 
 	// SAFETY: never turn a running AmneziaWG interface into vanilla WireGuard
 	// unless the gateway explicitly asks for it. A vanilla config for an
@@ -340,6 +341,7 @@ func (w *WebSocketAgent) removeWireguardPeer(args map[string]interface{}) *Comma
 
 	// STEP 1: Remove peer from config file
 	configPath := variant.ConfigPath(interfaceName)
+	defer lockInterfaceConf(interfaceName)()
 	originalContent, err := readConfigFile(configPath)
 	if err != nil {
 		return &CommandResult{
