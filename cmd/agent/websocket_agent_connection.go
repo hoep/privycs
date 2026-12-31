@@ -646,6 +646,7 @@ func (w *WebSocketAgent) writerLoop() {
 		for drained {
 			select {
 			case data := <-w.prioritySendCh:
+				w.waitForLogin()
 				w.writeRawToConn(data, websocket.TextMessage)
 			default:
 				drained = false
@@ -655,12 +656,36 @@ func (w *WebSocketAgent) writerLoop() {
 		// Phase 2: Wait for any message (blocking)
 		select {
 		case data := <-w.prioritySendCh:
+			w.waitForLogin()
 			w.writeRawToConn(data, websocket.TextMessage)
 		case data := <-w.bulkSendCh:
+			w.waitForLogin()
 			w.writeRawToConn(data, websocket.BinaryMessage) // Gzip-compressed
 		case <-w.stopCh:
 			logger.Info("writerLoop STOPPED")
 			return
+		}
+	}
+}
+
+// loginWait is how long a queued message waits for the login of a new
+// connection.
+const loginWait = 10 * time.Second
+
+// waitForLogin holds a queued message back while the connection is open but not
+// logged in yet: the gateway ignores everything before the login.
+func (w *WebSocketAgent) waitForLogin() {
+	for deadline := time.Now().Add(loginWait); time.Now().Before(deadline); {
+		w.mutex.RLock()
+		pending := w.conn != nil && !w.authenticated
+		w.mutex.RUnlock()
+		if !pending {
+			return
+		}
+		select {
+		case <-w.stopCh:
+			return
+		case <-time.After(20 * time.Millisecond):
 		}
 	}
 }

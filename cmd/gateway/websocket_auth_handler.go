@@ -93,6 +93,15 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 		}
 		agentID = verifiedAgentID // bind identity from the verified token claim
 		agent.Authenticated = true
+	} else {
+		// Logged in already, by certificate or an earlier login: a further auth
+		// message cannot turn the connection into another agent.
+		if agentID != "" && agentID != agent.ID {
+			logger.Warning("[AUTH] agent %s tried to log in as %q from %s, rejecting", agent.ID, agentID, agent.RemoteAddr)
+			g.sendAuthResponse(agent, false, "agent_id does not match token")
+			return
+		}
+		agentID = agent.ID
 	}
 
 	agent.ID = agentID
@@ -101,6 +110,7 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 	agent.Version = version
 	agent.BuildNumber = buildNumber
 	agent.PinnedAgentSigningPubKeyHex = effectivePinnedAgentKey(agentPinnedPubKey, agentDoesTOFU, announcedAgentSigningPubKeyHex())
+	agent.loggedIn.Store(true) // after ID: other workers read it once this is set
 
 	// Persist AWG capability + local subnets so the gateway/frontend can
 	// read them without an in-memory lookup of the live agent connection.
@@ -753,6 +763,7 @@ func (g *Gateway) handleAgentEnrollment(agent *AgentConnection, msg GatewayMessa
 	agent.Hostname = hostname
 	agent.Version = version
 	agent.Authenticated = true
+	agent.loggedIn.Store(true)
 
 	// Register agent
 	g.RegisterAgent(agent)

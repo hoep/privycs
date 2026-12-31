@@ -37,6 +37,7 @@ func (g *Gateway) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 		agent.Certificate = cert.Subject.CommonName
 		agent.ID = cert.Subject.CommonName
 		agent.Authenticated = true
+		agent.loggedIn.Store(true)
 		logger.Info("Agent connected with certificate: %s", agent.Certificate)
 	}
 
@@ -184,6 +185,9 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 			// Handle gzip-compressed messages (detected by magic bytes 0x1f 0x8b)
 			jsonData := data
 			if len(data) >= 2 && data[0] == 0x1f && data[1] == 0x8b {
+				if !agentRef.loggedIn.Load() {
+					return // a login is never compressed
+				}
 				gz, gzErr := gzip.NewReader(bytes.NewReader(data))
 				if gzErr != nil {
 					logger.Warning("Failed to decompress gzip from agent %s: %v", agentRef.ID, gzErr)
@@ -254,6 +258,10 @@ func (g *Gateway) processMessageQueue(agent *AgentConnection) {
 		go func(workerID int) {
 			defer wg.Done()
 			for msg := range agent.messageQueue {
+				if !agent.acceptIncoming(&msg) {
+					logger.Debug("Ignored message type %s from %s: not logged in", msg.Type, agent.RemoteAddr)
+					continue
+				}
 				g.processAgentMessage(agent, msg)
 			}
 		}(i)

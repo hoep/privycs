@@ -52,6 +52,7 @@ type AgentConnection struct {
 	closeOnce      sync.Once
 	closed         atomic.Bool // set by Close(); writers skip a connection being torn down (reconnect race)
 	registered     atomic.Bool // set once RegisterAgent put this connection in the registry
+	loggedIn       atomic.Bool // set once ID is proven; until then only a login is processed
 	// System Agent fields
 	IsSystemAgent  bool   // true if this agent runs on gateway server (local or virtual)
 	DeploymentMode string // "local" (standalone gateway), "hybrid" (gateway+agent), "remote" (separate server)
@@ -92,6 +93,21 @@ func NewAgentConnection(conn *websocket.Conn, remoteAddr string) *AgentConnectio
 		SystemMetrics:  make(map[string]interface{}),
 		VPNMetrics:     make(map[string]interface{}),
 	}
+}
+
+// acceptIncoming reports whether a message of this connection may be processed,
+// and binds an accepted one to the identity the connection has proven. Before
+// the login only a login is accepted: everything else would run without any
+// proof of who sent it, and be stored under an empty agent ID.
+func (a *AgentConnection) acceptIncoming(msg *GatewayMessage) bool {
+	if msg.Type == MessageTypeAuth || msg.Type == messageTypeEnrollAuth {
+		return true
+	}
+	if !a.loggedIn.Load() {
+		return false
+	}
+	msg.AgentID = a.ID
+	return true
 }
 
 // UpdateHeartbeat updates the last heartbeat time

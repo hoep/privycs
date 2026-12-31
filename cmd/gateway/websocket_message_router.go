@@ -28,6 +28,9 @@ func getMapKeys(m map[string]interface{}) []string {
 	return keys
 }
 
+// messageTypeEnrollAuth is the first login of an agent, with an enrollment token.
+const messageTypeEnrollAuth = "enroll_auth"
+
 // processAgentMessage routes messages to appropriate handlers
 func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage) {
 	// Update VPN-metrics lastSeen on every consumed message. Agent-level
@@ -75,7 +78,7 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 	case MessageTypeAuth:
 		logger.Debug("Processing auth message from agent %s", agent.ID)
 		g.handleAgentAuth(agent, msg)
-	case "enroll_auth":
+	case messageTypeEnrollAuth:
 		logger.Info("Processing enrollment auth from %s", agent.RemoteAddr)
 		g.handleAgentEnrollment(agent, msg)
 	case MessageTypeMetrics:
