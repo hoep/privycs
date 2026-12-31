@@ -11,7 +11,8 @@ import (
 // capturingWSAgent records every GatewayMessage sent through it so the
 // peer-event emitters can be asserted on without a real WebSocket connection.
 type capturingWSAgent struct {
-	messages []GatewayMessage
+	messages  []GatewayMessage
+	loggedOut bool
 }
 
 func (c *capturingWSAgent) SendMessage(msg GatewayMessage) error {
@@ -24,6 +25,7 @@ func (c *capturingWSAgent) GetEncryptionKey() string {
 }
 
 func (c *capturingWSAgent) HasEncryptionKey() bool { return true }
+func (c *capturingWSAgent) LoggedIn() bool         { return !c.loggedOut }
 
 // dataMap returns a message's Data payload as a map for field assertions.
 func dataMap(t *testing.T, msg GatewayMessage) map[string]interface{} {
@@ -289,4 +291,20 @@ func TestUpdatePeerMetrics_IsNoopWebSocketMode(t *testing.T) {
 func TestMeasurePeerLatency_IsNoopWebSocketMode(t *testing.T) {
 	m := &WireGuardMonitor{agentID: "agent-pe"}
 	assert.NoError(t, m.measurePeerLatency("wg0"))
+}
+
+func TestNothingIsSentWithoutALogin(t *testing.T) {
+	m := &WireGuardMonitor{}
+	if m.canSend() {
+		t.Error("can send without a connection to the gateway")
+	}
+	agent := &capturingWSAgent{loggedOut: true}
+	m.SetWebSocketAgent(agent)
+	if m.canSend() {
+		t.Error("can send before the login")
+	}
+	agent.loggedOut = false
+	if !m.canSend() {
+		t.Error("cannot send after the login")
+	}
 }

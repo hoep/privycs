@@ -26,6 +26,7 @@ package main
 import (
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -579,6 +580,23 @@ func TestGw2SysAgentMgrUpdateLocalSuricataHomeNet_ReloadSucceeds(t *testing.T) {
 
 	if err := sam.updateLocalSuricataHomeNet("1.2.3.0/24"); err != nil {
 		t.Fatalf("updateLocalSuricataHomeNet: %v", err)
+	}
+}
+
+func TestGw2SysAgentMgrUpdateLocalSuricataHomeNet_CurrentIsNotReloaded(t *testing.T) {
+	gw2SkipIfNoSuricataConfig(t)
+	content, err := os.ReadFile("/etc/suricata/suricata.yaml")
+	if err != nil {
+		t.Skip("suricata.yaml is not readable")
+	}
+	m := regexp.MustCompile(`(?m)^\s+HOME_NET: "\[(.*)\]"$`).FindSubmatch(content)
+	if m == nil {
+		t.Skip("no HOME_NET to compare with")
+	}
+	gw, _ := samgw2Gateway(t)
+	samgw2Dispatch(t, samgw2Rule{needle: "suricata", fail: true}) // any command would be an error
+	if err := NewSystemAgentManager(gw).updateLocalSuricataHomeNet(string(m[1])); err != nil {
+		t.Errorf("the same HOME_NET was applied again: %v", err)
 	}
 }
 

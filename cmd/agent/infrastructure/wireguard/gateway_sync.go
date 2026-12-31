@@ -118,6 +118,7 @@ type WebSocketAgentInterface interface {
 	SendMessage(msg GatewayMessage) error
 	GetEncryptionKey() string
 	HasEncryptionKey() bool
+	LoggedIn() bool
 }
 
 // GatewayMessage represents messages sent to/from gateway

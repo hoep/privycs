@@ -534,6 +534,8 @@ func (m *MockWebSocketAgent) HasEncryptionKey() bool {
 	return true
 }
 
+func (m *MockWebSocketAgent) LoggedIn() bool { return true }
+
 // Test Monitor Core Functions (targeting low coverage functions)
 func TestIsEncryptionKeyAvailable(t *testing.T) {
 	monitor := &WireGuardMonitor{agentID: "test-agent"}

@@ -599,6 +599,13 @@ func (sam *SystemAgentManager) updateLocalSuricataHomeNet(homeNet string) error 
 		return fmt.Errorf("failed to update HOME_NET in config: %w", err)
 	}
 
+	// Loading the rules again takes minutes on a small host, and Suricata is
+	// restarted if it takes too long.
+	if updatedContent == string(content) {
+		logger.Info("Suricata HOME_NET is current, Suricata is not reloaded")
+		return nil
+	}
+
 	// Write updated configuration using sudo
 	tempPath := fmt.Sprintf("/tmp/suricata-config-%d.yaml", os.Getpid())
 	if err := os.WriteFile(tempPath, []byte(updatedContent), 0600); err != nil {

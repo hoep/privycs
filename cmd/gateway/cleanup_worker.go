@@ -388,6 +388,15 @@ func (w *CleanupWorker) runCleanup() {
 		}
 	}
 
+	// Credentials for the relay are valid for a short time and were never removed.
+	if !isDryRun {
+		if n, err := w.gateway.CleanExpiredCredentials(ctx); err != nil {
+			logger.Warning("[CleanupWorker] expired relay credentials: %v", err)
+		} else {
+			totalRowsDeleted += int(n)
+		}
+	}
+
 	duration := time.Since(startTime)
 	durationMs := int(duration.Milliseconds())
 

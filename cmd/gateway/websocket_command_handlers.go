@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -28,6 +29,17 @@ import (
 // - Structured logging
 // - Thread-safe operations
 
+// logCommandUpdateFailed logs that the report of an agent on a command was not
+// recorded. For a command that is not tracked there is nothing to record.
+func logCommandUpdateFailed(step string, commandID uuid.UUID, err error) {
+	var unknown commandNotTrackedError
+	if errors.As(err, &unknown) {
+		logger.Debug("Report on command %s (%s): %v", commandID, step, err)
+		return
+	}
+	logger.Error("Failed to %s command %s: %v", step, commandID, err)
+}
+
 // handleCommandAcknowledgment processes command acknowledgment from agent
 func (g *Gateway) handleCommandAcknowledgment(agent *AgentConnection, msg GatewayMessage) {
 	data := msg.Data
@@ -49,7 +61,7 @@ func (g *Gateway) handleCommandAcknowledgment(agent *AgentConnection, msg Gatewa
 	defer cancel()
 
 	if err := g.commandTracker.AcknowledgeCommand(ctx, commandID); err != nil {
-		logger.Error("Failed to acknowledge command %s: %v", commandID, err)
+		logCommandUpdateFailed("acknowledge", commandID, err)
 		return
 	}
 
@@ -77,7 +89,7 @@ func (g *Gateway) handleCommandStart(agent *AgentConnection, msg GatewayMessage)
 	defer cancel()
 
 	if err := g.commandTracker.StartExecution(ctx, commandID); err != nil {
-		logger.Error("Failed to start command execution %s: %v", commandID, err)
+		logCommandUpdateFailed("start", commandID, err)
 		return
 	}
 
@@ -117,7 +129,7 @@ func (g *Gateway) handleCommandComplete(agent *AgentConnection, msg GatewayMessa
 	defer cancel()
 
 	if err := g.commandTracker.CompleteCommand(ctx, commandID, success, errorMsg, resultData); err != nil {
-		logger.Error("Failed to complete command %s: %v", commandID, err)
+		logCommandUpdateFailed("complete", commandID, err)
 		return
 	}
 

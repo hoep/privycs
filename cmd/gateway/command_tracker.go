@@ -259,6 +259,15 @@ func (ct *CommandTracker) GetActiveCommands() []*Command {
 	return commands
 }
 
+// commandNotTrackedError: the agent reports on a command the tracker does not
+// know. The update check and the upgrade from the console are sent without it,
+// and commands from before a restart of the gateway are gone.
+type commandNotTrackedError struct{ id uuid.UUID }
+
+func (e commandNotTrackedError) Error() string {
+	return fmt.Errorf("command not found: %s", e.id).Error()
+}
+
 // transitionUnderLock looks up a command and performs its in-memory state
 // transition (and optional result update) while holding ct.mu. Holding ct.mu
 // across the mutation gives readers that synchronize on ct.mu (e.g.
@@ -279,7 +288,7 @@ func (ct *CommandTracker) transitionUnderLock(
 
 	cmd, exists := ct.commands[commandID]
 	if !exists {
-		return nil, fmt.Errorf("command not found: %s", commandID)
+		return nil, commandNotTrackedError{commandID}
 	}
 
 	if err := cmd.TransitionTo(newState); err != nil {

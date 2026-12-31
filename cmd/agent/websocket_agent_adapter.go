@@ -35,6 +35,11 @@ func (w *WebSocketAgentAdapter) HasEncryptionKey() bool {
 	return w.wsAgent.HasEncryptionKey()
 }
 
+// LoggedIn reports whether messages can be sent to the gateway at the moment.
+func (w *WebSocketAgentAdapter) LoggedIn() bool {
+	return w.wsAgent.LoggedIn()
+}
+
 // convertToMapInterface converts interface{} to map[string]interface{}
 func convertToMapInterface(data interface{}) map[string]interface{} {
 	if dataMap, ok := data.(map[string]interface{}); ok {

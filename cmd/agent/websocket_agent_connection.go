@@ -29,6 +29,13 @@ func (w *WebSocketAgent) connect() error {
 	w.connectMutex.Lock()
 	defer w.connectMutex.Unlock()
 
+	// The first attempts after the start and connectionManager can both get here.
+	// Whoever comes second must not replace a connection that works.
+	if w.LoggedIn() {
+		logger.Info("connect() - already connected")
+		return nil
+	}
+
 	logger.Info("connect() STARTING - URL: %s", w.config.GatewayURL)
 
 	// Parse URL
@@ -731,6 +738,63 @@ func (w *WebSocketAgent) sendMessageDirect(msg GatewayMessage) error {
 	return conn.WriteJSON(msg)
 }
 
+// dropReconnectSignal forgets a request to reconnect. It is called right before
+// connecting: whatever is waiting then is about the connection that was just
+// closed, whose messageHandler asks for a new one when it ends. Left in the
+// channel, it closed the new connection, whose messageHandler asked again, and so
+// on until the agent was restarted.
+func (w *WebSocketAgent) dropReconnectSignal() {
+	select {
+	case <-w.reconnectCh:
+	default:
+	}
+}
+
+// reconnect closes the current connection and opens a new one after a pause. It
+// returns false if the agent is stopping.
+func (w *WebSocketAgent) reconnect(connect func() error) bool {
+	// CRITICAL: Check if shutting down FIRST before attempting reconnect
+	select {
+	case <-w.stopCh:
+		logger.Info("DEBUG: connectionManager - shutdown detected, aborting reconnect")
+		return false
+	default:
+		// Not shutting down, proceed with reconnect
+	}
+
+	logger.Info("DEBUG: Connection lost, attempting to reconnect...")
+
+	w.mutex.Lock()
+	w.authenticated = false // CRITICAL: Stop other goroutines from trying to send
+	if w.conn != nil {
+		_ = w.conn.Close()
+		w.conn = nil
+	}
+	w.mutex.Unlock()
+
+	// Wait before reconnecting
+	time.Sleep(w.config.ReconnectInterval)
+
+	// Check again before connect() - shutdown might have started during sleep
+	select {
+	case <-w.stopCh:
+		logger.Info("DEBUG: connectionManager - shutdown detected during reconnect sleep")
+		return false
+	default:
+		// Not shutting down, proceed
+	}
+
+	// Attempt to reconnect
+	w.dropReconnectSignal()
+	if err := connect(); err != nil {
+		logger.Debug("Reconnection failed: %v", err)
+		// Don't send to channel - ticker will handle periodic retries
+	} else {
+		logger.Info("DEBUG: Reconnection successful!")
+	}
+	return true
+}
+
 // connectionManager handles reconnection logic
 func (w *WebSocketAgent) connectionManager() {
 	ticker := time.NewTicker(w.config.ReconnectInterval)
@@ -742,49 +806,8 @@ func (w *WebSocketAgent) connectionManager() {
 		select {
 		case <-w.reconnectCh:
 			logger.Info("DEBUG: connectionManager - received reconnectCh signal")
-			// CRITICAL: Check if shutting down FIRST before attempting reconnect
-			select {
-			case <-w.stopCh:
-				logger.Info("DEBUG: connectionManager - shutdown detected, aborting reconnect")
+			if !w.reconnect(w.connect) {
 				return
-			default:
-				// Not shutting down, proceed with reconnect
-			}
-
-			logger.Info("DEBUG: Connection lost, attempting to reconnect...")
-
-			w.mutex.Lock()
-			w.authenticated = false // CRITICAL: Stop other goroutines from trying to send
-			if w.conn != nil {
-				_ = w.conn.Close()
-				w.conn = nil
-			}
-			w.mutex.Unlock()
-
-			// Drain any queued reconnect signals to prevent stale signal loops
-			select {
-			case <-w.reconnectCh:
-			default:
-			}
-
-			// Wait before reconnecting
-			time.Sleep(w.config.ReconnectInterval)
-
-			// Check again before connect() - shutdown might have started during sleep
-			select {
-			case <-w.stopCh:
-				logger.Info("DEBUG: connectionManager - shutdown detected during reconnect sleep")
-				return
-			default:
-				// Not shutting down, proceed
-			}
-
-			// Attempt to reconnect
-			if err := w.connect(); err != nil {
-				logger.Debug("Reconnection failed: %v", err)
-				// Don't send to channel - ticker will handle periodic retries
-			} else {
-				logger.Info("DEBUG: Reconnection successful!")
 			}
 
 		case <-ticker.C:
@@ -842,6 +865,7 @@ func (w *WebSocketAgent) connectionManager() {
 
 					// Don't wait for messageHandler to exit — directly attempt reconnect
 					time.Sleep(2 * time.Second) // Brief pause before reconnect
+					w.dropReconnectSignal()
 					if err := w.connect(); err != nil {
 						logger.Debug("Liveness reconnection failed: %v", err)
 					} else {

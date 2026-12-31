@@ -540,11 +540,10 @@ func (m *WireGuardMonitor) getInterfaceStats(interfaceName string) (*InterfaceSt
 	return stats, nil
 }
 
-// canSend reports whether the agent is logged in to the gateway at the moment. An
-// implementation that does not tell counts as logged in.
+// canSend reports whether the agent is logged in to the gateway at the moment.
 func (m *WireGuardMonitor) canSend() bool {
-	a, tells := m.getWebSocketAgent().(interface{ LoggedIn() bool })
-	return !tells || a.LoggedIn()
+	a := m.getWebSocketAgent()
+	return a != nil && a.LoggedIn()
 }
 
 // collectPeerTrafficMetrics collects individual peer traffic statistics

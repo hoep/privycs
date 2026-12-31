@@ -209,6 +209,8 @@ func (m *MockWebSocketAgentWithValidKey) HasEncryptionKey() bool {
 	return true
 }
 
+func (m *MockWebSocketAgentWithValidKey) LoggedIn() bool { return true }
+
 func TestEncryptInterfaceKeys(t *testing.T) {
 	// Create encryption service and set up monitor
 	_, err := NewEncryptionService("1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef")
