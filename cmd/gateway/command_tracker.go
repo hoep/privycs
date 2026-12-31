@@ -172,9 +172,9 @@ func (ct *CommandTracker) CompleteCommand(
 		return err
 	}
 
-	if err := ct.updateCommandInDB(ctx, cmd); err != nil {
-		return fmt.Errorf("failed to update command in DB: %w", err)
-	}
+	// The state is final in memory and the site will not report again. A failed
+	// write must therefore not skip the retry decision and the completion below.
+	dbErr := ct.updateCommandInDB(ctx, cmd)
 
 	// Audits terminal states only; a no-op for the rest. See
 	// audit_command_execution.go for why the guard lives in the callee.
@@ -208,6 +208,9 @@ func (ct *CommandTracker) CompleteCommand(
 	logger.Info("[CommandTracker] Command completed: id=%s success=%v duration=%dms",
 		commandID, success, duration)
 
+	if dbErr != nil {
+		return fmt.Errorf("failed to update command in DB: %w", dbErr)
+	}
 	return nil
 }
 

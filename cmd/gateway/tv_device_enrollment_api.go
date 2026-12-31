@@ -21,7 +21,7 @@ func (g *Gateway) registerTVDeviceRoutes(router *mux.Router, authMiddleware *Aut
 	router.HandleFunc("/api/v1/tv/device/poll",
 		authMiddleware.RateLimitMiddleware(g.handleTVDevicePoll)).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/v1/tv/device/approve",
-		authMiddleware.AuthRateLimitMiddleware(authMiddleware.RequireAuthentication(g.handleTVDeviceApprove))).Methods("POST", "OPTIONS")
+		authMiddleware.AuthRateLimitMiddleware(authMiddleware.RequireAuthentication(authMiddleware.SessionOnly(g.handleTVDeviceApprove)))).Methods("POST", "OPTIONS")
 }
 
 // ============================================================================

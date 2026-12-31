@@ -1,9 +1,13 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
+	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
@@ -16,6 +20,7 @@ type TOTPApi struct {
 	totpService *TOTPService
 	getDB       func() *sql.DB
 	gateway     interface{} // Gateway reference for middleware access
+	wrongCodes  secondFactorLimiter
 }
 
 // NewTOTPApi creates a new TOTP API handler
@@ -255,6 +260,25 @@ func (api *TOTPApi) DisableTOTP(w http.ResponseWriter, r *http.Request) {
 
 	userID := claims.UserID
 
+	var req struct {
+		CurrentPassword string `json:"current_password"`
+		Code            string `json:"code"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
+		return
+	}
+	if err := api.confirmOwner(r.Context(), userID, req.CurrentPassword, req.Code); err != nil {
+		var input *profileInputError
+		if errors.As(err, &input) {
+			respondWithError(w, http.StatusBadRequest, input.message, nil)
+			return
+		}
+		logger.Error("Failed to disable TOTP for user %s: %v", userID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to disable TOTP", nil)
+		return
+	}
+
 	// Disable TOTP
 	err := api.totpService.DisableTOTP(r.Context(), userID)
 	if err != nil {
@@ -273,6 +297,40 @@ func (api *TOTPApi) DisableTOTP(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	api.respondJSON(w, response)
+}
+
+// confirmOwner asks for proof before the second factor is switched off: the
+// password, or a current code where a directory or single sign-on service holds
+// the password.
+func (api *TOTPApi) confirmOwner(ctx context.Context, userID, password, code string) error {
+	var external bool
+	var hash string
+	if err := api.getDB().QueryRowContext(ctx, `
+		SELECT COALESCE(u.ldap_source, false)
+		       OR EXISTS (SELECT 1 FROM user_oauth_accounts o WHERE o.user_id = u.id),
+		       COALESCE(u.password_hash, '')
+		FROM users u WHERE u.id = $1`, userID).Scan(&external, &hash); err != nil {
+		return err
+	}
+	if !external {
+		return checkOwnPassword(userID, hash, password)
+	}
+	if ownerChecks.blocked(userID, time.Now()) {
+		return &profileInputError{message: "Too many wrong codes. Try again in 15 minutes."}
+	}
+	if code == "" {
+		return &profileInputError{message: "Please enter a code from your authenticator app"}
+	}
+	valid, err := api.totpService.ValidateTOTPCode(ctx, userID, code)
+	if err != nil {
+		return err
+	}
+	if !valid {
+		ownerChecks.failed(userID, time.Now())
+		return &profileInputError{message: "Invalid TOTP code"}
+	}
+	ownerChecks.clear(userID)
+	return nil
 }
 
 // GetTOTPStatus returns the current TOTP status

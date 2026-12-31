@@ -203,10 +203,23 @@ func (h *PostureReportHandler) HandlePostureReport(agent *AgentConnection, msg G
 	// cooldown.
 	if effectiveStatus == "compliant" {
 		if blockInPlace || prevStatus.String == "non_compliant" {
-			h.liftEnforcement(agent)
-			_ = postureRepo.SetPostureEnforcement(ctx, agent.ID, "none")
+			if h.liftEnforcement(agent) {
+				h.storeEnforcement(ctx, postureRepo, agent.ID, "none")
+			}
+		} else if sentPostureAction(agent) != "none" {
+			// First report on this connection: a lift that was lost with the
+			// previous one would leave the site blocked for good.
+			h.sendEnforcementToAgent(agent, "none")
 		}
 		return
+	}
+	if blockInPlace && effectiveStatus == "non_compliant" && sentPostureAction(agent) != "block" {
+		if action, _ := strictestPostureAction(violations); action == "block" {
+			// The block is recorded, but the site may never have received it or
+			// lost it with a restart. This is no new enforcement, so neither the
+			// grace period nor the cooldown applies.
+			h.sendEnforcementToAgent(agent, "block")
+		}
 	}
 	if time.Since(agent.ConnectedAt) < postureReconnectGracePeriod {
 		logger.Info("[PostureReport] Agent %s within reconnect grace period (%.0fs), skipping enforcement",
@@ -222,9 +235,23 @@ func (h *PostureReportHandler) HandlePostureReport(agent *AgentConnection, msg G
 	}
 
 	if effectiveStatus == "non_compliant" && len(violations) > 0 {
-		action := h.enforceViolations(agent, violations, blockInPlace)
-		_ = postureRepo.SetPostureEnforcement(ctx, agent.ID, action)
+		if action, sent := h.enforceViolations(agent, violations, blockInPlace); sent {
+			h.storeEnforcement(ctx, postureRepo, agent.ID, action)
+		}
 	}
+}
+
+// storeEnforcement records what the site was told.
+func (h *PostureReportHandler) storeEnforcement(ctx context.Context, repo repository.PostureRepository, agentID, action string) {
+	if err := repo.SetPostureEnforcement(ctx, agentID, action); err != nil {
+		logger.Error("[PostureReport] Enforcement %s of agent %s not recorded: %v", action, agentID, err)
+	}
+}
+
+// sentPostureAction is the enforcement last sent on this connection, "" if none.
+func sentPostureAction(agent *AgentConnection) string {
+	action, _ := agent.postureSent.Load().(string)
+	return action
 }
 
 // getActiveRules returns the rules of all enabled policies. If they cannot be
@@ -374,21 +401,11 @@ func (h *PostureReportHandler) matchOperator(actual, operator, expected string) 
 // dropped the same traffic as block); a stored quarantine policy counts as
 // block. blockInPlace skips re-sending a block the site already has, which
 // used to stack one more DROP rule on every cooldown expiry.
-func (h *PostureReportHandler) enforceViolations(agent *AgentConnection, violations []map[string]interface{}, blockInPlace bool) string {
-	highestAction := "warn"
-	var triggeringPolicy string
-	for _, v := range violations {
-		action, _ := v["policy_action"].(string)
-		policyName, _ := v["policy_name"].(string)
-		if action == "block" || action == "quarantine" {
-			highestAction = "block"
-			triggeringPolicy = policyName
-			break // block is highest, no need to continue
-		}
-		if triggeringPolicy == "" {
-			triggeringPolicy = policyName
-		}
-	}
+//
+// The second result is false if the site could not be told. The caller then
+// records nothing, so the next report tries again.
+func (h *PostureReportHandler) enforceViolations(agent *AgentConnection, violations []map[string]interface{}, blockInPlace bool) (string, bool) {
+	highestAction, triggeringPolicy := strictestPostureAction(violations)
 
 	violationSummary := ""
 	for i, v := range violations {
@@ -407,28 +424,58 @@ func (h *PostureReportHandler) enforceViolations(agent *AgentConnection, violati
 
 	switch highestAction {
 	case "warn":
+		// The policy was relaxed from block to warn.
+		if blockInPlace && !h.sendEnforcementToAgent(agent, "none") {
+			return highestAction, false
+		}
 		h.sendPostureNotification(agent, "warn", triggeringPolicy, violationSummary, len(violations))
 	case "block":
 		if blockInPlace {
 			break
 		}
+		if !h.sendEnforcementToAgent(agent, "block") {
+			return highestAction, false
+		}
 		h.sendPostureNotification(agent, "block", triggeringPolicy, violationSummary, len(violations))
-		h.sendEnforcementToAgent(agent, "block")
 	}
-	return highestAction
+	return highestAction, true
 }
 
-// liftEnforcement sends a clear message to the agent when it becomes compliant again
-func (h *PostureReportHandler) liftEnforcement(agent *AgentConnection) {
+// strictestPostureAction returns the strictest action of the violated policies
+// and the policy that asks for it. A stored quarantine policy counts as block.
+func strictestPostureAction(violations []map[string]interface{}) (highestAction, triggeringPolicy string) {
+	highestAction = "warn"
+	for _, v := range violations {
+		action, _ := v["policy_action"].(string)
+		policyName, _ := v["policy_name"].(string)
+		if action == "block" || action == "quarantine" {
+			highestAction = "block"
+			triggeringPolicy = policyName
+			break // block is highest, no need to continue
+		}
+		if triggeringPolicy == "" {
+			triggeringPolicy = policyName
+		}
+	}
+	return highestAction, triggeringPolicy
+}
+
+// liftEnforcement sends a clear message to the agent when it becomes compliant
+// again and reports whether it was sent.
+func (h *PostureReportHandler) liftEnforcement(agent *AgentConnection) bool {
+	if !h.sendEnforcementToAgent(agent, "none") {
+		return false
+	}
 	logger.Info("[PostureReport] Agent %s is now compliant -- lifting enforcement", agent.ID)
 
 	h.sendPostureNotification(agent, "compliant", "", "Device is now compliant with all policies", 0)
-	h.sendEnforcementToAgent(agent, "none")
+	return true
 }
 
-// sendEnforcementToAgent sends a posture_enforcement message to the agent
+// sendEnforcementToAgent sends a posture_enforcement message to the agent and
+// reports whether it was sent.
 // Actions: "none" (clear), "quarantine" (restrict traffic), "block" (disable VPN)
-func (h *PostureReportHandler) sendEnforcementToAgent(agent *AgentConnection, action string) {
+func (h *PostureReportHandler) sendEnforcementToAgent(agent *AgentConnection, action string) bool {
 	msg := GatewayMessage{
 		Type:      "posture_enforcement",
 		AgentID:   agent.ID,
@@ -439,11 +486,13 @@ func (h *PostureReportHandler) sendEnforcementToAgent(agent *AgentConnection, ac
 	}
 
 	if err := agent.SendMessage(msg); err != nil {
-		logger.Info("[PostureReport] Failed to send posture_enforcement (%s) to agent %s: %v",
+		logger.Warning("[PostureReport] Failed to send posture_enforcement (%s) to agent %s: %v",
 			action, agent.ID, err)
-	} else {
-		logger.Info("[PostureReport] Sent posture_enforcement action=%s to agent %s", action, agent.ID)
+		return false
 	}
+	agent.postureSent.Store(action)
+	logger.Info("[PostureReport] Sent posture_enforcement action=%s to agent %s", action, agent.ID)
+	return true
 }
 
 // sendPostureNotification dispatches a notification via the notification system

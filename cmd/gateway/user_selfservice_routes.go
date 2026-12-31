@@ -16,12 +16,12 @@ func (g *Gateway) registerSelfServiceRoutes(router *mux.Router, authMiddleware *
 			authMiddleware.RequireUserOrAdmin(g.HandleSelfProfile))).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/self/profile",
 		authMiddleware.CORSMiddleware(
-			authMiddleware.RequireUserOrAdmin(g.HandleSelfUpdateProfile))).Methods("PUT", "OPTIONS")
+			authMiddleware.RequireUserOrAdmin(authMiddleware.SessionOnly(g.HandleSelfUpdateProfile)))).Methods("PUT", "OPTIONS")
 
 	// Password
 	router.HandleFunc("/api/v1/self/password",
 		authMiddleware.CORSMiddleware(
-			authMiddleware.RequireUserOrAdmin(g.HandleSelfChangePassword))).Methods("PUT", "OPTIONS")
+			authMiddleware.RequireUserOrAdmin(authMiddleware.SessionOnly(g.HandleSelfChangePassword)))).Methods("PUT", "OPTIONS")
 
 	// Devices (own VPN peers/connections)
 	router.HandleFunc("/api/v1/self/devices",

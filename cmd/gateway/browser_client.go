@@ -21,20 +21,27 @@ type BrowserClient struct {
 	clientID      string
 	ip            string     // client IP (from X-Forwarded-For / RemoteAddr), for the admin diagnostic
 	connectedAt   time.Time  // handshake time, for the admin diagnostic
+	token         string     // session of the handshake; checked again while connected
 	writeMutex    sync.Mutex // Protects concurrent writes to WebSocket
 }
+
+// mayWatchLiveFeed reports whether a role may receive the live feed. It carries
+// logs, attacks, names and addresses of all sites, which the API gives to
+// administrators only.
+func mayWatchLiveFeed(role string) bool { return role == "admin" }
 
 // authenticateBrowserFromCookie validates the httpOnly auth-token cookie carried
 // on the WebSocket upgrade request. The browser attaches this cookie automatically
 // on the same-origin handshake, so realtime auth no longer depends on a JS-readable
-// token (which would be exposed to XSS). Returns the user's email and true on success.
+// token (which would be exposed to XSS). Returns the user's email and true on success; see
+// mayWatchLiveFeed for who may connect.
 func (g *Gateway) authenticateBrowserFromCookie(r *http.Request) (string, bool) {
 	cookie, err := r.Cookie("auth-token")
 	if err != nil || cookie.Value == "" {
 		return "", false
 	}
 	claims, err := g.ValidateSessionToken(r.Context(), cookie.Value)
-	if err != nil || claims == nil {
+	if err != nil || claims == nil || !mayWatchLiveFeed(claims.Role) {
 		return "", false
 	}
 	return claims.Email, true
@@ -59,8 +66,12 @@ func (g *Gateway) HandleBrowserWebSocket(w http.ResponseWriter, r *http.Request)
 	}()
 
 	clientID := r.Header.Get("X-Client-Id")
+	token := ""
 	if authed {
 		clientID = email
+		if cookie, err := r.Cookie("auth-token"); err == nil {
+			token = cookie.Value
+		}
 	}
 
 	// Client IP for the admin diagnostic: prefer the first X-Forwarded-For hop
@@ -75,6 +86,7 @@ func (g *Gateway) HandleBrowserWebSocket(w http.ResponseWriter, r *http.Request)
 		gateway:       g,
 		authenticated: authed,
 		clientID:      clientID,
+		token:         token,
 		ip:            clientIP,
 		connectedAt:   time.Now(),
 	}
@@ -135,6 +147,9 @@ func (c *BrowserClient) handleConnection() {
 		case <-ticker.C:
 			c.sendMetricsUpdate()
 		case <-pingTicker.C:
+			if !c.sessionStillValid() {
+				return // the console reconnects with its current session, if any
+			}
 			// Send WebSocket protocol-level ping (protected by mutex)
 			c.writeMutex.Lock()
 			if err := c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second)); err != nil {
@@ -153,6 +168,18 @@ func (c *BrowserClient) handleConnection() {
 	}
 }
 
+// sessionStillValid checks the session of the handshake again: after a sign-out,
+// a revoked session or a disabled account the feed must end as well.
+func (c *BrowserClient) sessionStillValid() bool {
+	if c.token == "" {
+		return true // nothing is sent to this client, or it signed in by message
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	claims, err := c.gateway.ValidateSessionToken(ctx, c.token)
+	return err == nil && claims != nil && mayWatchLiveFeed(claims.Role)
+}
+
 // handleBrowserMessage processes messages from browser
 func (c *BrowserClient) handleBrowserMessage(msg map[string]interface{}) {
 	msgType, _ := msg["type"].(string)
@@ -165,7 +192,7 @@ func (c *BrowserClient) handleBrowserMessage(msg map[string]interface{}) {
 			// Validate JWT token using AuthManager
 			if c.gateway.authManager != nil && c.gateway.authManager.authService != nil {
 				claims, err := c.gateway.authManager.authService.ValidateToken(context.Background(), token)
-				if err == nil && claims != nil && claims.SecurityLevel != securityLevelIntermediate {
+				if err == nil && claims != nil && claims.SecurityLevel != securityLevelIntermediate && mayWatchLiveFeed(claims.Role) {
 					c.authenticated = true
 					c.clientID = claims.Email // Use email as client ID
 					c.sendMessage("auth_success", map[string]interface{}{

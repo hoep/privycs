@@ -147,7 +147,7 @@ func TestUcPostureEnforceViolationsPriority(t *testing.T) {
 	warnOnly := []map[string]interface{}{
 		{"policy_action": "warn", "policy_name": "P1", "check_type": "os", "actual_value": "windows", "expected_value": "linux"},
 	}
-	if got := h.enforceViolations(agent, warnOnly, false); got != "warn" {
+	if got, _ := h.enforceViolations(agent, warnOnly, false); got != "warn" {
 		t.Errorf("warn-only: got %q, want warn", got)
 	}
 
@@ -157,7 +157,7 @@ func TestUcPostureEnforceViolationsPriority(t *testing.T) {
 		{"policy_action": "warn", "policy_name": "P1", "check_type": "a", "actual_value": "x", "expected_value": "y"},
 		{"policy_action": "quarantine", "policy_name": "P2", "check_type": "b", "actual_value": "x", "expected_value": "y"},
 	}
-	if got := h.enforceViolations(agent, quarantine, false); got != "block" {
+	if got, _ := h.enforceViolations(agent, quarantine, false); got != "block" {
 		t.Errorf("quarantine: got %q, want block", got)
 	}
 
@@ -168,7 +168,7 @@ func TestUcPostureEnforceViolationsPriority(t *testing.T) {
 		{"policy_action": "block", "policy_name": "P3", "check_type": "c", "actual_value": "x", "expected_value": "y"},
 		{"policy_action": "warn", "policy_name": "P4", "check_type": "d", "actual_value": "x", "expected_value": "y"},
 	}
-	if got := h.enforceViolations(agent, block, false); got != "block" {
+	if got, _ := h.enforceViolations(agent, block, false); got != "block" {
 		t.Errorf("block: got %q, want block", got)
 	}
 }

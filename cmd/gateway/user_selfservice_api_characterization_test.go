@@ -168,7 +168,7 @@ func TestSelfService_UpdateProfile_BadJSON_400(t *testing.T) {
 func TestSelfService_UpdateProfile_DBError_500(t *testing.T) {
 	g, mock := newSelfServiceTestGateway(t)
 	mock.ExpectQuery("FROM users u").WithArgs("u1").
-		WillReturnRows(sqlmock.NewRows([]string{"email", "external"}).AddRow("u@example.com", false))
+		WillReturnRows(sqlmock.NewRows([]string{"email", "external", "password_hash"}).AddRow("u@example.com", false, ownerTestHash(t)))
 	mock.ExpectExec("UPDATE users").WillReturnError(sql.ErrConnDone)
 	w := httptest.NewRecorder()
 	body, _ := json.Marshal(map[string]string{"first_name": "New"})
@@ -181,13 +181,13 @@ func TestSelfService_UpdateProfile_DBError_500(t *testing.T) {
 func TestSelfService_UpdateProfile_Happy_200(t *testing.T) {
 	g, mock := newSelfServiceTestGateway(t)
 	mock.ExpectQuery("FROM users u").WithArgs("u1").
-		WillReturnRows(sqlmock.NewRows([]string{"email", "external"}).AddRow("u@example.com", false))
+		WillReturnRows(sqlmock.NewRows([]string{"email", "external", "password_hash"}).AddRow("u@example.com", false, ownerTestHash(t)))
 	mock.ExpectExec("UPDATE users").
 		WithArgs("New", "Name", "new@example.com", "u1").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	w := httptest.NewRecorder()
 	body, _ := json.Marshal(map[string]string{
-		"first_name": "New", "last_name": "Name", "email": "new@example.com",
+		"first_name": "New", "last_name": "Name", "email": "new@example.com", "current_password": "right",
 	})
 	g.HandleSelfUpdateProfile(w, authedReq(http.MethodPut, "/api/v1/self/profile", body, "u1"))
 	if w.Code != http.StatusOK {

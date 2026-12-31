@@ -96,7 +96,7 @@ func (g *Gateway) handleAgentCommandResponse(agent *AgentConnection, msg Gateway
 
 	logger.Debug("Looking for pendingCommand requestID=%s, exists=%v, totalPending=%d", requestID, exists, pendingCount)
 	if !exists {
-		logger.Warning("No pending command found for request %s from agent %s. Pending keys: %v", requestID, agent.ID, pendingKeys)
+		logger.Warning("No pending command found for request %s from agent %s (success=%v, error=%v). Pending keys: %v", requestID, agent.ID, msg.Data["success"], msg.Data["error"], pendingKeys)
 		return
 	}
 
@@ -241,12 +241,12 @@ func (g *Gateway) handlePeerTraffic(agent *AgentConnection, msg GatewayMessage) 
 	if !exists || lastState != isConnected {
 		g.peerConnectionStates[peerKey] = isConnected
 		logger.Debug("Peer traffic state updated: peer=%s, state=%t (no broadcast - kernel monitor is authoritative)",
-			peerPublicKey[:8], isConnected)
+			shortKey(peerPublicKey), isConnected)
 	}
 	g.peerStatesMutex.Unlock()
 
 	logger.Trace("Stored peer traffic metrics: %s/%s RX=%d TX=%d IP=%s Connected=%t",
-		interfaceName, peerPublicKey[:8], int64(rxBytes), int64(txBytes), connectedIP, isConnected)
+		interfaceName, shortKey(peerPublicKey), int64(rxBytes), int64(txBytes), connectedIP, isConnected)
 }
 
 // handlePeerCommandResponse processes peer control command responses
@@ -270,12 +270,12 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 					cmd.PeerID, err)
 			} else {
 				logger.Info("gateway: PHASE 2 COMPLETE - Peer %d (public_key=%s) deleted from database after agent confirmation",
-					cmd.PeerID, cmd.PublicKey[:12])
+					cmd.PeerID, shortKey(cmd.PublicKey))
 				logger.Info("gateway: PEER_DELETED | peer_id=%d, public_key=%s, interface=%s, agent=%s, user=%s",
-					cmd.PeerID, cmd.PublicKey[:12], cmd.InterfaceName, cmd.AgentID, cmd.UserEmail)
+					cmd.PeerID, shortKey(cmd.PublicKey), cmd.InterfaceName, cmd.AgentID, cmd.UserEmail)
 
 				// Log to system activity
-				g.LogPeerDeleted(cmd.UserEmail, cmd.UserEmail, fmt.Sprintf("%d", cmd.PeerID), cmd.PublicKey[:12], cmd.InterfaceName)
+				g.LogPeerDeleted(cmd.UserEmail, cmd.UserEmail, fmt.Sprintf("%d", cmd.PeerID), shortKey(cmd.PublicKey), cmd.InterfaceName)
 			}
 
 		case "delete_overlay":
@@ -330,21 +330,21 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 			// Agent successfully added peer to config file
 			// Confirm in_config_file=true (was set optimistically, now confirmed)
 			logger.Info("gateway: PEER_ADDED confirmed by agent | peer_id=%d, public_key=%s, interface=%s",
-				cmd.PeerID, cmd.PublicKey[:12], cmd.InterfaceName)
+				cmd.PeerID, shortKey(cmd.PublicKey), cmd.InterfaceName)
 			logger.Info("gateway: PEER_ADDED | peer_id=%d, public_key=%s, interface=%s, agent=%s, user=%s",
-				cmd.PeerID, cmd.PublicKey[:12], cmd.InterfaceName, cmd.AgentID, cmd.UserEmail)
+				cmd.PeerID, shortKey(cmd.PublicKey), cmd.InterfaceName, cmd.AgentID, cmd.UserEmail)
 
 			// Log to system activity
-			g.LogPeerCreated(cmd.UserEmail, cmd.UserEmail, fmt.Sprintf("%d", cmd.PeerID), cmd.PublicKey[:12], cmd.InterfaceName, map[string]interface{}{
+			g.LogPeerCreated(cmd.UserEmail, cmd.UserEmail, fmt.Sprintf("%d", cmd.PeerID), shortKey(cmd.PublicKey), cmd.InterfaceName, map[string]interface{}{
 				"agent_id": cmd.AgentID,
 			})
 
 		case "update":
 			logger.Info("gateway: PEER_UPDATED | peer_id=%d, public_key=%s, interface=%s, agent=%s, user=%s",
-				cmd.PeerID, cmd.PublicKey[:12], cmd.InterfaceName, cmd.AgentID, cmd.UserEmail)
+				cmd.PeerID, shortKey(cmd.PublicKey), cmd.InterfaceName, cmd.AgentID, cmd.UserEmail)
 
 			// Log to system activity
-			g.LogPeerUpdated(cmd.UserEmail, cmd.UserEmail, fmt.Sprintf("%d", cmd.PeerID), cmd.PublicKey[:12], cmd.InterfaceName, map[string]interface{}{
+			g.LogPeerUpdated(cmd.UserEmail, cmd.UserEmail, fmt.Sprintf("%d", cmd.PeerID), shortKey(cmd.PublicKey), cmd.InterfaceName, map[string]interface{}{
 				"agent_id": cmd.AgentID,
 			})
 		}

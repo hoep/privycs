@@ -128,7 +128,7 @@ func (g *Gateway) registerAuthRoutes(router *mux.Router, authMiddleware *AuthMid
 			authMiddleware.RequireAuthentication(g.HandleListAPIKeys))).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/auth/api-keys/{id}",
 		authMiddleware.CORSMiddleware(
-			authMiddleware.RequireAuthentication(g.HandleRevokeAPIKey))).Methods("DELETE", "OPTIONS")
+			authMiddleware.RequireAuthentication(authMiddleware.SessionOnly(g.HandleRevokeAPIKey)))).Methods("DELETE", "OPTIONS")
 
 	// OpenVPN Client Templates API (authentication required)
 	router.HandleFunc("/api/v1/openvpn/client-templates",

@@ -79,16 +79,20 @@ func TestSelfServiceIntegration(t *testing.T) {
 		t.Errorf("%d sessions left after a password change, want the current one", n)
 	}
 
+	if _, err := db.Exec(`UPDATE users SET password_hash = $1 WHERE id = 'self-1'`, ownerTestHash(t)); err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct {
-		email string
-		ok    bool
-	}{{"", true}, {"self-1@example.com", true}, {"new@example.com", true}, {"no address", false}} {
-		if _, err := checkOwnEmail(ctx, db, "self-1", tc.email); (err == nil) != tc.ok {
-			t.Errorf("address %q: %v", tc.email, err)
+		email, password string
+		ok              bool
+	}{{"", "", true}, {"self-1@example.com", "", true}, {"new@example.com", "right", true}, {"new@example.com", "", false},
+		{"new@example.com", "wrong", false}, {"no address", "right", false}} {
+		if _, err := checkOwnEmail(ctx, db, "self-1", tc.email, tc.password); (err == nil) != tc.ok {
+			t.Errorf("address %q, password %q: %v", tc.email, tc.password, err)
 		}
 	}
 	put := func(email string) int {
-		body, _ := json.Marshal(map[string]string{"email": email})
+		body, _ := json.Marshal(map[string]string{"email": email, "current_password": "right"})
 		w := httptest.NewRecorder()
 		g.HandleSelfUpdateProfile(w, authedReq(http.MethodPut, "/", body, "self-1"))
 		return w.Code

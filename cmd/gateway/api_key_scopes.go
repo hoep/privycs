@@ -56,3 +56,16 @@ func hasScope(scopes []string, want string) bool {
 	}
 	return false
 }
+
+// SessionOnly refuses API keys on routes that change how the owner signs in or
+// that hand out new credentials. A leaked key could otherwise take over the
+// account and stay in after it is revoked. Use it inside Require*.
+func (am *AuthMiddleware) SessionOnly(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if _, isKey := apiKeyScopesFromContext(r.Context()); isKey {
+			am.sendForbidden(w, "Not available with an API key; sign in instead")
+			return
+		}
+		next(w, r)
+	}
+}

@@ -77,7 +77,10 @@ func (api *UserSettingsAPI) UpdateUserProfile(w http.ResponseWriter, r *http.Req
 	userID := claims.UserID
 
 	// Parse request body
-	var profile UserProfile
+	var profile struct {
+		UserProfile
+		CurrentPassword string `json:"current_password"` // needed for a new address
+	}
 	if err := json.NewDecoder(r.Body).Decode(&profile); err != nil {
 		logger.Error("Failed to decode profile data: %v", err)
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
@@ -85,9 +88,9 @@ func (api *UserSettingsAPI) UpdateUserProfile(w http.ResponseWriter, r *http.Req
 	}
 
 	// Update user profile in database (only fields that exist)
-	email, err := checkOwnEmail(r.Context(), api.getDB(), userID, profile.Email)
+	email, err := checkOwnEmail(r.Context(), api.getDB(), userID, profile.Email, profile.CurrentPassword)
 	if err == nil && email == "" {
-		err = &profileInputError{"The email address must not be empty"}
+		err = &profileInputError{message: "The email address must not be empty"}
 	}
 	if err == nil {
 		err = repository.NewUserSQL(api.getDB()).UpdateUserProfile(r.Context(),

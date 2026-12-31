@@ -184,6 +184,7 @@ func TestTaCovDisableTOTP_Unauthorized(t *testing.T) {
 
 func TestTaCovDisableTOTP_Success(t *testing.T) {
 	api, mock := taCovAPI(t)
+	mock.ExpectQuery(`FROM users u`).WillReturnRows(sqlmock.NewRows([]string{"external", "password_hash"}).AddRow(false, ownerTestHash(t)))
 	mock.ExpectBegin()
 	mock.ExpectExec(`DELETE FROM user_totp_secrets`).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(`UPDATE users SET totp_enabled = false`).WillReturnResult(sqlmock.NewResult(0, 1))
@@ -193,7 +194,7 @@ func TestTaCovDisableTOTP_Success(t *testing.T) {
 	mock.ExpectCommit()
 
 	rec := httptest.NewRecorder()
-	api.DisableTOTP(rec, taCovReq(t, http.MethodPost, ``, taCovClaims()))
+	api.DisableTOTP(rec, taCovReq(t, http.MethodPost, `{"current_password":"right"}`, taCovClaims()))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("want 200, got %d -- body=%s", rec.Code, rec.Body.String())
 	}
@@ -204,10 +205,11 @@ func TestTaCovDisableTOTP_Success(t *testing.T) {
 
 func TestTaCovDisableTOTP_DBError(t *testing.T) {
 	api, mock := taCovAPI(t)
+	mock.ExpectQuery(`FROM users u`).WillReturnRows(sqlmock.NewRows([]string{"external", "password_hash"}).AddRow(false, ownerTestHash(t)))
 	mock.ExpectBegin().WillReturnError(errors.New("no tx"))
 
 	rec := httptest.NewRecorder()
-	api.DisableTOTP(rec, taCovReq(t, http.MethodPost, ``, taCovClaims()))
+	api.DisableTOTP(rec, taCovReq(t, http.MethodPost, `{"current_password":"right"}`, taCovClaims()))
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("want 500, got %d", rec.Code)
 	}

@@ -36,7 +36,7 @@ func (g *Gateway) handleOpenVPNClientIPChanged(agent *AgentConnection, msg Gatew
 	}
 
 	// 1. Debounce - prevent reroute storms from rapid IP oscillation
-	if !g.ipChangeRerouter.ShouldReroute("openvpn", clientName) {
+	if !g.ipChangeRerouter.ShouldReroute("openvpn", agent.ID+"/"+clientName) {
 		logger.Debug("Skipping OVPN reroute for %s (cooldown active)", clientName)
 		return
 	}

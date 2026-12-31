@@ -154,6 +154,11 @@ func (ae *AuthEndpoints) HandleResetPassword(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// As after a password change: whoever is signed in with the old one is out.
+	if err := svc.RevokeAllUserSessions(r.Context(), userID); err != nil {
+		logger.Error("[reset-password] sessions of user %s not revoked: %v", userID, err)
+	}
+
 	svc.LogAuthEvent(r.Context(), userID, email, "password_reset_completed", ae.getClientIP(r), r.UserAgent(), true, "password reset via token")
 
 	w.Header().Set("Content-Type", "application/json")

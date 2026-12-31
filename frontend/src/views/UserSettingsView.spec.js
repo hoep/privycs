@@ -95,6 +95,21 @@ describe('UserSettingsView.vue', () => {
     expect(wrapper.vm.profileForm.email).toBe('ada@x.com')
   })
 
+  it('asks for the password only when the email address changes', async () => {
+    const wrapper = await mountView()
+    const saved = () => apiRequest.mock.calls.filter(([u, o]) => u === '/api/v1/user/profile' && o?.method === 'PUT').map(([, o]) => JSON.parse(o.body))
+    expect(wrapper.find('#email-password').exists()).toBe(false)
+    await wrapper.vm.saveProfile()
+    expect(saved()[0]).not.toHaveProperty('current_password')
+
+    await wrapper.find('#email').setValue('new@x.com')
+    await wrapper.find('#email-password').setValue('my-password')
+    await wrapper.vm.saveProfile()
+    await flushPromises()
+    expect(saved()[1]).toMatchObject({ email: 'new@x.com', current_password: 'my-password' })
+    expect(wrapper.find('#email-password').exists()).toBe(false)
+  })
+
   it('saves a new language and starts the app anew with it', async () => {
     const wrapper = await mountView()
     localStorage.removeItem('privycs:language')

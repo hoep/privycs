@@ -7,10 +7,12 @@ import (
 	"net/http"
 	"net/mail"
 	"strings"
+	"time"
 
 	"github.com/hoep/privycs/internal/gateway/repository"
 	"github.com/hoep/privycs/pkg/logger"
 	"github.com/lib/pq"
+	"golang.org/x/crypto/bcrypt"
 )
 
 // sessionTokenFromRequest returns the token a request signed in with.
@@ -43,27 +45,54 @@ type profileInputError struct{ message string }
 
 func (e *profileInputError) Error() string { return e.message }
 
+// ownerChecks counts wrong passwords and codes of signed-in users, so that an
+// open browser cannot be used to guess them.
+var ownerChecks secondFactorLimiter
+
+// checkOwnPassword asks a signed-in user for the password again before a change
+// that decides who can sign in: whoever finds an open browser could otherwise
+// take over the account for good.
+func checkOwnPassword(userID, hash, password string) error {
+	if ownerChecks.blocked(userID, time.Now()) {
+		return &profileInputError{message: "Too many wrong codes. Try again in 15 minutes."}
+	}
+	if password == "" {
+		return &profileInputError{message: "Please enter your current password"}
+	}
+	if hash == "" || bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
+		ownerChecks.failed(userID, time.Now())
+		return &profileInputError{message: "Current password is incorrect"}
+	}
+	ownerChecks.clear(userID)
+	return nil
+}
+
 // checkOwnEmail returns the address to store. It is what the user signs in with:
 // an address of a directory or single sign-on account belongs to that system,
-// and a mistyped one locks the user out.
-func checkOwnEmail(ctx context.Context, db *sql.DB, userID, email string) (string, error) {
+// a mistyped one locks the user out, and whoever changes it can have the
+// password reset, so a change needs the current password.
+func checkOwnEmail(ctx context.Context, db *sql.DB, userID, email, password string) (string, error) {
 	email = strings.TrimSpace(email)
-	var current string
+	var current, hash string
 	var external bool
 	if err := db.QueryRowContext(ctx, `
 		SELECT u.email, COALESCE(u.ldap_source, false)
-		       OR EXISTS (SELECT 1 FROM user_oauth_accounts o WHERE o.user_id = u.id)
-		FROM users u WHERE u.id = $1`, userID).Scan(&current, &external); err != nil {
+		       OR EXISTS (SELECT 1 FROM user_oauth_accounts o WHERE o.user_id = u.id),
+		       COALESCE(u.password_hash, '')
+		FROM users u WHERE u.id = $1`, userID).Scan(&current, &external, &hash); err != nil {
 		return "", err
 	}
 	if email == "" || email == current {
 		return email, nil
 	}
 	if external {
-		return "", &profileInputError{"Your email address is managed by your identity provider (LDAP/SSO) and cannot be changed here"}
+		return "", &profileInputError{message: "Your email address is managed by your identity provider (LDAP/SSO) and cannot be changed here"}
 	}
 	if addr, err := mail.ParseAddress(email); err != nil || addr.Address != email {
-		return "", &profileInputError{"This is not a valid email address"}
+		return "", &profileInputError{message: "This is not a valid email address"}
+	}
+	if err := checkOwnPassword(userID, hash, password); err != nil {
+		return "", err
 	}
 	return email, nil
 }

@@ -131,6 +131,20 @@
                           class="inp"
                         />
                       </div>
+
+                      <!-- A new address needs the password: it decides who can reset it -->
+                      <div v-if="emailChanged">
+                        <label for="email-password" class="fl">Current password</label>
+                        <input
+                          id="email-password"
+                          type="password"
+                          autocomplete="current-password"
+                          v-model="emailPassword"
+                          class="inp"
+                          required
+                        />
+                        <p class="fh">Needed to change your email address.</p>
+                      </div>
                     </div>
 
                     <!-- Note: Username and Job Title not available in current database schema -->
@@ -346,7 +360,7 @@
                               View Backup Codes
                             </button>
                             <button
-                              @click="disableTOTP"
+                              @click="showDisableTotp = true"
                               type="button"
                               class="text-sm font-medium text-error-600 hover:text-error-700 dark:text-error-400 dark:hover:text-error-300"
                             >
@@ -1842,6 +1856,7 @@
         </div>
       </Dialog>
     </TransitionRoot>
+    <DisableTotpDialog :show="showDisableTotp" @close="showDisableTotp = false" @disabled="onTotpDisabled" />
   </div>
 </template>
 
@@ -1863,6 +1878,7 @@ import TimezoneModal from '@/components/ui/TimezoneModal.vue'
 import AppCheckboxGroup from '@/components/ui/AppCheckboxGroup.vue'
 import AppColorPicker from '@/components/ui/AppColorPicker.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
+import DisableTotpDialog from '@/components/ui/DisableTotpDialog.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import PasskeyManager from '@/components/auth/PasskeyManager.vue'
 import NotificationThresholds from '@/components/settings/NotificationThresholds.vue'
@@ -2975,40 +2991,15 @@ const cancelTOTPSetup = () => {
   totpVerificationCode.value = ''
 }
 
-const disableTOTP = async () => {
-  const confirmed = await showConfirm({
-    title: tr('Disable Two-Factor Authentication'),
-    message: tr('Are you sure you want to disable two-factor authentication? This will reduce your account security.'),
-    danger: true
+const showDisableTotp = ref(false)
+const onTotpDisabled = async () => {
+  await loadTOTPStatus()
+  addToast({
+    type: 'success',
+    title: tr('TOTP Disabled'),
+    message: tr('Two-factor authentication has been disabled.'),
+    duration: 5000
   })
-  if (!confirmed) return
-
-  try {
-    const data = await apiRequest('/api/v1/user/mfa/totp/disable', {
-      method: 'POST'
-    })
-
-
-    if (data.success) {
-      await loadTOTPStatus()
-      addToast({
-        type: 'success',
-        title: tr('TOTP Disabled'),
-        message: tr('Two-factor authentication has been disabled.'),
-        duration: 5000
-      })
-    } else {
-      throw new Error(data.message || tr('Failed to disable TOTP'))
-    }
-  } catch (error) {
-    console.error('TOTP disable error:', error)
-    addToast({
-      type: 'error',
-      title: tr('Disable TOTP Error'),
-      message: apiErrorText(error) || tr('Failed to disable TOTP. Please try again.'),
-      duration: 5000
-    })
-  }
 }
 
 const showBackupCodes = async () => {
@@ -3061,6 +3052,11 @@ const downloadBackupCodes = () => {
 }
 
 
+// null until the profile is loaded, so that the field does not flash up.
+const savedEmail = ref(null)
+const emailPassword = ref('')
+const emailChanged = computed(() => savedEmail.value !== null && profileForm.value.email.trim() !== savedEmail.value)
+
 // Load profile information from backend
 const loadProfile = async () => {
   try {
@@ -3071,6 +3067,7 @@ const loadProfile = async () => {
       profileForm.value.firstName = data.profile.firstName || data.profile.first_name || ''
       profileForm.value.lastName = data.profile.lastName || data.profile.last_name || ''
       profileForm.value.email = data.profile.email || ''
+      savedEmail.value = profileForm.value.email
 
       // Also update auth store with fresh data
       const updatedUser = {
@@ -3100,10 +3097,14 @@ const saveProfile = async () => {
   try {
     const data = await apiRequest('/api/v1/user/profile', {
       method: 'PUT',
-      body: JSON.stringify(profileForm.value)
+      body: JSON.stringify(emailChanged.value
+        ? { ...profileForm.value, current_password: emailPassword.value }
+        : profileForm.value)
     })
 
     if (data.success) {
+      savedEmail.value = profileForm.value.email
+      emailPassword.value = ''
       // Update auth store with new user data (both formats for compatibility)
       const updatedUser = {
         ...authStore.user,

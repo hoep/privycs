@@ -121,7 +121,10 @@ func (g *Gateway) HandleSuricataTuningConfigAck(agent *AgentConnection, msg Gate
 
 	// Mark applied using the desired state (the agent confirmed it matches now)
 	desired, err := repo.Get(ctx, agent.ID)
-	if err == nil && desired != nil {
+	if err == nil && desired != nil && configVersion != 0 && configVersion != desired.Version {
+		// The settings were saved again meanwhile; their own answer follows.
+		logger.Info("Agent %s applied Suricata tuning version %d, version %d is still pending", agent.ID, configVersion, desired.Version)
+	} else if err == nil && desired != nil {
 		if err := repo.MarkApplied(ctx, agent.ID, desired); err != nil {
 			logger.Error("Failed to mark suricata tuning applied for %s: %v", agent.ID, err)
 		}

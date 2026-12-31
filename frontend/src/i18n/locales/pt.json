@@ -2444,7 +2444,6 @@
 "Direct": "Direta",
 "Disable": "Desativar",
 "Disable TOTP": "Desativar TOTP",
-"Disable TOTP Error": "Erro ao desativar o TOTP",
 "Disable Two-Factor Authentication": "Desativar autenticação de dois fatores",
 "Disable assignment": "Desativar atribuição",
 "Disable autosync": "Desativar sincronização automática",
@@ -3043,8 +3042,6 @@
 "Failed to deploy DNS stack": "Não foi possível implementar a pilha DNS",
 "Failed to deploy geolocation database": "Não foi possível implementar a base de dados de geolocalização",
 "Failed to disable": "Não foi possível desativar",
-"Failed to disable TOTP": "Não foi possível desativar o TOTP",
-"Failed to disable TOTP. Please try again.": "Não foi possível desativar o TOTP. Tente novamente.",
 "Failed to disable assignment: {0}": "Não foi possível desativar a atribuição: {0}",
 "Failed to disable {0}": "Não foi possível desativar {0}",
 "Failed to disconnect client": "Não foi possível desligar o cliente",
@@ -9462,5 +9459,7 @@
 "Database restore": "Restauro da base de dados",
 "Gateway config backup": "Backup da configuração do gateway",
 "Agent config backup": "Backup da configuração do agente",
-"Agent config restore": "Restauro da configuração do agente"
+"Agent config restore": "Restauro da configuração do agente",
+"Needed to change your email address.": "Necessária para alterar o seu endereço de e-mail.",
+"Enter a current code from your authenticator app to confirm.": "Introduza um código atual da sua aplicação de autenticação para confirmar."
 }

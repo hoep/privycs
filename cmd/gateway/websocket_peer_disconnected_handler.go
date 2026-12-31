@@ -62,7 +62,7 @@ func (g *Gateway) processDisconnect(agentID, interfaceName, peerPublicKey, lastE
 
 	if err != nil {
 		if err == sql.ErrNoRows {
-			logger.Warning("Disconnected peer not found in database: interface=%s, public_key=%s", interfaceName, peerPublicKey[:16])
+			logger.Warning("Disconnected peer not found in database: interface=%s, public_key=%s", interfaceName, shortKey(peerPublicKey))
 		} else {
 			logger.Error("Failed to query peer: %v", err)
 		}

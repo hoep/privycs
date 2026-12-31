@@ -43,13 +43,13 @@ func (api *PasskeyAPI) RegisterPasskeyEndpoints(router *mux.Router, authMiddlewa
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireUserOrAdmin(api.BeginPasskeyRegistration))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireUserOrAdmin(authMiddleware.SessionOnly(api.BeginPasskeyRegistration)))))).Methods("POST", "OPTIONS")
 
 	router.HandleFunc("/api/v1/user/passkey/register/finish",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireUserOrAdmin(api.FinishPasskeyRegistration))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireUserOrAdmin(authMiddleware.SessionOnly(api.FinishPasskeyRegistration)))))).Methods("POST", "OPTIONS")
 
 	// Passkey authentication endpoints (public for login flow)
 	router.HandleFunc("/api/v1/auth/passkey/login/begin",
@@ -73,7 +73,7 @@ func (api *PasskeyAPI) RegisterPasskeyEndpoints(router *mux.Router, authMiddlewa
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireUserOrAdmin(api.DeletePasskey))))).Methods("DELETE", "OPTIONS")
+					authMiddleware.RequireUserOrAdmin(authMiddleware.SessionOnly(api.DeletePasskey)))))).Methods("DELETE", "OPTIONS")
 
 	logger.Info("Passkey API endpoints registered successfully")
 }

@@ -161,6 +161,12 @@ func (g *Gateway) HandleLogRotationConfigAck(agent *AgentConnection, msg Gateway
 			return
 		}
 
+		if config != nil && int(configVersion) != 0 && int(configVersion) != config.Version {
+			// The settings were saved again meanwhile; their own answer follows.
+			logger.Info("Agent %s applied log rotation version %d, version %d is still pending", agent.ID, int(configVersion), config.Version)
+			return
+		}
+
 		if config != nil {
 			// Mark as applied
 			if err := repo.MarkConfigAppliedWithNote(ctx, agent.ID, config, privycsNote); err != nil {

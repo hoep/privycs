@@ -37,6 +37,10 @@ func (g *Gateway) handleAgentMetrics(agent *AgentConnection, msg GatewayMessage)
 		return
 	}
 
+	if msg.Data == nil {
+		msg.Data = make(map[string]interface{})
+	}
+
 	// Set default metric type for agents
 	if metricType == "" {
 		msg.Data["metric_type"] = "vpn"
@@ -44,9 +48,6 @@ func (g *Gateway) handleAgentMetrics(agent *AgentConnection, msg GatewayMessage)
 
 	// Mark as VPN metric from agent
 	msg.AgentID = agent.ID
-	if msg.Data == nil {
-		msg.Data = make(map[string]interface{})
-	}
 	msg.Data["source"] = "agent"
 	msg.Data["metric_category"] = "vpn_metrics"
 

@@ -4048,5 +4048,12 @@
 "{0}; nothing was changed on the sites": "{0}; nada foi alterado nos locais",
 "{0}@{1}: agent command failed: {2}": "{0}@{1}: o comando do agente falhou: {2}",
 "{0}@{1}: invalid response format": "{0}@{1}: formato de resposta inválido",
-"{0}@{1}: no result data in response": "{0}@{1}: a resposta não contém dados de resultado"
+"{0}@{1}: no result data in response": "{0}@{1}: a resposta não contém dados de resultado",
+"Too many wrong codes. Try again in 15 minutes.": "Demasiados códigos errados. Tente novamente dentro de 15 minutos.",
+"Not available with an API key; sign in instead": "Não disponível com uma chave API; inicie sessão",
+"Please enter your current password": "Introduza a sua palavra-passe atual",
+"Please enter a code from your authenticator app": "Introduza um código da sua aplicação de autenticação",
+"Your email address is managed by your identity provider (LDAP/SSO) and cannot be changed here": "O seu endereço de e-mail é gerido pelo fornecedor de identidade (LDAP/SSO) e não pode ser alterado aqui",
+"This is not a valid email address": "Este não é um endereço de e-mail válido",
+"The email address must not be empty": "O endereço de e-mail não pode estar vazio"
 }

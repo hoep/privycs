@@ -35,7 +35,7 @@ func (g *Gateway) handleIPSecClientIPChanged(agent *AgentConnection, msg Gateway
 	if clientKey == "" {
 		clientKey = connectionName
 	}
-	if !g.ipChangeRerouter.ShouldReroute("ipsec", clientKey) {
+	if !g.ipChangeRerouter.ShouldReroute("ipsec", agent.ID+"/"+clientKey) {
 		logger.Debug("Skipping IPSec reroute for %s (cooldown active)", clientKey)
 		return
 	}

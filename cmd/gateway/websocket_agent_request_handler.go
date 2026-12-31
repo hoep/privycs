@@ -391,7 +391,11 @@ func (g *Gateway) handleSyncOverlayHealthStatus(agent *AgentConnection, msg Gate
 			    last_health_check = NOW(),
 			    updated_at = NOW()
 			WHERE id = $3
-		`, healthStatus, isConnected, dbPeerID)
+			  AND interface_id IN (
+			      SELECT id FROM wireguard_interfaces
+			      WHERE agent_id = $4 AND interface_role = 'overlay_providers'
+			  )
+		`, healthStatus, isConnected, dbPeerID, agent.ID)
 
 		if err != nil {
 			logger.Error("Failed to update health status for peer %s (ID: %d): %v", peerName, dbPeerID, err)

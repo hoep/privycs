@@ -603,6 +603,9 @@ func (m *WireGuardMonitor) collectPeerTrafficMetrics() error {
 				// Send to gateway via WebSocket
 				if m.wsAgent != nil {
 					if err := m.wsAgent.SendMessage(trafficMessage); err != nil {
+						if !m.canSend() {
+							return nil // connection lost during the round
+						}
 						logger.Error("sending peer traffic metrics to gateway: %v", err)
 					}
 				}

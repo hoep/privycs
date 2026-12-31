@@ -66,6 +66,10 @@ func (g *Gateway) handleWhitelistFileUpdate(agent *AgentConnection, msg GatewayM
 		return
 	}
 
+	// The site is known from its login; the message may carry another id, for
+	// example from a copied configuration.
+	fileUpdate.AgentID = agent.ID
+
 	logger.Info("Agent %s reported %d whitelist entries from file (modified: %s)",
 		fileUpdate.AgentID, fileUpdate.EntryCount, fileUpdate.FileModTime.Format(time.RFC3339))
 

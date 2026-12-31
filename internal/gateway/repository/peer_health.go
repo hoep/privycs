@@ -31,12 +31,12 @@ type PeerHealthRepository interface {
 
 	// GetWGPeerHealthByID returns COALESCE(health_status, 'unknown')
 	// for a WireGuard peer by id (the by-name fallback).
-	GetWGPeerHealthByID(ctx context.Context, peerID int) (string, error)
+	GetWGPeerHealthByID(ctx context.Context, agentID string, peerID int) (string, error)
 
 	// GetOpenVPNExitHealthByName returns
 	// COALESCE(health_status, 'unknown') for an openvpn_overlay_exits
-	// row by exit_name.
-	GetOpenVPNExitHealthByName(ctx context.Context, exitName string) (string, error)
+	// row of one agent by exit_name; the name is unique per provider only.
+	GetOpenVPNExitHealthByName(ctx context.Context, agentID, exitName string) (string, error)
 
 	// UpdateWGPeerHealthByName updates health_status / is_connected /
 	// latency_ms / last_health_check (+ conditional last_handshake) on
@@ -47,9 +47,9 @@ type PeerHealthRepository interface {
 
 	// UpdateWGPeerHealthByID is the by-id fallback for
 	// UpdateWGPeerHealthByName (same SET clause, WHERE id = $).
-	UpdateWGPeerHealthByID(ctx context.Context, peerID int, healthStatus string, isConnected bool, latencyMs float64) error
+	UpdateWGPeerHealthByID(ctx context.Context, agentID string, peerID int, healthStatus string, isConnected bool, latencyMs float64) error
 
 	// UpdateOpenVPNExitHealth updates health_status + last_health_check
-	// on an openvpn_overlay_exits row by exit_name.
-	UpdateOpenVPNExitHealth(ctx context.Context, exitName, healthStatus string) error
+	// on an openvpn_overlay_exits row of one agent by exit_name.
+	UpdateOpenVPNExitHealth(ctx context.Context, agentID, exitName, healthStatus string) error
 }

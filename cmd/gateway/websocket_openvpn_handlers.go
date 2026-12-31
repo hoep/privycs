@@ -126,7 +126,11 @@ func (g *Gateway) handleOpenVPNClientConnect(agent *AgentConnection, msg Gateway
 		})
 	}
 	if err != nil {
+		// Not stored, so not announced either: the next report of the site does
+		// both. The routing of the client does not wait for it.
 		logger.Error("Failed to update client connection status: %v", err)
+		go g.processOpenVPNAutoRouting(agent.ID, client.interfaceName, clientName, realAddress, connectEvent.VirtualAddress)
+		return
 	}
 
 	if g.openvpnClientStateChanged(client.id, true) {

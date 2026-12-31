@@ -165,8 +165,13 @@ func (g *Gateway) handleCrowdSecInstallStream(w http.ResponseWriter, r *http.Req
 	// Authenticate the WebSocket handshake via the httpOnly auth-token cookie (the
 	// browser sends it automatically on the same-origin upgrade), falling back to a
 	// ?token= query param for backward compatibility.
-	if _, err := g.validateStreamAuth(r); err != nil {
+	claims, err := g.validateStreamAuth(r)
+	if err != nil {
 		respondWithError(w, http.StatusUnauthorized, "authentication required", nil)
+		return
+	}
+	if claims.Role != "admin" {
+		respondWithError(w, http.StatusForbidden, "Insufficient permissions for this endpoint", nil)
 		return
 	}
 

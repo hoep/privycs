@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -61,6 +62,13 @@ func (api *TOTPApi) TOTPChallenge(w http.ResponseWriter, r *http.Request) {
 
 	logger.Info("TOTP challenge token validated successfully for user %s", claims.UserID)
 
+	if api.wrongCodes.blocked(claims.UserID, time.Now()) {
+		logger.Warning("SECURITY: too many wrong second-factor codes for user %s", claims.UserID)
+		w.Header().Set("Content-Type", "application/json")
+		api.respondJSON(w, TOTPResponse{Success: false, Message: "Too many wrong codes. Try again in 15 minutes."})
+		return
+	}
+
 	// Validate TOTP code
 	valid, err := api.totpService.ValidateTOTPCode(ctx, claims.UserID, req.Code)
 	if err != nil {
@@ -74,6 +82,7 @@ func (api *TOTPApi) TOTPChallenge(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !valid {
+		api.wrongCodes.failed(claims.UserID, time.Now())
 		logger.Info("Invalid TOTP code provided by user %s during login challenge", claims.UserID)
 		w.Header().Set("Content-Type", "application/json")
 		api.respondJSON(w, TOTPResponse{
@@ -84,6 +93,7 @@ func (api *TOTPApi) TOTPChallenge(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// TOTP code is valid - generate new MFA-verified token
+	api.wrongCodes.clear(claims.UserID)
 	logger.Info("TOTP challenge successful for user %s", claims.UserID)
 
 	// Get user from database for complete auth response
@@ -178,6 +188,13 @@ func (api *TOTPApi) BackupCodeChallenge(w http.ResponseWriter, r *http.Request) 
 
 	logger.Info("Backup code challenge token validated successfully for user %s", claims.UserID)
 
+	if api.wrongCodes.blocked(claims.UserID, time.Now()) {
+		logger.Warning("SECURITY: too many wrong second-factor codes for user %s", claims.UserID)
+		w.Header().Set("Content-Type", "application/json")
+		api.respondJSON(w, TOTPResponse{Success: false, Message: "Too many wrong codes. Try again in 15 minutes."})
+		return
+	}
+
 	// Validate backup code
 	valid, err := api.totpService.ValidateBackupCode(r.Context(), claims.UserID, req.Code)
 	if err != nil {
@@ -191,6 +208,7 @@ func (api *TOTPApi) BackupCodeChallenge(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if !valid {
+		api.wrongCodes.failed(claims.UserID, time.Now())
 		logger.Info("Invalid backup code provided by user %s during login challenge", claims.UserID)
 		w.Header().Set("Content-Type", "application/json")
 		api.respondJSON(w, TOTPResponse{
@@ -201,6 +219,7 @@ func (api *TOTPApi) BackupCodeChallenge(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Backup code is valid - generate new MFA-verified token
+	api.wrongCodes.clear(claims.UserID)
 	logger.Info("Backup code challenge successful for user %s", claims.UserID)
 
 	// Get user from database for complete auth response

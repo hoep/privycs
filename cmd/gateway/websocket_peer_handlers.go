@@ -54,7 +54,7 @@ func (g *Gateway) writeStabilizedPeerEventToDB(
 	// Skip database write if duplicate
 	if !shouldStore {
 		logger.Info("[PEER-DEBOUNCE] Skipped DB write for duplicate PEER_%s event | interface=%s, peer=%s",
-			eventType, interfaceName, peerPublicKey[:8])
+			eventType, interfaceName, shortKey(peerPublicKey))
 		// A stabilized transition is real even when we suppress its DISPLAY row.
 		// Keep the tracked connection state truthful anyway, otherwise a suppressed
 		// disconnect leaves peer_connection_state stuck at "connected" and every
@@ -84,7 +84,7 @@ func (g *Gateway) writeStabilizedPeerEventToDB(
 		}
 		g.peerEventBatcher.AddEvent(event)
 		logger.Info("[PEER-DEBOUNCE] Enqueued stabilized PEER_%s event for batch write | interface=%s, peer=%s",
-			eventType, interfaceName, peerPublicKey[:8])
+			eventType, interfaceName, shortKey(peerPublicKey))
 
 		// Also write to wireguard_peer_events audit table
 		go g.storeWireGuardPeerEvent(eventType, peerPublicKey, peerEndpoint, allowedIPs, interfaceName, agentID, disconnectReason)
@@ -105,7 +105,7 @@ func (g *Gateway) writeStabilizedPeerEventToDB(
 	// Also write to wireguard_peer_events audit table
 	go g.storeWireGuardPeerEvent(eventType, peerPublicKey, peerEndpoint, allowedIPs, interfaceName, agentID, disconnectReason)
 
-	logger.Info("[PEER-DEBOUNCE] Stored stabilized PEER_%s event | interface=%s, peer=%s", eventType, interfaceName, peerPublicKey[:8])
+	logger.Info("[PEER-DEBOUNCE] Stored stabilized PEER_%s event | interface=%s, peer=%s", eventType, interfaceName, shortKey(peerPublicKey))
 }
 
 // shouldBroadcastPeerEvent checks if we should broadcast this event to frontend (with time-based deduplication)
@@ -151,7 +151,7 @@ func (g *Gateway) checkPeerEventDuplicate(eventType, peerPublicKey, interfaceNam
 
 	// For disconnect events: suppress if there was no recent connection
 	if eventType == "disconnected" && !g.peerConnectedRecently(peerPublicKey, interfaceName) {
-		logger.Debug("gateway: Suppressed PEER_disconnected event for %s (no connection in last 24h)", peerPublicKey[:8])
+		logger.Debug("gateway: Suppressed PEER_disconnected event for %s (no connection in last 24h)", shortKey(peerPublicKey))
 		return true
 	}
 
@@ -178,8 +178,8 @@ func (g *Gateway) getPeerIDFromDatabase(peerPublicKey, interfaceName, agentID st
 	err := repository.NewPeerEventSQL(g.dbManager.GetDB()).GetPeerIDByKeyInterfaceAgentRow(context.Background(), peerPublicKey, interfaceName, agentID).Scan(&peerID)
 
 	if err != nil {
-		peerID = fmt.Sprintf("unknown_%s", peerPublicKey[:8])
-		logger.Warning("Peer %s not found in database", peerPublicKey[:8])
+		peerID = fmt.Sprintf("unknown_%s", shortKey(peerPublicKey))
+		logger.Warning("Peer %s not found in database", shortKey(peerPublicKey))
 	}
 	return peerID
 }
@@ -276,7 +276,7 @@ func (g *Gateway) handlePeerStateChangeWithDebounce(
 ) {
 	// During startup grace period, suppress all peer state events (both DB and broadcast)
 	if g.isInStartupGracePeriod() {
-		logger.Info("[PEER-DEBOUNCE] Startup grace period active, suppressing peer event for %s", peerPublicKey[:8])
+		logger.Info("[PEER-DEBOUNCE] Startup grace period active, suppressing peer event for %s", shortKey(peerPublicKey))
 		return
 	}
 
@@ -313,13 +313,13 @@ func (g *Gateway) handlePeerStateChangeWithDebounce(
 			// State reverted - this was a flap, cancel the pending notification
 			delete(g.pendingPeerStateChanges, peerKey)
 			logger.Info("[PEER-DEBOUNCE] Flap detected for %s: %v -> %v -> %v (suppressed)",
-				peerPublicKey[:8], pending.OldState, pending.NewState, newState)
+				shortKey(peerPublicKey), pending.OldState, pending.NewState, newState)
 			return
 		}
 
 		// State changed again - update the pending change
 		logger.Info("[PEER-DEBOUNCE] State change updated for %s: %v -> %v",
-			peerPublicKey[:8], pending.OldState, newState)
+			shortKey(peerPublicKey), pending.OldState, newState)
 		pending.NewState = newState
 		pending.PeerEndpoint = peerEndpoint
 		pending.AllowedIPs = allowedIPs
@@ -359,7 +359,7 @@ func (g *Gateway) handlePeerStateChangeWithDebounce(
 			stateStr = "connected"
 		}
 		logger.Info("[PEER-DEBOUNCE] State change pending for %s: %s (will store+broadcast in %v if stable)",
-			peerPublicKey[:8], stateStr, PeerStateStabilizationDuration)
+			shortKey(peerPublicKey), stateStr, PeerStateStabilizationDuration)
 	}
 
 	// Start/restart the stabilization timer
@@ -403,7 +403,7 @@ func (g *Gateway) broadcastStabilizedPeerStateChange(peerKey string) {
 
 	// Log stabilization
 	logger.Info("[PEER-DEBOUNCE] State STABILIZED for %s: %s (storing+broadcasting after %v)",
-		peerPublicKey[:8], eventType, PeerStateStabilizationDuration)
+		shortKey(peerPublicKey), eventType, PeerStateStabilizationDuration)
 
 	// FIRST: Write the stabilized event to database
 	g.writeStabilizedPeerEventToDB(eventType, peerPublicKey, peerEndpoint, allowedIPs,
@@ -427,7 +427,7 @@ func (g *Gateway) broadcastStabilizedPeerStateChange(peerKey string) {
 
 	g.BroadcastToFrontendClients(updateMessage)
 	logger.Info("[BROADCAST] Peer %s event: %s | interface=%s, role=%s",
-		eventType, peerPublicKey[:8], interfaceName, interfaceRole)
+		eventType, shortKey(peerPublicKey), interfaceName, interfaceRole)
 }
 
 // storeWireGuardPeerEvent stores an event in the wireguard_peer_events audit table

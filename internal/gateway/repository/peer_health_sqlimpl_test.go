@@ -45,10 +45,10 @@ func TestPeerHealthSQL_GetWGPeerHealthByID_Happy(t *testing.T) {
 	t.Parallel()
 	db, mock := testutil.NewSQLMock(t)
 	mock.ExpectQuery(`SELECT COALESCE\(health_status, 'unknown'\) FROM wireguard_peers WHERE id = \$1`).
-		WithArgs(7).
+		WithArgs(7, "agent-1").
 		WillReturnRows(sqlmock.NewRows([]string{"health_status"}).AddRow("degraded"))
 
-	got, err := NewPeerHealthSQL(db).GetWGPeerHealthByID(context.Background(), 7)
+	got, err := NewPeerHealthSQL(db).GetWGPeerHealthByID(context.Background(), "agent-1", 7)
 	if err != nil {
 		t.Fatalf("GetWGPeerHealthByID: %v", err)
 	}
@@ -64,7 +64,7 @@ func TestPeerHealthSQL_GetWGPeerHealthByID_DBError(t *testing.T) {
 	t.Parallel()
 	db, mock := testutil.NewSQLMock(t)
 	mock.ExpectQuery(`FROM wireguard_peers WHERE id = \$1`).WillReturnError(errors.New("boom"))
-	if _, err := NewPeerHealthSQL(db).GetWGPeerHealthByID(context.Background(), 7); err == nil {
+	if _, err := NewPeerHealthSQL(db).GetWGPeerHealthByID(context.Background(), "agent-1", 7); err == nil {
 		t.Fatal("expected error")
 	}
 }
@@ -75,10 +75,10 @@ func TestPeerHealthSQL_GetOpenVPNExitHealthByName_Happy(t *testing.T) {
 	t.Parallel()
 	db, mock := testutil.NewSQLMock(t)
 	mock.ExpectQuery(`FROM openvpn_overlay_exits WHERE exit_name = \$1`).
-		WithArgs("exit-1").
+		WithArgs("exit-1", "agent-1").
 		WillReturnRows(sqlmock.NewRows([]string{"health_status"}).AddRow("healthy"))
 
-	got, err := NewPeerHealthSQL(db).GetOpenVPNExitHealthByName(context.Background(), "exit-1")
+	got, err := NewPeerHealthSQL(db).GetOpenVPNExitHealthByName(context.Background(), "agent-1", "exit-1")
 	if err != nil {
 		t.Fatalf("GetOpenVPNExitHealthByName: %v", err)
 	}
@@ -94,7 +94,7 @@ func TestPeerHealthSQL_GetOpenVPNExitHealthByName_DBError(t *testing.T) {
 	t.Parallel()
 	db, mock := testutil.NewSQLMock(t)
 	mock.ExpectQuery(`FROM openvpn_overlay_exits`).WillReturnError(errors.New("boom"))
-	if _, err := NewPeerHealthSQL(db).GetOpenVPNExitHealthByName(context.Background(), "x"); err == nil {
+	if _, err := NewPeerHealthSQL(db).GetOpenVPNExitHealthByName(context.Background(), "agent-1", "x"); err == nil {
 		t.Fatal("expected error")
 	}
 }
@@ -137,10 +137,10 @@ func TestPeerHealthSQL_UpdateWGPeerHealthByID_Happy(t *testing.T) {
 	t.Parallel()
 	db, mock := testutil.NewSQLMock(t)
 	mock.ExpectExec(`UPDATE wireguard_peers\s+SET health_status = \$1`).
-		WithArgs("degraded", false, 3.0, 7).
+		WithArgs("degraded", false, 3.0, 7, "agent-1").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
-	if err := NewPeerHealthSQL(db).UpdateWGPeerHealthByID(context.Background(), 7, "degraded", false, 3.0); err != nil {
+	if err := NewPeerHealthSQL(db).UpdateWGPeerHealthByID(context.Background(), "agent-1", 7, "degraded", false, 3.0); err != nil {
 		t.Fatalf("UpdateWGPeerHealthByID: %v", err)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
@@ -152,7 +152,7 @@ func TestPeerHealthSQL_UpdateWGPeerHealthByID_DBError(t *testing.T) {
 	t.Parallel()
 	db, mock := testutil.NewSQLMock(t)
 	mock.ExpectExec(`UPDATE wireguard_peers`).WillReturnError(errors.New("boom"))
-	if err := NewPeerHealthSQL(db).UpdateWGPeerHealthByID(context.Background(), 7, "x", false, 0); err == nil {
+	if err := NewPeerHealthSQL(db).UpdateWGPeerHealthByID(context.Background(), "agent-1", 7, "x", false, 0); err == nil {
 		t.Fatal("expected error")
 	}
 }
@@ -163,10 +163,10 @@ func TestPeerHealthSQL_UpdateOpenVPNExitHealth_Happy(t *testing.T) {
 	t.Parallel()
 	db, mock := testutil.NewSQLMock(t)
 	mock.ExpectExec(`UPDATE openvpn_overlay_exits\s+SET health_status = \$1`).
-		WithArgs("healthy", "exit-1").
+		WithArgs("healthy", "exit-1", "agent-1").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
-	if err := NewPeerHealthSQL(db).UpdateOpenVPNExitHealth(context.Background(), "exit-1", "healthy"); err != nil {
+	if err := NewPeerHealthSQL(db).UpdateOpenVPNExitHealth(context.Background(), "agent-1", "exit-1", "healthy"); err != nil {
 		t.Fatalf("UpdateOpenVPNExitHealth: %v", err)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
@@ -178,7 +178,7 @@ func TestPeerHealthSQL_UpdateOpenVPNExitHealth_DBError(t *testing.T) {
 	t.Parallel()
 	db, mock := testutil.NewSQLMock(t)
 	mock.ExpectExec(`UPDATE openvpn_overlay_exits`).WillReturnError(errors.New("boom"))
-	if err := NewPeerHealthSQL(db).UpdateOpenVPNExitHealth(context.Background(), "x", "y"); err == nil {
+	if err := NewPeerHealthSQL(db).UpdateOpenVPNExitHealth(context.Background(), "agent-1", "x", "y"); err == nil {
 		t.Fatal("expected error")
 	}
 }

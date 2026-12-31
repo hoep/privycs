@@ -39,14 +39,16 @@ func (r *IPSecIPChangeSQL) FindIPSecConnectionByNameRow(ctx context.Context, int
 	`, interfaceName, agentID, remoteUser)
 }
 
-// FindIPSecConnectionByInterfaceRow -- strategy 3 fallback. SQL preserved
-// verbatim.
+// FindIPSecConnectionByInterfaceRow -- strategy 3 fallback: the
+// interface's only connection. With several, any of them would be a guess and
+// another client's routing would change.
 func (r *IPSecIPChangeSQL) FindIPSecConnectionByInterfaceRow(ctx context.Context, interfaceName, agentID string) *sql.Row {
 	return r.db.QueryRowContext(ctx, `
 		SELECT ic.id, ic.interface_id, ii.interface_role
 		FROM ipsec_connections ic
 		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
 		WHERE ii.interface_name = $1 AND ii.agent_id = $2
+		  AND (SELECT COUNT(*) FROM ipsec_connections other WHERE other.interface_id = ii.id) = 1
 		LIMIT 1
 	`, interfaceName, agentID)
 }

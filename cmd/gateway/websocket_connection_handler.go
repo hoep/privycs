@@ -118,6 +118,8 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 		logger.Warning("Failed to set initial read deadline for agent %s: %v", agent.ID, err)
 	}
 
+	agent.Conn.SetReadLimit(maxAgentMessageBytes)
+
 	// WebSocket rate limiting: max 500 messages per second per agent
 	var wsRateCount int
 	wsRateReset := time.Now().Add(time.Second)
@@ -193,7 +195,7 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 					logger.Warning("Failed to decompress gzip from agent %s: %v", agentRef.ID, gzErr)
 					return
 				}
-				decompressed, readErr := io.ReadAll(gz)
+				decompressed, readErr := io.ReadAll(io.LimitReader(gz, maxAgentMessageBytes))
 				_ = gz.Close()
 				if readErr != nil {
 					logger.Warning("Failed to read decompressed from agent %s: %v", agentRef.ID, readErr)
@@ -246,6 +248,10 @@ func (g *Gateway) sendCommandsToAgent(agent *AgentConnection) {
 	}
 }
 
+// maxAgentMessageBytes bounds one message, also after decompression, so that a
+// single one cannot use up the memory. Backups of a site are the largest.
+const maxAgentMessageBytes = 512 << 20
+
 // processMessageQueue processes incoming messages from agent with parallel workers.
 // Multiple goroutines process messages concurrently to prevent queue backup
 // from large VPN metrics blocking small time-critical messages.
@@ -262,7 +268,7 @@ func (g *Gateway) processMessageQueue(agent *AgentConnection) {
 					logger.Debug("Ignored message type %s from %s: not logged in", msg.Type, agent.RemoteAddr)
 					continue
 				}
-				g.processAgentMessage(agent, msg)
+				safelyHandle(agent.ID, msg.Type, func() { g.processAgentMessage(agent, msg) })
 			}
 		}(i)
 	}

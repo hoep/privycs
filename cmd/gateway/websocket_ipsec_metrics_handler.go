@@ -98,6 +98,7 @@ func (g *Gateway) handleIPSecMetrics(agent *AgentConnection, msg GatewayMessage)
 				bytesOut,
 				interfaceName,
 				remoteID,
+				agent.ID,
 			)
 			if err != nil {
 				logger.Debug("IPSec connections update for %s/%s: %v (may not exist in DB)",

@@ -426,6 +426,7 @@ func (g *Gateway) dispatchOverlayRoutingCommandsAsync(agentID string, cmds ...ma
 			err := g.sendOverlayRoutingCommandWithRetry(agentID, cmd)
 			g.settleRoutingIntent(agentID, cmd, hashes[i], err)
 			if err != nil {
+				forgetAppliedRouting(cmds[i:])
 				g.reportOverlayRoutingFailure(agentID, cmd, err)
 				if remaining := len(cmds) - i - 1; remaining > 0 {
 					logger.Error("[OverlayRouting] Skipping %d dependent command(s) for agent %s: the preceding command failed",
@@ -438,6 +439,21 @@ func (g *Gateway) dispatchOverlayRoutingCommandsAsync(agentID string, cmds ...ma
 			}
 		}
 	}()
+}
+
+// forgetAppliedRouting drops the remembered decision of clients whose routing was
+// not set up. It is stored before the command is sent; left in place, the next
+// report of the client would be skipped as unchanged.
+func forgetAppliedRouting(cmds []map[string]interface{}) {
+	for _, cmd := range cmds {
+		name, args := overlayRoutingCommandArgs(cmd)
+		switch name {
+		case "setup_overlay_client_routing":
+			globalOverlayAppliedState.invalidate(fmt.Sprintf("wg:%v", args["client_peer_id"]))
+		case "setup_ipsec_overlay_client_routing":
+			globalOverlayAppliedState.invalidate(fmt.Sprintf("ipsec:%v", args["connection_id"]))
+		}
+	}
 }
 
 // sendOverlayRoutingCommandWithRetry sends a routing command and, if it TIMES OUT (the

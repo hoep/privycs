@@ -50,9 +50,10 @@ type AgentConnection struct {
 	done           chan struct{}       // closed by Close(); ends the command writer
 	messageQueue   chan GatewayMessage // Incoming messages from agent for async processing (buffer: 10000)
 	closeOnce      sync.Once
-	closed         atomic.Bool // set by Close(); writers skip a connection being torn down (reconnect race)
-	registered     atomic.Bool // set once RegisterAgent put this connection in the registry
-	loggedIn       atomic.Bool // set once ID is proven; until then only a login is processed
+	closed         atomic.Bool  // set by Close(); writers skip a connection being torn down (reconnect race)
+	registered     atomic.Bool  // set once RegisterAgent put this connection in the registry
+	loggedIn       atomic.Bool  // set once ID is proven; until then only a login is processed
+	postureSent    atomic.Value // string: the posture enforcement last sent on this connection
 	// System Agent fields
 	IsSystemAgent  bool   // true if this agent runs on gateway server (local or virtual)
 	DeploymentMode string // "local" (standalone gateway), "hybrid" (gateway+agent), "remote" (separate server)

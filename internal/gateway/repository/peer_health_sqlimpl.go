@@ -52,22 +52,25 @@ func (r *PeerHealthSQL) GetWGPeerHealthByName(ctx context.Context, peerName, age
 // GetWGPeerHealthByID migrated from
 // cmd/gateway/websocket_peer_health_handler.go's
 // queryCurrentHealthStatus WG fallback. SQL preserved verbatim.
-func (r *PeerHealthSQL) GetWGPeerHealthByID(ctx context.Context, peerID int) (string, error) {
+func (r *PeerHealthSQL) GetWGPeerHealthByID(ctx context.Context, agentID string, peerID int) (string, error) {
 	var status string
 	err := r.db.QueryRowContext(ctx,
-		`SELECT COALESCE(health_status, 'unknown') FROM wireguard_peers WHERE id = $1`,
-		peerID).Scan(&status)
+		`SELECT COALESCE(health_status, 'unknown') FROM wireguard_peers WHERE id = $1
+		   AND interface_id IN (SELECT id FROM wireguard_interfaces WHERE agent_id = $2)`,
+		peerID, agentID).Scan(&status)
 	return status, err
 }
 
 // GetOpenVPNExitHealthByName migrated from
 // cmd/gateway/websocket_peer_health_handler.go's
-// queryCurrentHealthStatus openvpn branch. SQL preserved verbatim.
-func (r *PeerHealthSQL) GetOpenVPNExitHealthByName(ctx context.Context, exitName string) (string, error) {
+// queryCurrentHealthStatus openvpn branch. Limited to the exits of the
+// reporting agent: two sites may have an exit of the same name.
+func (r *PeerHealthSQL) GetOpenVPNExitHealthByName(ctx context.Context, agentID, exitName string) (string, error) {
 	var status string
 	err := r.db.QueryRowContext(ctx,
-		`SELECT COALESCE(health_status, 'unknown') FROM openvpn_overlay_exits WHERE exit_name = $1`,
-		exitName).Scan(&status)
+		`SELECT COALESCE(health_status, 'unknown') FROM openvpn_overlay_exits WHERE exit_name = $1
+		   AND provider_id IN (SELECT id FROM openvpn_overlay_providers WHERE agent_id = $2)`,
+		exitName, agentID).Scan(&status)
 	return status, err
 }
 
@@ -102,7 +105,7 @@ func (r *PeerHealthSQL) UpdateWGPeerHealthByName(ctx context.Context, agentID, p
 // fallback used when the name lookup misses, and an agent carrying a stale peer
 // ID could otherwise overwrite is_connected/health_status on an unrelated regular
 // client peer -- a row owned by PeerStatusManager, not by the health path.
-func (r *PeerHealthSQL) UpdateWGPeerHealthByID(ctx context.Context, peerID int, healthStatus string, isConnected bool, latencyMs float64) error {
+func (r *PeerHealthSQL) UpdateWGPeerHealthByID(ctx context.Context, agentID string, peerID int, healthStatus string, isConnected bool, latencyMs float64) error {
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE wireguard_peers
 		SET health_status = $1,
@@ -112,23 +115,26 @@ func (r *PeerHealthSQL) UpdateWGPeerHealthByID(ctx context.Context, peerID int, 
 		    updated_at = NOW()
 		WHERE id = $4
 		  AND interface_id IN (
-		      SELECT id FROM wireguard_interfaces WHERE interface_role = 'overlay_providers'
+		      SELECT id FROM wireguard_interfaces
+		      WHERE agent_id = $5 AND interface_role = 'overlay_providers'
 		  )
-	`, healthStatus, isConnected, latencyMs, peerID)
+	`, healthStatus, isConnected, latencyMs, peerID, agentID)
 	return err
 }
 
 // UpdateOpenVPNExitHealth migrated from
 // cmd/gateway/websocket_peer_health_handler.go's
-// updateOpenVPNExitHealth. SQL preserved verbatim.
-func (r *PeerHealthSQL) UpdateOpenVPNExitHealth(ctx context.Context, exitName, healthStatus string) error {
+// updateOpenVPNExitHealth. Limited to the exits of the
+// reporting agent: two sites may have an exit of the same name.
+func (r *PeerHealthSQL) UpdateOpenVPNExitHealth(ctx context.Context, agentID, exitName, healthStatus string) error {
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE openvpn_overlay_exits
 		SET health_status = $1,
 		    last_health_check = NOW(),
 		    updated_at = NOW()
 		WHERE exit_name = $2
-	`, healthStatus, exitName)
+		  AND provider_id IN (SELECT id FROM openvpn_overlay_providers WHERE agent_id = $3)
+	`, healthStatus, exitName, agentID)
 	return err
 }
 

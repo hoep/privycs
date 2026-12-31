@@ -50,7 +50,7 @@ func TestD1WebsPeerHeal_updateOpenVPNExitHealth_DBError(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	ctx := context.Background()
 
-	err = updateOpenVPNExitHealth(ctx, db, "exit1", "healthy", 12.5)
+	err = updateOpenVPNExitHealth(ctx, db, "agent-1", "exit1", "healthy", 12.5)
 	if err == nil {
 		t.Error("expected error on DB failure")
 	}

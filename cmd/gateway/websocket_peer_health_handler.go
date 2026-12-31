@@ -63,7 +63,7 @@ func (g *Gateway) handlePeerHealthReport(agent *AgentConnection, msg GatewayMess
 			configPub, _ := peer["config_public_key"].(string)
 			g.checkExitKeyDrift(ctx, agent.ID, peerName, livePub, configPub)
 		case "openvpn":
-			updateErr = updateOpenVPNExitHealth(ctx, db, peerName, healthStatus, latencyMs)
+			updateErr = updateOpenVPNExitHealth(ctx, db, agent.ID, peerName, healthStatus, latencyMs)
 			if updateErr == nil {
 				ovpnCount++
 			}
@@ -118,10 +118,10 @@ func queryCurrentHealthStatus(ctx context.Context, db *sql.DB, exitType, peerNam
 		var err error
 		status, err = repo.GetWGPeerHealthByName(ctx, peerName, agentID)
 		if err != nil && peerID > 0 {
-			status, _ = repo.GetWGPeerHealthByID(ctx, peerID)
+			status, _ = repo.GetWGPeerHealthByID(ctx, agentID, peerID)
 		}
 	case "openvpn":
-		status, _ = repo.GetOpenVPNExitHealthByName(ctx, peerName)
+		status, _ = repo.GetOpenVPNExitHealthByName(ctx, agentID, peerName)
 	}
 
 	if status == "" {
@@ -141,15 +141,15 @@ func updateWireGuardPeerHealth(ctx context.Context, db *sql.DB, agentID, peerNam
 	rows, _ := result.RowsAffected()
 	if rows == 0 && peerID > 0 {
 		// Fallback: try by peer_id directly
-		return repo.UpdateWGPeerHealthByID(ctx, peerID, healthStatus, isConnected, latencyMs)
+		return repo.UpdateWGPeerHealthByID(ctx, agentID, peerID, healthStatus, isConnected, latencyMs)
 	}
 
 	return nil
 }
 
 // updateOpenVPNExitHealth updates health status for an OpenVPN overlay exit
-func updateOpenVPNExitHealth(ctx context.Context, db *sql.DB, exitName, healthStatus string, latencyMs float64) error {
-	return repository.NewPeerHealthSQL(db).UpdateOpenVPNExitHealth(ctx, exitName, healthStatus)
+func updateOpenVPNExitHealth(ctx context.Context, db *sql.DB, agentID, exitName, healthStatus string, latencyMs float64) error {
+	return repository.NewPeerHealthSQL(db).UpdateOpenVPNExitHealth(ctx, agentID, exitName, healthStatus)
 }
 
 // exitIdentityBlocked reports whether the provider catalog found that the

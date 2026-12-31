@@ -154,7 +154,9 @@ func (r *OverlayExitHealthRerouter) checkAndRerouteForExit(exitPeerName string) 
 		rerouted, len(affectedClients), exitPeerName)
 }
 
-// findClientsOnSpecificExit finds clients currently routed to a specific exit (WireGuard or OpenVPN)
+// findClientsOnSpecificExit finds clients currently routed to a specific failed
+// exit (WireGuard or OpenVPN). The name alone is not enough: another site may
+// have a healthy exit of the same name.
 func (r *OverlayExitHealthRerouter) findClientsOnSpecificExit(ctx context.Context, exitPeerName string) ([]AffectedClient, error) {
 	// CROSS-PROTOCOL: Search both WireGuard and OpenVPN exits
 	query := `
@@ -174,6 +176,7 @@ func (r *OverlayExitHealthRerouter) findClientsOnSpecificExit(ctx context.Contex
 		WHERE prr.enabled = true
 		  AND prr.routing_provider_peer_id IS NOT NULL
 		  AND ep.peer_name = $1
+		  AND ep.health_status IN ('offline', 'unhealthy')
 		  AND cp.is_connected = true
 
 		UNION ALL
@@ -194,6 +197,7 @@ func (r *OverlayExitHealthRerouter) findClientsOnSpecificExit(ctx context.Contex
 		WHERE prr.enabled = true
 		  AND prr.openvpn_exit_id IS NOT NULL
 		  AND oe.exit_name = $1
+		  AND oe.health_status IN ('offline', 'unhealthy')
 		  AND cp.is_connected = true
 	`
 

@@ -116,7 +116,11 @@ func (g *Gateway) storeAgentLog(agentID string, logData map[string]interface{}) 
 	ensureAgentLogsPartition(g.dbManager.GetDB(), time.Now())
 
 	// Extract log fields with type assertions
-	timestamp, _ := time.Parse(time.RFC3339, logData["timestamp"].(string))
+	sentAt, _ := logData["timestamp"].(string)
+	timestamp, err := time.Parse(time.RFC3339, sentAt)
+	if err != nil {
+		timestamp = time.Now()
+	}
 	level, _ := logData["level"].(string)
 	component, _ := logData["component"].(string)
 	message, _ := logData["message"].(string)
@@ -140,7 +144,7 @@ func (g *Gateway) storeAgentLog(agentID string, logData map[string]interface{}) 
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 	`
 
-	_, err := g.dbManager.GetDB().ExecContext(context.Background(), query,
+	_, err = g.dbManager.GetDB().ExecContext(context.Background(), query,
 		agentID,
 		timestamp,
 		level,

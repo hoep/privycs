@@ -65,7 +65,7 @@
             </b>
             <span>Codes from your authenticator app (Google Authenticator, 1Password, …)</span>
           </div>
-          <AppSwitch :model-value="totpEnabled" :disabled="totpBusy" @update:model-value="onTotpToggle" />
+          <AppSwitch :model-value="totpEnabled" @update:model-value="onTotpToggle" />
         </div>
         <!-- Passkey -->
         <div class="p2fa">
@@ -123,6 +123,8 @@
         </div>
       </div>
     </div>
+
+    <DisableTotpDialog :show="showDisableTotp" @close="showDisableTotp = false" @disabled="onTotpDisabled" />
 
     <!-- TOTP SETUP MODAL -->
     <TransitionRoot as="template" :show="showTotpModal">
@@ -238,6 +240,7 @@ import { useAuthStore } from '@/stores/auth'
 import PortalShell from '@/components/layout/PortalShell.vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
+import DisableTotpDialog from '@/components/ui/DisableTotpDialog.vue'
 import PortalSignInDevices from '@/components/portal/PortalSignInDevices.vue'
 import passkeyApi from '@/services/passkeyApi'
 
@@ -328,7 +331,7 @@ async function changePassword() {
 /* ---- two-factor ---- */
 const twoFAError = ref('')
 const twoFASuccess = ref('')
-const totpBusy = ref(false)
+const showDisableTotp = ref(false)
 const passkeyBusy = ref(false)
 const signInDevices = ref(null)
 
@@ -344,7 +347,7 @@ function onTotpToggle(next) {
   twoFAError.value = ''
   twoFASuccess.value = ''
   if (next) startTotpSetup()
-  else disableTotp()
+  else showDisableTotp.value = true
 }
 
 async function startTotpSetup() {
@@ -386,18 +389,9 @@ async function verifyTotp() {
   } finally { totpVerifying.value = false }
 }
 
-async function disableTotp() {
-  totpBusy.value = true
-  try {
-    const data = await apiRequest('/api/v1/user/mfa/totp/disable', { method: 'POST' })
-    if (!data.success) throw new Error(data.message || tr('Failed to disable'))
-    totpEnabled.value = false
-    twoFASuccess.value = tr('Two-factor authentication disabled.')
-  } catch (e) {
-    twoFAError.value = apiErrorText(e)
-    // re-sync real state on failure
-    await loadProfile()
-  } finally { totpBusy.value = false }
+function onTotpDisabled() {
+  totpEnabled.value = false
+  twoFASuccess.value = tr('Two-factor authentication disabled.')
 }
 
 function closeTotpModal() {

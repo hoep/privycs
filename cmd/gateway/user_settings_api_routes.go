@@ -39,7 +39,7 @@ func (api *UserSettingsAPI) RegisterUserSettingsRoutes(router *mux.Router) {
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireUserOrAdmin(api.UpdateUserProfile))))).Methods("PUT", "OPTIONS")
+					authMiddleware.RequireUserOrAdmin(authMiddleware.SessionOnly(api.UpdateUserProfile)))))).Methods("PUT", "OPTIONS")
 
 	// Change Password endpoint - require authentication
 	router.HandleFunc("/api/v1/user/change-password",

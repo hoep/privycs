@@ -76,6 +76,8 @@ func (g *Gateway) HandleSelfUpdateProfile(w http.ResponseWriter, r *http.Request
 		FirstName string `json:"first_name"`
 		LastName  string `json:"last_name"`
 		Email     string `json:"email"`
+
+		CurrentPassword string `json:"current_password"` // needed for a new address
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
@@ -83,7 +85,7 @@ func (g *Gateway) HandleSelfUpdateProfile(w http.ResponseWriter, r *http.Request
 	}
 
 	db := g.connectionPool.GetDB()
-	email, err := checkOwnEmail(r.Context(), db, claims.UserID, req.Email)
+	email, err := checkOwnEmail(r.Context(), db, claims.UserID, req.Email, req.CurrentPassword)
 	if err == nil {
 		err = repository.NewSelfServiceSQL(db).UpdateOwnProfile(r.Context(), req.FirstName, req.LastName, email, claims.UserID)
 	}

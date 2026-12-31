@@ -278,7 +278,7 @@ type IPSecRepository interface {
 	FindOnlyConnectionOnInterfaceRow(ctx context.Context, interfaceName, agentID, remoteID string) *sql.Row
 
 	// ClearStaleVIPs clears virtual_ip / virtual_ip_ipv6 on OTHER
-	// connections (NOT this connectionID) that currently claim the
+	// connections (NOT this connectionID) of the same site that claim the
 	// same VIP. Returns sql.Result so the caller can log the
 	// RowsAffected count -- which signals "VIP pool uniqueness was
 	// violated, one or more stale rows freed". Used by

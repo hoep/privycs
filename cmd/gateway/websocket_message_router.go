@@ -119,7 +119,7 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		g.handlePeerHealthReport(agent, msg)
 	case "public_endpoints_report":
 		// Agent reports its public addresses over the authenticated socket.
-		go g.handleAgentPublicEndpointsReport(agent, msg)
+		go safelyHandle(agent.ID, msg.Type, func() { g.handleAgentPublicEndpointsReport(agent, msg) })
 	case "route_discovery":
 		// Agent sends route discovery with existing kernel routes
 		g.handleRouteDiscovery(agent, msg)
@@ -133,7 +133,7 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		g.handlePeerDisconnected(agent, msg)
 	case "peer_endpoint_conflict":
 		// Agent saw a peer's endpoint alternate: config used on two devices
-		go g.handlePeerEndpointConflict(agent, msg)
+		go safelyHandle(agent.ID, msg.Type, func() { g.handlePeerEndpointConflict(agent, msg) })
 	case "config_applied":
 		g.handleConfigApplied(agent, msg)
 	case "drift_detected":
@@ -297,28 +297,28 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 	case "ipsec_client_connected":
 		// Agent detected new IPSec client SA - trigger auto-routing
 		logger.Info("Received ipsec_client_connected from agent %s", agent.ID)
-		go g.handleIPSecClientConnected(agent, msg)
+		go safelyHandle(agent.ID, msg.Type, func() { g.handleIPSecClientConnected(agent, msg) })
 	case "ipsec_loaded_conns":
 		// Which IPsec connections strongSwan has loaded on the site.
-		go g.handleIPSecLoadedConns(agent.ID, msg.Data)
+		go safelyHandle(agent.ID, msg.Type, func() { g.handleIPSecLoadedConns(agent.ID, msg.Data) })
 	case "ipsec_client_disconnected":
 		// Agent detected IPSec client SA removal - cleanup routing
 		logger.Info("Received ipsec_client_disconnected from agent %s", agent.ID)
-		go g.handleIPSecClientDisconnected(agent, msg)
+		go safelyHandle(agent.ID, msg.Type, func() { g.handleIPSecClientDisconnected(agent, msg) })
 	case "ipsec_metrics":
 		// Agent sends periodic IPSec traffic metrics from swanctl --list-sas
 		logger.Debug("Received ipsec_metrics from agent %s", agent.ID)
-		go g.handleIPSecMetrics(agent, msg)
+		go safelyHandle(agent.ID, msg.Type, func() { g.handleIPSecMetrics(agent, msg) })
 
 	// VPN Client IP Change Events (border-crossing auto-rerouting)
 	case "openvpn_client_ip_changed":
 		// Agent detected OpenVPN client public IP change (border crossing)
 		logger.Info("Received openvpn_client_ip_changed from agent %s", agent.ID)
-		go g.handleOpenVPNClientIPChanged(agent, msg)
+		go safelyHandle(agent.ID, msg.Type, func() { g.handleOpenVPNClientIPChanged(agent, msg) })
 	case "ipsec_client_ip_changed":
 		// Agent detected IPSec client public IP change (border crossing)
 		logger.Info("Received ipsec_client_ip_changed from agent %s", agent.ID)
-		go g.handleIPSecClientIPChanged(agent, msg)
+		go safelyHandle(agent.ID, msg.Type, func() { g.handleIPSecClientIPChanged(agent, msg) })
 
 	// System Updates Messages (apt package management)
 	case "updates_summary":

@@ -135,7 +135,8 @@ func (g *Gateway) HandleListAPIKeys(w http.ResponseWriter, r *http.Request) {
 	var keys []*APIKey
 	var err error
 
-	if claims.Role == "admin" {
+	scopes, isKey := apiKeyScopesFromContext(r.Context())
+	if claims.Role == "admin" && (!isKey || hasScope(scopes, apiKeyScopeAdmin)) {
 		keys, err = listAllAPIKeys(r.Context(), db)
 	} else {
 		keys, err = listAPIKeysByUser(r.Context(), db, claims.UserID)

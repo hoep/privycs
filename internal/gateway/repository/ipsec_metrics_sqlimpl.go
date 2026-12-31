@@ -39,7 +39,7 @@ func (r *IPSecMetricsSQL) UpsertIPSecTrafficTimeseries(ctx context.Context, args
 }
 
 // UpdateIPSecConnectionBytes -- live dashboard byte counters. SQL preserved
-// verbatim (4 values variadic).
+// except for the site (5 values variadic).
 func (r *IPSecMetricsSQL) UpdateIPSecConnectionBytes(ctx context.Context, args ...interface{}) error {
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE ipsec_connections SET
@@ -47,7 +47,7 @@ func (r *IPSecMetricsSQL) UpdateIPSecConnectionBytes(ctx context.Context, args .
 			bytes_out = $2,
 			updated_at = NOW()
 		WHERE interface_id IN (
-			SELECT id FROM ipsec_interfaces WHERE interface_name = $3
+			SELECT id FROM ipsec_interfaces WHERE interface_name = $3 AND agent_id = $5
 		) AND remote_id = $4
 	`, args...)
 	return err

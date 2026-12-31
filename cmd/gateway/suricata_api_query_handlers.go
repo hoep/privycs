@@ -381,6 +381,11 @@ func (g *Gateway) HandleInstallStream(w http.ResponseWriter, r *http.Request) {
 			"UNAUTHORIZED", "Invalid or missing authentication", err.Error())
 		return
 	}
+	if claims.Role != "admin" {
+		g.sendErrorResponse(w, requestID, http.StatusForbidden,
+			"FORBIDDEN", "Insufficient permissions for this endpoint", "")
+		return
+	}
 
 	logger.Info("[Suricata API] Install stream connection request - User: %s, SessionID: %s",
 		claims.Email, sessionID)

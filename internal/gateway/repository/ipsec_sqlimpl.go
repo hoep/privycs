@@ -521,7 +521,8 @@ func (r *IPSecSQL) FindOnlyConnectionOnInterfaceRow(ctx context.Context, interfa
 
 // ClearStaleVIPs migrated from
 // cmd/gateway/websocket_ipsec_client_connected_handler.go's
-// stale-VIP race-recovery step. SQL preserved verbatim including the
+// stale-VIP race-recovery step. Only connections of the same site are
+// cleared: two sites may hand out the same address range. Keeps the
 // symmetric v4-or-v6 OR clause and the connection_id != $3
 // exclusion (do not clear THIS connection's row).
 func (r *IPSecSQL) ClearStaleVIPs(ctx context.Context, clientVirtualIP, clientVirtualIPv6 string, connectionID int) (sql.Result, error) {
@@ -529,6 +530,10 @@ func (r *IPSecSQL) ClearStaleVIPs(ctx context.Context, clientVirtualIP, clientVi
 		UPDATE ipsec_connections
 		SET virtual_ip = NULL, virtual_ip_ipv6 = NULL, is_connected = false, updated_at = NOW()
 		WHERE id != $3 AND is_connected = true
+		  AND interface_id IN (
+		      SELECT id FROM ipsec_interfaces WHERE agent_id = (
+		          SELECT ii.agent_id FROM ipsec_connections ic
+		          JOIN ipsec_interfaces ii ON ii.id = ic.interface_id WHERE ic.id = $3))
 		  AND ((virtual_ip = $1 AND $1 <> '') OR (virtual_ip_ipv6 = $2 AND $2 <> ''))
 	`, clientVirtualIP, clientVirtualIPv6, connectionID)
 }
