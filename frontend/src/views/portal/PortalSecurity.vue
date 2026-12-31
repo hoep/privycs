@@ -136,7 +136,9 @@
       :action="addPasskey"
       @done="onPasskeyAdded"
       @close="showAddPasskey = false"
-    />
+    >
+      <PasskeyLockoutHint />
+    </ConfirmOwnerDialog>
 
     <!-- TOTP SETUP MODAL -->
     <TransitionRoot as="template" :show="showTotpModal">
@@ -253,6 +255,7 @@ import PortalShell from '@/components/layout/PortalShell.vue'
 import AppListbox from '@/components/ui/AppListbox.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import ConfirmOwnerDialog from '@/components/ui/ConfirmOwnerDialog.vue'
+import PasskeyLockoutHint from '@/components/auth/PasskeyLockoutHint.vue'
 import DisableTotpDialog from '@/components/ui/DisableTotpDialog.vue'
 import PortalSignInDevices from '@/components/portal/PortalSignInDevices.vue'
 import passkeyApi from '@/services/passkeyApi'

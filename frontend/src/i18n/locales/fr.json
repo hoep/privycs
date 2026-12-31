@@ -9464,5 +9464,6 @@
 "PASSKEY": "PASSKEY",
 "A passkey signs in to your account on its own. Please confirm that it is you.": "Une clé d'accès suffit à se connecter à votre compte. Veuillez confirmer que c'est bien vous.",
 "Each code signs in once in place of your authenticator app. Please confirm that it is you.": "Chaque code remplace une fois votre application d'authentification. Veuillez confirmer que c'est bien vous.",
-"TWO-FACTOR AUTH": "AUTHENTIFICATION À DEUX FACTEURS"
+"TWO-FACTOR AUTH": "AUTHENTIFICATION À DEUX FACTEURS",
+"After this, signing in with your password also needs a passkey or a code from your authenticator app. Set up a second one of them, so that a lost device does not lock you out.": "Ensuite, la connexion par mot de passe exige aussi une clé d'accès ou un code de votre application d'authentification. Configurez un second moyen pour ne pas perdre l'accès si vous égarez un appareil."
 }

@@ -32,6 +32,7 @@
               <div class="dlg-body">
                 <OwnerProofField ref="field" v-model="proof" :field-id="fieldId" />
                 <p v-if="error" class="fhint fhint-err" role="alert">{{ error }}</p>
+                <slot />
               </div>
 
               <div class="dlg-foot dlg-foot--end">

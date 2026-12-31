@@ -133,6 +133,7 @@
             <div style="margin-top:18px">
               <OwnerProofField ref="proofField" v-model="proof" field-id="passkey" />
             </div>
+            <PasskeyLockoutHint />
 
             <!-- Error display -->
             <div
@@ -230,6 +231,7 @@
 import { tr } from '@/i18n'
 import { ref, onMounted, computed, watch } from 'vue'
 import { passkeyApi } from '../../services/passkeyApi.js'
+import PasskeyLockoutHint from './PasskeyLockoutHint.vue'
 import OwnerProofField from '../ui/OwnerProofField.vue'
 import { apiErrorText } from '../../utils/apiErrorText.js'
 import { useToast } from '../../composables/useToast.js'
