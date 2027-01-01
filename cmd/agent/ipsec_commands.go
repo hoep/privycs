@@ -1958,6 +1958,7 @@ func addEAPCompanionConnection(config *SwanctlConfig, req *IPSecCommandRequest, 
 		DPDTimeout:    primaryConn.DPDTimeout,
 		Pools:         primaryConn.Pools,
 		SendCertReq:   "no",
+		SendCert:      primaryConn.SendCert,
 		// Server still authenticates with pubkey (certificate)
 		Local: &SwanctlAuth{
 			Auth:    "pubkey",
@@ -2048,6 +2049,11 @@ func addBypassTSOverrideConnections(config *SwanctlConfig, req *IPSecCommandRequ
 			// A client matching its bypass block must face the same PPK
 			// policy as on the base connection.
 			PPKRequired: baseConn.PPKRequired,
+			// Apple's IKEv2 client does not always ask for the server
+			// certificate. Without send_cert it gets none on its bypass block,
+			// cannot verify the server and gives up.
+			SendCert:    baseConn.SendCert,
+			SendCertReq: baseConn.SendCertReq,
 			// Server authenticates with same credentials as base connection
 			Local: &SwanctlAuth{
 				Auth:    baseConn.Local.Auth,
@@ -2059,6 +2065,9 @@ func addBypassTSOverrideConnections(config *SwanctlConfig, req *IPSecCommandRequ
 			Remote: &SwanctlAuth{
 				Auth: baseConn.Remote.Auth,
 				ID:   override.RemoteID,
+				// Only certificates of this interface's CA, as on the base
+				// connection.
+				CACerts: baseConn.Remote.CACerts,
 			},
 			Children: map[string]*SwanctlChild{
 				childName: {

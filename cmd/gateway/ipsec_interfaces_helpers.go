@@ -517,6 +517,12 @@ func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interface
 			}
 		}
 
+		if limited := limitIPSecSelectors(localTS, interfaceHasV6); len(limited) != len(localTS) {
+			logger.Info("IPSec: '%s' needs %d traffic selectors, IKEv2 carries %d at most; sending %d, the excluded networks left out are only kept off the tunnel by the client itself",
+				conn.RemoteID, len(localTS), maxIPSecSelectors, len(limited))
+			localTS = limited
+		}
+
 		logger.Debug("IPSec TS override for '%s': %d excluded (v4=%d, v6=%d) -> %d CIDRs",
 			conn.RemoteID, len(excludedNetworks), len(v4Excludes), len(v6Excludes), len(localTS))
 
