@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -227,9 +228,9 @@ func (w *WebSocketAgent) applyNetworkAccessRules(rules []NetworkAccessRuleAgent,
 	mgmtIPv6s := w.detectManagementIPv6s()
 
 	// Step 2: Build IPv4 rules
-	ruleLines4 := withClientSubnetDrops(w.buildAccessRuleLines(rules, vpnSubnets4, mgmtIPs, false), clientSubnets, false)
+	ruleLines4 := uniqueRules(withClientSubnetDrops(w.buildAccessRuleLines(rules, vpnSubnets4, mgmtIPs, false), clientSubnets, false))
 	// Step 3: Build IPv6 rules (mirror with IPv6 source addresses)
-	ruleLines6 := withClientSubnetDrops(w.buildAccessRuleLines(rules, vpnSubnets6, mgmtIPv6s, true), clientSubnets, true)
+	ruleLines6 := uniqueRules(withClientSubnetDrops(w.buildAccessRuleLines(rules, vpnSubnets6, mgmtIPv6s, true), clientSubnets, true))
 
 	// Step 4: Apply IPv4
 	if err := w.applyAccessRules("iptables", ruleLines4); err != nil {
@@ -473,20 +474,22 @@ func (w *WebSocketAgent) persistIPTablesRules() {
 		logger.Debug("No /etc/iptables (no boot restore on this host); rules not saved")
 		return
 	}
-	// IPv4
-	cmd4 := execCommand("sh", "-c", "iptables-save > /etc/iptables/rules.v4")
-	if out, err := cmd4.CombinedOutput(); err != nil {
-		logger.Error("Failed to persist iptables rules.v4: %v (%s)", err, strings.TrimSpace(string(out)))
-	} else {
-		logger.Debug("Persisted iptables rules to /etc/iptables/rules.v4")
-	}
-
-	// IPv6
-	cmd6 := execCommand("sh", "-c", "ip6tables-save > /etc/iptables/rules.v6")
-	if out, err := cmd6.CombinedOutput(); err != nil {
-		logger.Error("Failed to persist ip6tables rules.v6: %v (%s)", err, strings.TrimSpace(string(out)))
-	} else {
-		logger.Debug("Persisted ip6tables rules to /etc/iptables/rules.v6")
+	for command, file := range map[string]string{"iptables": "rules.v4", "ip6tables": "rules.v6"} {
+		path := filepath.Join(iptablesPersistDir, file)
+		out, err := execCommand(command + "-save").Output()
+		if err != nil || len(out) == 0 {
+			logger.Error("Failed to read the %s rules for %s: %v", command, path, err)
+			continue
+		}
+		// Written next to it and renamed: a crash must not leave half a file for
+		// the next boot.
+		if err := writeFileAsRoot(path+".tmp", withoutRepeatedRules(string(out), interfaceHookRules(command))); err != nil {
+			logger.Error("Failed to persist %s rules to %s: %v", command, path, err)
+			continue
+		}
+		if out, err := execCommand("mv", "-f", path+".tmp", path).CombinedOutput(); err != nil {
+			logger.Error("Failed to persist %s rules to %s: %v (%s)", command, path, err, strings.TrimSpace(string(out)))
+		}
 	}
 
 	// The rules match on ipsets; without them the boot restore fails.

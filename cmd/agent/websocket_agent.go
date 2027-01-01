@@ -192,7 +192,8 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 		// Bypass rules (-> lookup 50) pointing at a table with no matching route
 		// (internal LANs unreachable). Reconciling here -- not on each
 		// interface-restart path -- keeps table 50 converged regardless of which
-		// interface restarted. ensureBypassRoutingTable is idempotent (add-only).
+		// interface restarted. ensureBypassRoutingTable is idempotent and removes
+		// only its own copies of routes that are gone.
 		if err := agent.ensureBypassRoutingTable(); err != nil {
 			logger.Warning("[Bypass] periodic table-50 reconcile failed: %v", err)
 		}

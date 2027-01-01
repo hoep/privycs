@@ -302,6 +302,8 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.getOpenVPNPKIDataCommand(args)
 	case "openvpn_deploy_pki": // Gateway sends this - write a cloned interface's PKI to disk
 		return w.deployOpenVPNPKICommand(args)
+	case "openvpn_renew_server_cert":
+		return w.renewOpenVPNServerCertCommand(args)
 	// System Updates Commands (apt package management)
 	case "system_check_updates":
 		return w.systemCheckUpdates(args)

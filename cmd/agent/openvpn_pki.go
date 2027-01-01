@@ -205,58 +205,57 @@ func generateServerCert(paths PKIPaths, interfaceName string) error {
 		return fmt.Errorf("failed to load CA: %v", err)
 	}
 
-	// Generate server private key (RSA 4096)
-	serverKey, err := rsa.GenerateKey(rand.Reader, 4096)
+	certPEM, keyPEM, err := issueServerCert(caCert, caKey, pkix.Name{
+		Organization: []string{"Privycs OpenVPN"},
+		Country:      []string{"DE"},
+		CommonName:   fmt.Sprintf("Privycs OpenVPN Server - %s", interfaceName),
+	}, nil)
 	if err != nil {
-		return fmt.Errorf("failed to generate server key: %v", err)
+		return err
 	}
-
-	// Random: several servers can share a CA, and a serial is unique per CA.
-	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 127))
-	if err != nil {
-		return fmt.Errorf("failed to generate serial number: %w", err)
-	}
-
-	// Server Certificate Template
-	serverTemplate := x509.Certificate{
-		SerialNumber: serial,
-		Subject: pkix.Name{
-			Organization: []string{"Privycs OpenVPN"},
-			Country:      []string{"DE"},
-			CommonName:   fmt.Sprintf("Privycs OpenVPN Server - %s", interfaceName),
-		},
-		NotBefore:   time.Now(),
-		NotAfter:    time.Now().AddDate(2, 0, 0), // 2 years
-		KeyUsage:    x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
-		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
-	}
-
-	// Sign server certificate with CA
-	serverCertBytes, err := x509.CreateCertificate(rand.Reader, &serverTemplate, caCert, &serverKey.PublicKey, caKey)
-	if err != nil {
-		return fmt.Errorf("failed to create server certificate: %v", err)
-	}
-
-	// Write server key
-	serverKeyPEM := pem.EncodeToMemory(&pem.Block{
-		Type:  "RSA PRIVATE KEY",
-		Bytes: x509.MarshalPKCS1PrivateKey(serverKey),
-	})
-	if err := writeFileWithSudo(paths.ServerKeyPath, serverKeyPEM, 0600); err != nil {
+	if err := writeFileWithSudo(paths.ServerKeyPath, keyPEM, 0600); err != nil {
 		return fmt.Errorf("failed to write server key: %v", err)
 	}
-
-	// Write server certificate
-	serverCertPEM := pem.EncodeToMemory(&pem.Block{
-		Type:  "CERTIFICATE",
-		Bytes: serverCertBytes,
-	})
-	if err := writeFileWithSudo(paths.ServerCertPath, serverCertPEM, 0600); err != nil {
+	if err := writeFileWithSudo(paths.ServerCertPath, certPEM, 0600); err != nil {
 		return fmt.Errorf("failed to write server certificate: %v", err)
 	}
 
 	logger.Info("Server certificate generated successfully")
 	return nil
+}
+
+// issueServerCert makes a key and a server certificate for it, valid for two years
+// but not longer than the CA.
+func issueServerCert(caCert *x509.Certificate, caKey *rsa.PrivateKey, subject pkix.Name, dnsNames []string) (certPEM, keyPEM []byte, err error) {
+	serverKey, err := rsa.GenerateKey(rand.Reader, 4096)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to generate server key: %v", err)
+	}
+
+	// Random: several servers can share a CA, and a serial is unique per CA.
+	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 127))
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to generate serial number: %w", err)
+	}
+	notAfter := time.Now().AddDate(2, 0, 0)
+	if notAfter.After(caCert.NotAfter) {
+		notAfter = caCert.NotAfter
+	}
+	serverTemplate := x509.Certificate{
+		SerialNumber: serial,
+		Subject:      subject,
+		DNSNames:     dnsNames,
+		NotBefore:    time.Now(),
+		NotAfter:     notAfter,
+		KeyUsage:     x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, &serverTemplate, caCert, &serverKey.PublicKey, caKey)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to create server certificate: %v", err)
+	}
+	keyPEM = pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(serverKey)})
+	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), keyPEM, nil
 }
 
 // generateDHParams generates Diffie-Hellman parameters using openssl

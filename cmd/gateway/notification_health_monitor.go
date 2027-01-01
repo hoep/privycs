@@ -165,13 +165,24 @@ func (h *HealthMonitor) getEffectiveConfig(ctx context.Context) HealthMonitorCon
 	return thresholds.ToHealthMonitorConfig()
 }
 
+// siteAwayAfter is the silence after which a site counts as having been away. A
+// connected one sends something every few seconds.
+const siteAwayAfter = time.Minute
+
 // UpdateAgentLastSeen updates the last seen time for an agent
 func (h *HealthMonitor) UpdateAgentLastSeen(agentID, hostname string) {
 	h.mutex.Lock()
 	defer h.mutex.Unlock()
 
 	wasAlerted := h.alertedAgents[agentID]
-	h.agentLastSeen[agentID] = time.Now()
+	// Metrics are expected from now on when the site is new or was away. Without
+	// this a site that never sends any is not noticed, and one that comes back is
+	// reported for the time it was offline.
+	now := time.Now()
+	if _, known := h.metricsLastSeen[agentID]; !known || now.Sub(h.agentLastSeen[agentID]) > siteAwayAfter {
+		h.metricsLastSeen[agentID] = now
+	}
+	h.agentLastSeen[agentID] = now
 	h.agentHostnames[agentID] = hostname
 
 	// If agent was previously alerted as disconnected, send reconnection notice
@@ -213,7 +224,7 @@ func (h *HealthMonitor) UpdateMetricsLastSeen(agentID, hostname string) {
 	// If agent was previously alerted for stale metrics, clear alert
 	if wasAlerted {
 		h.alertedMetrics[agentID] = false
-		logger.Info("VPN metrics resumed for agent %s (%s)", agentID, hostname)
+		logger.Info("Metrics resumed for agent %s (%s)", agentID, hostname)
 		if hostname == "" {
 			hostname = agentID
 		}
@@ -322,7 +333,7 @@ func (h *HealthMonitor) checkVPNMetrics() {
 					h.staleChecks[agentID]++
 					if h.staleChecks[agentID] >= max(config.VPNMetricsFailureCount, 1) && !h.alertedMetrics[agentID] {
 						h.alertedMetrics[agentID] = true
-						logger.Warning("VPN metrics stale for agent: %s, last metrics: %s (threshold: %v)",
+						logger.Warning("Metrics stale for agent: %s, last metrics: %s (threshold: %v)",
 							hostname, lastSeen.Format(time.RFC3339), config.VPNMetricsStaleThreshold)
 
 						go h.dispatcher.Dispatch(CreateVPNMetricsStoppedEvent(agentID, hostname, lastSeen))

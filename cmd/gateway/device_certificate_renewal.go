@@ -14,7 +14,8 @@ import (
 	"github.com/hoep/privycs/pkg/logger"
 )
 
-// Automatic renewal of the certificates of VPN devices and IPSec servers.
+// Automatic renewal of the certificates of VPN devices and servers. For OpenVPN
+// servers see openvpn_server_certificate_renewal.go.
 //
 // Certificates used to run out without a word, and the device could no longer
 // connect. deviceCertRenewBefore ahead of the expiry the gateway now issues a
@@ -110,6 +111,7 @@ func (g *Gateway) renewDeviceCertificates(ctx context.Context, alerted map[strin
 		}
 	}
 	g.renewDueOpenVPNCertificates(ctx, done)
+	g.renewDueOpenVPNServerCertificates(ctx, done)
 	g.renewDueIPSecCertificates(ctx, done)
 	for _, cert := range g.replacedCertificatesEndingSoon(ctx, criticalDays) {
 		once(fmt.Sprintf("reminder|%s|%s|%s", cert.place(), cert.name, cert.expiresAt.UTC().Format(time.RFC3339)), certificateReminderEvent(cert))

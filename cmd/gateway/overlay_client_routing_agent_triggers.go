@@ -558,6 +558,11 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientType
 			logger.Error("Failed to get OpenVPN client details for bypass update: %v", err)
 			return fmt.Errorf("OpenVPN client %d details: %w", clientID, err)
 		}
+		// The address is the one of the running connection. Without one there is
+		// nothing to change on the site; connecting applies the stored networks.
+		if clientAllowedIPs == "" {
+			return nil
+		}
 	default:
 		// Get WireGuard peer details
 		err := repository.NewWireGuardSQL(db).GetPeerBypassUpdateDetailsRow(ctx, clientID).Scan(

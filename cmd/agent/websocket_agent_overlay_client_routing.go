@@ -2341,6 +2341,8 @@ func (w *WebSocketAgent) ensureBypassRoutingTable() error {
 //
 // Solution: Periodically sync routes from routing interfaces to table 50.
 //
+// A copy whose original is gone is removed, see syncRoutingInterfaceRoutesFamily.
+//
 // Returns the number of routes mirrored and the routes that could NOT be
 // mirrored (each with the reason). The failures used to be Debug-logged and
 // dropped; a bypass network whose route never made it into table 50 dead-ends,
@@ -2374,128 +2376,6 @@ func withoutRouteLifetime(route []string) []string {
 		args = append(args, route[i])
 	}
 	return args
-}
-
-// syncRoutingInterfaceRoutesFamily copies every route that traverses a
-// wgRouter* interface from the main table into the bypass table for
-// the given family ("4" or "6"). Extracted from the old all-in-one
-// function so the IPv4/IPv6 paths don't duplicate logic.
-//
-// Returns the number of routes mirrored and a description of each route that
-// could not be mirrored.
-func (w *WebSocketAgent) syncRoutingInterfaceRoutesFamily(family string) (int, []string) {
-	bypassTable := strconv.Itoa(bypassRoutingTable)
-
-	// Get all routes from the main table (every non-default route is mirrored)
-	var mainRoutesCmd *exec.Cmd
-	if family == "6" {
-		mainRoutesCmd = execCommand("ip", "-6", "route", "show", "table", "main")
-	} else {
-		mainRoutesCmd = execCommand("ip", "route", "show", "table", "main")
-	}
-	mainOutput, err := mainRoutesCmd.Output()
-	if err != nil {
-		logger.Warning("Failed to get main routing table (v%s) for sync: %v", family, err)
-		return 0, []string{fmt.Sprintf("IPv%s: ip route show table main failed: %v", family, err)}
-	}
-
-	// Get existing routes in bypass table to avoid duplicates
-	var bypassRoutesCmd *exec.Cmd
-	if family == "6" {
-		bypassRoutesCmd = execCommand("ip", "-6", "route", "show", "table", bypassTable)
-	} else {
-		bypassRoutesCmd = execCommand("ip", "route", "show", "table", bypassTable)
-	}
-	bypassOutput, _ := bypassRoutesCmd.Output()
-	existingRoutes := make(map[string]bool)
-	for _, line := range strings.Split(string(bypassOutput), "\n") {
-		line = strings.TrimSpace(line)
-		if line != "" {
-			// Extract just the destination network
-			parts := strings.Fields(line)
-			if len(parts) > 0 {
-				existingRoutes[parts[0]] = true
-			}
-		}
-	}
-
-	// Parse main table and mirror every (non-default, non-link-local) route into table 50
-	syncedCount := 0
-	failures := []string{}
-	for _, line := range strings.Split(string(mainOutput), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-
-		// Skip default routes -- the bypass table must NEVER carry a default route
-		// (a bypass client must only reach the agent's KNOWN networks via table 50,
-		// never get a catch-all that would hijack its traffic).
-		if strings.HasPrefix(line, "default") {
-			continue
-		}
-		// Skip link-local noise (mirrors initializeBypassTable's exclusions).
-		if strings.Contains(line, "169.254.") {
-			continue
-		}
-		// Skip routes whose device is down. A "linkdown" main-table route (e.g. an
-		// unused docker0 bridge, 172.17.0.0/16) carries the literal "linkdown" flag,
-		// and `ip route add ... linkdown` is rejected ("linkdown is garbage", exit
-		// 255). Mirroring a down interface's subnet is pointless anyway -- nothing is
-		// reachable there -- and the failure recurred every reconcile cycle, each one
-		// firing a Critical "routing not applied" alert that flooded admin inboxes.
-		// When the interface comes back up the flag clears and the route mirrors on the
-		// next sync, so this self-corrects.
-		if strings.Contains(line, "linkdown") {
-			continue
-		}
-		// Mirror EVERY remaining main-table route into table 50 -- NOT just hardcoded
-		// "wgRouter*" interfaces (no-hardcoding rule). A bypass network reachable via ANY
-		// path -- a site-to-site link (e.g. wg_DC1_US), an overlay exit, OpenVPN tun*, etc.
-		// -- must be present in table 50, otherwise the bypass ip-rule
-		// "from <client> to <net> lookup 50" finds no route and the traffic dead-ends
-		// (exactly the wgShieldUS -> 10.10.10.0/24-via-wg_DC1_US case). initializeBypassTable
-		// already copies all main routes at init; this keeps table 50 in sync as new routes
-		// (e.g. s2s peer subnets that come up after init) appear in the main table.
-
-		// Extract destination network
-		parts := strings.Fields(line)
-		if len(parts) < 1 {
-			continue
-		}
-		destNetwork := parts[0]
-
-		// Skip if already exists in bypass table
-		if existingRoutes[destNetwork] {
-			continue
-		}
-
-		// Add this route to bypass table (respecting family).
-		var addRouteCmd *exec.Cmd
-		if family == "6" {
-			addRouteCmd = execCommand("ip", "-6", "route", "add", "table", bypassTable) // #nosec G204
-		} else {
-			addRouteCmd = execCommand("ip", "route", "add", "table", bypassTable) // #nosec G204
-		}
-		addRouteCmd.Args = append(addRouteCmd.Args, withoutRouteLifetime(parts)...)
-		if output, err := addRouteCmd.CombinedOutput(); err != nil {
-			// "File exists" means the route is already there -- that is the
-			// desired end state, not a failure. Anything else is a route the
-			// bypass table does NOT have, and the caller gets to hear about it.
-			if !strings.Contains(string(output), "File exists") {
-				failures = append(failures, fmt.Sprintf("IPv%s %s: %v (%s)",
-					family, destNetwork, err, strings.TrimSpace(string(output))))
-			}
-		} else {
-			syncedCount++
-			logger.Debug("Synced route to bypass table 50: %s", line)
-		}
-	}
-
-	if syncedCount > 0 {
-		logger.Info("Synced %d routing interface routes to bypass table %s", syncedCount, bypassTable)
-	}
-	return syncedCount, failures
 }
 
 // syncBypassRoutingTableCommand handles the sync_bypass_routing_table command from Gateway

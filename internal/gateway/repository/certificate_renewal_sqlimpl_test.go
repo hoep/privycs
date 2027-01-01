@@ -45,8 +45,11 @@ func TestCertificateRenewalSQL(t *testing.T) {
 		args []driver.Value
 		call func(r *CertificateRenewalSQL) error
 	}{
-		"link":          {[]driver.Value{3, 9}, func(r *CertificateRenewalSQL) error { return r.LinkRenewedIPSecCertificate(ctx, 3, 9) }},
-		"set previous":  {[]driver.Value{3, "pem"}, func(r *CertificateRenewalSQL) error { return r.SetPreviousOpenVPNCertificate(ctx, 3, "pem") }},
+		"link":         {[]driver.Value{3, 9}, func(r *CertificateRenewalSQL) error { return r.LinkRenewedIPSecCertificate(ctx, 3, 9) }},
+		"set previous": {[]driver.Value{3, "pem"}, func(r *CertificateRenewalSQL) error { return r.SetPreviousOpenVPNCertificate(ctx, 3, "pem") }},
+		"server": {[]driver.Value{3, "pem", "key"}, func(r *CertificateRenewalSQL) error {
+			return r.SetOpenVPNServerCertificate(ctx, 3, "pem", "key")
+		}},
 		"copy previous": {[]driver.Value{3, 9}, func(r *CertificateRenewalSQL) error { return r.CopyPreviousOpenVPNCertificate(ctx, 3, 9) }},
 	} {
 		t.Run(name, func(t *testing.T) {

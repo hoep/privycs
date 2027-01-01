@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -33,6 +34,7 @@ type ovpnSiteCommand struct {
 // ovpnTestSite answers like a site: it issues client certificates signed by
 // the CA and accepts everything else. refuse names one command it rejects.
 type ovpnTestSite struct {
+	renewed  map[string]interface{} // the answer to openvpn_renew_server_cert
 	mu       sync.Mutex
 	serial   int64
 	refuse   string
@@ -83,6 +85,9 @@ func connectOVPNTestSite(t *testing.T, g *Gateway, id string, ca *x509.Certifica
 		}
 		if name == "openvpn_update_interface" {
 			result["restarted"] = true
+		}
+		if name == "openvpn_renew_server_cert" && site.renewed != nil {
+			result = site.renewed
 		}
 		return map[string]interface{}{"success": true, "result": result}
 	}
@@ -352,5 +357,30 @@ func TestOpenVPNClientLifecycle_Integration(t *testing.T) {
 	mustCall(g.HandleCreateOpenVPNClient, 201, `{"client_name":"pooled"}`)
 	if ccd := lastCCD(); ccd["assigned_ip"] != nil || ccd["server_ipv4"] != "10.201.0.254" {
 		t.Errorf("pooled client: %v", ccd)
+	}
+}
+
+// Bypass networks saved for a device that is not connected are no failure: the
+// site gets them when the device connects.
+func TestOpenVPNBypassNetworksOfAnOfflineClient_Integration(t *testing.T) {
+	g, db := renewalTestGateway(t)
+	site := connectOVPNTestSite(t, g, "site-a", nil, nil)
+	mustExec(t, db, `INSERT INTO openvpn_interfaces (id, agent_id, interface_name, interface_role, listen_port, server_network) VALUES
+		(310,'site-a','ovA','server',1194,'10.200.0.1/24')`)
+	mustExec(t, db, `INSERT INTO openvpn_clients (id, interface_id, client_name) VALUES (3100, 310, 'laptop')`)
+	mustExec(t, db, `INSERT INTO peer_bypass_networks (openvpn_client_id, network) VALUES (3100, '192.168.1.0/24')`)
+	update := func() int {
+		t.Helper()
+		if err := g.triggerPeerBypassNetworkUpdate(context.Background(), ClientTypeOpenVPN, 3100); err != nil {
+			t.Fatal(err)
+		}
+		return len(site.take("update_peer_bypass_networks"))
+	}
+	if n := update(); n != 0 {
+		t.Errorf("offline: %d commands", n)
+	}
+	mustExec(t, db, `UPDATE openvpn_clients SET virtual_address='10.200.0.5' WHERE id=3100`)
+	if n := update(); n != 1 {
+		t.Errorf("connected: %d commands, want 1", n)
 	}
 }

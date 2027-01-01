@@ -31,13 +31,14 @@ func getMapKeys(m map[string]interface{}) []string {
 // messageTypeEnrollAuth is the first login of an agent, with an enrollment token.
 const messageTypeEnrollAuth = "enroll_auth"
 
+// isSiteMetrics reports whether msg carries the readings of a site (system,
+// network, VPN). The health status of the agent has the same message type.
+func isSiteMetrics(msg GatewayMessage) bool {
+	return msg.Type == MessageTypeMetrics && msg.Data["metric_type"] != "health_status"
+}
+
 // processAgentMessage routes messages to appropriate handlers
 func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage) {
-	// Update VPN-metrics lastSeen on every consumed message. Agent-level
-	// lastSeen is updated separately in the WebSocket read loop (see
-	// websocket_connection_handler.go) so a backlogged worker queue can
-	// no longer masquerade as a disconnect — drops surface as metrics_stale
-	// instead, which is the accurate semantic.
 	// An inbound message proves this connection is alive. If it is nonetheless
 	// absent from the registry, the gateway can read this agent and cannot command
 	// it -- a state that otherwise shows as perfectly healthy everywhere, because
@@ -45,7 +46,10 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 	// agent_orphaned_connection_watch.go.
 	g.noteAgentConnectionIfOrphaned(agent)
 
-	if g.healthMonitor != nil && agent.ID != "" {
+	// Counted here, where the message is consumed, and not where it is read: what
+	// a full queue drops does not arrive. Only the metrics themselves count. Every
+	// message did, so a site that still sent logs was never reported.
+	if g.healthMonitor != nil && agent.ID != "" && isSiteMetrics(msg) {
 		g.healthMonitor.UpdateMetricsLastSeen(agent.ID, agent.Hostname)
 	}
 

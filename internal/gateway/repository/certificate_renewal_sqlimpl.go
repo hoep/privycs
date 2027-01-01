@@ -119,3 +119,12 @@ func (r *CertificateRenewalSQL) ListReplacedOpenVPNRows(ctx context.Context, ren
 		                  WHERE t.protocol = 'openvpn' AND t.clone_interface_id = i.id)
 		ORDER BY c.id`, renewedBefore)
 }
+
+// SetOpenVPNServerCertificate stores the renewed certificate of a server and its
+// encrypted key.
+func (r *CertificateRenewalSQL) SetOpenVPNServerCertificate(ctx context.Context, interfaceID int, certPEM, keyEncrypted string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE openvpn_interfaces SET server_cert = $2, server_key_encrypted = $3, updated_at = NOW()
+		WHERE id = $1`, interfaceID, certPEM, keyEncrypted)
+	return err
+}
