@@ -1048,125 +1048,15 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// Resolve certificate file paths from DB for pubkey auth
-	localCerts, caCerts := g.resolveIPSecCertPaths(r.Context(), existing)
+	// Not while another full configuration of it is on its way.
+	defer lockIPSecDeploy(id)()
 
-	// Send restart command to agent with full config for rebuilding
-	restartData := map[string]interface{}{
-		"interface_name": existing.InterfaceName,
-		"interface_id":   id,
-		"interface_type": existing.InterfaceType,
-		"create_config":  true,
-		"auth_method":    existing.AuthMethod,
-	}
-	g.applyIPSecServerCertData(r.Context(), restartData, existing, existing.ID, localCerts, caCerts)
-	if existing.VirtualIPPool != nil {
-		restartData["pool_name"] = existing.InterfaceName + "-pool"
-		restartData["pool_addrs"] = *existing.VirtualIPPool
-		restartData["server_address"], _, _ = strings.Cut(ptrToString(existing.Address), "/")
-		// Prefer DB-configured IPv6 pool (see start path in this file for the
-		// detailed why; symmetrically applied here so restarts don't undo it).
-		if existing.VirtualIPPoolIPv6 != nil && *existing.VirtualIPPoolIPv6 != "" {
-			restartData["pool_addrs_ipv6"] = *existing.VirtualIPPoolIPv6
-		} else if ipv6Pool := services.GenerateIPv6PoolFromIPv4(*existing.VirtualIPPool); ipv6Pool != "" {
-			restartData["pool_addrs_ipv6"] = ipv6Pool
-		}
-	}
-	if poolDNS := g.resolveIPSecPoolDNS(r.Context(), existing.PushDNS, existing.AgentID); len(poolDNS) > 0 {
-		restartData["pool_dns"] = poolDNS
-	}
-	if dnsDomains := g.resolveIPSecPoolDNSDomains(r.Context()); len(dnsDomains) > 0 {
-		restartData["pool_dns_domains"] = dnsDomains
-	}
-	if len(existing.IKEProposals) > 0 {
-		restartData["ike_proposals"] = existing.IKEProposals
-	}
-	if len(existing.ESPProposals) > 0 {
-		restartData["esp_proposals"] = existing.ESPProposals
-	}
-	if len(existing.LocalAddrs) > 0 {
-		restartData["local_addrs"] = existing.LocalAddrs
-	}
-	if len(existing.RemoteAddrs) > 0 {
-		restartData["remote_addrs"] = existing.RemoteAddrs
-	}
-	if len(existing.LocalTS) > 0 {
-		restartData["local_ts"] = existing.LocalTS
-	}
-	// Default local_ts = full-tunnel (0.0.0.0/0, ::/0). push_routes is
-	// reserved for client-side route injection, NOT local_ts narrowing.
-	// See HandleStartIPSecInterface for the full reasoning.
-	if _, hasLocalTS := restartData["local_ts"]; !hasLocalTS {
-		localTS := []string{"0.0.0.0/0"}
-		if existing.VirtualIPPoolIPv6 != nil && strings.TrimSpace(*existing.VirtualIPPoolIPv6) != "" {
-			localTS = append(localTS, "::/0")
-		}
-		restartData["local_ts"] = localTS
-	}
-	if len(existing.RemoteTS) > 0 {
-		restartData["remote_ts"] = existing.RemoteTS
-	}
-	if existing.IKELifetime != nil {
-		restartData["ike_lifetime"] = *existing.IKELifetime
-	}
-	if existing.ESPLifetime != nil {
-		restartData["esp_lifetime"] = *existing.ESPLifetime
-	}
-	if existing.DPDDelay != nil {
-		restartData["dpd_delay"] = *existing.DPDDelay
-	}
-	if existing.DPDTimeout != nil {
-		restartData["dpd_timeout"] = *existing.DPDTimeout
-	}
-	if existing.PSKEncrypted != nil {
-		restartData["psk"] = g.decryptKeyMaterial(existing.AgentID, *existing.PSKEncrypted)
-	}
-	addIPSecActions(restartData, existing)
-	if existing.Mode != nil {
-		restartData["mode"] = *existing.Mode
-	}
-	// MOBIKE (RFC 4555) - allows SA to survive IP address changes (WiFi/cellular handoff)
-	if existing.MobIKE != nil && *existing.MobIKE {
-		restartData["mobike"] = true
-	} else if existing.MobIKE != nil {
-		// Explicitly off: strongSwan's default is on, so leaving the line
-		// out (as before) meant MOBIKE could never be switched off.
-		restartData["mobike_off"] = true
-	}
-	// Force UDP encapsulation (NAT-T keepalive ~20s) even without NAT detection
-	if existing.Encap != nil && *existing.Encap {
-		restartData["encap"] = true
-	}
-
-	// EAP-MSCHAPv2 support for Windows IKEv2 clients
-	if existing.EAPEnabled {
-		restartData["eap_enabled"] = true
-		eapUsers, err := g.getIPSecEAPUsers(r.Context(), id)
-		if err != nil {
-			respondWithError(w, http.StatusInternalServerError, "Cannot read the EAP users; the interface was not restarted", err)
-			return
-		}
-		if len(eapUsers) > 0 {
-			var users []map[string]string
-			for _, u := range eapUsers {
-				users = append(users, map[string]string{
-					"username": u.Username,
-					"password": u.PasswordEncrypted,
-				})
-			}
-			restartData["eap_users"] = users
-		}
-	}
-
-	// Per-identity TS overrides for bypass network support
-	connectionOverrides, err := g.buildIPSecConnectionTSOverrides(r.Context(), id)
+	// The same payload as a start: a restart rewrites the whole configuration,
+	// so anything missing here would be gone afterwards.
+	restartData, err := g.buildIPSecStartPayload(r.Context(), existing, id)
 	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Cannot read the clients' networks; the interface was not restarted", err)
+		respondWithError(w, http.StatusInternalServerError, "Cannot read the stored configuration; the interface was not restarted", err)
 		return
-	}
-	if len(connectionOverrides) > 0 {
-		restartData["connection_overrides"] = connectionOverrides
-		logger.Info("IPSec restart for %s: including %d connection TS overrides for bypass networks", existing.InterfaceName, len(connectionOverrides))
 	}
 
 	msg := GatewayMessage{
@@ -1177,7 +1067,7 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 		Data:      restartData,
 	}
 
-	logger.Info("Sending ipsec_restart_interface command for interface %s (certs: %v, ca: %v)", existing.InterfaceName, localCerts, caCerts)
+	logger.Info("Sending ipsec_restart_interface command for interface %s", existing.InterfaceName)
 	resp, err := g.sendCommandWithTimeout(agent, msg, 90*time.Second)
 	if err != nil {
 		logger.Error("Failed to restart IPSec interface on agent: %v", err)

@@ -36,7 +36,7 @@ func TestConnectInstallScriptRootAndEnrollHandling(t *testing.T) {
 		// /usr/local/bin is missing on a fresh macOS.
 		`mkdir -p "$INSTALL_DIR"`,
 		// A failing enroll must be reported, not end the script silently.
-		`if ! "${INSTALL_DIR}/${BINARY_NAME}" enroll "$GATEWAY_URL" "$TOKEN"; then`,
+		`if ! "${INSTALL_DIR}/${BINARY_NAME}" ${INSECURE:+--insecure} enroll "$GATEWAY_URL" "$TOKEN"; then`,
 	} {
 		if !strings.Contains(script, want) {
 			t.Errorf("connect installer lacks %q", want)

@@ -186,6 +186,9 @@ func generateConnectInstallScript(gatewayURL string) string {
 #   curl -fsSL %s/install-connect.sh | sudo bash
 #   curl -fsSL %s/install-connect.sh | sudo bash -s -- <enrollment-token>
 #
+# The gateway's TLS certificate is verified. For a self-signed one, skip that:
+#   curl -fsSLk %s/install-connect.sh | sudo bash -s -- --insecure <enrollment-token>
+#
 set -e
 
 GATEWAY_URL="%s"
@@ -201,6 +204,15 @@ NC='\033[0m'
 info()  { printf "${GREEN}[INFO]${NC}  %%s\n" "$1"; }
 warn()  { printf "${YELLOW}[WARN]${NC}  %%s\n" "$1"; }
 error() { printf "${RED}[ERROR]${NC} %%s\n" "$1"; exit 1; }
+
+TOKEN=""
+INSECURE=""   # empty = verify; the ${INSECURE:+...} below test for "not empty"
+for arg in "$@"; do
+    case "$arg" in
+        --insecure|-k) INSECURE=1 ;;
+        *) [ -n "$TOKEN" ] || TOKEN="$arg" ;;
+    esac
+done
 
 # Check root
 if [ "$(id -u)" -ne 0 ]; then
@@ -297,17 +309,47 @@ info "Downloading privycs-connect from ${GATEWAY_URL}..."
 TMPFILE="$(mktemp)"
 trap 'rm -f "$TMPFILE"' EXIT
 
+# TLS_ERRORS: exit codes for a certificate that could not be verified.
 if command -v curl >/dev/null 2>&1; then
-    HTTP_CODE=$(curl -fsSL -w "%%{http_code}" -o "$TMPFILE" --insecure "$DOWNLOAD_URL" 2>/dev/null || true)
+    TLS_ERRORS="51 60 77"
+    fetch() { curl -fsSL ${INSECURE:+--insecure} -o "$2" "$1" 2>/dev/null; }
 elif command -v wget >/dev/null 2>&1; then
-    wget -q --no-check-certificate -O "$TMPFILE" "$DOWNLOAD_URL" 2>/dev/null
-    HTTP_CODE="200"
+    TLS_ERRORS="5"
+    fetch() { wget -q ${INSECURE:+--no-check-certificate} -O "$2" "$1" 2>/dev/null; }
 else
     error "Neither curl nor wget found"
 fi
 
-if [ ! -s "$TMPFILE" ] || [ "$HTTP_CODE" != "200" ]; then
-    error "Download failed (HTTP $HTTP_CODE). Check that the gateway is reachable."
+# fetch_failed <exit code> <message>
+fetch_failed() {
+    case " $TLS_ERRORS " in
+        *" $1 "*)
+            warn "If this gateway uses a self-signed certificate, add it (or its CA) to the"
+            warn "trusted certificates of this system, or skip the check:"
+            warn "  curl -fsSLk ${GATEWAY_URL}/install-connect.sh | sudo bash -s -- --insecure <enrollment-token>"
+            error "The TLS certificate of ${GATEWAY_URL} could not be verified. privycs-connect was not installed." ;;
+    esac
+    error "$2"
+}
+
+# The checksum the gateway reports for this binary
+fetch "${GATEWAY_URL}/api/v1/connect/version-check?os=${OS}&arch=${ARCH}" "$TMPFILE" \
+    || fetch_failed $? "Cannot read the checksum. Check that the gateway is reachable."
+WANT_SHA256="$(sed -n 's/.*"checksum"[[:space:]]*:[[:space:]]*"sha256:\([0-9a-f]*\)".*/\1/p' "$TMPFILE")"
+[ -n "$WANT_SHA256" ] || error "The gateway offers no privycs-connect binary for ${OS}/${ARCH}."
+
+fetch "$DOWNLOAD_URL" "$TMPFILE" \
+    || fetch_failed $? "Download failed. Check that the gateway is reachable."
+
+if command -v sha256sum >/dev/null 2>&1; then
+    GOT_SHA256="$(sha256sum "$TMPFILE" | cut -d' ' -f1)"
+elif command -v shasum >/dev/null 2>&1; then
+    GOT_SHA256="$(shasum -a 256 "$TMPFILE" | cut -d' ' -f1)"
+else
+    error "Neither sha256sum nor shasum found: cannot verify the download"
+fi
+if [ "$GOT_SHA256" != "$WANT_SHA256" ]; then
+    error "The downloaded binary does not match the checksum from the gateway. Nothing was installed."
 fi
 
 # Install binary (/usr/local/bin does not exist on a fresh macOS)
@@ -331,7 +373,7 @@ for f in LICENSE NOTICE; do
         LICENSE) want="Privycs" ;;
         *)       want="NOTICE" ;;
     esac
-    if ! curl -fsSL --insecure -o "${DOC_DIR}/${f}" "${GATEWAY_URL}/${f}" 2>/dev/null \
+    if ! fetch "${GATEWAY_URL}/${f}" "${DOC_DIR}/${f}" \
        || [ ! -s "${DOC_DIR}/${f}" ] \
        || [ "$(head -1 "${DOC_DIR}/${f}")" != "$want" ]; then
         rm -f "${DOC_DIR}/${f}"
@@ -359,13 +401,12 @@ mkdir -p /etc/privycs/connect
 chmod 700 /etc/privycs/connect
 
 # If enrollment token was passed as argument, enroll immediately
-TOKEN="${1:-}"
 if [ -n "$TOKEN" ]; then
     info "Enrolling with gateway..."
     # Under set -e a failing enroll used to end the script without a word;
     # the "$? -eq 0" check that followed could never see a failure.
-    if ! "${INSTALL_DIR}/${BINARY_NAME}" enroll "$GATEWAY_URL" "$TOKEN"; then
-        error "Enrollment failed. privycs-connect is installed; retry with: sudo privycs-connect enroll ${GATEWAY_URL} <token>"
+    if ! "${INSTALL_DIR}/${BINARY_NAME}" ${INSECURE:+--insecure} enroll "$GATEWAY_URL" "$TOKEN"; then
+        error "Enrollment failed. privycs-connect is installed; retry with: sudo privycs-connect ${INSECURE:+--insecure }enroll ${GATEWAY_URL} <token>"
     fi
     info "Enrollment successful!"
 
@@ -384,7 +425,7 @@ if [ -n "$TOKEN" ]; then
 else
     info ""
     info "Installation complete. To enroll this device:"
-    info "  sudo privycs-connect enroll ${GATEWAY_URL} <token>"
+    info "  sudo privycs-connect ${INSECURE:+--insecure }enroll ${GATEWAY_URL} <token>"
     info ""
     info "Then connect:"
     info "  sudo privycs-connect up"
@@ -393,5 +434,5 @@ else
     info "  sudo privycs-connect service install"
     info "  sudo privycs-connect service enable"
 fi
-`, gatewayURL, gatewayURL, gatewayURL)
+`, gatewayURL, gatewayURL, gatewayURL, gatewayURL)
 }

@@ -101,16 +101,7 @@ const redirectToLogin = () => {
 onMounted(async () => {
 
   try {
-    // Debug: Log all query parameters
-
-    // Get token from URL parameters (Backend should pass this as query param)
-    const token = route.query.token as string
     const errorParam = route.query.error as string
-
-    // Also check URL hash for token (some OAuth implementations use hash)
-    const hashParams = new URLSearchParams(window.location.hash.substring(1))
-    const hashToken = hashParams.get('token') || hashParams.get('access_token')
-
 
     if (errorParam) {
       // Check for pending approval status
@@ -129,16 +120,8 @@ onMounted(async () => {
       throw new Error(decodeURIComponent(errorParam))
     }
 
-    const finalToken = token || hashToken
-    if (!finalToken) {
-      throw new Error(tr('No authentication token received from OAuth provider. Check backend OAuth callback implementation.'))
-    }
-
-    // The backend OAuth callback (oauth_api.go) has already set the httpOnly
-    // auth-token cookie; hydrate the user from it via /api/v1/auth/me. The JWT is
-    // never written to localStorage.
-
-    // Load user profile from the auth-token cookie.
+    // The gateway has set the httpOnly auth-token cookie. Without a valid one
+    // this throws and the error is shown.
     await authStore.loadUserFromToken()
 
     success.value = true

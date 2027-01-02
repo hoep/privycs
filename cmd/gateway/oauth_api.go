@@ -495,19 +495,14 @@ func (g *Gateway) OAuthCallbackHandler(w http.ResponseWriter, r *http.Request) {
 	// Log successful OAuth login
 	logger.Info("Successful OAuth login for user %s via provider %s", user.Email, provider.Name)
 
-	// Redirect to frontend OAuth callback with JWT token as query parameter
-	// This allows the frontend to receive and store the token
-	frontendURL := g.getFrontendURLFromConfig()
-	callbackURL := fmt.Sprintf("%s/oauth/callback?token=%s&auth_method=oauth&provider=%s",
-		frontendURL, jwtToken, providerID)
-
-	// Add original redirect URL if present
+	// Back to the console. It reads the user through the cookie set above; the
+	// session itself never goes into an address, which ends up in access logs,
+	// the browser history and the Referer header.
+	query := url.Values{"auth_method": {"oauth"}, "provider": {providerID}}
 	if state.OriginalURL != "" {
-		callbackURL += fmt.Sprintf("&redirect=%s", state.OriginalURL)
+		query.Set("redirect", state.OriginalURL)
 	}
-
-	logger.Info("OAuth Success: Redirecting to frontend callback URL: %s", callbackURL)
-	http.Redirect(w, r, callbackURL, http.StatusTemporaryRedirect)
+	http.Redirect(w, r, g.getFrontendURLFromConfig()+"/oauth/callback?"+query.Encode(), http.StatusTemporaryRedirect)
 }
 
 // GetUserOAuthAccountsHandler returns user's linked OAuth accounts (authenticated users)

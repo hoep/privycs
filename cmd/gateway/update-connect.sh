@@ -20,6 +20,10 @@
 #   sudo ./update-connect.sh --check         # report only, do not install
 #   sudo ./update-connect.sh --force         # reinstall even if versions match
 #   sudo ./update-connect.sh --insecure      # accept self-signed gateway TLS
+#   curl -fsSLk https://<gateway>/update-connect.sh | sudo bash -s -- --insecure
+#
+# The gateway's TLS certificate is verified unless --insecure is given: binary
+# and checksum come over the same connection.
 set -eu
 
 STATE_FILE="/etc/privycs/connect/connect.json"
@@ -27,7 +31,7 @@ DEFAULT_BIN="/usr/local/bin/privycs-connect"
 GATEWAY=""
 CHECK_ONLY=0
 FORCE=0
-INSECURE=0
+INSECURE=""   # empty = verify; the ${INSECURE:+...} below test for "not empty"
 
 log()  { printf '%s\n' "$*"; }
 err()  { printf 'Error: %s\n' "$*" >&2; }
@@ -49,14 +53,28 @@ done
 
 # --- prerequisites (portable across distros) --------------------------------
 if command -v curl >/dev/null 2>&1; then
+  TLS_ERRORS="51 60 77"   # curl: certificate not verifiable, no CA certificates
   DL() { curl -fsSL ${INSECURE:+-k} "$1"; }
   DLO() { curl -fsSL ${INSECURE:+-k} -o "$2" "$1"; }
 elif command -v wget >/dev/null 2>&1; then
+  TLS_ERRORS="5"          # wget: SSL verification failure
   DL() { wget -qO- ${INSECURE:+--no-check-certificate} "$1"; }
   DLO() { wget -q ${INSECURE:+--no-check-certificate} -O "$2" "$1"; }
 else
   die "neither curl nor wget found — install one and retry."
 fi
+
+# fetch_failed <exit code> <message>: names the cause and the way out when the
+# certificate was the reason.
+fetch_failed() {
+  case " $TLS_ERRORS " in
+    *" $1 "*)
+      err "the TLS certificate of $GATEWAY could not be verified. Nothing was changed."
+      err "If this gateway uses a self-signed certificate, add it (or its CA) to the trusted certificates of this system, or repeat the command with --insecure to skip the check."
+      exit 1 ;;
+  esac
+  die "$2"
+}
 
 if command -v sha256sum >/dev/null 2>&1; then
   SHA() { sha256sum "$1" | cut -d' ' -f1; }
@@ -111,7 +129,7 @@ log "  current: v$CUR"
 
 # --- version check ----------------------------------------------------------
 CHECK_URL="$GATEWAY/api/v1/connect/version-check?client_version=$CUR&os=$OS&arch=$ARCH"
-RESP="$(DL "$CHECK_URL")" || die "version check failed (is the gateway reachable at $GATEWAY?)."
+RESP="$(DL "$CHECK_URL")" || fetch_failed $? "version check failed (is the gateway reachable at $GATEWAY?)."
 
 LATEST="$(json_field "$RESP" gateway_version)"
 CHECKSUM="$(json_field "$RESP" checksum)"        # "sha256:<hex>"
@@ -132,17 +150,14 @@ fi
 [ -n "$DLPATH" ] || DLPATH="/api/v1/connect/download/$OS/$ARCH"
 TMP="$(mktemp)"; trap 'rm -f "$TMP"' EXIT
 log "Downloading v$LATEST ..."
-DLO "$GATEWAY$DLPATH" "$TMP" || die "download failed."
+DLO "$GATEWAY$DLPATH" "$TMP" || fetch_failed $? "download failed."
 [ -s "$TMP" ] || die "downloaded file is empty."
 
-if [ -n "$CHECKSUM" ]; then
-  want="${CHECKSUM#sha256:}"
-  got="$(SHA "$TMP")"
-  [ "$want" = "$got" ] || die "checksum mismatch (expected $want, got $got) — refusing to install."
-  log "Checksum verified."
-else
-  log "Warning: gateway returned no checksum; skipping verification."
-fi
+[ -n "$CHECKSUM" ] || die "the gateway returned no checksum — refusing to install an unverified binary."
+want="${CHECKSUM#sha256:}"
+got="$(SHA "$TMP")"
+[ "$want" = "$got" ] || die "checksum mismatch (expected $want, got $got) — refusing to install."
+log "Checksum verified."
 chmod 0755 "$TMP"
 
 # --- stop running services, swap binary, restart ----------------------------

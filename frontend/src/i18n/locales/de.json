@@ -4942,7 +4942,6 @@
 "No alerts in the last hour.": "Keine Alarme in der letzten Stunde.",
 "No assignment matches the filters": "Keine Zuweisung entspricht den Filtern",
 "No audit events found": "Keine Audit-Ereignisse gefunden",
-"No authentication token received from OAuth provider. Check backend OAuth callback implementation.": "Kein Authentifizierungs-Token vom OAuth-Anbieter erhalten. Bitte die Implementierung des OAuth-Callbacks im Backend prüfen.",
 "No automatic action": "Keine automatische Aktion",
 "No automatic ban matches the search": "Keine automatische Sperre entspricht der Suche",
 "No automatic bans in force": "Keine automatischen Sperren wirksam",

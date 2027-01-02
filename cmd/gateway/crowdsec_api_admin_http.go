@@ -577,6 +577,10 @@ func (g *Gateway) handleGetCrowdSecAlertStatistics(w http.ResponseWriter, r *htt
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
 	timeRange := r.URL.Query().Get("time_range")
+	if timeRange != "" && !services.IsValidTimeRange(timeRange) {
+		respondWithError(w, http.StatusBadRequest, "Invalid time_range: must be one of [1h, 24h, 7d, 30d, 1y, all]", nil)
+		return
+	}
 
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	stats, err := repo.GetAlertStatistics(r.Context(), agentID, timeRange)
@@ -605,6 +609,10 @@ func (g *Gateway) handleGetCrowdSecDecisionStatistics(w http.ResponseWriter, r *
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
 	timeRange := r.URL.Query().Get("time_range")
+	if timeRange != "" && !services.IsValidTimeRange(timeRange) {
+		respondWithError(w, http.StatusBadRequest, "Invalid time_range: must be one of [1h, 24h, 7d, 30d, 1y, all]", nil)
+		return
+	}
 
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	stats, err := repo.GetDecisionStatistics(r.Context(), agentID, timeRange)

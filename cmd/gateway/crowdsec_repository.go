@@ -655,11 +655,10 @@ func (r *CrowdSecRepository) GetAlertStatistics(ctx context.Context, agentID str
 		FROM crowdsec_alerts
 		WHERE agent_id = $1`
 
-	// Add time range filter if specified (convert to PostgreSQL INTERVAL format)
+	// Add time range filter if specified
 	params := []interface{}{agentID}
-	if timeRange != "" {
-		// Convert shorthand (1h, 24h, 7d) to PostgreSQL INTERVAL format
-		query += fmt.Sprintf(" AND created_at >= NOW() - INTERVAL '%s'", timeRange)
+	if interval, ok := suricataTimeRangeInterval(timeRange); ok {
+		query += " AND created_at >= NOW() - INTERVAL '" + interval + "'" // #nosec G202 -- interval is one of the literals in suricataTimeRangeInterval
 	}
 
 	stats := &CrowdSecAlertStatistics{AgentID: agentID}
@@ -690,11 +689,10 @@ func (r *CrowdSecRepository) GetDecisionStatistics(ctx context.Context, agentID 
 		FROM crowdsec_decisions
 		WHERE agent_id = $1`
 
-	// Add time range filter if specified (convert to PostgreSQL INTERVAL format)
+	// Add time range filter if specified
 	params := []interface{}{agentID}
-	if timeRange != "" {
-		// Convert shorthand (1h, 24h, 7d) to PostgreSQL INTERVAL format
-		query += fmt.Sprintf(" AND created_at >= NOW() - INTERVAL '%s'", timeRange)
+	if interval, ok := suricataTimeRangeInterval(timeRange); ok {
+		query += " AND created_at >= NOW() - INTERVAL '" + interval + "'" // #nosec G202 -- interval is one of the literals in suricataTimeRangeInterval
 	}
 
 	stats := &CrowdSecDecisionStatistics{AgentID: agentID}

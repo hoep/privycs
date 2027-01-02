@@ -19,6 +19,12 @@ sudo curl -fsSL https://vpn.example.com/install-connect.sh | bash -s -- <enrollm
 
 This downloads the binary, installs dependencies (wireguard-tools, openresolv), enrolls the device, and sets up the systemd service for auto-start.
 
+The gateway's TLS certificate and the checksum of the binary are verified. For a gateway with a self-signed certificate, add the certificate to the trusted ones of the system, or skip the check:
+
+```bash
+curl -fsSLk https://vpn.example.com/install-connect.sh | sudo bash -s -- --insecure <enrollment-token>
+```
+
 ### Manual setup
 
 ```bash

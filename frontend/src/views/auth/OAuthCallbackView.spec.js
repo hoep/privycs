@@ -6,10 +6,10 @@
  *   - error query param 'pending_approval' clears auth state + shows the
  *     pending-approval panel (no redirect, no token write)
  *   - any other error query param surfaces the decoded message as an error
- *   - a missing token (no ?token, no #token) produces the "no token" error
- *   - a valid ?token sets the auth-method hint, calls loadUserFromToken (which
- *     hydrates the user from the httpOnly cookie via /api/v1/auth/me) and flips
- *     success true; the validated redirect target is pushed after the timer
+ *   - the session comes only from the httpOnly cookie: loadUserFromToken reads
+ *     the user via /api/v1/auth/me and flips success true; the validated
+ *     redirect target is pushed after the timer
+ *   - without a valid cookie the error is shown
  *   - an open-redirect attempt (//evil) is rejected -> falls back to /dashboard
  *   - redirectToLogin() pushes /login
  *
@@ -38,16 +38,16 @@ function makeRouter() {
 
 // Mount after navigating to a target so useRoute().query is populated before
 // the component's onMounted runs.
-async function mountAt(fullPath) {
+async function mountAt(fullPath, loadError) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const router = makeRouter()
   router.push(fullPath)
   await router.isReady()
   const store = useAuthStore()
-  const loadSpy = vi
-    .spyOn(store, 'loadUserFromToken')
-    .mockResolvedValue(undefined)
+  const loadSpy = vi.spyOn(store, 'loadUserFromToken')
+  if (loadError) loadSpy.mockRejectedValue(loadError)
+  else loadSpy.mockResolvedValue(undefined)
   const pushSpy = vi.spyOn(router, 'push')
   const wrapper = mount(OAuthCallbackView, {
     global: { plugins: [pinia, router] },
@@ -95,30 +95,23 @@ describe('OAuthCallbackView', () => {
     expect(wrapper.vm.isLoading).toBe(false)
   })
 
-  it('errors when no token is present in query or hash', async () => {
-    const { wrapper, loadSpy } = await mountAt('/oauth/callback')
-    expect(wrapper.vm.error).toMatch(/no authentication token/i)
-    expect(loadSpy).not.toHaveBeenCalled()
+  it('shows the error when there is no valid session cookie', async () => {
+    const { wrapper } = await mountAt('/oauth/callback?auth_method=oauth', new Error('Not authenticated'))
+    expect(wrapper.vm.error).toBe('Not authenticated')
+    expect(wrapper.vm.success).toBe(false)
   })
 
-  it('hydrates the user from the cookie via loadUserFromToken and flips success', async () => {
-    const { wrapper, loadSpy } = await mountAt(
-      '/oauth/callback?token=abc123&auth_method=oauth'
-    )
-    // The JWT is NOT written to localStorage; the httpOnly cookie carries auth
-    // and loadUserFromToken() hydrates the user from /api/v1/auth/me.
+  it('reads the user through the cookie, without a token in the address', async () => {
+    const { wrapper, loadSpy } = await mountAt('/oauth/callback?auth_method=oauth&provider=p1')
     expect(loadSpy).toHaveBeenCalledTimes(1)
-    // Nothing auth-related is written to localStorage anymore -- auth lives
-    // entirely in the httpOnly cookie (auth-token) set by the backend callback.
     expect(localStorage.getItem('auth-token')).toBeNull()
-    expect(localStorage.getItem('auth-method')).toBeNull()
     expect(wrapper.vm.success).toBe(true)
     expect(wrapper.vm.isLoading).toBe(false)
   })
 
   it('pushes the validated relative redirect after the timer', async () => {
     const { pushSpy } = await mountAt(
-      '/oauth/callback?token=abc123&redirect=' + encodeURIComponent('/analytics')
+      '/oauth/callback?redirect=' + encodeURIComponent('/analytics')
     )
     pushSpy.mockClear()
     vi.advanceTimersByTime(1500)
@@ -127,7 +120,7 @@ describe('OAuthCallbackView', () => {
 
   it('rejects an open-redirect target and falls back to /dashboard', async () => {
     const { pushSpy } = await mountAt(
-      '/oauth/callback?token=abc123&redirect=' + encodeURIComponent('//evil.example')
+      '/oauth/callback?redirect=' + encodeURIComponent('//evil.example')
     )
     pushSpy.mockClear()
     vi.advanceTimersByTime(1500)

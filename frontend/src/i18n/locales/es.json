@@ -4942,7 +4942,6 @@
 "No alerts in the last hour.": "Sin alertas en la última hora.",
 "No assignment matches the filters": "Ninguna asignación coincide con los filtros",
 "No audit events found": "No se han encontrado eventos de auditoría",
-"No authentication token received from OAuth provider. Check backend OAuth callback implementation.": "No se ha recibido ningún token de autenticación del proveedor OAuth. Compruebe la implementación del callback OAuth en el backend.",
 "No automatic action": "Sin acción automática",
 "No automatic ban matches the search": "Ningún bloqueo automático coincide con la búsqueda",
 "No automatic bans in force": "No hay bloqueos automáticos vigentes",
