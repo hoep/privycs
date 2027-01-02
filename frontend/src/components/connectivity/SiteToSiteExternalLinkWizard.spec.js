@@ -198,10 +198,10 @@ describe('SiteToSiteExternalLinkWizard endpoint warning', () => {
 
   it('warns when the router would dial an internal address', async () => {
     const wrapper = mountCmp()
-    fetchExternalConfig.mockResolvedValueOnce(conf('10.100.10.151:51831'))
+    fetchExternalConfig.mockResolvedValueOnce(conf('10.20.10.151:51831'))
     wrapper.vm.createdLinkId = 'link-1'
     await wrapper.vm.checkConfigEndpoint()
-    expect(wrapper.vm.endpointWarning).toContain('10.100.10.151:51831')
+    expect(wrapper.vm.endpointWarning).toContain('10.20.10.151:51831')
     expect(wrapper.vm.endpointWarning).toContain('Endpoints')
   })
 

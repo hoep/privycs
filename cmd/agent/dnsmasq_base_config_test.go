@@ -39,13 +39,13 @@ func TestDnsmasqHasDefaultUpstream(t *testing.T) {
 		},
 		{
 			name:   "a bare server= line is a default upstream",
-			config: "server=10.100.10.8\nserver=10.100.11.8\n",
+			config: "server=10.20.10.8\nserver=10.20.11.8\n",
 			want:   true,
 		},
 		{
 			name: "a default upstream still counts among domain-scoped ones",
 			config: "server=/netflix.com/8.8.8.8\n" +
-				"server=10.100.10.8\n",
+				"server=10.20.10.8\n",
 			want: true,
 		},
 		{
@@ -65,12 +65,12 @@ func TestDnsmasqHasDefaultUpstream(t *testing.T) {
 }
 
 func TestBuildDnsmasqBaseConfigCarriesUpstreamsAndNoResolv(t *testing.T) {
-	config := buildDnsmasqBaseConfig([]string{"10.100.10.8", "10.100.11.8"})
+	config := buildDnsmasqBaseConfig([]string{"10.20.10.8", "10.20.11.8"})
 
 	if !dnsmasqHasDefaultUpstream(config) {
 		t.Error("generated base config has no default upstream")
 	}
-	for _, want := range []string{"server=10.100.10.8", "server=10.100.11.8", "no-resolv"} {
+	for _, want := range []string{"server=10.20.10.8", "server=10.20.11.8", "no-resolv"} {
 		if !strings.Contains(config, want) {
 			t.Errorf("generated base config is missing %q", want)
 		}
@@ -104,7 +104,7 @@ func TestEnsureDnsmasqBaseConfigRestoresMissingUpstream(t *testing.T) {
 		},
 		{
 			name:        "healthy file is left alone -- no rewrite, no restart loop",
-			existing:    "server=10.100.10.8\nno-resolv\n",
+			existing:    "server=10.20.10.8\nno-resolv\n",
 			wantRepair:  false,
 			wantRestart: false,
 		},

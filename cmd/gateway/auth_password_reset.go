@@ -124,8 +124,8 @@ func (ae *AuthEndpoints) HandleResetPassword(w http.ResponseWriter, r *http.Requ
 	}
 
 	// Enforce password policy.
-	if res := NewPasswordValidator().ValidatePassword(req.NewPassword); !res.Valid {
-		ae.sendBadRequest(w, "Password does not meet requirements: "+strings.Join(res.Errors, "; "))
+	if err := validateAccountPassword(req.NewPassword); err != nil {
+		ae.sendBadRequest(w, "Password does not meet requirements: "+err.Error())
 		return
 	}
 

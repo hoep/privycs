@@ -43,13 +43,11 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	// Same password policy as an admin reset and user creation; this path
-	// only checked for 8 characters.
-	if res := NewPasswordValidator().ValidatePassword(req.NewPassword); !res.Valid {
+	if err := validateAccountPassword(req.NewPassword); err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		api.respondJSON(w, map[string]interface{}{
 			"success": false,
-			"message": (&passwordPolicyError{errs: res.Errors}).Error(),
+			"message": err.Error(),
 		})
 		return
 	}

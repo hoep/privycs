@@ -242,9 +242,9 @@ func Uc6CorednsGetInternalIPs(t *testing.T) {
 		"1: lo: <LOOPBACK>",
 		"    inet 127.0.0.1/8 scope host lo",
 		"2: eth0:",
-		"    inet 10.100.10.150/24 scope global eth0",
-		"    inet 10.100.10.150/24 scope global secondary eth0", // duplicate -> deduped
-		"    inet 8.8.8.8/32 scope global public",               // public -> skipped
+		"    inet 10.20.10.150/24 scope global eth0",
+		"    inet 10.20.10.150/24 scope global secondary eth0", // duplicate -> deduped
+		"    inet 8.8.8.8/32 scope global public",              // public -> skipped
 		"    inet 192.168.5.5/24 scope global eth1",
 		"garbage line",
 		"    inet", // short line -> skipped
@@ -256,7 +256,7 @@ func Uc6CorednsGetInternalIPs(t *testing.T) {
 	got := m.getInternalIPs()
 	fields := strings.Fields(got)
 	if len(fields) != 3 {
-		t.Fatalf("expected 3 unique IPs (127.0.0.1, 10.100.10.150, 192.168.5.5), got %v", fields)
+		t.Fatalf("expected 3 unique IPs (127.0.0.1, 10.20.10.150, 192.168.5.5), got %v", fields)
 	}
 	if fields[0] != "127.0.0.1" {
 		t.Errorf("loopback must be first, got %q", got)
@@ -266,7 +266,7 @@ func Uc6CorednsGetInternalIPs(t *testing.T) {
 	}
 
 	// getBindAddress("internal") routes through getInternalIPs.
-	if bind := m.getBindAddress("internal"); !strings.Contains(bind, "10.100.10.150") {
+	if bind := m.getBindAddress("internal"); !strings.Contains(bind, "10.20.10.150") {
 		t.Errorf("internal bind mode should include private IP, got %q", bind)
 	}
 

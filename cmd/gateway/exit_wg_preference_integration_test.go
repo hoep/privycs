@@ -30,7 +30,7 @@ func TestSelectExitPrefersProviderWireGuardOverOpenVPNPool(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `UPDATE wireguard_peers SET is_connected=true, health_status='healthy', latency_ms=40 WHERE id=$1`, wgExit); err != nil {
 		t.Fatalf("prepare WG exit: %v", err)
 	}
-	client := shieldFlowSeedPeer(t, db, shield, "prefClient0000000000000000000000000000000000=", "Peter iPad", "10.68.0.3/32", "")
+	client := shieldFlowSeedPeer(t, db, shield, "prefClient0000000000000000000000000000000000=", "Example iPad", "10.68.0.3/32", "")
 	if _, err := db.ExecContext(ctx, `UPDATE wireguard_peers SET client_country_code='AT' WHERE id=$1`, client); err != nil {
 		t.Fatalf("prepare client: %v", err)
 	}
@@ -74,7 +74,7 @@ func TestOpenVPNExitSelectionUsesGeoCountry(t *testing.T) {
 		t.Fatalf("seed provider: %v", err)
 	}
 	if err := db.QueryRowContext(ctx, `INSERT INTO openvpn_overlay_exits (provider_id, exit_name, server_hostname, server_ip, port, country_code, is_active, health_status, latency_ms)
-		VALUES ($1, 'AT-PR-OVN-41', '91.132.139.2', '91.132.139.2', 1194, 'AT', true, 'healthy', 5) RETURNING id`, prov).Scan(&exitID); err != nil {
+		VALUES ($1, 'AT-PR-OVN-41', '203.0.113.139', '203.0.113.139', 1194, 'AT', true, 'healthy', 5) RETURNING id`, prov).Scan(&exitID); err != nil {
 		t.Fatalf("seed exit: %v", err)
 	}
 	if _, err := refreshExitGeoCountries(ctx, db, func(string) (string, error) { return "RO", nil }); err != nil {

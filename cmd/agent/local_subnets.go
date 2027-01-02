@@ -26,7 +26,7 @@ import (
 //     they're doing
 //
 // Each subnet is returned in its NETWORK form (host bits zeroed) — i.e.
-// `10.100.10.150/24` becomes `10.100.10.0/24`. The gateway's overlap
+// `192.0.2.10/24` becomes `192.0.2.0/24`. The gateway's overlap
 // helper masks both sides anyway, but returning the canonical form keeps
 // the JSONB column readable in psql.
 func EnumerateLocalSubnets() []string {

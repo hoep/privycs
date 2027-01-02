@@ -4,7 +4,7 @@
 window.PRIVYCS_CONFIG = {
   loading: false,
   system_config: {
-    hostname: 'privycs-dev',
+    hostname: 'privycs-gw1',
     domain: 'privycs.com',
     production_domain: 'privycs.com',
     subdomains: {

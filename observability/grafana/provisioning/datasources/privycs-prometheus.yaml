@@ -11,7 +11,7 @@ datasources:
     type: prometheus
     access: proxy
     # Prometheus is bound to the gateway's internal interface (see README).
-    url: http://10.100.10.150:9090
+    url: http://192.0.2.10:9090
     isDefault: true
     jsonData:
       httpMethod: POST

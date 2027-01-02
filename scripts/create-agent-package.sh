@@ -17,8 +17,8 @@ for arg in "$@"; do
         --with-amneziawg) WITH_AMNEZIAWG=true ;;
         --help|-h)
             echo "Usage: $0 [--with-amneziawg] <agent-id> [gateway-host]"
-            echo "Example: $0 server-02 10.100.10.150"
-            echo "Example: $0 --with-amneziawg server-02 10.100.10.150"
+            echo "Example: $0 server-02 192.0.2.10"
+            echo "Example: $0 --with-amneziawg server-02 192.0.2.10"
             exit 0
             ;;
         *) POSITIONAL+=("$arg") ;;
@@ -31,7 +31,7 @@ OUTPUT_DIR="./dist/agents"
 
 if [[ -z "$AGENT_ID" ]]; then
     echo "Usage: $0 [--with-amneziawg] <agent-id> [gateway-host]"
-    echo "Example: $0 server-02 10.100.10.150"
+    echo "Example: $0 server-02 192.0.2.10"
     exit 1
 fi
 

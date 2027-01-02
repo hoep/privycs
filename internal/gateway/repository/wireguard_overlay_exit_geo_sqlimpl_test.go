@@ -15,7 +15,7 @@ func TestWireGuardSQL_OverlayExitServerAddressesRows_OpenVPNOnly(t *testing.T) {
 	db, mock, seen := newCapturingSQLMock(t)
 
 	mock.ExpectQuery(`FROM openvpn_overlay_exits`).
-		WillReturnRows(sqlmock.NewRows([]string{"id", "address", "geo"}).AddRow(4, "91.132.139.2", ""))
+		WillReturnRows(sqlmock.NewRows([]string{"id", "address", "geo"}).AddRow(4, "203.0.113.139", ""))
 
 	rows, err := NewWireGuardSQL(db).OverlayExitServerAddressesRows(context.Background())
 	if err != nil {

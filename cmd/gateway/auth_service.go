@@ -46,7 +46,6 @@ type AuthConfig struct {
 	BcryptCost         int
 	MaxFailedAttempts  int
 	LockoutDuration    time.Duration
-	PasswordMinLength  int
 }
 
 // JWTClaims represents the JWT token claims structure
@@ -138,7 +137,6 @@ func DefaultAuthConfig() *AuthConfig {
 		BcryptCost:         12,
 		MaxFailedAttempts:  5,
 		LockoutDuration:    30 * time.Minute,
-		PasswordMinLength:  8,
 	}
 }
 
@@ -477,8 +475,8 @@ func (as *AuthService) ChangePassword(ctx context.Context, userID string, req Pa
 	}
 
 	// Validate new password
-	if len(req.NewPassword) < as.config.PasswordMinLength {
-		return fmt.Errorf("new password must be at least %d characters long", as.config.PasswordMinLength)
+	if err := validateAccountPassword(req.NewPassword); err != nil {
+		return err
 	}
 
 	// Hash new password

@@ -27,7 +27,7 @@ func newValidOverlayProvider() *entities.OverlayProvider {
 		ClientDNS:               []string{"10.64.0.1"},
 		MTU:                     1420,
 		PeerPublicKey:           validWGKey,
-		PeerEndpoint:            "146.70.116.98:51820",
+		PeerEndpoint:            "203.0.113.98:51820",
 		PeerAllowedIPs:          []string{"0.0.0.0/0"},
 		PeerPersistentKeepalive: 25,
 		HealthStatus:            value_objects.Healthy,

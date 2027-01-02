@@ -199,7 +199,7 @@ var wireguardDNSSearchDomain = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,6
 // validateOpenVPNPushRoute accepts a push route in CIDR form (what the edit
 // form asks for) or in OpenVPN's own syntax "network netmask [gateway]".
 // The second form is what the agent's config sync stores for the DNS pin
-// routes ("10.100.10.150 255.255.255.255 vpn_gateway"); rejecting it made
+// routes ("192.0.2.10 255.255.255.255 vpn_gateway"); rejecting it made
 // every edit of such an interface fail (0.9.6.45).
 func validateOpenVPNPushRoute(route string) error {
 	r := strings.TrimSpace(route)

@@ -408,7 +408,7 @@ SELECT
     rx_bytes,
     tx_bytes
 FROM peer_traffic_metrics_1min
-WHERE agent_id = 'agent-privycs-dev'
+WHERE agent_id = 'agent-privycs-gw1'
 ORDER BY time DESC
 LIMIT 10;
 

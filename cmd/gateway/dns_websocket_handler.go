@@ -211,7 +211,7 @@ func (g *Gateway) SyncDNSConfigOnAgentConnect(agentID string) {
 //
 // Seeds the upstreams from global_dns_settings.upstream_forward_servers, NOT from the
 // generic 8.8.8.8/1.1.1.1 fallback: the fleet already declares its resolvers there
-// (10.100.10.8 / 10.100.11.8 here), and a new agent pointed at Google would silently
+// (192.0.2.8 / 198.51.100.8 here), and a new agent pointed at Google would silently
 // lose every internal name -- split DNS dead, and the failure looks like "the VPN is
 // slow" rather than "the resolver is wrong". Without a global setting the list stays
 // empty, which since v0.9.6.1 means "automatic": the agent's dnsmasq uses the

@@ -61,9 +61,9 @@ func TestUc8SelfUpdateBuildDownloadURL(t *testing.T) {
 	}{
 		{
 			name:       "wss to https",
-			gatewayURL: "wss://10.100.10.150:8443/ws/agent",
+			gatewayURL: "wss://10.20.10.150:8443/ws/agent",
 			relPath:    "/downloads/privycs-agent-amd64",
-			want:       "https://10.100.10.150:8443/downloads/privycs-agent-amd64",
+			want:       "https://10.20.10.150:8443/downloads/privycs-agent-amd64",
 		},
 		{
 			name:       "ws to http",

@@ -159,7 +159,7 @@
                       </div>
                       <div class="nf">
                         <label class="flabel">DNS Servers (pushed)</label>
-                        <input v-model="formData.push_dns" type="text" class="inp mono" placeholder="10.100.10.150, 2001:db8::1" />
+                        <input v-model="formData.push_dns" type="text" class="inp mono" placeholder="192.0.2.10, 2001:db8::1" />
                         <div class="fhint">Comma-separated. Blank = agent default DNS.</div>
                       </div>
                     </div>

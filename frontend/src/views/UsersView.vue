@@ -1347,7 +1347,7 @@
                         id="add-password"
                         v-model="addForm.password"
                         required
-                        minlength="8"
+                        minlength="12"
                         :class="['inp', passwordValidation.isValid ? '' : 'inp-err']"
                       />
                       <div v-if="addForm.password" class="mt-2 space-y-1">
@@ -2782,10 +2782,7 @@ const passwordSaving = ref(false)
 const passwordError = ref('')
 
 // These mirror the SERVER's policy (cmd/gateway/password_validator.go): 12
-// characters, upper, lower, digit, symbol. Note this is stricter than the
-// create-user form above, which still asks for 8 and no symbol -- the two were
-// never reconciled, and showing the weaker set here would let the dialog accept
-// what the endpoint then rejects.
+// characters, upper, lower, digit, symbol.
 const adminPasswordValidation = computed(() => {
   const p = passwordForm.value.password
   const checks = {

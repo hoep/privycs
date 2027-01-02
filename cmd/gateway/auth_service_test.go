@@ -27,7 +27,6 @@ func setupAuthServiceTest(t *testing.T) (*AuthService, sqlmock.Sqlmock, *sql.DB)
 		BcryptCost:         4, // Low cost for testing
 		MaxFailedAttempts:  5,
 		LockoutDuration:    30 * time.Minute,
-		PasswordMinLength:  8,
 	}
 
 	getDB := func() *sql.DB { return db }
@@ -89,7 +88,6 @@ func TestDefaultAuthConfig(t *testing.T) {
 	assert.Equal(t, 12, config.BcryptCost)
 	assert.Equal(t, 5, config.MaxFailedAttempts)
 	assert.Equal(t, 30*time.Minute, config.LockoutDuration)
-	assert.Equal(t, 8, config.PasswordMinLength)
 }
 
 // Test HashPassword
@@ -856,7 +854,7 @@ func TestChangePassword(t *testing.T) {
 					WillReturnResult(sqlmock.NewResult(1, 1))
 			},
 			currentPw:   "OldPassword123!",
-			newPw:       "NewPassword456!",
+			newPw:       "Correct-Horse7Battery",
 			expectError: false,
 		},
 		{
@@ -885,7 +883,7 @@ func TestChangePassword(t *testing.T) {
 					WillReturnResult(sqlmock.NewResult(1, 1))
 			},
 			currentPw:     "WrongPassword",
-			newPw:         "NewPassword456!",
+			newPw:         "Correct-Horse7Battery",
 			expectError:   true,
 			errorContains: "current password is incorrect",
 		},
@@ -913,7 +911,7 @@ func TestChangePassword(t *testing.T) {
 			currentPw:     "OldPassword123!",
 			newPw:         "short",
 			expectError:   true,
-			errorContains: "at least 8 characters long",
+			errorContains: "at least 12 characters long",
 		},
 	}
 

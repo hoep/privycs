@@ -32,13 +32,13 @@ func TestDnsmasqSettingsFromConfig(t *testing.T) {
 	no := func() (string, error) { return "", errors.New("dnsmasq on this site was built without DNSSEC") }
 
 	s, warn := dnsmasqSettingsFromConfig(&CoreDNSConfig{
-		UpstreamServers: []string{"10.100.10.8", " 2001:db8::53 ", "not-an-ip"},
+		UpstreamServers: []string{"10.20.10.8", " 2001:db8::53 ", "not-an-ip"},
 		CacheEnabled:    true, CacheTTLSeconds: 300, CacheMaxSize: 5000, DNSSECEnabled: true,
 	}, ok)
 	if warn != "" || !s.DNSSEC || s.TrustAnchors == "" || s.CacheSize != 5000 || s.CacheMaxTTL != 300 {
 		t.Errorf("settings %+v warn %q", s, warn)
 	}
-	if strings.Join(s.Upstreams, ",") != "10.100.10.8,2001:db8::53" {
+	if strings.Join(s.Upstreams, ",") != "10.20.10.8,2001:db8::53" {
 		t.Errorf("upstreams %v", s.Upstreams)
 	}
 
@@ -53,14 +53,14 @@ func TestDnsmasqSettingsFromConfig(t *testing.T) {
 // lines, which take precedence in dnsmasq; the site settings must never write
 // such lines.
 func TestBuildDnsmasqBaseConfigWith(t *testing.T) {
-	off := buildDnsmasqBaseConfigWith([]string{"10.100.10.8"}, dnsmasqSiteSettings{})
+	off := buildDnsmasqBaseConfigWith([]string{"10.20.10.8"}, dnsmasqSiteSettings{})
 	if !strings.Contains(off, "cache-size=0\n") || strings.Contains(off, "dnssec") {
 		t.Errorf("cache off:\n%s", off)
 	}
-	on := buildDnsmasqBaseConfigWith([]string{"10.100.10.8", "2001:db8::53"}, dnsmasqSiteSettings{
+	on := buildDnsmasqBaseConfigWith([]string{"10.20.10.8", "2001:db8::53"}, dnsmasqSiteSettings{
 		CacheEnabled: true, CacheSize: 5000, CacheMaxTTL: 300, DNSSEC: true, TrustAnchors: "/usr/share/dnsmasq/trust-anchors.conf",
 	})
-	for _, want := range []string{"server=10.100.10.8\n", "server=2001:db8::53\n", "cache-size=5000\n", "max-cache-ttl=300\n",
+	for _, want := range []string{"server=10.20.10.8\n", "server=2001:db8::53\n", "cache-size=5000\n", "max-cache-ttl=300\n",
 		"dnssec\n", "conf-file=/usr/share/dnsmasq/trust-anchors.conf\n", "bind-dynamic\n", "no-resolv\n"} {
 		if !strings.Contains(on, want) {
 			t.Errorf("missing %q in:\n%s", want, on)
@@ -88,9 +88,9 @@ func TestBuildDnsmasqBaseConfig_DefaultsUnchanged(t *testing.T) {
 
 func TestResolveDnsmasqUpstreams_ConfiguredFirst(t *testing.T) {
 	resetDnsmasqSettings(t)
-	rememberDnsmasqSettings(dnsmasqSiteSettings{Upstreams: []string{"10.100.10.8", "10.100.11.8"}})
+	rememberDnsmasqSettings(dnsmasqSiteSettings{Upstreams: []string{"10.20.10.8", "10.20.11.8"}})
 	w := &WebSocketAgent{}
-	if got := strings.Join(w.resolveDnsmasqUpstreams(), ","); got != "10.100.10.8,10.100.11.8" {
+	if got := strings.Join(w.resolveDnsmasqUpstreams(), ","); got != "10.20.10.8,10.20.11.8" {
 		t.Errorf("configured upstreams must win, got %s", got)
 	}
 }
@@ -145,11 +145,11 @@ func fakeDnsmasqHostRestartFails(t *testing.T, existing string, testFails bool, 
 
 func TestApplyDnsmasqSiteSettings_WritesTestsAndRestarts(t *testing.T) {
 	written, cmds := fakeDnsmasqHost(t, "old", false)
-	s := dnsmasqSiteSettings{Upstreams: []string{"10.100.10.8"}, CacheEnabled: true, CacheSize: 1000}
+	s := dnsmasqSiteSettings{Upstreams: []string{"10.20.10.8"}, CacheEnabled: true, CacheSize: 1000}
 	if err := (&WebSocketAgent{}).applyDnsmasqSiteSettings(s); err != nil {
 		t.Fatal(err)
 	}
-	if len(*written) != 1 || !strings.Contains((*written)[0], "server=10.100.10.8\n") {
+	if len(*written) != 1 || !strings.Contains((*written)[0], "server=10.20.10.8\n") {
 		t.Errorf("written %v", *written)
 	}
 	if strings.Join(*cmds, "|") != "dnsmasq --test --conf-file=/etc/dnsmasq.d/00-privycs-base.conf|systemctl reset-failed dnsmasq|systemctl restart dnsmasq" {
@@ -158,8 +158,8 @@ func TestApplyDnsmasqSiteSettings_WritesTestsAndRestarts(t *testing.T) {
 }
 
 func TestApplyDnsmasqSiteSettings_NoChangeNoRestart(t *testing.T) {
-	s := dnsmasqSiteSettings{Upstreams: []string{"10.100.10.8"}, CacheEnabled: true, CacheSize: 1000}
-	written, cmds := fakeDnsmasqHost(t, buildDnsmasqBaseConfigWith([]string{"10.100.10.8"}, s), false)
+	s := dnsmasqSiteSettings{Upstreams: []string{"10.20.10.8"}, CacheEnabled: true, CacheSize: 1000}
+	written, cmds := fakeDnsmasqHost(t, buildDnsmasqBaseConfigWith([]string{"10.20.10.8"}, s), false)
 	if err := (&WebSocketAgent{}).applyDnsmasqSiteSettings(s); err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +172,7 @@ func TestApplyDnsmasqSiteSettings_NoChangeNoRestart(t *testing.T) {
 // and dnsmasq is not restarted.
 func TestApplyDnsmasqSiteSettings_RejectedConfigRestoresPrevious(t *testing.T) {
 	written, cmds := fakeDnsmasqHost(t, "previous-config", true)
-	err := (&WebSocketAgent{}).applyDnsmasqSiteSettings(dnsmasqSiteSettings{Upstreams: []string{"10.100.10.8"}})
+	err := (&WebSocketAgent{}).applyDnsmasqSiteSettings(dnsmasqSiteSettings{Upstreams: []string{"10.20.10.8"}})
 	if err == nil || !strings.Contains(err.Error(), "previous config kept") {
 		t.Fatalf("expected rejection, got %v", err)
 	}
@@ -189,7 +189,7 @@ func TestApplyDnsmasqSiteSettings_RejectedConfigRestoresPrevious(t *testing.T) {
 // A restart aborted once (e.g. by a concurrent start) is tried again.
 func TestApplyDnsmasqSiteSettings_RetriesRestartOnce(t *testing.T) {
 	written, cmds := fakeDnsmasqHostRestartFails(t, "old", false, 1)
-	if err := (&WebSocketAgent{}).applyDnsmasqSiteSettings(dnsmasqSiteSettings{Upstreams: []string{"10.100.10.8"}}); err != nil {
+	if err := (&WebSocketAgent{}).applyDnsmasqSiteSettings(dnsmasqSiteSettings{Upstreams: []string{"10.20.10.8"}}); err != nil {
 		t.Fatalf("second attempt must succeed: %v", err)
 	}
 	if len(*written) != 1 || len(*cmds) != 5 {
@@ -201,7 +201,7 @@ func TestApplyDnsmasqSiteSettings_RetriesRestartOnce(t *testing.T) {
 // is written back and started, so the site keeps its DNS.
 func TestApplyDnsmasqSiteSettings_RestoresPreviousWhenStartFails(t *testing.T) {
 	written, cmds := fakeDnsmasqHostRestartFails(t, "previous-config", false, 2)
-	err := (&WebSocketAgent{}).applyDnsmasqSiteSettings(dnsmasqSiteSettings{Upstreams: []string{"10.100.10.8"}})
+	err := (&WebSocketAgent{}).applyDnsmasqSiteSettings(dnsmasqSiteSettings{Upstreams: []string{"10.20.10.8"}})
 	if err == nil || !strings.Contains(err.Error(), "previous config restored") {
 		t.Fatalf("expected restore, got %v", err)
 	}

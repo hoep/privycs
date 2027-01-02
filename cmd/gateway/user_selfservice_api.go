@@ -120,8 +120,8 @@ func (g *Gateway) HandleSelfChangePassword(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	if res := NewPasswordValidator().ValidatePassword(req.NewPassword); !res.Valid {
-		respondWithError(w, http.StatusBadRequest, (&passwordPolicyError{errs: res.Errors}).Error(), nil)
+	if err := validateAccountPassword(req.NewPassword); err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
 		return
 	}
 

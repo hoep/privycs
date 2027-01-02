@@ -9,7 +9,7 @@ import (
 
 func TestParsePublicAddresses(t *testing.T) {
 	out := strings.Join([]string{
-		"2: eth0    inet 10.10.10.93/24 brd 10.10.10.255 scope global eth0\\       valid_lft forever preferred_lft forever",
+		"2: eth0    inet 10.20.30.40/24 brd 10.20.30.255 scope global eth0\\       valid_lft forever preferred_lft forever",
 		"2: eth0    inet 203.0.113.7/24 brd 203.0.113.255 scope global secondary eth0\\       valid_lft forever preferred_lft forever",
 		"2: eth0    inet6 2001:db8:1::abcd/64 scope global temporary dynamic \\       valid_lft 600sec preferred_lft 300sec",
 		"2: eth0    inet6 fd42:8::1/64 scope global \\       valid_lft forever preferred_lft forever",
@@ -17,7 +17,7 @@ func TestParsePublicAddresses(t *testing.T) {
 	}, "\n")
 	v4, v6 := parsePublicAddresses(out)
 	if v4 != "203.0.113.7" {
-		t.Errorf("ipv4 = %q, want the public 203.0.113.7 (not the private 10.10.10.93)", v4)
+		t.Errorf("ipv4 = %q, want the public 203.0.113.7 (not the private 10.20.30.40)", v4)
 	}
 	if v6 != "2001:db8:1::5" {
 		t.Errorf("ipv6 = %q, want the stable 2001:db8:1::5 (not temporary, not ULA)", v6)

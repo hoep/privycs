@@ -204,7 +204,7 @@ func TestWAValidateJWT_LegacyAgentTokenPrefix_Rejected(t *testing.T) {
 	for _, tok := range []string{
 		"agent-token-anything",
 		"agent-token-",
-		"agent-token-privycs-dev-impersonation",
+		"agent-token-privycs-gw1-impersonation",
 	} {
 		if g.validateJWTToken(tok) {
 			t.Fatalf("SECURITY (P0-2): legacy agent-token- bypass is OPEN again -- %q authenticated", tok)

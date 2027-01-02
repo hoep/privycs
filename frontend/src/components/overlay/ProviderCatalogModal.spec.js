@@ -146,7 +146,7 @@ describe('ProviderCatalogModal', () => {
   it('lists exits needing attention of this interface and excludes one', async () => {
     apiRequest.mockResolvedValueOnce(settings())
     apiRequest.mockResolvedValueOnce({ exits: [
-      { exit_id: 1, exit_name: 'AT-PH-HOME', interface_id: 5, catalog_status: 'server_gone', catalog_note: 'no active server in the same city' },
+      { exit_id: 1, exit_name: 'AT-EX-HOME', interface_id: 5, catalog_status: 'server_gone', catalog_note: 'no active server in the same city' },
       { exit_id: 2, exit_name: 'DE-FRA-MV-001', interface_id: 5, catalog_status: 'ok', catalog_note: '' },
       { exit_id: 3, exit_name: 'NL-AMS-MV-001', interface_id: 9, catalog_status: 'server_gone', catalog_note: '' },
       { exit_id: 5, exit_name: 'DE-BER-MV-001', interface_id: 5, catalog_status: 'ok', catalog_note: 'provider notice: maintenance' },

@@ -291,7 +291,7 @@ func (w *WebSocketAgent) parseRouteLine(line string, tableID int) (RouteEntry, e
 // parseRouteLineFamily parses one route line for the given address family.
 // IPv6 lines have the same shape but a different default route and host prefix:
 //
-//	2001:db8:f604:8b00::/56 dev eth0 proto kernel metric 256 pref medium
+//	2001:db8:1200:3400::/56 dev eth0 proto kernel metric 256 pref medium
 //	2001:db8:a:1c61::2 dev eth0 metric 1024 pref medium      <- host route, /128
 //	default via fe80::1 dev eth0 metric 1024 pref medium
 //

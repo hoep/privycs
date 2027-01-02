@@ -11,7 +11,7 @@ import (
 
 // LocalRoute represents a local network route that should bypass the VPN
 type LocalRoute struct {
-	Network   string // CIDR notation, e.g. "10.100.11.0/24"
+	Network   string // CIDR notation, e.g. "10.20.11.0/24"
 	Gateway   string // next-hop gateway IP, empty for directly-connected
 	Device    string // e.g. "eth0"
 	IsDefault bool   // true if this is the default route
@@ -59,9 +59,9 @@ func detectRoutesLinux() ([]LocalRoute, error) {
 // parseLinuxRouteLine parses a single line from `ip route show`
 // Examples:
 //
-//	default via 10.100.11.1 dev eth0
-//	10.100.11.0/24 dev eth0 proto kernel scope link src 10.100.11.9
-//	10.100.10.0/24 via 10.100.11.1 dev eth0
+//	default via 10.20.11.1 dev eth0
+//	10.20.11.0/24 dev eth0 proto kernel scope link src 10.20.11.9
+//	10.20.10.0/24 via 10.20.11.1 dev eth0
 func parseLinuxRouteLine(line string) *LocalRoute {
 	fields := strings.Fields(line)
 	if len(fields) < 2 {

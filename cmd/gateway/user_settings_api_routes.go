@@ -46,6 +46,6 @@ func (api *UserSettingsAPI) RegisterUserSettingsRoutes(router *mux.Router) {
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireUserOrAdmin(api.ChangePassword))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireUserOrAdmin(authMiddleware.SessionOnly(api.ChangePassword)))))).Methods("POST", "OPTIONS")
 
 }

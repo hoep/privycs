@@ -17,8 +17,8 @@ func TestDispatchClassification_TransportFailuresRetry(t *testing.T) {
 	// Each of these is raised BEFORE the agent could act, so nothing ran and a
 	// retry cannot do harm. The first case is the exact error from the incident.
 	cases := []string{
-		"agent agent-privycs-dev did not apply update_overlay_client_bypass_networks: failed to send command: connection closed",
-		"agent agent-privycs-dev not connected",
+		"agent agent-privycs-gw1 did not apply update_overlay_client_bypass_networks: failed to send command: connection closed",
+		"agent agent-privycs-gw1 not connected",
 		"failed to send command: use of closed network connection",
 		"failed to send command: write tcp 127.0.0.1:8090->127.0.0.1:5000: broken pipe",
 		"failed to send command: websocket: close sent",

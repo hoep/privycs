@@ -10,9 +10,9 @@ import (
 
 func relays() []Relay {
 	return []Relay{
-		{Hostname: "fr-bod-wg-001", PublicKey: "K-BOD1", IPv4: "134.49.82.3", Country: "fr", City: "bod", Active: true},
-		{Hostname: "fr-bod-wg-002", PublicKey: "K-BOD2", IPv4: "134.49.82.4", Country: "fr", City: "bod", Active: true},
-		{Hostname: "fr-bod-wg-003", PublicKey: "K-BOD3", IPv4: "134.49.82.5", Country: "fr", City: "bod", Active: true},
+		{Hostname: "fr-bod-wg-001", PublicKey: "K-BOD1", IPv4: "203.0.113.82", Country: "fr", City: "bod", Active: true},
+		{Hostname: "fr-bod-wg-002", PublicKey: "K-BOD2", IPv4: "203.0.113.84", Country: "fr", City: "bod", Active: true},
+		{Hostname: "fr-bod-wg-003", PublicKey: "K-BOD3", IPv4: "203.0.113.85", Country: "fr", City: "bod", Active: true},
 		{Hostname: "es-bcn-wg-001", PublicKey: "K-BCN1", IPv4: "1.1.1.1", Country: "es", City: "bcn", Active: false},
 		{Hostname: "at-vie-wg-101", PublicKey: "K-VIE1", IPv4: "2.2.2.2", Country: "at", City: "vie", Active: true},
 	}
@@ -29,7 +29,7 @@ func byName(fs []Finding) map[string]Finding {
 func TestEvaluate(t *testing.T) {
 	exits := []Exit{
 		{ID: 1, Name: "AT-VIE-MV-101", PublicKey: "K-VIE1", Endpoint: "2.2.2.2:51820"},
-		{ID: 2, Name: "FR-BOD-MV-001", PublicKey: "K-BOD1", Endpoint: "45.134.79.67:51820"},
+		{ID: 2, Name: "FR-BOD-MV-001", PublicKey: "K-BOD1", Endpoint: "203.0.113.67:51820"},
 		{ID: 3, Name: "ES-BCN-MV-001", PublicKey: "K-BCN1", Endpoint: "1.1.1.1:51820"},
 		{ID: 4, Name: "FR-BOD-MV-009", PublicKey: "K-GONE", Endpoint: "9.9.9.9:51820"},
 		{ID: 5, Name: "FR-BOD-MV-008", PublicKey: "K-GONE2", Endpoint: "9.9.9.8:51820"},
@@ -40,7 +40,7 @@ func TestEvaluate(t *testing.T) {
 	if f := got["AT-VIE-MV-101"]; f.Status != StatusOK {
 		t.Errorf("current exit: %+v", f)
 	}
-	if f := got["FR-BOD-MV-001"]; f.Status != StatusEndpointChanged || f.NewEndpoint != "134.49.82.3:51820" {
+	if f := got["FR-BOD-MV-001"]; f.Status != StatusEndpointChanged || f.NewEndpoint != "203.0.113.82:51820" {
 		t.Errorf("moved server: %+v", f)
 	}
 	if f := got["ES-BCN-MV-001"]; f.Status != StatusServerInactive || f.Replacement != "" {

@@ -52,7 +52,6 @@ func newAuthSeederForTest(t *testing.T) (*AuthSeeder, sqlmock.Sqlmock) {
 		BcryptCost:         bcrypt.MinCost, // cheap but a real bcrypt hash
 		MaxFailedAttempts:  5,
 		LockoutDuration:    30 * time.Minute,
-		PasswordMinLength:  8,
 	}
 	getDB := func() *sql.DB { return db }
 	as := NewAuthService(getDB, config)

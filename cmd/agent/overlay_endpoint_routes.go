@@ -294,7 +294,7 @@ func (m *OverlayStartupManager) ensureDNSRoutes(namespace, vethHostIPNoMask stri
 	}
 	if len(dnsNetworks) == 0 {
 		// Fail closed: the gateway has not supplied DNS networks for this agent.
-		// Baking in a specific deployment's subnets (the dev site's 10.100.10/11)
+		// Baking in a specific deployment's subnets
 		// would install wrong namespace routes on any other deployment, so skip.
 		logger.Warning("ensureDNSRoutes: no DNS networks provided by gateway for namespace %s; skipping DNS route setup", namespace)
 		return

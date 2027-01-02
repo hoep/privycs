@@ -181,7 +181,7 @@ func TestUc6OvpnCfgGenGenerateServerConfigServerRole(t *testing.T) {
 	data.PoolStart = "10.100.150.1"
 	data.PoolEnd = "10.100.150.253"
 	data.PushRoutes = []string{"192.168.1.0 255.255.255.0", "fd00::/64"}
-	data.PushDNS = []string{"10.100.10.8", "fd00::8"}
+	data.PushDNS = []string{"10.20.10.8", "fd00::8"}
 	data.CAPath = "/etc/openvpn/ca.crt"
 	data.ServerCertPath = "/etc/openvpn/server.crt"
 	data.ServerKeyPath = "/etc/openvpn/server.key"
@@ -205,7 +205,7 @@ func TestUc6OvpnCfgGenGenerateServerConfigServerRole(t *testing.T) {
 	Uc6OvpnCfgGenAssertContains(t, out, `push "route-ipv6 fd00::/64"`)
 	Uc6OvpnCfgGenAssertContains(t, out, `push "route 192.168.1.0 255.255.255.0"`)
 	// DNS: v4 and v6 forms.
-	Uc6OvpnCfgGenAssertContains(t, out, `push "dhcp-option DNS 10.100.10.8"`)
+	Uc6OvpnCfgGenAssertContains(t, out, `push "dhcp-option DNS 10.20.10.8"`)
 	Uc6OvpnCfgGenAssertContains(t, out, `push "dhcp-option DNS6 fd00::8"`)
 	Uc6OvpnCfgGenAssertContains(t, out, "ca /etc/openvpn/ca.crt")
 	Uc6OvpnCfgGenAssertContains(t, out, "tls-crypt /etc/openvpn/tc.key")
@@ -406,7 +406,7 @@ func TestUc6OvpnCfgGenParseServerConfigFromArgsFull(t *testing.T) {
 		"topology":           "net30",
 		"server_network":     "10.100.150.254/24",
 		"push_routes":        "10.1.0.0 255.255.0.0, 10.2.0.0 255.255.0.0",
-		"push_dns":           []interface{}{"10.100.10.8", "10.100.11.8"},
+		"push_dns":           []interface{}{"10.20.10.8", "10.20.11.8"},
 		"ca_path":            "/x/ca.crt",
 		"cipher":             "AES-128-GCM",
 		"auth_digest":        "SHA512",
@@ -438,7 +438,7 @@ func TestUc6OvpnCfgGenParseServerConfigFromArgsFull(t *testing.T) {
 	if len(d.PushRoutes) != 2 || d.PushRoutes[1] != "10.2.0.0 255.255.0.0" {
 		t.Errorf("push_routes parse wrong: %v", d.PushRoutes)
 	}
-	if len(d.PushDNS) != 2 || d.PushDNS[0] != "10.100.10.8" {
+	if len(d.PushDNS) != 2 || d.PushDNS[0] != "10.20.10.8" {
 		t.Errorf("push_dns parse wrong: %v", d.PushDNS)
 	}
 	if d.Cipher != "AES-128-GCM" || d.AuthDigest != "SHA512" || d.TLSVersionMin != "1.3" {

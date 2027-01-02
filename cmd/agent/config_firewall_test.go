@@ -215,7 +215,7 @@ func TestFilterDynamicFirewallRules(t *testing.T) {
 func TestFilterDynamicFirewallRulesRoundTrip(t *testing.T) {
 	w := &WebSocketAgent{}
 	lines := []string{
-		"-A INPUT -s 10.100.10.0/24 -p tcp --dport 22 -j ACCEPT",
+		"-A INPUT -s 10.20.10.0/24 -p tcp --dport 22 -j ACCEPT",
 		"-A FORWARD -i wg0 -o eth0 -j ACCEPT",
 		"-A POSTROUTING -s 10.8.0.0/24 -o eth0 -j MASQUERADE",
 	}

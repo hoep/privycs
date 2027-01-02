@@ -2,10 +2,10 @@ package main
 
 // Pins the OBSERVABILITY of the VPN metrics write path.
 //
-// The bug these tests exist for: agent-privycs-dev stopped writing
+// The bug these tests exist for: agent-privycs-gw1 stopped writing
 // wireguard_metrics_timeseries rows at 10:26:37 while everything upstream kept
 // working -- the agent collected and sent, the gateway received and parsed
-// ("Found 104 interfaces for agent agent-privycs-dev"), and ZERO rows were
+// ("Found 104 interfaces for agent agent-privycs-gw1"), and ZERO rows were
 // written with NOT A SINGLE log line. The write was guarded by a bare
 // `if len(tsRows) > 0`, so "wrote nothing" and "wrote everything" looked
 // identical in the log. That silence is what hid the fault for hours.
@@ -136,7 +136,7 @@ func mzrResetCycleStats(agentID string) {
 // ============================================================================
 
 // GUARANTEE: a cycle that carried interfaces but produced ZERO timeseries rows
-// MUST be logged at ERROR. This is exactly the agent-privycs-dev failure: 104
+// MUST be logged at ERROR. This is exactly the agent-privycs-gw1 failure: 104
 // interfaces in, 0 rows out, no log line. Delete the Error call and this fails.
 func TestNoteVPNMetricsCycle_ZeroRowsWithInterfacesIsLoud(t *testing.T) {
 	const agentID = "mzr-agent-zero-rows"

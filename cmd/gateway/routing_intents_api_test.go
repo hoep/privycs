@@ -35,7 +35,7 @@ func riaOutstandingRows() *sqlmock.Rows {
 	return sqlmock.NewRows([]string{
 		"id", "agent_id", "client_id", "client_protocol", "command", "args", "args_hash",
 		"desired_at", "applied_at", "attempts", "last_attempt_at", "last_error",
-	}).AddRow(int64(1), "agent-privycs-dev", 19, "openvpn",
+	}).AddRow(int64(1), "agent-privycs-gw1", 19, "openvpn",
 		"update_overlay_client_bypass_networks", `{"client_id":19}`, "h1",
 		nowForTest(), nil, 3, nil, "connection closed")
 }
@@ -85,7 +85,7 @@ func TestOutstandingIntentsAPI_ReportsTheTotalAndTheAgentState(t *testing.T) {
 
 func TestOutstandingIntentsAPI_MarksConnectedAgentsOnline(t *testing.T) {
 	g, mock := riaGateway(t)
-	g.agents["agent-privycs-dev"] = &AgentConnection{ID: "agent-privycs-dev"}
+	g.agents["agent-privycs-gw1"] = &AgentConnection{ID: "agent-privycs-gw1"}
 	mock.ExpectQuery(regexp.QuoteMeta("SELECT COUNT(*) FROM client_routing_intents")).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 	mock.ExpectQuery(regexp.QuoteMeta("FROM client_routing_intents")).

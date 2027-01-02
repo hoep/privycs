@@ -970,7 +970,7 @@ func (w *WebSocketAgent) setupClientRoutingTable(tableNum int, gatewayIP string,
 	}
 
 	// Step 2: DNS for the shielded client. The configured DNS server (the gateway
-	// host's dnsmasq, e.g. 10.100.10.150) is reached centrally: clean up any stale
+	// host's dnsmasq, e.g. 192.0.2.10) is reached centrally: clean up any stale
 	// DNAT, then pin the pushed DNS server IP as a /32 route via its main-table
 	// egress device (the s2s/backhaul to the gateway) so the query reaches the
 	// central dnsmasq instead of following the default into the exit namespace.
@@ -1049,8 +1049,8 @@ func parsePinnedDNS(raw interface{}) []string {
 // ensureCrossAgentDNSDNAT installs PREROUTING DNAT rules for pushed DNS
 // server IPs that don't live on this agent. The default DNS-pin path
 // (pinPushedDNSRoutes below) works only when the DNS IP is local to the
-// host — e.g. 10.100.10.150 IS a local IP on privycs-dev so a
-// `10.100.10.150 dev lo scope link` pin keeps DNS queries on-box. On a
+// host — e.g. 192.0.2.10 IS a local IP on privycs-gw1 so a
+// `192.0.2.10 dev lo scope link` pin keeps DNS queries on-box. On a
 // twin-clone agent (host-b) the same IP routes via `eth0` toward
 // the public internet, where a RFC1918 destination drops at the first
 // hop. The DNAT shortcut catches dst=<dnsIP> port 53 on PREROUTING and
@@ -1132,7 +1132,7 @@ func (w *WebSocketAgent) ensureCrossAgentDNSDNAT(dnsIPs []string) {
 //
 // Why this exists: the per-client overlay_client_<id> table contains only a
 // default route to the exit namespace. Without these /32 pins, a DNS query
-// from the client to the gateway's DNS IP (e.g., 10.100.10.150) would
+// from the client to the gateway's DNS IP (e.g., 192.0.2.10) would
 // follow the default → into the exit namespace → out the public exit IP →
 // fail (the gateway's internal DNS IP is unreachable from a third-party
 // VPN provider's egress). The /32 pin keeps DNS traffic local-side while
@@ -1172,16 +1172,16 @@ func (w *WebSocketAgent) pinPushedDNSRoutes(table string, dnsIPs []string) {
 		// (`via X.X.X.X`) is critical for the L3-routed case where the DNS
 		// server IP isn't on the same L2 segment as the local egress dev.
 		// Example on the twin host: main table holds
-		//   10.100.10.0/24 via 10.100.11.254 dev eth1
-		// `ip route get 10.100.10.150` then returns
-		//   10.100.10.150 via 10.100.11.254 dev eth1 src ...
+		//   192.0.2.0/24 via 198.51.100.254 dev eth1
+		// `ip route get 192.0.2.10` then returns
+		//   192.0.2.10 via 198.51.100.254 dev eth1 src ...
 		// Pinning only `dev eth1` (without the `via`) writes a scope-link
-		// route which the kernel interprets as "10.100.10.150 is on the
+		// route which the kernel interprets as "192.0.2.10 is on the
 		// same L2 segment as eth1" → kernel ARPs for it on eth1 → resolves
 		// to nothing → DNS query silently drops. Preserving the `via`
 		// keeps the next-hop semantics intact and the pin actually delivers.
-		// For the same-host case (10.100.10.150 on lo on privycs-dev), the
-		// `ip route get` output is `local 10.100.10.150 dev lo src ...` with
+		// For the same-host case (192.0.2.10 on lo on privycs-gw1), the
+		// `ip route get` output is `local 192.0.2.10 dev lo src ...` with
 		// no `via` — and `dev lo` alone is correct, no next-hop needed.
 		toks := strings.Fields(string(getOut))
 		dev := ""
@@ -1227,7 +1227,7 @@ func (w *WebSocketAgent) pinPushedDNSRoutes(table string, dnsIPs []string) {
 
 		// Companion MASQUERADE on the backhaul egress interface. Without
 		// this, the query egresses with src=<VIP-pool-IP> (e.g. 10.101.126.x)
-		// which the receiving host (privycs-dev) has no return route for —
+		// which the receiving host (privycs-gw1) has no return route for —
 		// the response gets dropped. Source-NAT-rewriting on the way out
 		// makes the receiver see the twin host's own interface IP, which it
 		// already knows how to route back to. Conntrack does the
@@ -2334,7 +2334,7 @@ func (w *WebSocketAgent) ensureBypassRoutingTable() error {
 //
 // Problem: When a wgRouter peer connects, the kernel adds a route like:
 //
-//	10.10.10.0/24 dev wgRouter1 scope link
+//	203.0.113.0/24 dev wgRouter1 scope link
 //
 // This route is added to the main table, but NOT to table 50.
 // Overlay clients with bypass rules use table 50, so they can't reach these networks.

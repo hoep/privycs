@@ -194,7 +194,7 @@ func (r *AgentMetricsAgentSpecificSQL) GetWGClientHistoryRows(ctx context.Contex
 				MAX(wm.connected_peers) as max_peers
 			FROM wireguard_metrics_timeseries wm
 			-- The join MUST carry agent_id. A site-to-site interface name exists on
-			-- BOTH ends of the tunnel (wg_DC1_DC2_ARM lives on agent-privycs-dev AND
+			-- BOTH ends of the tunnel (wg_DC1_DC2_ARM lives on agent-privycs-gw1 AND
 			-- on agent-privycs-edge-arm; wg_DC1_US on dev AND us), so a name-only join
 			-- silently attributes the REMOTE agent's metrics rows to this agent. The
 			-- timeseries row carries its own agent_id -- match on it. Scoping wm by
@@ -327,7 +327,7 @@ func (r *AgentMetricsAgentSpecificSQL) GetWGCurrentClientCountRow(ctx context.Co
 //     foreign interface's name to a peer. The LATERAL ... LIMIT 1 keeps it at
 //     one name per metrics row.
 //   - the metrics carry namespace-suffixed interface names
-//     ("AT-PH-HOME@ns-AT-PH-HOME") that do not exist in
+//     ("AT-EX-HOME@ns-AT-EX-HOME") that do not exist in
 //     wireguard_interfaces, so an exact (agent, interface, key) match misses
 //     260 peers whose key IS present on another interface. Hence the tiered
 //     ORDER BY: exact interface first, then same agent, then any -- ties broken

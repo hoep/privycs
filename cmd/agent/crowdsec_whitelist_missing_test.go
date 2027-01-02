@@ -30,7 +30,7 @@ func TestHandleWhitelistSync_CrowdSecNotInstalled(t *testing.T) {
 	}
 	err := w.handleWhitelistSync(map[string]interface{}{
 		"sync_id": "s1",
-		"entries": []interface{}{map[string]interface{}{"ip_address": "10.10.10.93", "cidr_notation": "10.10.10.93/32"}},
+		"entries": []interface{}{map[string]interface{}{"ip_address": "10.20.30.40", "cidr_notation": "10.20.30.40/32"}},
 	})
 	if !errors.Is(err, errWhitelistNoCrowdSec) {
 		t.Fatalf("want errWhitelistNoCrowdSec, got %v", err)

@@ -63,7 +63,7 @@ describe('RegisterView.vue', () => {
 
   it('validatePassword flips each requirement flag for a strong password', async () => {
     const wrapper = await mountView()
-    wrapper.vm.form.password = 'Str0ng!Pass'
+    wrapper.vm.form.password = 'Str0ng!Passphrase'
     wrapper.vm.validatePassword()
     expect(wrapper.vm.requirements.length).toBe(true)
     expect(wrapper.vm.requirements.uppercase).toBe(true)
@@ -88,8 +88,8 @@ describe('RegisterView.vue', () => {
     f.email = 'a@b.com'
     f.firstName = 'A'
     f.lastName = 'B'
-    f.password = 'Str0ng!Pass'
-    f.confirmPassword = 'Str0ng!Pass'
+    f.password = 'Str0ng!Passphrase'
+    f.confirmPassword = 'Str0ng!Passphrase'
     f.terms = true
     wrapper.vm.validatePassword()
     await flushPromises()
@@ -98,7 +98,7 @@ describe('RegisterView.vue', () => {
 
   it('validateConfirmPassword flags a password mismatch', async () => {
     const wrapper = await mountView()
-    wrapper.vm.form.password = 'Str0ng!Pass'
+    wrapper.vm.form.password = 'Str0ng!Passphrase'
     wrapper.vm.form.confirmPassword = 'different'
     wrapper.vm.validateConfirmPassword()
     expect(wrapper.vm.confirmPasswordError).toBe('Passwords do not match')

@@ -255,7 +255,7 @@ func (h *DNSAPIHandler) HandleUpdateDNSConfig(w http.ResponseWriter, r *http.Req
 					_ = repository.NewDNSAgentConfigSQL(h.getDB()).
 						GetActiveInterfaceAddressRow(ctx, agentID).Scan(&wgAddr)
 					if wgAddr.Valid && wgAddr.String != "" {
-						// Address format is "10.100.10.150/24", strip the mask
+						// Address format is "192.0.2.10/24", strip the mask
 						if idx := strings.Index(wgAddr.String, "/"); idx > 0 {
 							customDNSPrimary = wgAddr.String[:idx]
 						} else {

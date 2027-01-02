@@ -209,7 +209,7 @@
                       id="push-dns"
                       v-model="formData.push_dns"
                       type="text"
-                      placeholder="e.g., 10.100.10.8, 10.100.11.8"
+                      placeholder="e.g., 192.0.2.8, 198.51.100.8"
                       class="inp mono"
                     />
                     <div class="fhint">Comma-separated DNS servers to push to client</div>

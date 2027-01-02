@@ -27,7 +27,7 @@ func TestUc9LatMonExtractServerInfoFromURL(t *testing.T) {
 	}{
 		{"with_port", "wss://gw.example.com:8090/ws", "gw.example.com", "gw.example.com", "gw.example.com:8090"},
 		{"without_port", "https://gw.example.com/ws", "gw.example.com", "gw.example.com", "gw.example.com"},
-		{"ip_with_port", "wss://10.100.10.150:443", "10.100.10.150", "10.100.10.150", "10.100.10.150:443"},
+		{"ip_with_port", "wss://10.20.10.150:443", "10.20.10.150", "10.20.10.150", "10.20.10.150:443"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

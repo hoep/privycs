@@ -83,7 +83,7 @@ func TestRealQueryFailureStaysAnError(t *testing.T) {
 
 	var changed bool
 	out := captureGatewayLog(t, func() {
-		changed = gw.checkInterfaceStatusChanged("wg0", "agent-privycs-dev", "active")
+		changed = gw.checkInterfaceStatusChanged("wg0", "agent-privycs-gw1", "active")
 	})
 
 	if changed {

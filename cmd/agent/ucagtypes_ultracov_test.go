@@ -120,7 +120,7 @@ func UcAgTypesTestDNSNetworks(t *testing.T) {
 		t.Fatalf("nil-config GetDNSNetworks = %v, want empty", got)
 	}
 
-	want := []string{"10.100.10.0/24", "10.100.11.0/24"}
+	want := []string{"10.20.10.0/24", "10.20.11.0/24"}
 	w.SetDNSNetworks(want)
 	got := w.GetDNSNetworks()
 	if len(got) != len(want) {
@@ -226,7 +226,7 @@ func UcAgTypesTestAgentRuntimeConfigJSON(t *testing.T) {
 		VPNMonitorInterval:        10 * time.Second,
 		OverlayVethBaseSubnet:     "10.200.0.0/16",
 		OverlayVethPrefixLength:   28,
-		DNSNetworks:               []string{"10.100.10.0/24"},
+		DNSNetworks:               []string{"10.20.10.0/24"},
 	}
 	b, err := json.Marshal(orig)
 	if err != nil {
@@ -241,7 +241,7 @@ func UcAgTypesTestAgentRuntimeConfigJSON(t *testing.T) {
 		back.OverlayVethBaseSubnet != orig.OverlayVethBaseSubnet {
 		t.Fatalf("AgentRuntimeConfig round-trip mismatch: %+v", back)
 	}
-	if len(back.DNSNetworks) != 1 || back.DNSNetworks[0] != "10.100.10.0/24" {
+	if len(back.DNSNetworks) != 1 || back.DNSNetworks[0] != "10.20.10.0/24" {
 		t.Fatalf("DNSNetworks mismatch: %v", back.DNSNetworks)
 	}
 }

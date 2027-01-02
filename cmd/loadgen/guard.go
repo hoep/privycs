@@ -13,7 +13,7 @@ import (
 
 // prodHostDenylist is the built-in set of hostnames/IPs loadgen must never
 // target. Operators can extend it via the PRIVYCS_LOADTEST_PROD_HOSTS env var
-// (comma-separated) without recompiling. The dev gateway (10.100.10.150:8443)
+// (comma-separated) without recompiling. The dev gateway (192.0.2.10:8443)
 // is deliberately NOT listed.
 var prodHostDenylist = []string{
 	"privycs.com",

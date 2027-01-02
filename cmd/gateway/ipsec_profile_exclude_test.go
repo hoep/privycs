@@ -27,7 +27,7 @@ func baseExcludeParams() services.MobileProfileParams {
 func TestIOSMobileConfig_ExcludedRoutesDualStack(t *testing.T) {
 	p := baseExcludeParams()
 	p.BypassNetworks = []string{"10.10.10.0/24", "2001:db8:b:14ee::/64"}
-	p.DNSServers = []string{"10.100.10.150"}
+	p.DNSServers = []string{"10.20.10.150"}
 
 	out, err := services.GenerateIOSMobileConfig(p, "Example CA")
 	if err != nil {
@@ -43,7 +43,7 @@ func TestIOSMobileConfig_ExcludedRoutesDualStack(t *testing.T) {
 		"<key>IPv4</key>", "<key>IPv6</key>", "<key>OverridePrimary</key>",
 		"<key>ExcludedRoutes</key>", "<key>IncludedRoutes</key>",
 		"10.10.10.0", "255.255.255.0", // v4 excluded route
-		"10.100.10.150", "255.255.255.255", // DNS forced through VPN (/32)
+		"10.20.10.150", "255.255.255.255", // DNS forced through VPN (/32)
 		"2001:db8:b:14ee::", "<key>DestinationPrefixLength</key>", "<integer>64</integer>",
 	} {
 		if !strings.Contains(s, want) {
@@ -71,7 +71,7 @@ func TestIOSMobileConfig_NoExcludesKeepsFullTunnel(t *testing.T) {
 func TestWindowsProfile_IPv6ComplementAndDNS(t *testing.T) {
 	p := baseExcludeParams()
 	p.BypassNetworks = []string{"10.10.10.0/24", "2001:db8:b:14ee::/64"}
-	p.DNSServers = []string{"10.100.10.150"}
+	p.DNSServers = []string{"10.20.10.150"}
 
 	out, err := services.GenerateWindowsPowerShellProfile(p)
 	if err != nil {
@@ -84,7 +84,7 @@ func TestWindowsProfile_IPv6ComplementAndDNS(t *testing.T) {
 	if strings.Contains(s, `DestinationPrefix "2001:db8:b:14ee::/64"`) {
 		t.Errorf("excluded IPv6 network must NOT be a VPN route")
 	}
-	if !strings.Contains(s, `DestinationPrefix "10.100.10.150/32"`) {
+	if !strings.Contains(s, `DestinationPrefix "10.20.10.150/32"`) {
 		t.Errorf("DNS server must be forced through VPN as /32 host route")
 	}
 }

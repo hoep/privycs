@@ -20,7 +20,7 @@ func TestChoosePublicEndpoints(t *testing.T) {
 		{"agent reports both", "198.51.100.9", "2001:db8::9", "203.0.113.1", nil, "198.51.100.9", "2001:db8::9"},
 		{"behind NAT: source address fills IPv4", "", "2001:db8::9", "203.0.113.1", nil, "203.0.113.1", "2001:db8::9"},
 		{"same LAN: console host fills IPv4", "", "", "10.10.10.5", []net.IP{net.ParseIP("203.0.113.50")}, "203.0.113.50", ""},
-		{"private everywhere: nothing", "", "", "127.0.0.1", []net.IP{net.ParseIP("10.10.10.93")}, "", ""},
+		{"private everywhere: nothing", "", "", "127.0.0.1", []net.IP{net.ParseIP("10.20.30.40")}, "", ""},
 		{"private report ignored", "192.168.1.5", "fd42::5", "", nil, "", ""},
 		{"CGNAT source ignored", "", "", "100.70.1.1", nil, "", ""},
 		{"IPv6 source fills IPv6", "", "", "2001:db8::77", nil, "", "2001:db8::77"},

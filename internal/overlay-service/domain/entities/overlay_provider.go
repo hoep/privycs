@@ -29,7 +29,7 @@ type OverlayProvider struct {
 
 	// Peer Configuration (the provider's peer config)
 	PeerPublicKey           string   // Provider's public key
-	PeerEndpoint            string   // Provider's endpoint (146.70.116.98:51820)
+	PeerEndpoint            string   // Provider's endpoint (203.0.113.98:51820)
 	PeerPresharedKey        *string  // Optional preshared key
 	PeerAllowedIPs          []string // Routing CIDRs (typically ["0.0.0.0/0", "::/0"])
 	PeerPersistentKeepalive int      // Keepalive interval

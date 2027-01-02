@@ -86,7 +86,7 @@ type loadgenConfig struct {
 
 func parseFlags() *loadgenConfig {
 	c := &loadgenConfig{}
-	flag.StringVar(&c.gateway, "gateway", "", "gateway WebSocket URL, e.g. wss://10.100.10.150:8443/ws/agent (REQUIRED)")
+	flag.StringVar(&c.gateway, "gateway", "", "gateway WebSocket URL, e.g. wss://192.0.2.10:8443/ws/agent (REQUIRED)")
 	flag.IntVar(&c.agents, "agents", 10, "number of fake agents to run")
 	flag.IntVar(&c.peersPerAgent, "peers-per-agent", 0, "peer_traffic messages emitted per agent per metrics cycle (write-amplification)")
 	flag.DurationVar(&c.metricsInterval, "metrics-interval", 2*time.Second, "interval between agent_metrics reports")

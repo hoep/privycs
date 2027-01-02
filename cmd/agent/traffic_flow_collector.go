@@ -371,7 +371,7 @@ func parseSSAddress(addr string) (string, int, error) {
 	return host, port, nil
 }
 
-// normalizeIP strips IPv4-mapped IPv6 prefix (::ffff:10.100.10.5 -> 10.100.10.5)
+// normalizeIP strips IPv4-mapped IPv6 prefix (::ffff:192.0.2.5 -> 192.0.2.5)
 func normalizeIP(ip string) string {
 	if strings.HasPrefix(ip, "::ffff:") {
 		return strings.TrimPrefix(ip, "::ffff:")

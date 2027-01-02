@@ -217,20 +217,20 @@ func TestUc3NetAccessBuildAccessRuleLinesIPv4(t *testing.T) {
 		{SourceIP: ""}, // skipped
 	}
 	vpnSubnets := []string{"10.8.0.0/24"}
-	mgmtIPs := []string{"10.100.10.150"}
+	mgmtIPs := []string{"10.20.10.150"}
 
 	lines := w.buildAccessRuleLines(rules, vpnSubnets, mgmtIPs, false)
 	joined := uc3NetAccessJoin(lines)
 
 	checks := []string{
-		"10.100.10.150 -p udp --dport 53 -j ACCEPT", // DNS UDP
-		"10.100.10.150 -p tcp --dport 53 -j ACCEPT", // DNS TCP
-		"-o v0-+ -j ACCEPT",                         // overlay veth wildcard
-		"-o eth0 -j PRIVYCS-INET",                   // external interface via internet chain
-		"10.8.0.5/32 -d 172.16.0.0/24 -j DROP",      // deny first, normalized /32
-		"10.8.0.5/32 -d 10.8.0.0/24 -j ACCEPT",      // VPN subnet allow
-		"10.8.0.5/32 -d 192.168.1.0/24 -j ACCEPT",   // per-network allow
-		"10.8.0.5/32 -j DROP",                       // default deny
+		"10.20.10.150 -p udp --dport 53 -j ACCEPT", // DNS UDP
+		"10.20.10.150 -p tcp --dport 53 -j ACCEPT", // DNS TCP
+		"-o v0-+ -j ACCEPT",                        // overlay veth wildcard
+		"-o eth0 -j PRIVYCS-INET",                  // external interface via internet chain
+		"10.8.0.5/32 -d 172.16.0.0/24 -j DROP",     // deny first, normalized /32
+		"10.8.0.5/32 -d 10.8.0.0/24 -j ACCEPT",     // VPN subnet allow
+		"10.8.0.5/32 -d 192.168.1.0/24 -j ACCEPT",  // per-network allow
+		"10.8.0.5/32 -j DROP",                      // default deny
 	}
 	for _, c := range checks {
 		if !strings.Contains(joined, c) {
@@ -278,7 +278,7 @@ func TestUc3NetAccessBuildAccessRuleLinesSystemPeerIsExempt(t *testing.T) {
 		},
 	}
 
-	lines := w.buildAccessRuleLines(rules, []string{"10.8.0.0/24"}, []string{"10.100.10.150"}, false)
+	lines := w.buildAccessRuleLines(rules, []string{"10.8.0.0/24"}, []string{"10.20.10.150"}, false)
 	joined := uc3NetAccessJoin(lines)
 
 	// The system peer: blanket ACCEPT, no destination, no DROP.
@@ -463,10 +463,10 @@ func TestUc3NetAccessDetectManagementIPv6sError(t *testing.T) {
 
 func TestUc3NetAccessDetectManagementIPs(t *testing.T) {
 	uc3NetAccessSwapExec(t, func(name string, args ...string) *exec.Cmd {
-		return uc3NetAccessOut("10.100.10.150 fd00::1 192.168.1.1")
+		return uc3NetAccessOut("10.20.10.150 fd00::1 192.168.1.1")
 	})
 	ips := (&WebSocketAgent{}).detectManagementIPs()
-	if len(ips) != 2 || ips[0] != "10.100.10.150" || ips[1] != "192.168.1.1" {
+	if len(ips) != 2 || ips[0] != "10.20.10.150" || ips[1] != "192.168.1.1" {
 		t.Fatalf("expected two IPv4 addresses, got %v", ips)
 	}
 }

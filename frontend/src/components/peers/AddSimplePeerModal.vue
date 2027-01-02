@@ -408,7 +408,7 @@
                         type="text"
                         required
                         class="inp mono"
-                        placeholder="146.70.116.98:51820"
+                        placeholder="203.0.113.98:51820"
                       />
                       <div class="fhint">VPN provider server address (IP:Port)</div>
                     </div>
@@ -458,7 +458,7 @@
                         type="text"
                         required
                         class="inp mono"
-                        placeholder="10.100.10.50/32"
+                        placeholder="192.0.2.50/32"
                       />
                       <div class="fhint">Peer's IPv4 address in the VPN tunnel</div>
                     </div>

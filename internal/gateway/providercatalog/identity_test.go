@@ -11,7 +11,7 @@ func TestMullvadParseIdentity(t *testing.T) {
 	if m.IdentityCheckURL() != MullvadIdentityURL {
 		t.Error("url")
 	}
-	id, err := m.ParseIdentity([]byte(`{"ip":"193.32.248.67","country":"Germany","city":"Berlin",
+	id, err := m.ParseIdentity([]byte(`{"ip":"203.0.113.248","country":"Germany","city":"Berlin",
 		"mullvad_exit_ip":true,"mullvad_exit_ip_hostname":"de-ber-wg-002",
 		"blacklisted":{"blacklisted":true,"results":[{"name":"Spamhaus","blacklisted":true},{"name":"Other","blacklisted":false}]}}`))
 	if err != nil || !id.ProviderExit || id.ServerHostname != "de-ber-wg-002" || id.Country != "Germany" ||

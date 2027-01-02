@@ -281,10 +281,10 @@ func TestUcAgWsHandlersHandleOverlayConfigUpdate(t *testing.T) {
 	w := &WebSocketAgent{}
 	w.handleOverlayConfigUpdate(GatewayMessage{Data: map[string]interface{}{
 		"overlay_veth_base_subnet": "",
-		"dns_networks":             []interface{}{"10.100.10.0/24", "10.100.11.0/24"},
+		"dns_networks":             []interface{}{"10.20.10.0/24", "10.20.11.0/24"},
 	}})
 	got := w.GetDNSNetworks()
-	if len(got) != 2 || got[0] != "10.100.10.0/24" || got[1] != "10.100.11.0/24" {
+	if len(got) != 2 || got[0] != "10.20.10.0/24" || got[1] != "10.20.11.0/24" {
 		t.Errorf("dns_networks not applied on empty-subnet path: %v", got)
 	}
 

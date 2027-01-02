@@ -16,9 +16,8 @@
 #               (timestamps, UUIDs, agent IDs replaced with placeholders).
 #   (default)   Run every probe and print results to stdout in human format.
 #
-# Auth: the harness logs in as test@test.com / Testuser007# (per the global
-# Claude project rules) and uses the returned bearer token for the iteration.
-# To use a different credential, set SMOKE_EMAIL / SMOKE_PASSWORD env vars.
+# Auth: the harness logs in with SMOKE_EMAIL / SMOKE_PASSWORD (required env vars)
+# and uses the returned bearer token for the iteration.
 #
 # Probe categories:
 #   1. Auth flow                       -- login, token refresh, logout
@@ -56,8 +55,8 @@ readonly BASELINE_PATH="${REFACTOR_DIR}/smoke_baseline.json"
 readonly ROUTES_BASELINE="${REFACTOR_DIR}/routes_baseline.txt"
 
 GATEWAY_URL="${GATEWAY_URL:-http://localhost:8090}"
-SMOKE_EMAIL="${SMOKE_EMAIL:-test@test.com}"
-SMOKE_PASSWORD="${SMOKE_PASSWORD:-Testuser007#}"
+SMOKE_EMAIL="${SMOKE_EMAIL:-}"
+SMOKE_PASSWORD="${SMOKE_PASSWORD:-}"
 
 # Sample values for substituting {placeholder} segments in route paths. Real
 # refactor work that introduces a new placeholder must add an entry here.
@@ -102,8 +101,8 @@ Usage: scripts/smoke_gateway.sh [--baseline | --diff]
 
 Environment:
   GATEWAY_URL    Gateway base URL (default: http://localhost:8090)
-  SMOKE_EMAIL    Login email (default: test@test.com)
-  SMOKE_PASSWORD Login password (default: Testuser007#)
+  SMOKE_EMAIL    Login email (required)
+  SMOKE_PASSWORD Login password (required)
 
 Modes:
   (none)       Run all probes; print results to stdout
@@ -125,6 +124,10 @@ require_baseline_routes() {
 # token, set the BEARER global. Exits 2 on auth failure.
 login_and_capture_token() {
   local resp http_code
+  if [[ -z "$SMOKE_EMAIL" || -z "$SMOKE_PASSWORD" ]]; then
+    echo "Set SMOKE_EMAIL and SMOKE_PASSWORD to the login of a test account." >&2
+    exit 2
+  fi
   resp="$(curl --silent --show-error --max-time 5 \
     -X POST "${GATEWAY_URL}/api/v1/auth/login" \
     -H "Content-Type: application/json" \

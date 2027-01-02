@@ -238,9 +238,9 @@ func isFullTunnel(allowedIPs string) bool {
 //   - ip rule: table main suppress_prefixlength 0 (preserves main table routes
 //     with prefix > 0, but suppresses the default route which has prefix = 0)
 //
-// This means routes already in the main table like "10.100.11.0/24 dev eth0"
+// This means routes already in the main table like "10.20.11.0/24 dev eth0"
 // survive automatically (prefix 24 > 0). BUT any network the client reaches ONLY
-// via the default route (e.g. 10.100.10.0/24 via default gw) will now be routed
+// via the default route (e.g. 10.20.10.0/24 via default gw) will now be routed
 // through the VPN tunnel instead, because the default route is suppressed.
 //
 // Fix: Detect the client's existing private network routes and add them explicitly
@@ -296,11 +296,11 @@ func generateRoutePreservation(serverEndpoint string) (postUp, preDown []string)
 		// suppress_prefixlength 0 automatically since they have prefix > 0
 	}
 
-	// For the client's own directly connected network (e.g. 10.100.11.0/24),
+	// For the client's own directly connected network (e.g. 10.20.11.0/24),
 	// also add the parent /16 via the default gateway so sibling subnets
-	// (e.g. 10.100.10.0/24, 10.100.12.0/24) reachable via the same gateway work too.
-	// This covers the common case where the client is on 10.100.11.0/24 and needs
-	// to reach 10.100.10.0/24 via the gateway at 10.100.11.1.
+	// (e.g. 10.20.10.0/24, 10.20.12.0/24) reachable via the same gateway work too.
+	// This covers the common case where the client is on 10.20.11.0/24 and needs
+	// to reach 10.20.10.0/24 via the gateway at 10.20.11.1.
 	for _, r := range privateRoutes {
 		if r.Gateway == "" && r.Device != "" {
 			// This is a directly connected network, add parent /16 via default gw
@@ -341,7 +341,7 @@ func resolveEndpointIP(endpoint string) string {
 	return ips[0]
 }
 
-// toParent16 converts a CIDR like "10.100.11.0/24" to its parent /16 "10.100.0.0/16"
+// toParent16 converts a CIDR like "10.20.11.0/24" to its parent /16 "10.20.0.0/16"
 // Returns "" if the network is already /16 or broader, or if parsing fails.
 func toParent16(cidr string) string {
 	parts := strings.Split(cidr, "/")

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -228,6 +229,32 @@ func (am *AuthMiddleware) RequireUserOrAdmin(next http.HandlerFunc) http.Handler
 // RequireAPIAccess middleware allows admin and api roles (for read-only data endpoints)
 func (am *AuthMiddleware) RequireAPIAccess(next http.HandlerFunc) http.HandlerFunc {
 	return am.RequireRole("admin", "api")(next)
+}
+
+// LocalOrAPIAccess lets a program on this host through without signing in and
+// asks everyone else for RequireAPIAccess. nginx runs on this host too, so a
+// request that came through a proxy does not count as local.
+func (am *AuthMiddleware) LocalOrAPIAccess(next http.HandlerFunc) http.HandlerFunc {
+	authenticated := am.RequireAPIAccess(next)
+	return func(w http.ResponseWriter, r *http.Request) {
+		if isDirectLocalRequest(r) {
+			next(w, r)
+			return
+		}
+		authenticated(w, r)
+	}
+}
+
+// isDirectLocalRequest reports whether the request comes from this host and not
+// through a proxy.
+func isDirectLocalRequest(r *http.Request) bool {
+	for _, header := range []string{"X-Forwarded-For", "X-Real-IP", "X-Forwarded-Proto", "Forwarded"} {
+		if r.Header.Get(header) != "" {
+			return false
+		}
+	}
+	ip := net.ParseIP(peerIP(r))
+	return ip != nil && ip.IsLoopback()
 }
 
 // RequireAnyRole middleware allows any valid authenticated role (admin, user, api)

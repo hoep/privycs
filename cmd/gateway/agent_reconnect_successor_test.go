@@ -127,10 +127,10 @@ func TestOrphanedConnectionDetected(t *testing.T) {
 }
 
 func TestRegisteredConnectionIsNotReportedAsOrphaned(t *testing.T) {
-	clearOrphanedConnectionNotice("agent-privycs-dev")
+	clearOrphanedConnectionNotice("agent-privycs-gw1")
 	g := &Gateway{agents: make(map[string]*AgentConnection)}
 
-	conn := testAgentConn("agent-privycs-dev")
+	conn := testAgentConn("agent-privycs-gw1")
 	g.agents[conn.ID] = conn
 
 	if g.noteAgentConnectionIfOrphaned(conn) {
@@ -187,7 +187,7 @@ func TestOrphanedConnectionNoticeClears(t *testing.T) {
 // ---------------------------------------------------------------------------
 //
 // v0.9.5.99 shipped the watchdog and it cried wolf the next morning.
-// agent-privycs-dev dropped and reconnected within two seconds:
+// agent-privycs-gw1 dropped and reconnected within two seconds:
 //
 //	08:47:02 WebSocket close 1006 (abnormal closure): unexpected EOF
 //	08:47:02 EVENT [AGENT_DISCONNECTED] reason=unregistered, Total agents=3
@@ -204,11 +204,11 @@ func TestOrphanedConnectionNoticeClears(t *testing.T) {
 // finished, not unreachable; the real incident had a LIVE unregistered successor.
 
 func TestClosedConnectionIsNotReportedAsOrphaned(t *testing.T) {
-	clearOrphanedConnectionNotice("agent-privycs-dev")
+	clearOrphanedConnectionNotice("agent-privycs-gw1")
 	g := &Gateway{agents: make(map[string]*AgentConnection)}
 
 	// The torn-down connection: unregistered already, still draining its queue.
-	dying := testAgentConn("agent-privycs-dev")
+	dying := testAgentConn("agent-privycs-gw1")
 	dying.Close()
 
 	if g.noteAgentConnectionIfOrphaned(dying) {

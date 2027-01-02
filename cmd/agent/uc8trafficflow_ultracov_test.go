@@ -42,8 +42,8 @@ func Uc8TrafficFlowTestNewAndUpdateInterval(t *testing.T) {
 
 func Uc8TrafficFlowTestNormalizeIP(t *testing.T) {
 	cases := map[string]string{
-		"::ffff:10.100.10.5": "10.100.10.5",
-		"10.100.10.5":        "10.100.10.5",
+		"::ffff:10.20.10.5":  "10.20.10.5",
+		"10.20.10.5":         "10.20.10.5",
 		"::1":                "::1",
 		"":                   "",
 		"::ffff:192.168.1.1": "192.168.1.1",
@@ -119,7 +119,7 @@ func Uc8TrafficFlowTestParseConntrackLine(t *testing.T) {
 	}
 
 	// Full tcp line with two byte counters and state
-	line := "ipv4 2 tcp 6 431995 ESTABLISHED src=10.100.10.5 dst=8.8.8.8 dport=443 bytes=1000 bytes=2000 ASSURED"
+	line := "ipv4 2 tcp 6 431995 ESTABLISHED src=10.20.10.5 dst=8.8.8.8 dport=443 bytes=1000 bytes=2000 ASSURED"
 	f := c.parseConntrackLine(line)
 	if f == nil {
 		t.Fatal("expected flow")
@@ -127,7 +127,7 @@ func Uc8TrafficFlowTestParseConntrackLine(t *testing.T) {
 	if f.Protocol != "tcp" {
 		t.Errorf("protocol = %q", f.Protocol)
 	}
-	if f.SrcIP != "10.100.10.5" || f.DstIP != "8.8.8.8" {
+	if f.SrcIP != "10.20.10.5" || f.DstIP != "8.8.8.8" {
 		t.Errorf("ips = %q %q", f.SrcIP, f.DstIP)
 	}
 	if f.DstPort != 443 {
@@ -175,7 +175,7 @@ func Uc8TrafficFlowTestParseSSLine(t *testing.T) {
 		t.Error("short ss line should be nil")
 	}
 
-	line := `ESTAB 0 0 10.100.10.5:1234 8.8.8.8:443 users:(("nginx",pid=123,fd=4))`
+	line := `ESTAB 0 0 10.20.10.5:1234 8.8.8.8:443 users:(("nginx",pid=123,fd=4))`
 	f := c.parseSSLine(line)
 	if f == nil {
 		t.Fatal("expected flow")
@@ -186,7 +186,7 @@ func Uc8TrafficFlowTestParseSSLine(t *testing.T) {
 	if f.State != "ESTAB" {
 		t.Errorf("state = %q", f.State)
 	}
-	if f.SrcIP != "10.100.10.5" || f.DstIP != "8.8.8.8" || f.DstPort != 443 {
+	if f.SrcIP != "10.20.10.5" || f.DstIP != "8.8.8.8" || f.DstPort != 443 {
 		t.Errorf("addr src=%q dst=%q port=%d", f.SrcIP, f.DstIP, f.DstPort)
 	}
 	if f.ProcessName != "nginx" {
@@ -276,7 +276,7 @@ func Uc8TrafficFlowTestReadConntrack(t *testing.T) {
 	orig := execCommand
 	t.Cleanup(func() { execCommand = orig })
 
-	out := "ipv4 2 tcp 6 100 ESTABLISHED src=10.100.10.5 dst=8.8.8.8 dport=443 bytes=10 bytes=20 ASSURED\n" +
+	out := "ipv4 2 tcp 6 100 ESTABLISHED src=10.20.10.5 dst=8.8.8.8 dport=443 bytes=10 bytes=20 ASSURED\n" +
 		"ipv4 2 udp 17 100 src=1.1.1.1 dst=8.8.8.8 dport=53\n"
 	execCommand = func(name string, args ...string) *exec.Cmd {
 		return exec.Command("printf", "%s", out)
@@ -285,7 +285,7 @@ func Uc8TrafficFlowTestReadConntrack(t *testing.T) {
 	if len(flows) != 1 {
 		t.Fatalf("expected 1 vpn-relevant flow, got %d", len(flows))
 	}
-	if flows[0].SrcIP != "10.100.10.5" || flows[0].DstPort != 443 {
+	if flows[0].SrcIP != "10.20.10.5" || flows[0].DstPort != 443 {
 		t.Errorf("flow = %+v", flows[0])
 	}
 }
@@ -313,7 +313,7 @@ func Uc8TrafficFlowTestReadSS(t *testing.T) {
 	orig := execCommand
 	t.Cleanup(func() { execCommand = orig })
 
-	out := `ESTAB 0 0 10.100.10.5:1234 8.8.8.8:443 users:(("nginx",pid=1,fd=4))` + "\n" +
+	out := `ESTAB 0 0 10.20.10.5:1234 8.8.8.8:443 users:(("nginx",pid=1,fd=4))` + "\n" +
 		`ESTAB 0 0 1.1.1.1:1000 8.8.8.8:80` + "\n"
 	execCommand = func(name string, args ...string) *exec.Cmd {
 		return exec.Command("printf", "%s", out)
@@ -347,7 +347,7 @@ func Uc8TrafficFlowTestCollectFlows(t *testing.T) {
 	orig := execCommand
 	t.Cleanup(func() { execCommand = orig })
 
-	conntrackOut := "ipv4 2 tcp 6 100 ESTABLISHED src=10.100.10.5 dst=8.8.8.8 dport=443 bytes=10 bytes=20 ASSURED\n"
+	conntrackOut := "ipv4 2 tcp 6 100 ESTABLISHED src=10.20.10.5 dst=8.8.8.8 dport=443 bytes=10 bytes=20 ASSURED\n"
 	execCommand = func(name string, args ...string) *exec.Cmd {
 		switch name {
 		case "conntrack":
@@ -361,7 +361,7 @@ func Uc8TrafficFlowTestCollectFlows(t *testing.T) {
 	if len(flows) != 1 {
 		t.Fatalf("expected 1 flow from conntrack, got %d", len(flows))
 	}
-	if flows[0].SrcIP != "10.100.10.5" {
+	if flows[0].SrcIP != "10.20.10.5" {
 		t.Errorf("flow src = %q", flows[0].SrcIP)
 	}
 }
@@ -372,7 +372,7 @@ func Uc8TrafficFlowTestCollectFlowsFallbackToSS(t *testing.T) {
 	orig := execCommand
 	t.Cleanup(func() { execCommand = orig })
 
-	ssOut := `ESTAB 0 0 10.100.10.5:1234 8.8.8.8:443 users:(("curl",pid=9,fd=3))` + "\n"
+	ssOut := `ESTAB 0 0 10.20.10.5:1234 8.8.8.8:443 users:(("curl",pid=9,fd=3))` + "\n"
 	execCommand = func(name string, args ...string) *exec.Cmd {
 		switch name {
 		case "conntrack":

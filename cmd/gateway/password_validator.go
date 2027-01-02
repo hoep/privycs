@@ -184,6 +184,22 @@ func (pv *PasswordValidator) ValidatePassword(password string) *PasswordValidati
 	return result
 }
 
+// maxAccountPasswordBytes is bcrypt's limit: it refuses to hash a longer one.
+const maxAccountPasswordBytes = 72
+
+// validateAccountPassword checks a new password of a user account. Registration,
+// password change, password reset and the administrator's user pages all use it,
+// so one of them cannot be weaker than the others. Signing in does not: an
+// account keeps the password it has until someone sets a new one.
+func validateAccountPassword(password string) error {
+	pv := NewPasswordValidator()
+	pv.requirements.MaxLength = maxAccountPasswordBytes
+	if res := pv.ValidatePassword(password); !res.Valid {
+		return &passwordPolicyError{errs: res.Errors}
+	}
+	return nil
+}
+
 // minUncommonChars is how many different characters a password with a common
 // word in it needs besides that word.
 const minUncommonChars = 8

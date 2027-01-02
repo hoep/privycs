@@ -333,7 +333,7 @@ func TestUc3OvlEndpEnsureDNSRoutes(t *testing.T) {
 
 	// Agent with DNS networks -> add-route loop executes.
 	agent := &WebSocketAgent{}
-	agent.SetDNSNetworks([]string{"10.100.10.0/24"})
+	agent.SetDNSNetworks([]string{"10.20.10.0/24"})
 	m := &OverlayStartupManager{agent: agent}
 
 	// add succeeds (printf) -> "Added DNS route" branch.

@@ -137,7 +137,7 @@
                         type="text"
                         readonly
                         class="inp mono ax-readonly"
-                        placeholder="Imported from the .conf (e.g. 146.70.116.98:51820)"
+                        placeholder="Imported from the .conf (e.g. 203.0.113.98:51820)"
                       />
                     </div>
 

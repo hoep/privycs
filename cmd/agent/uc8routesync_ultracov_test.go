@@ -289,7 +289,7 @@ func TestUc8RouteSyncGetCurrentKernelRoutes(t *testing.T) {
 			families = append(families, args[0])
 		}
 		if len(args) > 0 && args[0] == "-6" {
-			return exec.Command("printf", "%s", "2001:db8:f604:8b00::/56 dev eth0 proto kernel metric 256 pref medium\n")
+			return exec.Command("printf", "%s", "2001:db8:1200:3400::/56 dev eth0 proto kernel metric 256 pref medium\n")
 		}
 		return exec.Command("printf", "%s", "default via 10.0.0.1 dev eth0\n")
 	}
@@ -308,7 +308,7 @@ func TestUc8RouteSyncGetCurrentKernelRoutes(t *testing.T) {
 	if routes[0].DestinationCIDR != "0.0.0.0/0" {
 		t.Errorf("IPv4 route: got %q", routes[0].DestinationCIDR)
 	}
-	if routes[1].DestinationCIDR != "2001:db8:f604:8b00::/56" {
+	if routes[1].DestinationCIDR != "2001:db8:1200:3400::/56" {
 		t.Errorf("IPv6 route: got %q", routes[1].DestinationCIDR)
 	}
 }
@@ -587,11 +587,11 @@ func TestUc8RouteSyncParseRouteLineIPv6(t *testing.T) {
 	w := &WebSocketAgent{}
 
 	t.Run("prefix route keeps its mask", func(t *testing.T) {
-		r, err := w.parseRouteLineFamily("2001:db8:f604:8b00::/56 dev eth0 proto kernel metric 256 pref medium", 254, true)
+		r, err := w.parseRouteLineFamily("2001:db8:1200:3400::/56 dev eth0 proto kernel metric 256 pref medium", 254, true)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if r.DestinationCIDR != "2001:db8:f604:8b00::/56" {
+		if r.DestinationCIDR != "2001:db8:1200:3400::/56" {
 			t.Errorf("got %q", r.DestinationCIDR)
 		}
 		if r.Interface != "eth0" {

@@ -231,7 +231,7 @@
           <!-- Password Requirements -->
           <div class="mt-2 text-xs space-y-1">
             <p :class="requirements.length ? 'text-success-600' : 'text-text-tertiary'">
-              ✓ At least 8 characters
+              ✓ At least 12 characters
             </p>
             <p :class="requirements.uppercase ? 'text-success-600' : 'text-text-tertiary'">
               ✓ One uppercase letter
@@ -384,7 +384,7 @@ const isFormValid = computed(() => {
 
 const validatePassword = () => {
   const password = form.password
-  requirements.length = password.length >= 8
+  requirements.length = password.length >= 12
   requirements.uppercase = /[A-Z]/.test(password)
   requirements.lowercase = /[a-z]/.test(password)
   requirements.number = /[0-9]/.test(password)

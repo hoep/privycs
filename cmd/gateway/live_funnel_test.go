@@ -17,7 +17,7 @@ var liveT0 = time.Date(2026, 12, 8, 16, 0, 0, 0, time.UTC)
 func lk(agent, iface, key string) liveSeriesKey { return liveSeriesKey{agent, iface, key} }
 
 func TestLiveRate(t *testing.T) {
-	a, b, c := lk("dev", "wgShield1", "A"), lk("dev", "wgShield1", "B"), lk("us", "wg0", "C")
+	a, b, c := lk("gw1", "wgShield1", "A"), lk("gw1", "wgShield1", "B"), lk("us", "wg0", "C")
 	got := liveRate([]liveSample{
 		{a, liveT0, 1000}, {a, liveT0.Add(5 * time.Second), 1000 + 625000}, {a, liveT0.Add(10 * time.Second), 1000 + 1250000},
 		{b, liveT0, 500},                                        // single sample: no rate
@@ -35,8 +35,8 @@ func TestLiveRate(t *testing.T) {
 }
 
 func TestLiveSeriesPoints(t *testing.T) {
-	cl, s2 := lk("dev", "wgShield1", "A"), lk("dev", "wgRouter1", "R")
-	unl := lk("dev", "awgShield1", "U")
+	cl, s2 := lk("gw1", "wgShield1", "A"), lk("gw1", "wgRouter1", "R")
+	unl := lk("gw1", "awgShield1", "U")
 	meta := map[liveSeriesKey]livePeerMeta{cl: {Kind: "client", PeerID: 1}, unl: {Kind: "client", PeerID: 2}, s2: {Kind: "s2s"}}
 	// Samples are what peer_traffic_metrics_1min holds: the bytes of each
 	// minute (deltas from aggregate_peer_traffic_to_1min), not counters.
@@ -56,10 +56,10 @@ func TestLiveSeriesPoints(t *testing.T) {
 }
 
 func TestBuildLiveTrafficMergesTwinsAndAggregates(t *testing.T) {
-	twinDev, twinUS := lk("dev", "wgShield1", "KEY1"), lk("us", "wgShieldUS", "KEY1")
-	awg := lk("dev", "awgShield1", "KEY2")
-	ex1, ex2, exIdle := lk("dev", "AT-VIE-MV-001", "E"), lk("dev", "AT-VIE-MV-002", "E"), lk("us", "US-NYC-WG-001", "F")
-	s2s, unseen := lk("dev", "wgRouter1", "R"), lk("dev", "wgShield1", "GONE")
+	twinDev, twinUS := lk("gw1", "wgShield1", "KEY1"), lk("us", "wgShieldUS", "KEY1")
+	awg := lk("gw1", "awgShield1", "KEY2")
+	ex1, ex2, exIdle := lk("gw1", "AT-VIE-MV-001", "E"), lk("gw1", "AT-VIE-MV-002", "E"), lk("us", "US-NYC-WG-001", "F")
+	s2s, unseen := lk("gw1", "wgRouter1", "R"), lk("gw1", "wgShield1", "GONE")
 	in := liveTrafficInput{
 		Meta: map[liveSeriesKey]livePeerMeta{
 			twinDev: {Kind: "client", Name: "Phone", Protocol: liveProtoWireGuard, PeerID: 10},
@@ -71,7 +71,7 @@ func TestBuildLiveTrafficMergesTwinsAndAggregates(t *testing.T) {
 		},
 		Rates:  map[liveSeriesKey]float64{twinDev: 3, twinUS: 0.5, awg: 1, ex1: 2.5, ex2: 1, exIdle: 0.002, s2s: 4},
 		Links:  map[int64]liveShieldLink{10: {ExitName: "AT-VIE-MV-001", Country: "AT"}},
-		Extra:  []LiveTrafficClient{{Name: "ovpn-user", Agent: "dev", Protocol: liveProtoOpenVPN, Mbps: 0.25}},
+		Extra:  []LiveTrafficClient{{Name: "ovpn-user", Agent: "gw1", Protocol: liveProtoOpenVPN, Mbps: 0.25}},
 		Series: []LiveTrafficPoint{{At: liveT0, ClientMbps: 2}, {At: liveT0.Add(time.Minute), ClientMbps: 6}},
 	}
 	r := buildLiveTraffic(in)
@@ -80,7 +80,7 @@ func TestBuildLiveTrafficMergesTwinsAndAggregates(t *testing.T) {
 		t.Fatalf("totals = %d %v %v %v", r.ClientCount, r.ClientMbps, r.S2SMbps, r.ExitMbps)
 	}
 	phone := r.Clients[0]
-	if phone.Name != "Phone" || phone.Mbps != 3.5 || phone.Agent != "dev" || !phone.ExitLinked || phone.ExitCC != "AT" {
+	if phone.Name != "Phone" || phone.Mbps != 3.5 || phone.Agent != "gw1" || !phone.ExitLinked || phone.ExitCC != "AT" {
 		t.Fatalf("twin merge = %+v", phone)
 	}
 	if r.ExitCount != 3 || r.ExitBusy != 2 || r.Exits[0].Country != "AT" || r.Exits[0].Exits != 2 {
@@ -155,7 +155,7 @@ func TestLiveHelpers(t *testing.T) {
 	if liveCursorParam("42") != 42 || liveCursorParam("-1") != 0 || liveCursorParam("x") != 0 {
 		t.Fatal("cursor param")
 	}
-	if shortAgentName("agent-privycs-dev") != "dev" || shortAgentName("agent-wireguard-branch") != "branch" || shortAgentName("x") != "x" {
+	if shortAgentName("agent-privycs-gw1") != "gw1" || shortAgentName("agent-wireguard-branch") != "branch" || shortAgentName("x") != "x" {
 		t.Fatal("short agent name")
 	}
 }
@@ -175,22 +175,22 @@ func TestHandleTrafficFunnel(t *testing.T) {
 	now := time.Now()
 	mock.ExpectQuery(regexp.QuoteMeta("FROM wireguard_peers p JOIN wireguard_interfaces i")).WillReturnRows(
 		sqlmock.NewRows([]string{"agent", "iface", "role", "obf", "key", "name", "id", "cc"}).
-			AddRow("agent-privycs-dev", "wgShield1", "overlay_clients", false, "K1", "Phone", 10, "").
-			AddRow("agent-privycs-dev", "wgVPNProviders1", "overlay_providers", false, "E1", "AT-VIE-MV-001", 20, "at"))
+			AddRow("agent-privycs-gw1", "wgShield1", "overlay_clients", false, "K1", "Phone", 10, "").
+			AddRow("agent-privycs-gw1", "wgVPNProviders1", "overlay_providers", false, "E1", "AT-VIE-MV-001", 20, "at"))
 	mock.ExpectQuery(regexp.QuoteMeta("FROM peer_traffic_metrics WHERE")).WillReturnRows(
 		sqlmock.NewRows([]string{"a", "i", "k", "t", "b"}).
-			AddRow("agent-privycs-dev", "AT-VIE-MV-001", "E1", now.Add(-10*time.Second), 0).
-			AddRow("agent-privycs-dev", "AT-VIE-MV-001", "E1", now, 2500000).
-			AddRow("agent-privycs-dev", "wgShield1", "K1", now.Add(-10*time.Second), 0).
-			AddRow("agent-privycs-dev", "wgShield1", "K1", now, 2500000))
+			AddRow("agent-privycs-gw1", "AT-VIE-MV-001", "E1", now.Add(-10*time.Second), 0).
+			AddRow("agent-privycs-gw1", "AT-VIE-MV-001", "E1", now, 2500000).
+			AddRow("agent-privycs-gw1", "wgShield1", "K1", now.Add(-10*time.Second), 0).
+			AddRow("agent-privycs-gw1", "wgShield1", "K1", now, 2500000))
 	mock.ExpectQuery(regexp.QuoteMeta("FROM overlay_shield_connections")).WillReturnRows(
 		sqlmock.NewRows([]string{"id", "exit", "cc"}).AddRow(10, "AT-VIE-MV-001", "at"))
 	mock.ExpectQuery(regexp.QuoteMeta("FROM openvpn_traffic_timeseries")).WillReturnRows(sqlmock.NewRows([]string{"a", "i", "k", "t", "b"}))
 	mock.ExpectQuery(regexp.QuoteMeta("FROM peer_routing_rules r")).WillReturnRows(
 		sqlmock.NewRows([]string{"agent", "iface", "name", "cn", "exit", "cc"}).
-			AddRow("agent-privycs-dev", "ovnShield1", "alice", "alice@example.com", "AT-VIE-MV-001", "at"))
+			AddRow("agent-privycs-gw1", "ovnShield1", "alice", "alice@example.com", "AT-VIE-MV-001", "at"))
 	mock.ExpectQuery(regexp.QuoteMeta("FROM ipsec_connections c")).WillReturnRows(
-		sqlmock.NewRows([]string{"id", "agent", "iface", "name", "bytes", "at", "exit", "cc"}).AddRow(1, "agent-privycs-dev", "ipsec0", "laptop", 100, now, "", ""))
+		sqlmock.NewRows([]string{"id", "agent", "iface", "name", "bytes", "at", "exit", "cc"}).AddRow(1, "agent-privycs-gw1", "ipsec0", "laptop", 100, now, "", ""))
 	mock.ExpectQuery(regexp.QuoteMeta("FROM peer_traffic_metrics_1min")).WillReturnRows(sqlmock.NewRows([]string{"a", "i", "k", "t", "b"}))
 	mock.ExpectQuery(regexp.QuoteMeta("FROM openvpn_traffic_timeseries")).WillReturnRows(sqlmock.NewRows([]string{"a", "i", "k", "t", "b"}))
 	mock.ExpectQuery(regexp.QuoteMeta("JOIN ipsec_connections c ON c.id = r.ipsec_connection_id")).WillReturnRows(
@@ -232,16 +232,16 @@ func TestHandleAttackFunnel(t *testing.T) {
 		sqlmock.NewRows([]string{"a", "b", "d"}).AddRow(200, 30, 40))
 	mock.ExpectQuery(regexp.QuoteMeta("FROM suricata_alerts\n\t\tWHERE id > $1")).WithArgs(int64(150), sqlmock.AnyArg(), liveAttackMaxEvents, liveAttackSettleSQL).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "t", "cat", "sev", "agent", "port", "ban", "wl", "sig", "src"}).
-			AddRow(151, now, "Vulnerability Scanning", "medium", "agent-privycs-dev", 5432, true, false, "ET SCAN PostgreSQL", "198.51.100.7"))
+			AddRow(151, now, "Vulnerability Scanning", "medium", "agent-privycs-gw1", 5432, true, false, "ET SCAN PostgreSQL", "198.51.100.7"))
 	mock.ExpectQuery(regexp.QuoteMeta("FROM suricata_auto_bans WHERE id > $1")).WillReturnRows(
-		sqlmock.NewRows([]string{"id", "t", "ip", "agent", "sig", "dur"}).AddRow(31, now, "198.51.100.7", "agent-privycs-dev", "ET SCAN PostgreSQL", "720h"))
+		sqlmock.NewRows([]string{"id", "t", "ip", "agent", "sig", "dur"}).AddRow(31, now, "198.51.100.7", "agent-privycs-gw1", "ET SCAN PostgreSQL", "720h"))
 	mock.ExpectQuery(regexp.QuoteMeta("FROM crowdsec_decisions WHERE id > $1")).WillReturnRows(sqlmock.NewRows([]string{"id", "t", "ip", "agent", "sig", "dur"}))
 	mock.ExpectQuery(regexp.QuoteMeta("COUNT(DISTINCT src_ip)")).WillReturnRows(
 		sqlmock.NewRows([]string{"a", "s", "c", "w", "b"}).AddRow(1760, 929, 14, 0, 53))
 	mock.ExpectQuery(regexp.QuoteMeta("date_trunc('minute', \"timestamp\"), COUNT(*)")).WillReturnRows(
 		sqlmock.NewRows([]string{"t", "c"}).AddRow(now.Truncate(time.Minute), 31))
 	for _, q := range liveAttackStatQueries {
-		rows := sqlmock.NewRows([]string{"n", "c"}).AddRow("agent-privycs-dev", 5)
+		rows := sqlmock.NewRows([]string{"n", "c"}).AddRow("agent-privycs-gw1", 5)
 		mock.ExpectQuery(regexp.QuoteMeta(q)).WillReturnRows(rows)
 	}
 	rec := httptest.NewRecorder()
@@ -253,7 +253,7 @@ func TestHandleAttackFunnel(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatal(err)
 	}
-	if len(resp.Events) != 1 || resp.Events[0].Agent != "dev" || len(resp.Bans) != 1 || resp.Bans[0].Origin != "suricata" {
+	if len(resp.Events) != 1 || resp.Events[0].Agent != "gw1" || len(resp.Bans) != 1 || resp.Bans[0].Origin != "suricata" {
 		t.Fatalf("resp = %+v", resp)
 	}
 	if resp.Cursor != (LiveAttackCursor{Alert: 151, Ban: 31, Decision: 40}) || resp.Stats.Alerts != 1760 || resp.Stats.Bans != 53 {
@@ -265,12 +265,12 @@ func TestHandleAttackFunnel(t *testing.T) {
 }
 
 func TestBuildLiveInterfacesFlows(t *testing.T) {
-	phone := lk("agent-privycs-dev", "wgShield1", "K1")
-	idle := lk("agent-privycs-dev", "awgShield1", "K1")
-	mobile := lk("agent-privycs-dev", "wgMobile1", "M")
-	home := lk("agent-privycs-dev", "wgRouter1", "R")
-	ex := lk("agent-privycs-dev", "AT-VIE-MV-001", "E")
-	exIdle := lk("agent-privycs-dev", "JP-OSA-MV-001", "F")
+	phone := lk("agent-privycs-gw1", "wgShield1", "K1")
+	idle := lk("agent-privycs-gw1", "awgShield1", "K1")
+	mobile := lk("agent-privycs-gw1", "wgMobile1", "M")
+	home := lk("agent-privycs-gw1", "wgRouter1", "R")
+	ex := lk("agent-privycs-gw1", "AT-VIE-MV-001", "E")
+	exIdle := lk("agent-privycs-gw1", "JP-OSA-MV-001", "F")
 	in := liveTrafficInput{
 		Meta: map[liveSeriesKey]livePeerMeta{
 			phone:  {Kind: "client", Name: "Phone", Protocol: liveProtoWireGuard, PeerID: 1},
@@ -285,7 +285,7 @@ func TestBuildLiveInterfacesFlows(t *testing.T) {
 		Extra: []LiveTrafficClient{{Name: "alice", Agent: "agent-privycs-us", Interface: "ovpn0", Protocol: liveProtoOpenVPN, Mbps: 0.5}},
 	}
 	ifaces, providers, flows := buildLiveInterfaces(in)
-	if len(ifaces) != 5 || ifaces[0].Name != "wgShield1" || ifaces[0].Agent != "dev" || ifaces[0].Active != 1 {
+	if len(ifaces) != 5 || ifaces[0].Name != "wgShield1" || ifaces[0].Agent != "gw1" || ifaces[0].Active != 1 {
 		t.Fatalf("ifaces = %+v", ifaces)
 	}
 	for _, i := range ifaces {
@@ -316,8 +316,8 @@ func TestBuildLiveInterfacesFlows(t *testing.T) {
 
 func TestSortedLiveFlowsDropsRoundedZero(t *testing.T) {
 	flows := sortedLiveFlows(map[LiveTrafficFlow]float64{
-		{Interface: "wgShield1", Agent: "dev", Provider: "wgVPNProviders1", Country: "JP"}: 1.3204,
-		{Interface: "wgShield2", Agent: "dev", Provider: "direct"}:                         0.0004,
+		{Interface: "wgShield1", Agent: "gw1", Provider: "wgVPNProviders1", Country: "JP"}: 1.3204,
+		{Interface: "wgShield2", Agent: "gw1", Provider: "direct"}:                         0.0004,
 		{Interface: "wg0", Agent: "s2s", Provider: "site_to_site"}:                         0,
 	})
 	if len(flows) != 1 || flows[0].Interface != "wgShield1" || flows[0].Mbps != 1.32 {
@@ -329,16 +329,16 @@ func TestSortedLiveFlowsDropsRoundedZero(t *testing.T) {
 // exit. They used to be drawn as direct traffic and left out of the client
 // list, the "clients -> exits" total and the ingress ring.
 func TestLiveExtraClientsFollowTheirExit(t *testing.T) {
-	ex := lk("agent-privycs-dev", "AT-VIE-MV-001", "E")
+	ex := lk("agent-privycs-gw1", "AT-VIE-MV-001", "E")
 	in := liveTrafficInput{
 		Meta:  map[liveSeriesKey]livePeerMeta{ex: {Kind: "exit", Name: "AT-VIE-MV-001", Country: "AT", Provider: "wgVPNProviders1"}},
 		Rates: map[liveSeriesKey]float64{ex: 2},
 		Extra: []LiveTrafficClient{
-			{Name: "alice", Agent: "agent-privycs-dev", Interface: "ovnShield1", Protocol: liveProtoOpenVPN, Mbps: 1.5,
+			{Name: "alice", Agent: "agent-privycs-gw1", Interface: "ovnShield1", Protocol: liveProtoOpenVPN, Mbps: 1.5,
 				Exit: "AT-VIE-MV-001", ExitCC: "AT", ExitLinked: true},
-			{Name: "bob", Agent: "agent-privycs-dev", Interface: "ipsShield1", Protocol: liveProtoIPSec, Mbps: 0.5,
+			{Name: "bob", Agent: "agent-privycs-gw1", Interface: "ipsShield1", Protocol: liveProtoIPSec, Mbps: 0.5,
 				Exit: "CH-ZRH-MV-002", ExitCC: "CH", ExitLinked: true}, // exit without counters
-			{Name: "carol", Agent: "agent-privycs-dev", Interface: "ovnMobile1", Protocol: liveProtoOpenVPN, Mbps: 0.25},
+			{Name: "carol", Agent: "agent-privycs-gw1", Interface: "ovnMobile1", Protocol: liveProtoOpenVPN, Mbps: 0.25},
 		},
 	}
 	_, _, flows := buildLiveInterfaces(in)
@@ -371,13 +371,13 @@ func TestLiveExtraClientsFollowTheirExit(t *testing.T) {
 func TestLiveOpenVPNClientsCarryTheirExitLink(t *testing.T) {
 	t0 := time.Now()
 	samples := []liveSample{
-		{Key: lk("agent-privycs-dev", "ovnShield1", "alice"), At: t0, Bytes: 0},
-		{Key: lk("agent-privycs-dev", "ovnShield1", "alice"), At: t0.Add(time.Second), Bytes: 125000},
-		{Key: lk("agent-privycs-dev", "ovnMobile1", "carol"), At: t0, Bytes: 0},
-		{Key: lk("agent-privycs-dev", "ovnMobile1", "carol"), At: t0.Add(time.Second), Bytes: 125000},
+		{Key: lk("agent-privycs-gw1", "ovnShield1", "alice"), At: t0, Bytes: 0},
+		{Key: lk("agent-privycs-gw1", "ovnShield1", "alice"), At: t0.Add(time.Second), Bytes: 125000},
+		{Key: lk("agent-privycs-gw1", "ovnMobile1", "carol"), At: t0, Bytes: 0},
+		{Key: lk("agent-privycs-gw1", "ovnMobile1", "carol"), At: t0.Add(time.Second), Bytes: 125000},
 	}
 	links := map[liveSeriesKey]liveShieldLink{
-		lk("agent-privycs-dev", "ovnShield1", "alice"): {ExitName: "AT-VIE-MV-001", Country: "AT"},
+		lk("agent-privycs-gw1", "ovnShield1", "alice"): {ExitName: "AT-VIE-MV-001", Country: "AT"},
 	}
 	got := map[string]LiveTrafficClient{}
 	for _, c := range liveOpenVPNClients(samples, links) {
@@ -395,9 +395,9 @@ func TestLiveOpenVPNClientsCarryTheirExitLink(t *testing.T) {
 // per minute over the minute, merged into the WireGuard points.
 func TestAddLiveExtraSeries(t *testing.T) {
 	m0 := liveT0.Truncate(time.Minute)
-	alice := lk("agent-privycs-dev", "ovnShield1", "alice")
-	carol := lk("agent-privycs-dev", "ovnMobile1", "carol")
-	vpn := lk("agent-privycs-dev", "ipsShield1", "bob@example.com")
+	alice := lk("agent-privycs-gw1", "ovnShield1", "alice")
+	carol := lk("agent-privycs-gw1", "ovnMobile1", "carol")
+	vpn := lk("agent-privycs-gw1", "ipsShield1", "bob@example.com")
 	links := map[liveSeriesKey]liveShieldLink{alice: {ExitName: "AT-VIE-MV-001", Country: "AT"}, vpn: {ExitName: "AT-VIE-MV-001", Country: "AT"}}
 	points := []LiveTrafficPoint{{At: m0.Add(time.Minute), ClientMbps: 1, S2SMbps: 2}}
 	samples := []liveSample{
@@ -439,9 +439,9 @@ func TestAddLiveExtraSeries(t *testing.T) {
 // device keeps the device id, a device without an exit appears only with real
 // traffic, and names are never merged across devices.
 func TestBuildLiveClientFlows(t *testing.T) {
-	phoneDev, phoneUS := lk("agent-privycs-dev", "wgShield1", "K1"), lk("agent-privycs-us", "wgShieldUS", "K1")
-	other, idle := lk("agent-privycs-dev", "wgMobile1", "K2"), lk("agent-privycs-dev", "wgMobile1", "K3")
-	home := lk("agent-privycs-dev", "wgRouter1", "R")
+	phoneDev, phoneUS := lk("agent-privycs-gw1", "wgShield1", "K1"), lk("agent-privycs-us", "wgShieldUS", "K1")
+	other, idle := lk("agent-privycs-gw1", "wgMobile1", "K2"), lk("agent-privycs-gw1", "wgMobile1", "K3")
+	home := lk("agent-privycs-gw1", "wgRouter1", "R")
 	got := buildLiveClientFlows(liveTrafficInput{
 		Meta: map[liveSeriesKey]livePeerMeta{
 			phoneDev: {Kind: "client", Name: "Phone", Protocol: liveProtoWireGuard, PeerID: 1},
@@ -452,13 +452,13 @@ func TestBuildLiveClientFlows(t *testing.T) {
 		},
 		Rates: map[liveSeriesKey]float64{phoneDev: 3, phoneUS: 0.002, other: 1, idle: 0.004, home: 9},
 		Links: map[int64]liveShieldLink{1: {ExitName: "AT-VIE-MV-001", Country: "AT"}, 2: {ExitName: "US-NYC-MV-001", Country: "US"}},
-		Extra: []LiveTrafficClient{{Name: "alice", Agent: "agent-privycs-dev", Interface: "ovnShield1", Protocol: liveProtoOpenVPN,
+		Extra: []LiveTrafficClient{{Name: "alice", Agent: "agent-privycs-gw1", Interface: "ovnShield1", Protocol: liveProtoOpenVPN,
 			Mbps: 0.5, Exit: "DE-FRA-MV-101", ExitCC: "DE", ExitLinked: true}},
 	})
 	want := []LiveClientFlow{
-		{Device: "K1", Name: "Phone", Protocol: liveProtoWireGuard, Agent: "dev", Interface: "wgShield1", Country: "AT", Mbps: 3},
-		{Device: "K2", Name: "Phone", Protocol: liveProtoWireGuard, Agent: "dev", Interface: "wgMobile1", Direct: true, Mbps: 1},
-		{Device: "openvpn/agent-privycs-dev/alice", Name: "alice", Protocol: liveProtoOpenVPN, Agent: "dev", Interface: "ovnShield1", Country: "DE", Mbps: 0.5},
+		{Device: "K1", Name: "Phone", Protocol: liveProtoWireGuard, Agent: "gw1", Interface: "wgShield1", Country: "AT", Mbps: 3},
+		{Device: "K2", Name: "Phone", Protocol: liveProtoWireGuard, Agent: "gw1", Interface: "wgMobile1", Direct: true, Mbps: 1},
+		{Device: "openvpn/agent-privycs-gw1/alice", Name: "alice", Protocol: liveProtoOpenVPN, Agent: "gw1", Interface: "ovnShield1", Country: "DE", Mbps: 0.5},
 		{Device: "K1", Name: "Phone", Protocol: liveProtoWireGuard, Agent: "us", Interface: "wgShieldUS", Country: "US", Mbps: 0.002},
 	}
 	if len(got) != len(want) {

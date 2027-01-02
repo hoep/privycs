@@ -225,7 +225,7 @@ async function loadAgents() {
     // it carries the gateway host's metrics for the dashboard, not a real VPN site.
     //
     // NOT `!a.is_system_agent`: that flag is also true for a REAL agent co-located
-    // with the gateway (agent-privycs-dev runs on the gateway host, so it is marked
+    // with the gateway (agent-privycs-gw1 runs on the gateway host, so it is marked
     // is_system_agent + hybrid). The backend's /api/v1/agents already drops the true
     // pseudo-agent (Conn == nil) and deliberately keeps the co-located real one --
     // see GetConnectedAgents(). Re-filtering on the flag here dropped that real agent

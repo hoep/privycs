@@ -71,7 +71,7 @@ func TestClearTerminalBinaryUpdateStateOnReconnect(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			const agentID = "agent-privycs-dev"
+			const agentID = "agent-privycs-gw1"
 
 			binaryUpdateStatesMu.Lock()
 			binaryUpdateStates[agentID] = &agentBinaryUpdateState{

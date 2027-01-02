@@ -15,7 +15,7 @@ func TestP2OverRoutStatMatchesAndApply_FirstCallStoresAndReturnsFalse(t *testing
 		AgentID:      "agent-1",
 		ExitProtocol: "wireguard",
 		ExitID:       7,
-		VIPv4:        "10.100.10.5",
+		VIPv4:        "10.20.10.5",
 	}
 
 	if got := c.matchesAndApply("wg:peer-1", decision); got != false {
@@ -29,7 +29,7 @@ func TestP2OverRoutStatMatchesAndApply_SameDecisionReturnsTrue(t *testing.T) {
 		AgentID:      "agent-1",
 		ExitProtocol: "wireguard",
 		ExitID:       7,
-		VIPv4:        "10.100.10.5",
+		VIPv4:        "10.20.10.5",
 	}
 
 	c.matchesAndApply("wg:peer-1", decision)
@@ -40,8 +40,8 @@ func TestP2OverRoutStatMatchesAndApply_SameDecisionReturnsTrue(t *testing.T) {
 
 func TestP2OverRoutStatMatchesAndApply_DifferentDecisionReturnsFalseAndUpdates(t *testing.T) {
 	c := newOverlayAppliedState()
-	first := appliedRoutingDecision{AgentID: "agent-1", ExitProtocol: "wireguard", ExitID: 7, VIPv4: "10.100.10.5"}
-	second := appliedRoutingDecision{AgentID: "agent-1", ExitProtocol: "wireguard", ExitID: 8, VIPv4: "10.100.10.5"}
+	first := appliedRoutingDecision{AgentID: "agent-1", ExitProtocol: "wireguard", ExitID: 7, VIPv4: "10.20.10.5"}
+	second := appliedRoutingDecision{AgentID: "agent-1", ExitProtocol: "wireguard", ExitID: 8, VIPv4: "10.20.10.5"}
 
 	c.matchesAndApply("wg:peer-1", first)
 	if got := c.matchesAndApply("wg:peer-1", second); got != false {

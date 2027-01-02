@@ -88,13 +88,13 @@ func TestFlowDNS(t *testing.T) {
 	updateBody, err := json.Marshal(GlobalDNSSettings{
 		DomainSuffixes: []string{dnsFlowSuffix, dnsFlowSuffix2},
 		InternalDNSRecords: []InternalDNSRecord{
-			{Hostname: "gateway", IP: "10.100.10.150", Type: "A", Domain: dnsFlowSuffix},
-			{Hostname: "vault", IP: "10.100.10.200", Type: "A", Domain: dnsFlowSuffix2},
+			{Hostname: "gateway", IP: "10.20.10.150", Type: "A", Domain: dnsFlowSuffix},
+			{Hostname: "vault", IP: "10.20.10.200", Type: "A", Domain: dnsFlowSuffix2},
 		},
 		CoreDNSPort:            dnsFlowPort,
 		BindMode:               dnsFlowBindMode,
 		UpstreamForwardEnabled: true,
-		UpstreamForwardServers: []string{"10.100.10.8", "10.100.11.8"},
+		UpstreamForwardServers: []string{"10.20.10.8", "10.20.11.8"},
 	})
 	if err != nil {
 		t.Fatalf("marshal update request: %v", err)
@@ -165,7 +165,7 @@ func TestFlowDNS(t *testing.T) {
 	if len(dbRecords) != 2 {
 		t.Fatalf("DB internal_dns_records: expected 2 rows, got %d (%v)", len(dbRecords), dbRecords)
 	}
-	if dbRecords[0].Hostname != "gateway" || dbRecords[0].IP != "10.100.10.150" || dbRecords[0].Domain != dnsFlowSuffix {
+	if dbRecords[0].Hostname != "gateway" || dbRecords[0].IP != "10.20.10.150" || dbRecords[0].Domain != dnsFlowSuffix {
 		t.Fatalf("DB internal_dns_records[0] mismatch: %+v", dbRecords[0])
 	}
 	if dbRecords[1].Hostname != "vault" || dbRecords[1].Domain != dnsFlowSuffix2 {

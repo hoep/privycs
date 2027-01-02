@@ -232,7 +232,7 @@ func TestOpenVPNSQL_GetInterfacePushSets(t *testing.T) {
 	mock.ExpectQuery(`SELECT COALESCE\(push_dns, '\{\}'\), COALESCE\(push_routes, '\{\}'\), agent_id`).
 		WithArgs(2548).
 		WillReturnRows(sqlmock.NewRows([]string{"push_dns", "push_routes", "agent_id"}).
-			AddRow([]byte(`{10.100.255.5,10.100.10.150}`),
+			AddRow([]byte(`{10.100.255.5,10.20.10.150}`),
 				[]byte(`{10.100.255.5 255.255.255.255 vpn_gateway}`),
 				"agent-privycs-edge-arm"))
 

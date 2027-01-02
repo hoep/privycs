@@ -402,8 +402,8 @@ $routeErrors = 0
 # via its own path, e.g. site2site) -- mirrors the IPv4 complement above.
 {{range .TunnelRoutesV6}}try { Add-VpnConnectionRoute -ConnectionName $VPNName -DestinationPrefix "{{.}}" -ErrorAction Stop; $routeCount++ } catch { $routeErrors++ }
 {{end}}{{if .DNSHostRoutes}}# Force VPN routing for DNS server IPs with host routes.
-# DNS servers may sit inside an excluded network (e.g. 10.100.10.150 in
-# excluded 10.100.10.0/24). A host route (/32 IPv4, /128 IPv6) has higher
+# DNS servers may sit inside an excluded network (e.g. 192.0.2.10 in
+# excluded 192.0.2.0/24). A host route (/32 IPv4, /128 IPv6) has higher
 # priority than the wider exclusion, ensuring DNS always goes through VPN.
 {{range .DNSHostRoutes}}try { Add-VpnConnectionRoute -ConnectionName $VPNName -DestinationPrefix "{{.}}" -ErrorAction Stop; $routeCount++; Write-Host "  DNS host route: {{.}} (forced through VPN)" -ForegroundColor Green } catch { $routeErrors++ }
 {{end}}{{end}}Write-Host "  $routeCount routes added$(if ($routeErrors -gt 0) { " ($routeErrors errors)" })" -ForegroundColor $(if ($routeErrors -eq 0) { "Green" } else { "Yellow" })

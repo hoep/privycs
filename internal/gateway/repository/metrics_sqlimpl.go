@@ -122,8 +122,8 @@ func (r *MetricsSQL) RunGapBackfillFunctionRow(ctx context.Context, funcName str
 // cost: the sole caller (APIHandlers.HandleMetrics) filters by the ?agent_id=
 // query parameter, and system_metrics_timeseries.agent_id is the only column
 // in either metrics table that actually holds agent IDs
-// ("agent-privycs-dev", ...). server_metrics_timeseries.server_id holds a host
-// name ("privycs-dev") and its agent_id is the constant "gateway-agent", so
+// ("agent-privycs-gw1", ...). server_metrics_timeseries.server_id holds a host
+// name ("privycs-gw1") and its agent_id is the constant "gateway-agent", so
 // filtering that table by an agent ID would return zero rows for every agent
 // while still succeeding -- a silent empty response instead of a loud failure.
 // Its memory_total_mb would also have fed megabytes into the memory_total key

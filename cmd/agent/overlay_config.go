@@ -249,7 +249,7 @@ func IsOverlayVethSubnet(cidr string) bool {
 	// 3. They are dynamically allocated by CalculateVethSubnet
 	//
 	// Legitimate routes in this range might be:
-	// - WireGuard peer networks (10.100.10.0/24, etc.)
+	// - WireGuard peer networks (192.0.2.0/24, etc.)
 	// - Management networks with /24 or larger prefixes
 
 	// Get prefix length if available

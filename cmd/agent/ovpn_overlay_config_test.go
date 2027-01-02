@@ -253,7 +253,7 @@ func TestIsOvpnOverlayVethSubnet(t *testing.T) {
 		{name: "veth host IP matches", cidr: "10.201.5.1/30", want: true},
 		{name: "veth subnet matches", cidr: "10.201.0.0/16", want: true},
 		{name: "wireguard overlay does not match", cidr: "10.200.5.0/30", want: false},
-		{name: "vpn pool does not match", cidr: "10.100.10.0/24", want: false},
+		{name: "vpn pool does not match", cidr: "10.20.10.0/24", want: false},
 		{name: "empty string does not match", cidr: "", want: false},
 	}
 

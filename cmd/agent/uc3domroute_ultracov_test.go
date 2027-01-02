@@ -199,7 +199,7 @@ func TestUc3DomRouteDetectVPNSubnets(t *testing.T) {
 		}
 		// ip -4 -o addr show
 		return uc3domOut(
-			"2: wg0    inet 10.100.10.1/24 scope global wg0\n" +
+			"2: wg0    inet 10.20.10.1/24 scope global wg0\n" +
 				"3: eth0    inet 203.0.113.5/24 scope global eth0\n")
 	})
 
@@ -208,11 +208,11 @@ func TestUc3DomRouteDetectVPNSubnets(t *testing.T) {
 	for _, s := range subnets {
 		found[s] = true
 	}
-	if !found["10.100.10.1"] && !found["10.100.10.0/24"] {
+	if !found["10.20.10.1"] && !found["10.20.10.0/24"] {
 		// ipToSubnet masks to network address
 	}
-	if !found["10.100.10.0/24"] {
-		t.Errorf("expected wg0 subnet 10.100.10.0/24, got %v", subnets)
+	if !found["10.20.10.0/24"] {
+		t.Errorf("expected wg0 subnet 10.20.10.0/24, got %v", subnets)
 	}
 	if !found["10.50.60.0/24"] {
 		t.Errorf("expected swanctl pool subnet 10.50.60.0/24, got %v", subnets)
@@ -302,12 +302,12 @@ func TestUc3DomRouteGetLocalDNSTargetIP(t *testing.T) {
 	t.Run("management_interface_private", func(t *testing.T) {
 		uc3domSwapExec(t, func(_ string, args []string) *exec.Cmd {
 			if uc3domHas(args, "eth1") {
-				return uc3domOut("3: eth1    inet 10.100.10.150/24 scope global eth1\n")
+				return uc3domOut("3: eth1    inet 10.20.10.150/24 scope global eth1\n")
 			}
 			return uc3domOut("")
 		})
-		if ip := w.getLocalDNSTargetIP(); ip != "10.100.10.150" {
-			t.Errorf("got %q, want 10.100.10.150", ip)
+		if ip := w.getLocalDNSTargetIP(); ip != "10.20.10.150" {
+			t.Errorf("got %q, want 10.20.10.150", ip)
 		}
 	})
 
@@ -365,13 +365,13 @@ func TestUc3DomRouteDiscoverInternalDNSServers(t *testing.T) {
 	t.Run("via_ss", func(t *testing.T) {
 		uc3domSwapExec(t, func(_ string, args []string) *exec.Cmd {
 			if uc3domHas(args, "-tulnp") {
-				return uc3domOut("udp UNCONN 0 0 10.100.10.8:53 0.0.0.0:*\n")
+				return uc3domOut("udp UNCONN 0 0 10.20.10.8:53 0.0.0.0:*\n")
 			}
 			return uc3domOut("")
 		})
 		servers := w.discoverInternalDNSServers()
-		if len(servers) != 1 || servers[0] != "10.100.10.8" {
-			t.Errorf("got %v, want [10.100.10.8]", servers)
+		if len(servers) != 1 || servers[0] != "10.20.10.8" {
+			t.Errorf("got %v, want [10.20.10.8]", servers)
 		}
 	})
 
@@ -792,7 +792,7 @@ func TestUc3DomRouteCleanupLegacyDNSInterception(t *testing.T) {
 		}
 		return uc3domTrue()
 	})
-	w.cleanupLegacyDNSInterceptionRules("10.100.10.0/24")
+	w.cleanupLegacyDNSInterceptionRules("10.20.10.0/24")
 }
 
 // ---------------------------------------------------------------------------
@@ -928,7 +928,7 @@ func TestUc3DomRouteEnsureIPSecPoolDNSConfig(t *testing.T) {
 		return uc3domTrue() // swanctl --load-pools
 	})
 
-	w.ensureIPSecPoolDNSConfig("10.100.10.150")
+	w.ensureIPSecPoolDNSConfig("10.20.10.150")
 	if !wrote {
 		t.Error("expected updated swanctl pool config to be written")
 	}
@@ -1002,7 +1002,7 @@ func TestUc3DomRouteEnsureVPNSubnetRoutesInTable100(t *testing.T) {
 		// else (IPv6 dump, swanctl pools, table-100 checks) returns empty so
 		// the route is treated as missing and an add is attempted.
 		if uc3domHas(args, "-4") && uc3domHas(args, "addr") {
-			return uc3domOut("9: wg0    inet 10.100.10.1/24 scope global wg0\n")
+			return uc3domOut("9: wg0    inet 10.20.10.1/24 scope global wg0\n")
 		}
 		if uc3domHas(args, "add") {
 			return uc3domTrue()

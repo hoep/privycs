@@ -10,7 +10,7 @@ GATEWAY_HOST="${2:-localhost}"
 
 if [[ -z "$AGENT_ID" ]]; then
     echo "Usage: $0 <agent-id> [gateway-host]"
-    echo "Example: $0 berlin-office 10.100.10.150"
+    echo "Example: $0 berlin-office 192.0.2.10"
     exit 1
 fi
 

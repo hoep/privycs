@@ -20,7 +20,7 @@ func TestValidatePeerPayload(t *testing.T) {
 			payload: &AddPeerPayload{
 				InterfaceName: "wg0",
 				PublicKey:     "M59gWJ1E/V0X5m6sNqDOLh1bxpPexfMd8+sFp8+8qx0=",
-				WgInterfaceIP: "10.100.10.50/32",
+				WgInterfaceIP: "10.20.10.50/32",
 				AllowedIPs:    []string{"0.0.0.0/0", "::/0"},
 			},
 			expectError: false,
@@ -30,7 +30,7 @@ func TestValidatePeerPayload(t *testing.T) {
 			payload: &AddPeerPayload{
 				InterfaceName:       "wg1",
 				PublicKey:           "M59gWJ1E/V0X5m6sNqDOLh1bxpPexfMd8+sFp8+8qx0=",
-				WgInterfaceIP:       "10.100.10.50/32",
+				WgInterfaceIP:       "10.20.10.50/32",
 				AllowedIPs:          []string{"192.168.1.0/24"},
 				Endpoint:            "192.168.1.100:51820",
 				PersistentKeepalive: 25,
@@ -42,7 +42,7 @@ func TestValidatePeerPayload(t *testing.T) {
 			name: "Missing interface name",
 			payload: &AddPeerPayload{
 				PublicKey:     "M59gWJ1E/V0X5m6sNqDOLh1bxpPexfMd8+sFp8+8qx0=",
-				WgInterfaceIP: "10.100.10.50/32",
+				WgInterfaceIP: "10.20.10.50/32",
 				AllowedIPs:    []string{"0.0.0.0/0"},
 			},
 			expectError: true,
@@ -52,7 +52,7 @@ func TestValidatePeerPayload(t *testing.T) {
 			name: "Missing public key",
 			payload: &AddPeerPayload{
 				InterfaceName: "wg0",
-				WgInterfaceIP: "10.100.10.50/32",
+				WgInterfaceIP: "10.20.10.50/32",
 				AllowedIPs:    []string{"0.0.0.0/0"},
 			},
 			expectError: true,
@@ -63,7 +63,7 @@ func TestValidatePeerPayload(t *testing.T) {
 			payload: &AddPeerPayload{
 				InterfaceName: "wg0",
 				PublicKey:     "shortkey",
-				WgInterfaceIP: "10.100.10.50/32",
+				WgInterfaceIP: "10.20.10.50/32",
 				AllowedIPs:    []string{"0.0.0.0/0"},
 			},
 			expectError: true,
@@ -84,7 +84,7 @@ func TestValidatePeerPayload(t *testing.T) {
 			payload: &AddPeerPayload{
 				InterfaceName: "wg0",
 				PublicKey:     "M59gWJ1E/V0X5m6sNqDOLh1bxpPexfMd8+sFp8+8qx0=",
-				WgInterfaceIP: "10.100.10.50/32",
+				WgInterfaceIP: "10.20.10.50/32",
 				AllowedIPs:    []string{},
 			},
 			expectError: true,
@@ -152,7 +152,7 @@ func TestBuildPeerSection(t *testing.T) {
 			name: "Minimal peer section",
 			payload: &AddPeerPayload{
 				PublicKey:     "M59gWJ1E/V0X5m6sNqDOLh1bxpPexfMd8+sFp8+8qx0=",
-				WgInterfaceIP: "10.100.10.50/32",
+				WgInterfaceIP: "10.20.10.50/32",
 				AllowedIPs:    []string{"0.0.0.0/0", "::/0"},
 			},
 			expected: []string{
@@ -165,7 +165,7 @@ func TestBuildPeerSection(t *testing.T) {
 			name: "Full peer section with all fields",
 			payload: &AddPeerPayload{
 				PublicKey:           "M59gWJ1E/V0X5m6sNqDOLh1bxpPexfMd8+sFp8+8qx0=",
-				WgInterfaceIP:       "10.100.10.50/32",
+				WgInterfaceIP:       "10.20.10.50/32",
 				AllowedIPs:          []string{"192.168.1.0/24"},
 				Endpoint:            "192.168.1.100:51820",
 				PersistentKeepalive: 25,
@@ -184,7 +184,7 @@ func TestBuildPeerSection(t *testing.T) {
 			name: "Peer section without optional fields",
 			payload: &AddPeerPayload{
 				PublicKey:     "M59gWJ1E/V0X5m6sNqDOLh1bxpPexfMd8+sFp8+8qx0=",
-				WgInterfaceIP: "10.100.10.50/32",
+				WgInterfaceIP: "10.20.10.50/32",
 				AllowedIPs:    []string{"10.0.0.0/8"},
 			},
 			expected: []string{
@@ -197,7 +197,7 @@ func TestBuildPeerSection(t *testing.T) {
 			name: "Multiple AllowedIPs",
 			payload: &AddPeerPayload{
 				PublicKey:     "M59gWJ1E/V0X5m6sNqDOLh1bxpPexfMd8+sFp8+8qx0=",
-				WgInterfaceIP: "10.100.10.50/32",
+				WgInterfaceIP: "10.20.10.50/32",
 				AllowedIPs:    []string{"192.168.1.0/24", "10.0.0.0/8", "172.16.0.0/12"},
 			},
 			expected: []string{
@@ -237,7 +237,7 @@ func TestBuildPeerSectionOptionalFields(t *testing.T) {
 	// Test with no optional fields
 	payload := &AddPeerPayload{
 		PublicKey:     "M59gWJ1E/V0X5m6sNqDOLh1bxpPexfMd8+sFp8+8qx0=",
-		WgInterfaceIP: "10.100.10.50/32",
+		WgInterfaceIP: "10.20.10.50/32",
 		AllowedIPs:    []string{"0.0.0.0/0"},
 	}
 
@@ -322,7 +322,7 @@ func BenchmarkValidatePeerPayload(b *testing.B) {
 	payload := &AddPeerPayload{
 		InterfaceName: "wg0",
 		PublicKey:     "M59gWJ1E/V0X5m6sNqDOLh1bxpPexfMd8+sFp8+8qx0=",
-		WgInterfaceIP: "10.100.10.50/32",
+		WgInterfaceIP: "10.20.10.50/32",
 		AllowedIPs:    []string{"0.0.0.0/0", "::/0"},
 	}
 
@@ -336,7 +336,7 @@ func BenchmarkValidatePeerPayload(b *testing.B) {
 func BenchmarkBuildPeerSection(b *testing.B) {
 	payload := &AddPeerPayload{
 		PublicKey:           "M59gWJ1E/V0X5m6sNqDOLh1bxpPexfMd8+sFp8+8qx0=",
-		WgInterfaceIP:       "10.100.10.50/32",
+		WgInterfaceIP:       "10.20.10.50/32",
 		AllowedIPs:          []string{"192.168.1.0/24", "10.0.0.0/8"},
 		Endpoint:            "192.168.1.100:51820",
 		PersistentKeepalive: 25,

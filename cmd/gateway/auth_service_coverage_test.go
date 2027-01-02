@@ -54,7 +54,6 @@ func covNewAuthService(t *testing.T) (*AuthService, sqlmock.Sqlmock) {
 		BcryptCost:         bcrypt.MinCost,
 		MaxFailedAttempts:  5,
 		LockoutDuration:    30 * time.Minute,
-		PasswordMinLength:  8,
 	}
 	getDB := func() *sql.DB { return db }
 	return NewAuthService(getDB, config), mock
@@ -341,7 +340,7 @@ func TestCovChangePasswordTooShort(t *testing.T) {
 		"127.0.0.1", "cov-agent")
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "at least 8 characters long")
+	assert.Contains(t, err.Error(), "at least 12 characters long")
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 

@@ -470,9 +470,9 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 		// the redirect-gateway directive. Without it OpenVPN only redirects
 		// IPv4 default; clients keep using their native IPv6 default and
 		// leak v6 traffic outside the tunnel — observed as
-		// "VPN public IP shows exit IP for v4 but home prefix for v6"
-		// on client-macbook-shielded with home v6 prefix
-		// 2001:db8:f604:8b00::/56. The DB stores the v4-only directive
+		// "VPN public IP shows exit IP for v4 but the provider's prefix for
+		// v6" on a laptop behind a dual-stack line (e.g. 2001:db8:1200::/56).
+		// The DB stores the v4-only directive
 		// (`redirect-gateway def1 bypass-dhcp`); the agent enriches it
 		// here per-client based on whether v6 is actually assigned.
 		if redirectGW, ok := args["redirect_gateway"].(string); ok && redirectGW != "" {

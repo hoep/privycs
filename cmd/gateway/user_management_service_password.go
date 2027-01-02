@@ -29,8 +29,8 @@ func (s *UserManagementService) SetUserPassword(ctx context.Context, userID, new
 	// Strength is enforced here, not only in the browser: the endpoint is
 	// reachable without the UI, and an administrator setting a weak password for
 	// someone else is exactly the case a client-side check does not cover.
-	if res := NewPasswordValidator().ValidatePassword(newPassword); !res.Valid {
-		return &passwordPolicyError{errs: res.Errors}
+	if err := validateAccountPassword(newPassword); err != nil {
+		return err
 	}
 
 	// An LDAP user's password lives in the directory. A local password set

@@ -25,24 +25,24 @@ func TestCN1RoutUnixParseLinuxRouteLine(t *testing.T) {
 	}{
 		{
 			name:        "default route",
-			line:        "default via 10.100.11.1 dev eth0",
+			line:        "default via 10.20.11.1 dev eth0",
 			wantNetwork: "0.0.0.0/0",
-			wantGateway: "10.100.11.1",
+			wantGateway: "10.20.11.1",
 			wantDevice:  "eth0",
 			wantDefault: true,
 		},
 		{
 			name:        "directly connected with CIDR",
-			line:        "10.100.11.0/24 dev eth0 proto kernel scope link src 10.100.11.9",
-			wantNetwork: "10.100.11.0/24",
+			line:        "10.20.11.0/24 dev eth0 proto kernel scope link src 10.20.11.9",
+			wantNetwork: "10.20.11.0/24",
 			wantGateway: "",
 			wantDevice:  "eth0",
 		},
 		{
 			name:        "via gateway with CIDR",
-			line:        "10.100.10.0/24 via 10.100.11.1 dev eth0",
-			wantNetwork: "10.100.10.0/24",
-			wantGateway: "10.100.11.1",
+			line:        "10.20.10.0/24 via 10.20.11.1 dev eth0",
+			wantNetwork: "10.20.10.0/24",
+			wantGateway: "10.20.11.1",
 			wantDevice:  "eth0",
 		},
 		{

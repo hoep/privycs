@@ -12,7 +12,7 @@ func TestP2WebsAuthHandIpToNetworkComputesSlash24(t *testing.T) {
 		in   string
 		want string
 	}{
-		{"10.100.10.8", "10.100.10.0/24"},
+		{"10.20.10.8", "10.20.10.0/24"},
 		{"192.168.1.55", "192.168.1.0/24"},
 		{"not-an-ip", ""},
 		{"", ""},

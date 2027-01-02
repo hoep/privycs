@@ -12,7 +12,7 @@ import (
 )
 
 // Ports CoreDNS may NOT use on a Privycs agent, and the safe values it falls
-// back to. Both defaults are what a healthy agent (agent-privycs-dev) already
+// back to. Both defaults are what a healthy agent (agent-privycs-gw1) already
 // runs; the broken ones were sitting in dns_configurations for the other agents.
 const (
 	// CoreDNS serves the shielded/overlay DNS path here. :53 belongs to dnsmasq
@@ -310,7 +310,7 @@ func (m *CoreDNSManager) getInternalIPs() string {
 			continue
 		}
 
-		// Extract IP address (format: "inet 10.100.10.150/24 ...")
+		// Extract IP address (format: "inet 192.0.2.10/24 ...")
 		parts := strings.Fields(line)
 		if len(parts) < 2 {
 			continue

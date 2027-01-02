@@ -1914,7 +1914,7 @@ func (w *WebSocketAgent) setupDomainRoutingDNSInterception() {
 
 	// Ensure routing table 100 has routes for ALL VPN subnets.
 	// Table 100 is used by source-based policy routing for the server's local IP
-	// (e.g., "ip rule from 10.100.10.150 lookup 100"). Without VPN subnet routes
+	// (e.g., "ip rule from 192.0.2.10 lookup 100"). Without VPN subnet routes
 	// in this table, DNS responses from dnsmasq to VPN clients go via the default
 	// route (eth0) instead of the correct tunnel interface, causing DNS failures.
 	// WireGuard interfaces add their routes via PostUp commands, but OpenVPN and
@@ -2180,7 +2180,7 @@ func (w *WebSocketAgent) detectDnsmasqIPv6() string {
 
 // ensureVPNSubnetRoutesInTable100 adds routes for all VPN interface subnets to
 // routing table 100. This table is used by source-based policy routing for the
-// server's local IP (e.g., dnsmasq at 10.100.10.150). Without these routes, DNS
+// server's local IP (e.g., dnsmasq at 192.0.2.10). Without these routes, DNS
 // responses from dnsmasq to VPN clients are routed via the default gateway (eth0)
 // instead of the correct tunnel interface (tun0/tun1/wg0/etc.), causing DNS to
 // fail for VPN clients.
@@ -2648,7 +2648,7 @@ func (w *WebSocketAgent) cleanupLegacyDNSInterceptionRules(subnet string) {
 // open-resolver firewall DROPs :53 on the agent's public IP, and a reply sourced
 // from a public IP does not route back to a shielded client — so a public target
 // silently black-holes DNS for shielded clients. The gateway host has an internal
-// IP on its management NIC (e.g. eth1 = 10.100.10.150); a LEAF agent only has a
+// IP on its management NIC (e.g. eth1 = 192.0.2.10); a LEAF agent only has a
 // public eth0, so we must scan its VPN/overlay interfaces for a private IP and
 // NEVER fall back to the public one. (Regression: the old code returned the first
 // IP on eth1/ens1/enp1s0/eth0 — on leaf agents that is eth0's public IP, which
@@ -2980,7 +2980,7 @@ func (w *WebSocketAgent) ipToSubnet(ip, prefixLen string) string {
 	// site-to-site transits: 10.100.255.4/31 collapsed to 10.100.255.0/31, which
 	// collides with another link's real .0/31 so the table-100 return route was
 	// silently skipped. That is why "every new agent" past the first could not
-	// reach the gateway DNS IP (10.100.10.150). Proper masking fixes all prefixes.
+	// reach the gateway DNS IP (192.0.2.10). Proper masking fixes all prefixes.
 	_, ipNet, err := net.ParseCIDR(fmt.Sprintf("%s/%d", ip, prefix))
 	if err != nil {
 		return ""

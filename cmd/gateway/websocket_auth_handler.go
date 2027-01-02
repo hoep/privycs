@@ -411,7 +411,7 @@ func (g *Gateway) getDNSNetworksForAgent(agentID string) []string {
 	}
 
 	// Convert DNS server IPs to /24 networks
-	// e.g., 10.100.10.8 -> 10.100.10.0/24
+	// e.g., 192.0.2.8 -> 192.0.2.0/24
 	networkSet := make(map[string]bool)
 
 	if dnsPrimary.Valid && dnsPrimary.String != "" {
@@ -437,7 +437,7 @@ func (g *Gateway) getDNSNetworksForAgent(agentID string) []string {
 }
 
 // ipToNetwork converts an IP address to its /24 network
-// e.g., "10.100.10.8" -> "10.100.10.0/24"
+// e.g., "192.0.2.8" -> "192.0.2.0/24"
 func ipToNetwork(ipStr string) string {
 	ip := net.ParseIP(ipStr)
 	if ip == nil {

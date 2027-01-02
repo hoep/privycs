@@ -51,7 +51,6 @@ func NewAuthManager(getDB func() *sql.DB) *AuthManager {
 		BcryptCost:         12,
 		MaxFailedAttempts:  5,
 		LockoutDuration:    30 * time.Minute,
-		PasswordMinLength:  8,
 	}
 
 	// Initialize services

@@ -76,7 +76,7 @@ async function loadGatewayUrl() {
     return `http://${hostname}:8090`;
   }
 
-  // Fallback - ALWAYS use nginx routing for privycs domains (including privycs-dev)
+  // Fallback - ALWAYS use nginx routing for privycs domains (including privycs-gw1)
   if (hostname.includes('privycs')) {
     console.log('🔧 Runtime config: Using nginx routing for', hostname);
     return `https://${hostname}`;
@@ -103,7 +103,7 @@ async function loadPrivycsConfig() {
 
       // Build API URL from config (NO HARDCODING!)
       let apiBaseUrl;
-      if (hostname === 'localhost' || hostname.startsWith('127.0.0.1') || hostname.startsWith('10.100.10.')) {
+      if (hostname === 'localhost' || hostname.startsWith('127.0.0.1')) {
         // Local development - use localhost with gateway port
         apiBaseUrl = `${protocol}://${hostname}:${config.gateway?.port || 8090}`;
       } else if (domain) {

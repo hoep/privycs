@@ -73,7 +73,7 @@ func (g *Gateway) noteAgentConnectionIfOrphaned(agent *AgentConnection) bool {
 	// connection is still alive -- because a dead one draining its queue looks
 	// identical from here.
 	//
-	// THE FALSE POSITIVE THIS FIXES. On 2026-09-19 agent-privycs-dev dropped and
+	// THE FALSE POSITIVE THIS FIXES. On 2026-09-19 agent-privycs-gw1 dropped and
 	// reconnected within two seconds, and this watchdog raised CRITICAL in the
 	// gap:
 	//

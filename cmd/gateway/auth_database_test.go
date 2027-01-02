@@ -41,7 +41,6 @@ func newAuthServiceForDBTest(t *testing.T) (*AuthService, sqlmock.Sqlmock) {
 		BcryptCost:         4,
 		MaxFailedAttempts:  5,
 		LockoutDuration:    30 * time.Minute,
-		PasswordMinLength:  8,
 	}
 	getDB := func() *sql.DB { return db }
 	return NewAuthService(getDB, config), mock

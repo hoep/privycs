@@ -104,7 +104,7 @@ type AgentRuntimeConfig struct {
 	OverlayVethBaseSubnet   string // Base subnet for veth pairs (e.g., "10.200.0.0/16")
 	OverlayVethPrefixLength int    // Prefix length for individual veth subnets (e.g., 28 for /28)
 	// DNS networks that need to be routed back to host from namespaces
-	DNSNetworks []string // e.g., ["10.100.10.0/24", "10.100.11.0/24"]
+	DNSNetworks []string // e.g., ["192.0.2.0/24", "198.51.100.0/24"]
 }
 
 // GatewayClientConfig configuration for gateway connection

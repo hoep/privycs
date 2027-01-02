@@ -22,7 +22,7 @@ func TestValidateAddPeerRequest(t *testing.T) {
 			name: "Valid full tunnel peer",
 			request: &AddPeerRequest{
 				PublicKey:     "M59gWJ1E/V0X5m6sNqDOLh1bxpPexfMd8+sFp8+8qx0=",
-				WgInterfaceIP: "10.100.10.50/32",
+				WgInterfaceIP: "10.20.10.50/32",
 				TunnelType:    "full",
 			},
 			expectError: false,
@@ -31,7 +31,7 @@ func TestValidateAddPeerRequest(t *testing.T) {
 			name: "Valid split tunnel with server networks",
 			request: &AddPeerRequest{
 				PublicKey:      "M59gWJ1E/V0X5m6sNqDOLh1bxpPexfMd8+sFp8+8qx0=",
-				WgInterfaceIP:  "10.100.10.50/32",
+				WgInterfaceIP:  "10.20.10.50/32",
 				TunnelType:     "split",
 				ServerNetworks: "192.168.1.0/24",
 			},
@@ -41,7 +41,7 @@ func TestValidateAddPeerRequest(t *testing.T) {
 			name: "Valid split tunnel with peer networks",
 			request: &AddPeerRequest{
 				PublicKey:     "M59gWJ1E/V0X5m6sNqDOLh1bxpPexfMd8+sFp8+8qx0=",
-				WgInterfaceIP: "10.100.10.50/32",
+				WgInterfaceIP: "10.20.10.50/32",
 				TunnelType:    "split",
 				PeerNetworks:  "192.168.2.0/24",
 			},
@@ -51,7 +51,7 @@ func TestValidateAddPeerRequest(t *testing.T) {
 			name: "Valid with preshared key",
 			request: &AddPeerRequest{
 				PublicKey:     "M59gWJ1E/V0X5m6sNqDOLh1bxpPexfMd8+sFp8+8qx0=",
-				WgInterfaceIP: "10.100.10.50/32",
+				WgInterfaceIP: "10.20.10.50/32",
 				TunnelType:    "full",
 				PresharedKey:  "K8wFztNQg7L0F5n8Y3xP4+M7gT2vRqZ9eC1fA0HjWzU=",
 			},
@@ -60,7 +60,7 @@ func TestValidateAddPeerRequest(t *testing.T) {
 		{
 			name: "Missing public key",
 			request: &AddPeerRequest{
-				WgInterfaceIP: "10.100.10.50/32",
+				WgInterfaceIP: "10.20.10.50/32",
 				TunnelType:    "full",
 			},
 			expectError: true,
@@ -70,7 +70,7 @@ func TestValidateAddPeerRequest(t *testing.T) {
 			name: "Invalid public key length (too short)",
 			request: &AddPeerRequest{
 				PublicKey:     "shortkey",
-				WgInterfaceIP: "10.100.10.50/32",
+				WgInterfaceIP: "10.20.10.50/32",
 				TunnelType:    "full",
 			},
 			expectError: true,
@@ -80,7 +80,7 @@ func TestValidateAddPeerRequest(t *testing.T) {
 			name: "Invalid public key length (too long)",
 			request: &AddPeerRequest{
 				PublicKey:     "7fW3dQXBwXQdL7fW3dQXBwXQdL7fW3dQXBwXQdL7fW3dQXBwXQdL1=",
-				WgInterfaceIP: "10.100.10.50/32",
+				WgInterfaceIP: "10.20.10.50/32",
 				TunnelType:    "full",
 			},
 			expectError: true,
@@ -99,7 +99,7 @@ func TestValidateAddPeerRequest(t *testing.T) {
 			name: "Invalid tunnel type",
 			request: &AddPeerRequest{
 				PublicKey:     "M59gWJ1E/V0X5m6sNqDOLh1bxpPexfMd8+sFp8+8qx0=",
-				WgInterfaceIP: "10.100.10.50/32",
+				WgInterfaceIP: "10.20.10.50/32",
 				TunnelType:    "invalid",
 			},
 			expectError: true,
@@ -109,7 +109,7 @@ func TestValidateAddPeerRequest(t *testing.T) {
 			name: "Split tunnel without networks",
 			request: &AddPeerRequest{
 				PublicKey:     "M59gWJ1E/V0X5m6sNqDOLh1bxpPexfMd8+sFp8+8qx0=",
-				WgInterfaceIP: "10.100.10.50/32",
+				WgInterfaceIP: "10.20.10.50/32",
 				TunnelType:    "split",
 			},
 			expectError: true,
@@ -119,7 +119,7 @@ func TestValidateAddPeerRequest(t *testing.T) {
 			name: "Invalid preshared key length",
 			request: &AddPeerRequest{
 				PublicKey:     "M59gWJ1E/V0X5m6sNqDOLh1bxpPexfMd8+sFp8+8qx0=",
-				WgInterfaceIP: "10.100.10.50/32",
+				WgInterfaceIP: "10.20.10.50/32",
 				TunnelType:    "full",
 				PresharedKey:  "shortpsk",
 			},
@@ -166,17 +166,17 @@ func TestBuildAllowedIPs(t *testing.T) {
 		{
 			name: "IPv4 address only",
 			request: &AddPeerRequest{
-				WgInterfaceIP: "10.100.10.50/32",
+				WgInterfaceIP: "10.20.10.50/32",
 			},
-			expected: []string{"10.100.10.50/32"},
+			expected: []string{"10.20.10.50/32"},
 		},
 		{
 			name: "IPv4 and IPv6 addresses",
 			request: &AddPeerRequest{
-				WgInterfaceIP:   "10.100.10.50/32",
+				WgInterfaceIP:   "10.20.10.50/32",
 				WgInterfaceIPv6: "fd00::50/128",
 			},
-			expected: []string{"10.100.10.50/32", "fd00::50/128"},
+			expected: []string{"10.20.10.50/32", "fd00::50/128"},
 		},
 		{
 			name: "IPv6 address only",
@@ -220,7 +220,7 @@ func TestBuildWebSocketPayload(t *testing.T) {
 
 	request := &AddPeerRequest{
 		PublicKey:           "7fW3dQXBwXQdL7fW3dQXBwXQdL7fW3dQXBwXQdL1=",
-		WgInterfaceIP:       "10.100.10.50/32",
+		WgInterfaceIP:       "10.20.10.50/32",
 		Endpoint:            "192.168.1.100:51820",
 		PersistentKeepalive: 25,
 		PresharedKey:        "8fW3dQXBwXQdL8fW3dQXBwXQdL8fW3dQXBwXQdL2=",
@@ -260,7 +260,7 @@ func TestBuildWebSocketPayloadOptionalFields(t *testing.T) {
 
 	request := &AddPeerRequest{
 		PublicKey:     "7fW3dQXBwXQdL7fW3dQXBwXQdL7fW3dQXBwXQdL1=",
-		WgInterfaceIP: "10.100.10.50/32",
+		WgInterfaceIP: "10.20.10.50/32",
 		// No Endpoint, PersistentKeepalive, or PresharedKey
 	}
 	allowedIPs := []string{"192.168.1.0/24"}
@@ -285,7 +285,7 @@ func BenchmarkValidateAddPeerRequest(b *testing.B) {
 	g := &Gateway{}
 	req := &AddPeerRequest{
 		PublicKey:     "7fW3dQXBwXQdL7fW3dQXBwXQdL7fW3dQXBwXQdL1=",
-		WgInterfaceIP: "10.100.10.50/32",
+		WgInterfaceIP: "10.20.10.50/32",
 		TunnelType:    "full",
 	}
 

@@ -195,7 +195,7 @@ func TestCharVPNMetricsHistory_DBError_500(t *testing.T) {
 	h, mock := newMetricsHistoryHandler(t)
 
 	mock.ExpectQuery("SELECT agent_id FROM wireguard_metrics_timeseries").
-		WillReturnRows(sqlmock.NewRows([]string{"agent_id"}).AddRow("agent-privycs-dev"))
+		WillReturnRows(sqlmock.NewRows([]string{"agent_id"}).AddRow("agent-privycs-gw1"))
 	mock.ExpectQuery("FROM wireguard_metrics_timeseries").
 		WithArgs("", 30, vpnHistoryStep).
 		WillReturnError(errCharDB)

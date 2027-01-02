@@ -97,7 +97,7 @@ describe('ipValidation', () => {
 
 describe('isInternalAddress', () => {
   it('recognises internal addresses', () => {
-    for (const h of ['10.100.10.151', '172.16.0.1', '172.31.255.1', '192.168.1.1', '100.64.0.1', '127.0.0.1', '169.254.1.1', 'fd00::1', 'fe80::1', '::1', '[fd45::4]']) {
+    for (const h of ['10.20.10.151', '172.16.0.1', '172.31.255.1', '192.168.1.1', '100.64.0.1', '127.0.0.1', '169.254.1.1', 'fd00::1', 'fe80::1', '::1', '[fd45::4]']) {
       expect(isInternalAddress(h), h).toBe(true)
     }
   })

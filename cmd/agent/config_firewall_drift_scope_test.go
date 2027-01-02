@@ -2,7 +2,7 @@ package main
 
 // Pins the SCOPE of the firewall drift monitor.
 //
-// The bug: on agent-privycs-dev the monitor logged "Firewall drift detected:
+// The bug: on agent-privycs-gw1 the monitor logged "Firewall drift detected:
 // 6190 change(s) found" every 30 seconds, forever, while agent_config_drift held
 // 22 rows for that agent. It was auditing rules it does not own -- the
 // PRIVYCS-ACCESS ACL chain, the overlay/veth FORWARD rules of 98 exit
@@ -75,7 +75,7 @@ func driftTypes(items []DriftItem) string {
 // GUARANTEE: every rule population that another subsystem rewrites on its own
 // schedule is attributed to that subsystem and therefore excluded from the audit.
 // These are the exact families that made up the 6,190-item flood on
-// agent-privycs-dev.
+// agent-privycs-gw1.
 func TestFirewallRuleOwner_ForeignRulePopulationsAreAttributed(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -186,7 +186,7 @@ func TestFirewallRuleOwner_OrdinaryRulesRemainInScope(t *testing.T) {
 // ============================================================================
 
 // GUARANTEE: this is the flood, reproduced in miniature. The baseline holds no
-// rules (agent-privycs-dev's applied_state is
+// rules (agent-privycs-gw1's applied_state is
 // {"iptables":{"ipv4_rules":null,"ipv6_rules":null}}) and the live box is full of
 // foreign rules. Every one of them used to be reported as "added", on every
 // cycle. The comparison must now report NOTHING: there is nothing here this
@@ -406,7 +406,7 @@ func TestDriftResourcePath_FitsTheColumnAndStaysDistinct(t *testing.T) {
 // applied" is what made every live rule on the box look like an addition.
 func TestBaselineRules_NullIsUnknownNotEmpty(t *testing.T) {
 	var section map[string]interface{}
-	// The applied_state actually stored for agent-privycs-dev.
+	// The applied_state actually stored for agent-privycs-gw1.
 	if err := json.Unmarshal([]byte(`{"ipv4_rules": null, "ipv6_rules": null}`), &section); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
@@ -483,7 +483,7 @@ func TestCompareFirewallStates_NullBaselineAndForeignRulesProduceNoDrift(t *test
 // lands in the send channel, and this test fails.
 func TestReportFirewallDrift_SendsNothingWhileUnauthenticated(t *testing.T) {
 	w := &WebSocketAgent{
-		config:         &GatewayClientConfig{AgentID: "agent-privycs-dev"},
+		config:         &GatewayClientConfig{AgentID: "agent-privycs-gw1"},
 		prioritySendCh: make(chan []byte, 4),
 		// conn == nil and authenticated == false -> IsConnected() is false
 	}

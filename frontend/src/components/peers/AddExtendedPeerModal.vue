@@ -375,7 +375,7 @@
                         type="text"
                         required
                         class="inp mono"
-                        placeholder="10.100.10.50/32"
+                        placeholder="192.0.2.50/32"
                       />
                     </div>
 

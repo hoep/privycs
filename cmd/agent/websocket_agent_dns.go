@@ -105,7 +105,7 @@ func (w *WebSocketAgent) handleDNSConfigSync(msg *GatewayMessage) {
 	}
 
 	// Ensure routing table 100 has routes for ALL VPN subnets (WireGuard, OpenVPN, IPSec).
-	// Table 100 is used by source-based policy routing for dnsmasq (10.100.10.150).
+	// Table 100 is used by source-based policy routing for dnsmasq (192.0.2.10).
 	// Without these routes, DNS responses to VPN clients go via the default gateway
 	// instead of the correct tunnel/xfrm path. IPSec is especially affected since
 	// it has no physical interface (uses xfrm), so routes must be added explicitly.

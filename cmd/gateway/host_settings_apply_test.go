@@ -152,7 +152,7 @@ func TestHostnameValidation(t *testing.T) {
 			t.Errorf("validateHostname(%q) accepted it", bad)
 		}
 	}
-	for _, good := range []string{"privycs-dev", "gw01", "a", "host.example.com"} {
+	for _, good := range []string{"privycs-gw1", "gw01", "a", "host.example.com"} {
 		if err := validateHostname(good); err != nil {
 			t.Errorf("validateHostname(%q) = %v", good, err)
 		}
@@ -236,7 +236,7 @@ func TestAppliersFailClosedWithoutAFake(t *testing.T) {
 	// Values chosen so that even a broken guard cannot apply anything: the
 	// timezone is not a real zone, and the hostname read comes first and fails.
 	if err := applySystemHostSettings(context.Background(),
-		&SystemSettings{Hostname: "privycs-dev", Timezone: "Mars/Olympus"}); err == nil {
+		&SystemSettings{Hostname: "privycs-gw1", Timezone: "Mars/Olympus"}); err == nil {
 		t.Error("applySystemHostSettings reported success with no fake installed")
 	}
 	if err := applySecurityHostSettings(context.Background(),

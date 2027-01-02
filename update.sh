@@ -12,7 +12,7 @@
 #   --skip-connect   Skip privycs-connect update
 # ============================================================================
 
-UPDATE_SCRIPT_VERSION="1.4.6"
+UPDATE_SCRIPT_VERSION="1.4.7"
 
 set -e
 
@@ -313,7 +313,8 @@ run_db_migrations() {
         log_warn "Could not read DB name/user from config - skipping migrations"
         return 0
     fi
-    local url="postgres://${dbu}:${dbpass}@${dbh}:${dbp}/${dbn}?sslmode=${dbssl}"
+    # Password in the environment: the command line is readable by every user.
+    local url="postgres://${dbu}@${dbh}:${dbp}/${dbn}?sslmode=${dbssl}"
 
     if ! ensure_migrate_cli; then
         log_warn "migrate CLI unavailable - skipping migrations (schema not upgraded)"
@@ -336,7 +337,7 @@ run_db_migrations() {
 
     # Probe the recorded version; if unset, record the baseline first.
     local verout vrc=0 ver
-    verout="$("$MIGRATE_BIN" -path "$mdir" -database "$url" version 2>&1)" || vrc=$?
+    verout="$(PGPASSWORD="$dbpass" "$MIGRATE_BIN" -path "$mdir" -database "$url" version 2>&1)" || vrc=$?
     if [ $vrc -ne 0 ]; then
         if ! echo "$verout" | grep -qiE "no migration"; then
             log_err "Could not read the migration version - schema NOT upgraded:"
@@ -345,7 +346,7 @@ run_db_migrations() {
             return 0
         fi
         log_info "No migration version recorded - registering baseline (force 0)"
-        "$MIGRATE_BIN" -path "$mdir" -database "$url" force 0 >/dev/null 2>&1 || true
+        PGPASSWORD="$dbpass" "$MIGRATE_BIN" -path "$mdir" -database "$url" force 0 >/dev/null 2>&1 || true
     else
         log_info "Current migration version: $verout"
         ver="${verout%% *}"   # "<version>" or "<version> (dirty)"
@@ -361,7 +362,7 @@ run_db_migrations() {
 
     # Apply pending migrations. Treat "no change" as success.
     local out rc=0
-    out="$("$MIGRATE_BIN" -path "$mdir" -database "$url" up 2>&1)" || rc=$?
+    out="$(PGPASSWORD="$dbpass" "$MIGRATE_BIN" -path "$mdir" -database "$url" up 2>&1)" || rc=$?
     if echo "$out" | grep -qiE "no change"; then
         log_ok "Database already up to date (no change)"
     elif [ $rc -eq 0 ]; then
@@ -455,6 +456,7 @@ restart_services_on_abort() {
         SERVICES_STOPPED=false
         log_err "Update aborted (exit $rc) - starting the Privycs services again"
         start_privycs_services
+        [ -z "${UNIT_BACKUP:-}" ] || confirm_gateway_unit
         log_err "Fix the cause above, then re-run the update."
     fi
 }
@@ -1467,6 +1469,68 @@ ensure_suricata_service() {
 }
 ensure_suricata_service
 
+# /metrics is for a Prometheus on this host; anyone else needs an API key. The
+# gateway tells the two apart by the forwarding headers, which the block of
+# installations up to 0.9.6.162 did not send. Restores the files if nginx rejects
+# the result. Idempotent and non-fatal.
+ensure_metrics_nginx_headers() {
+    local site real keep changed=""
+    keep=$(mktemp -d)   # not next to the files: nginx would load a copy there
+    for site in /etc/nginx/sites-available/privycs.conf /etc/nginx/sites-enabled/* /etc/nginx/conf.d/*.conf; do
+        [ -f "$site" ] || continue
+        real=$(readlink -f "$site")
+        awk '
+            function flush_block(   add, p) {
+                if (buf ~ /proxy_pass[[:space:]]+https?:\/\/(127\.0\.0\.1|localhost|\[::1\])/) {
+                    if (buf !~ /proxy_set_header[[:space:]]+Host/) add = add "        proxy_set_header Host $host;\n"
+                    if (buf !~ /proxy_set_header[[:space:]]+X-Real-IP/) add = add "        proxy_set_header X-Real-IP $remote_addr;\n"
+                    if (buf !~ /proxy_set_header[[:space:]]+X-Forwarded-For/) add = add "        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n"
+                    if (buf !~ /proxy_set_header[[:space:]]+X-Forwarded-Proto/) add = add "        proxy_set_header X-Forwarded-Proto $scheme;\n"
+                    if (add != "") {
+                        p = length(buf)
+                        while (p > 0 && substr(buf, p, 1) != "}") p--
+                        head = substr(buf, 1, p - 1); tail = substr(buf, p)
+                        sub(/[ \t]+$/, "", head)
+                        if (head !~ /\n$/) head = head "\n"
+                        buf = head add "    " tail
+                    }
+                }
+                printf "%s", buf; buf = ""; inb = 0
+            }
+            !inb && /^[[:space:]]*location[[:space:]]+((=|\^~)[[:space:]]+)?\/metrics\/?[[:space:]]*\{/ { inb = 1; depth = 0 }
+            inb {
+                buf = buf $0 "\n"
+                line = $0; sub(/#.*/, "", line)
+                depth += gsub(/\{/, "", line) - gsub(/\}/, "", line)
+                if (depth <= 0) flush_block()
+                next
+            }
+            { print }
+            END { if (inb) printf "%s", buf }
+        ' "$real" > "$keep/new" || continue
+        if ! cmp -s "$real" "$keep/new"; then
+            cp -p "$real" "$keep/$(printf '%s' "$real" | tr '/' '|')"
+            cat "$keep/new" > "$real"
+            changed="$changed $real"
+        fi
+    done
+    if [ -z "$changed" ]; then
+        rm -rf "$keep"
+        return 0
+    fi
+    if ! command -v nginx >/dev/null 2>&1 || nginx -t >/dev/null 2>&1; then
+        systemctl reload nginx 2>/dev/null || true
+        log_ok "nginx: /metrics asks for an API key from outside"
+    else
+        for real in $changed; do cat "$keep/$(printf '%s' "$real" | tr '/' '|')" > "$real"; done
+        log_warn "nginx: rejected the change for /metrics; left the configuration as it was."
+        log_warn "  /metrics stays readable from outside. Add to its location block:"
+        log_warn '  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;'
+    fi
+    rm -rf "$keep"
+}
+ensure_metrics_nginx_headers
+
 # The hourly log rotation is a script in /etc/cron.hourly. Slim systems have no
 # cron, so it could neither be written nor run. Idempotent and non-fatal.
 ensure_hourly_cron() {
@@ -1486,12 +1550,129 @@ ensure_hourly_cron() {
 }
 ensure_hourly_cron
 
+# A systemd unit is readable by every user of the server, and installations up to
+# 0.9.6.162 had DATABASE_URL with the database password in the gateway's. The
+# password belongs in secrets.env (0600), which the unit loads and which wins
+# over DATABASE_URL anyway. Runs while the services are stopped; the files as
+# they were stay in UNIT_BACKUP until confirm_gateway_unit has seen the gateway
+# work without the password in its unit. Idempotent and non-fatal.
+UNIT_BACKUP=""
+UNIT_PASSWORD_PATTERN='DATABASE_URL=postgres(ql)?://[^:/@[:space:]"]+:[^[:space:]"]*@'
+move_db_password_out_of_unit() {
+    local f name units="" secrets="$PRIVYCS_CONFIG/secrets.env" cfg="$PRIVYCS_HOME/config/privycs.json"
+    for f in /etc/systemd/system/privycs* /etc/systemd/system/privycs*.d/*; do
+        [ -f "$f" ] || continue
+        grep -qE "$UNIT_PASSWORD_PATTERN" "$f" || continue
+        case "$f" in
+            *.service|*.service.d/*.conf) units="$units $f" ;;
+            *)  # a copy someone kept: systemd does not read it
+                chmod 0600 "$f"
+                log_warn "Old copy of a unit with the database password, now readable by root only: $f" ;;
+        esac
+    done
+    for f in "$secrets" "$cfg"; do
+        [ -f "$f" ] && chmod o-rwx "$f"
+    done
+    [ -n "$units" ] || return 0
+
+    # The password the gateway uses today: secrets.env, then privycs.json, then
+    # the unit. url is the database it is used for, without the password.
+    local raw url pw stored=true
+    raw=$(grep -hoE 'DATABASE_URL=postgres(ql)?://[^[:space:]"]+' $units | head -1)
+    raw=${raw#DATABASE_URL=}
+    url=$(printf '%s' "$raw" | sed -E 's#^([a-z]+://[^:/@]+):.*@#\1@#')
+    grep -qE '^[[:space:]]*(export[[:space:]]+)?PRIVYCS_DB_PASSWORD=.' "$secrets" 2>/dev/null || stored=false
+    if [ -f "$cfg" ]; then
+        pw=$(resolve_db_password "$cfg")
+        url=$(python3 - "$cfg" 2>/dev/null <<'PY' || printf '%s' "$url"
+import json, sys
+d = json.load(open(sys.argv[1]))["database"]
+print("postgres://%s@%s:%d/%s?sslmode=%s" % (d["username"], d["host"], d["port"], d["name"], d.get("ssl_mode") or "disable"))
+PY
+)
+    elif [ "$stored" = true ]; then
+        pw=$(resolve_db_password /dev/null)
+    fi
+    if [ -z "${pw:-}" ]; then
+        pw=$(printf '%s' "$raw" | sed -E 's#^[a-z]+://[^:/@]+:(.*)@.*#\1#')
+        pw=$(printf '%b' "${pw//%/\\x}")
+    fi
+    case "$pw" in
+        ''|*[!A-Za-z0-9._~+/=@%:,!^*-]*)
+            log_warn "The database password cannot be moved to $secrets by itself (empty, or a character that needs quoting)."
+            log_warn "  Set PRIVYCS_DB_PASSWORD there, then remove the password from:$units"
+            return 0 ;;
+    esac
+    if command -v psql >/dev/null 2>&1 && ! PGPASSWORD="$pw" psql "$url" -tAc "SELECT 1" >/dev/null 2>&1; then
+        log_warn "The configured database password does not work -- leaving the gateway's unit as it is."
+        return 0
+    fi
+
+    UNIT_BACKUP=$(mktemp -d "$PRIVYCS_CONFIG/.unit-backup.XXXXXX")
+    for f in $units "$secrets"; do
+        [ -f "$f" ] || continue
+        name=$(printf '%s' "$f" | tr '/' '|')
+        cp -p "$f" "$UNIT_BACKUP/$name"
+    done
+    if [ "$stored" = false ]; then
+        if [ ! -f "$secrets" ]; then
+            ( umask 077; : > "$secrets" )
+            chown --reference="$PRIVYCS_CONFIG" "$secrets" 2>/dev/null || true
+        fi
+        printf '\nPRIVYCS_DB_PASSWORD=%s\n' "$pw" >> "$secrets"
+    fi
+    for f in $units; do
+        sed -E "s#(DATABASE_URL=postgres(ql)?://[^:/@[:space:]\"]+):[^[:space:]\"]*@#\1@#" "$f" > "$UNIT_BACKUP/new"
+        cat "$UNIT_BACKUP/new" > "$f"
+    done
+    f=/etc/systemd/system/privycs-gateway.service
+    if [ -f "$f" ] && ! grep -qE '^EnvironmentFile=.*secrets\.env' "$f"; then
+        sed "/^\[Service\]/a EnvironmentFile=$secrets" "$f" > "$UNIT_BACKUP/new"
+        cat "$UNIT_BACKUP/new" > "$f"
+    fi
+    rm -f "$UNIT_BACKUP/new"
+    systemctl daemon-reload
+    log_ok "Database password removed from the systemd unit; it is read from $secrets"
+    log_info "Every user of this server could read it there, and the system log may still have it."
+    log_info "  To be safe, set a new one in the console under Settings > System Config."
+}
+
+# confirm_gateway_unit waits for the gateway to report a working database
+# (/health) and puts the old unit back when it does not.
+confirm_gateway_unit() {
+    [ -n "$UNIT_BACKUP" ] || return 0
+    local port f i
+    port=$(grep -A12 '"gateway":[[:space:]]*{' "$PRIVYCS_HOME/config/privycs.json" 2>/dev/null \
+        | grep -o '"port":[[:space:]]*[0-9]*' | head -1 | grep -o '[0-9]*' || true)
+    for i in $(seq 1 60); do
+        if curl -fsS -m 3 "http://127.0.0.1:${port:-8090}/health" >/dev/null 2>&1 \
+            || curl -fsSk -m 3 "https://127.0.0.1:${port:-8090}/health" >/dev/null 2>&1; then
+            rm -rf "$UNIT_BACKUP"
+            UNIT_BACKUP=""
+            return 0
+        fi
+        sleep 2
+    done
+    log_err "The gateway does not report a working database -- putting the old systemd unit back."
+    for f in "$UNIT_BACKUP"/*; do
+        [ -f "$f" ] && cp -p "$f" "$(basename "$f" | tr '|' '/')"
+    done
+    rm -rf "$UNIT_BACKUP"
+    UNIT_BACKUP=""
+    systemctl daemon-reload
+    systemctl restart privycs-gateway 2>/dev/null || true
+    log_err "  The database password is still in the unit. Check: journalctl -u privycs-gateway"
+}
+
+move_db_password_out_of_unit
+
 log_ok "System maintenance complete"
 
 # --- Start services ---
 log_step "Starting Privycs Services"
 start_privycs_services
 SERVICES_STOPPED=false
+confirm_gateway_unit
 
 # Verify
 sleep 2

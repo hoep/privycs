@@ -152,7 +152,7 @@ func validateSuricataMessage(msg *GatewayMessage) error {
 	}
 
 	// Agent ID validation: must be non-empty string (can be UUID or hostname-based)
-	// No length restriction - agent IDs like "agent-privycs-dev" are valid
+	// No length restriction - agent IDs like "agent-privycs-gw1" are valid
 	if len(msg.AgentID) < 3 {
 		return fmt.Errorf("invalid agent_id format: too short")
 	}

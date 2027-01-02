@@ -170,7 +170,7 @@ func TestUc5DomRouteIpToSubnet(t *testing.T) {
 	cases := []struct {
 		ip, prefix, want string
 	}{
-		{"10.100.10.5", "24", "10.100.10.0/24"},
+		{"10.20.10.5", "24", "10.20.10.0/24"},
 		{"10.8.0.7", "32", "10.8.0.0/24"},         // /32 widened to /24
 		{"10.100.255.5", "31", "10.100.255.4/31"}, // real network masking
 		{"1.2.3", "24", ""},                       // not 4 octets
@@ -656,7 +656,7 @@ func TestUc5DomRouteDetectVPNSubnets(t *testing.T) {
 	w := uc5domrouteAgent()
 	uc5domrouteSwapExec(t, uc5domrouteHandler(
 		uc5domrouteRoute{contains: "-4 -o addr show", out: "" +
-			"3: wg0    inet 10.100.10.1/24 brd 10.100.10.255 scope global wg0\n" +
+			"3: wg0    inet 10.20.10.1/24 brd 10.20.10.255 scope global wg0\n" +
 			"4: tun0   inet 10.8.0.1/24 scope global tun0\n" +
 			"2: eth0   inet 192.0.2.5/24 scope global eth0\n"},
 		uc5domrouteRoute{contains: "swanctl --list-pools", out: "pool1 10.100.126.0 0 / 0 / 253\n"},
@@ -867,7 +867,7 @@ func TestUc5DomRouteEnsureVPNSubnetRoutesInTable100(t *testing.T) {
 	w := uc5domrouteAgent()
 	uc5domrouteSwapExec(t, uc5domrouteHandler(
 		uc5domrouteRoute{contains: "-4 -o addr show", out: "" +
-			"3: wg0 inet 10.100.10.1/24 scope global wg0\n" +
+			"3: wg0 inet 10.20.10.1/24 scope global wg0\n" +
 			"7: wg_FSN inet 10.255.0.4/31 scope global wg_FSN\n"},
 		uc5domrouteRoute{contains: "-6 -o addr show scope global", out: ""},
 		uc5domrouteRoute{contains: "route show table 100", out: ""}, // routes missing -> add

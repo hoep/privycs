@@ -161,14 +161,14 @@ describe('DnsConfig.vue', () => {
   it('splits the upstream list by family on load and merges it on save', async () => {
     const { wrapper } = await mountView('agent-1', {
       config: {
-        upstream_servers: ['10.100.10.8', '2001:db8::53'],
+        upstream_servers: ['10.20.10.8', '2001:db8::53'],
         coredns_prometheus_port: 9200,
         coredns_health_port: 8190,
         last_sync_error: 'DNSSEC validation not enabled: dnsmasq on this site was built without DNSSEC',
       },
       dns_server_mode: 'custom',
     })
-    expect(wrapper.vm.config.upstream_servers).toEqual(['10.100.10.8'])
+    expect(wrapper.vm.config.upstream_servers).toEqual(['10.20.10.8'])
     expect(wrapper.vm.config.upstream_servers_ipv6).toEqual(['2001:db8::53'])
     expect(wrapper.text()).toContain('built without DNSSEC')
 
@@ -177,7 +177,7 @@ describe('DnsConfig.vue', () => {
     await wrapper.vm.saveConfig()
     const put = apiRequest.mock.calls.find(([, o]) => o?.method === 'PUT')
     const body = JSON.parse(put[1].body)
-    expect(body.upstream_servers).toEqual(['10.100.10.8', '2001:db8::53', '2001:db8::54'])
+    expect(body.upstream_servers).toEqual(['10.20.10.8', '2001:db8::53', '2001:db8::54'])
     expect(body).not.toHaveProperty('upstream_servers_ipv6')
     expect(body.coredns_prometheus_port).toBe(9200)
     expect(body.coredns_health_port).toBe(8190)

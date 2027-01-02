@@ -472,13 +472,13 @@ func (g *InterfaceConfigGenerator) generateOverlayClientsRolePostUp(iface *entit
 	commands = g.generateServerRolePostUp(iface, externalIf)
 
 	// CRITICAL FIX: Allow interface to accept packets destined to local IPs
-	// Without this, packets from overlay clients to server's own IP (e.g., 10.100.10.150) are dropped
+	// Without this, packets from overlay clients to server's own IP (e.g., 192.0.2.10) are dropped
 	commands = append(commands, "sysctl -w net.ipv4.conf.%i.accept_local=1")
 	commands = append(commands, "sysctl -w net.ipv4.conf.%i.route_localnet=1")
 
 	// CRITICAL FIX: Add route to routing table 100 for this interface's subnet
 	// This fixes asymmetric routing when server replies to overlay clients
-	// (server's local IP 10.100.10.150 has policy routing that uses table 100)
+	// (server's local IP 192.0.2.10 has policy routing that uses table 100)
 	interfaceSubnet := g.getFirstSubnet(iface.Config.Address)
 	commands = append(commands, fmt.Sprintf("ip route add %s dev %%i scope link table 100", interfaceSubnet))
 

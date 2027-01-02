@@ -207,7 +207,7 @@ func (w *WebSocketAgent) applyNetworkAccessRules(rules []NetworkAccessRuleAgent,
 	w.ensureVPNSubnetForwarding()
 
 	// Step 1c: Ensure routing table 100 has routes for all VPN subnets.
-	// Table 100 is used for DNS response routing (dnsmasq at 10.100.10.150).
+	// Table 100 is used for DNS response routing (dnsmasq at 192.0.2.10).
 	// Without these routes, DNS responses to VPN clients go via eth0 instead
 	// of the correct tunnel interface. This runs here because OpenVPN/IPSec
 	// interfaces may not be up yet when the DNS/domain sync fires at startup.

@@ -8,7 +8,7 @@ import (
 func TestValidateDNSConfigUpdate(t *testing.T) {
 	ok := []UpdateDNSConfigRequest{
 		{},
-		{UpstreamServers: &[]string{"10.100.10.8", "2001:db8::53"}},
+		{UpstreamServers: &[]string{"10.20.10.8", "2001:db8::53"}},
 		{UpstreamServers: &[]string{}}, // empty = automatic
 		{CacheTTLSeconds: intp(300), CacheMaxSize: intp(5000), BindMode: strp("internal")},
 		{CoreDNSPort: intp(5353), CoreDNSPrometheusPort: intp(9153), CoreDNSHealthPort: intp(8180)},

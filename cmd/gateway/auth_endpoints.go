@@ -552,7 +552,7 @@ func (ae *AuthEndpoints) RegisterAuthRoutes(router *mux.Router) {
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAnyRole(ae.HandleChangePassword))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAnyRole(authMiddleware.SessionOnly(ae.HandleChangePassword)))))).Methods("POST", "OPTIONS")
 }
 
 // Helper methods
@@ -686,6 +686,10 @@ func (ae *AuthEndpoints) HandleRegister(w http.ResponseWriter, r *http.Request) 
 	// Validate input
 	if registerReq.Email == "" || registerReq.Password == "" || registerReq.FirstName == "" || registerReq.LastName == "" {
 		ae.sendBadRequest(w, "All fields are required")
+		return
+	}
+	if err := validateAccountPassword(registerReq.Password); err != nil {
+		ae.sendBadRequest(w, "Password does not meet requirements: "+err.Error())
 		return
 	}
 

@@ -23,7 +23,7 @@ import (
 //
 // Auditing those foreign rules is what produced the drift flood: with an empty
 // baseline the detector reported every live rule as drift_type="added" on every
-// 30 s cycle (measured on agent-privycs-dev: 6,190 phantom items per cycle,
+// 30 s cycle (measured on agent-privycs-gw1: 6,190 phantom items per cycle,
 // 4,637 IPv4 + 1,553 IPv6), forever, because nothing this module does can ever
 // make a rule it does not own disappear.
 //
@@ -48,7 +48,7 @@ const (
 	// cmd/gateway/network_access_sync.go) atomically REBUILDS the whole
 	// PRIVYCS-ACCESS chain on every peer connect/disconnect and every ACL sync.
 	// It is the single largest rule population on a busy host (5,469 rules on
-	// agent-privycs-dev) and it is correct for it to churn -- it tracks live
+	// agent-privycs-gw1) and it is correct for it to churn -- it tracks live
 	// peers. firewall_config never writes this chain.
 	ownerNetworkAccess = "network-access-acl"
 
@@ -68,7 +68,7 @@ const (
 	// ipsec_namespace_manager.go, websocket_agent_cross_protocol_routing.go, ...)
 	// own the FORWARD rules that stitch VPN/veth data-plane interfaces together.
 	// One exit namespace = its own veth pair + its own FORWARD rules; they appear
-	// and vanish as exits and clients come and go (701 rules on agent-privycs-dev).
+	// and vanish as exits and clients come and go (701 rules on agent-privycs-gw1).
 	ownerOverlayRouting = "overlay-routing"
 
 	// ownerPortForward: the inbound port-forwarding / ingress subsystem
@@ -400,7 +400,7 @@ var baselineWarnLatch struct {
 // A nil Go slice marshals to JSON null, and getActiveIptablesRules returns a nil
 // slice when it parses nothing (config_firewall.go), so a baseline captured on
 // the rule-deletion path can be persisted as {"ipv4_rules": null}. That is
-// exactly the applied_state stored for agent-privycs-dev:
+// exactly the applied_state stored for agent-privycs-gw1:
 //
 //	{"mode": "iptables", "iptables": {"ipv4_rules": null, "ipv6_rules": null}}
 //
@@ -545,7 +545,7 @@ func (w *WebSocketAgent) restrictToChains(rules map[string]interface{}, chains m
 //  1. OWNERSHIP -- rules owned by another subsystem (see firewallRuleOwner) are
 //     removed from BOTH sides. They churn on their own schedule and this module
 //     can neither fix nor keep them; auditing them produced 6,190 phantom items
-//     per cycle on agent-privycs-dev.
+//     per cycle on agent-privycs-gw1.
 //
 //  2. MANAGED CHAINS -- the added-direction is evaluated only for chains in
 //     which the baseline actually places a rule. You can only police a chain you

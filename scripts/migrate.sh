@@ -200,12 +200,12 @@ load_db_config() {
         fi
     fi
 
-    # Construct database URL
+    # Construct database URL. The password goes through the environment: the
+    # command line of migrate and psql is readable by every user.
     if [[ -n "$DB_PASSWORD" ]]; then
-        DATABASE_URL="postgres://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_NAME}?sslmode=${DB_SSLMODE}"
-    else
-        DATABASE_URL="postgres://${DB_USER}@${DB_HOST}:${DB_PORT}/${DB_NAME}?sslmode=${DB_SSLMODE}"
+        export PGPASSWORD="$DB_PASSWORD"
     fi
+    DATABASE_URL="postgres://${DB_USER}@${DB_HOST}:${DB_PORT}/${DB_NAME}?sslmode=${DB_SSLMODE}"
 
     log_info "Database: $DB_NAME at $DB_HOST:$DB_PORT"
 }

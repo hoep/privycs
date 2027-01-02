@@ -34,11 +34,11 @@ func TestResolveOpenVPNPushDNS_AgentDNSFirst(t *testing.T) {
 	gw, mock := gwWithMockDB(t)
 	mock.ExpectQuery("SELECT dns_ipv4_primary FROM agent_configurations").
 		WithArgs("agent-1").
-		WillReturnRows(sqlmock.NewRows([]string{"dns_ipv4_primary"}).AddRow("10.100.10.150"))
+		WillReturnRows(sqlmock.NewRows([]string{"dns_ipv4_primary"}).AddRow("10.20.10.150"))
 
 	got := gw.resolveOpenVPNPushDNS(context.Background(),
 		[]string{"1.1.1.1", "8.8.8.8"}, "agent-1")
-	if len(got) < 1 || got[0] != "10.100.10.150" {
+	if len(got) < 1 || got[0] != "10.20.10.150" {
 		t.Errorf("agent DNS must be first, got %v", got)
 	}
 }
@@ -52,14 +52,14 @@ func TestResolveOpenVPNPushDNS_DeduplicatesAgentDNS(t *testing.T) {
 	gw, mock := gwWithMockDB(t)
 	mock.ExpectQuery("SELECT dns_ipv4_primary FROM agent_configurations").
 		WithArgs("agent-1").
-		WillReturnRows(sqlmock.NewRows([]string{"dns_ipv4_primary"}).AddRow("10.100.10.150"))
+		WillReturnRows(sqlmock.NewRows([]string{"dns_ipv4_primary"}).AddRow("10.20.10.150"))
 
 	// pushDNS has the agent DNS already — must not be doubled.
 	got := gw.resolveOpenVPNPushDNS(context.Background(),
-		[]string{"10.100.10.150", "1.1.1.1"}, "agent-1")
+		[]string{"10.20.10.150", "1.1.1.1"}, "agent-1")
 	count := 0
 	for _, dns := range got {
-		if dns == "10.100.10.150" {
+		if dns == "10.20.10.150" {
 			count++
 		}
 	}
@@ -93,10 +93,10 @@ func TestResolveOpenVPNPushDNS_EmptyPushDNSWithAgentDNS(t *testing.T) {
 	gw, mock := gwWithMockDB(t)
 	mock.ExpectQuery("SELECT dns_ipv4_primary FROM agent_configurations").
 		WithArgs("agent-1").
-		WillReturnRows(sqlmock.NewRows([]string{"dns_ipv4_primary"}).AddRow("10.100.10.150"))
+		WillReturnRows(sqlmock.NewRows([]string{"dns_ipv4_primary"}).AddRow("10.20.10.150"))
 
 	got := gw.resolveOpenVPNPushDNS(context.Background(), nil, "agent-1")
-	if len(got) != 1 || got[0] != "10.100.10.150" {
-		t.Errorf("got %v want [10.100.10.150]", got)
+	if len(got) != 1 || got[0] != "10.20.10.150" {
+		t.Errorf("got %v want [10.20.10.150]", got)
 	}
 }

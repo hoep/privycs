@@ -5,7 +5,7 @@
 //
 // WHY a fake agent: a second REAL agent on this host is unsafe -- the real agent
 // launches host-global workers (CrowdSec infra, wireguard kernel monitor,
-// security reporters) that would collide with the production agent-privycs-dev
+// security reporters) that would collide with the production agent-privycs-gw1
 // and pollute the DB. This fixture instead speaks just enough of the agent<->
 // gateway WebSocket protocol to (a) register as a connected agent, (b) RECORD
 // every command the gateway sends it (so a probe can assert the gateway-side

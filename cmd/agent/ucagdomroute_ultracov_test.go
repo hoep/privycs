@@ -98,7 +98,7 @@ func TestUcAgDomRouteIPToSubnet(t *testing.T) {
 		want      string
 	}{
 		{"slash32_widens_to_24", "192.168.5.77", "32", "192.168.5.0/24"},
-		{"slash8_masks_octets", "10.100.10.5", "8", "10.0.0.0/8"},
+		{"slash8_masks_octets", "10.20.10.5", "8", "10.0.0.0/8"},
 		{"slash25_non_aligned_low", "10.0.0.5", "25", "10.0.0.0/25"},
 		{"slash25_non_aligned_high", "10.0.0.200", "25", "10.0.0.128/25"},
 		{"slash30_transit", "10.255.0.9", "30", "10.255.0.8/30"},

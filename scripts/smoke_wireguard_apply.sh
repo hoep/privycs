@@ -30,8 +30,8 @@
 set -uo pipefail
 
 GATEWAY_URL="${GATEWAY_URL:-http://localhost:8090}"
-SMOKE_EMAIL="${SMOKE_EMAIL:-test@test.com}"
-SMOKE_PASSWORD="${SMOKE_PASSWORD:-Testuser007#}"
+SMOKE_EMAIL="${SMOKE_EMAIL:?set it to the login email of a test account}"
+SMOKE_PASSWORD="${SMOKE_PASSWORD:?set it to the password of the test account}"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FIXTURE_PKG="./tools/agent_smoketest"

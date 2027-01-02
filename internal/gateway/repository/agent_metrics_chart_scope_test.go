@@ -64,10 +64,10 @@ func TestGetWGClientHistoryRows_JoinsOnAgentIDNotOnInterfaceNameAlone(t *testing
 		`NOT EXISTS.+FROM wireguard_metrics_timeseries wm\s+` +
 		`WHERE wm\.interface_name = wi\.interface_name\s+` +
 		`AND wm\.agent_id = wi\.agent_id`).
-		WithArgs("agent-privycs-dev").
+		WithArgs("agent-privycs-gw1").
 		WillReturnRows(sqlmock.NewRows([]string{"bucket", "wg_clients"}).AddRow("t", 0))
 
-	rows, err := NewAgentMetricsAgentSpecificSQL(db).GetWGClientHistoryRows(context.Background(), "agent-privycs-dev")
+	rows, err := NewAgentMetricsAgentSpecificSQL(db).GetWGClientHistoryRows(context.Background(), "agent-privycs-gw1")
 	if err != nil {
 		t.Fatalf("GetWGClientHistoryRows: %v", err)
 	}
@@ -180,10 +180,10 @@ func TestGetClientBreakdownRow_AllThreeProtocolsCountClientsPlusExits(t *testing
 	// query once and assert every leg against the captured text.
 	var captured string
 	mock.ExpectQuery(`(?s)wireguard_clients.+openvpn_clients.+ipsec_clients`).
-		WithArgs("agent-privycs-dev").
+		WithArgs("agent-privycs-gw1").
 		WillReturnRows(sqlmock.NewRows([]string{"wireguard_clients", "openvpn_clients", "ipsec_clients"}).AddRow(2, 26, 1))
 
-	row := NewAgentMetricsAgentSpecificSQL(db).GetClientBreakdownRow(context.Background(), "agent-privycs-dev")
+	row := NewAgentMetricsAgentSpecificSQL(db).GetClientBreakdownRow(context.Background(), "agent-privycs-gw1")
 	var wg, ovpn, ipsec int
 	if err := row.Scan(&wg, &ovpn, &ipsec); err != nil {
 		t.Fatalf("scan: %v", err)

@@ -51,7 +51,6 @@ func TestFlowAuth(t *testing.T) {
 		BcryptCost:         10, // production default is 12; 10 keeps the test fast, still real bcrypt
 		MaxFailedAttempts:  5,
 		LockoutDuration:    30 * time.Minute,
-		PasswordMinLength:  8,
 	}
 	as := NewAuthService(g.dbManager.GetDB, cfg)
 

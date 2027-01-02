@@ -51,16 +51,19 @@ func (api *PasskeyAPI) RegisterPasskeyEndpoints(router *mux.Router, authMiddlewa
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireUserOrAdmin(authMiddleware.SessionOnly(api.FinishPasskeyRegistration)))))).Methods("POST", "OPTIONS")
 
-	// Passkey authentication endpoints (public for login flow)
+	// Passkey authentication endpoints (public for login flow, with the same
+	// limit per address as the password login)
 	router.HandleFunc("/api/v1/auth/passkey/login/begin",
 		authMiddleware.CORSMiddleware(
-			authMiddleware.SecurityHeadersMiddleware(
-				authMiddleware.LoggingMiddleware(api.BeginPasskeyLogin)))).Methods("POST", "OPTIONS")
+			authMiddleware.AuthRateLimitMiddleware(
+				authMiddleware.SecurityHeadersMiddleware(
+					authMiddleware.LoggingMiddleware(api.BeginPasskeyLogin))))).Methods("POST", "OPTIONS")
 
 	router.HandleFunc("/api/v1/auth/passkey/login/finish",
 		authMiddleware.CORSMiddleware(
-			authMiddleware.SecurityHeadersMiddleware(
-				authMiddleware.LoggingMiddleware(api.FinishPasskeyLogin)))).Methods("POST", "OPTIONS")
+			authMiddleware.AuthRateLimitMiddleware(
+				authMiddleware.SecurityHeadersMiddleware(
+					authMiddleware.LoggingMiddleware(api.FinishPasskeyLogin))))).Methods("POST", "OPTIONS")
 
 	// Passkey management endpoints (require authentication)
 	router.HandleFunc("/api/v1/user/passkey/list",
@@ -204,52 +207,19 @@ func (api *PasskeyAPI) BeginPasskeyLogin(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	// Handle usernameless passkey authentication
-	if req.Usernameless {
-		assertion, sessionID, err := api.passkeyService.BeginDiscoverableLogin()
-		if err != nil {
-			logger.Error("Failed to begin usernameless passkey login: %v", err)
-			api.sendJSONError(w, "Failed to generate challenge", http.StatusInternalServerError)
-			return
-		}
-
-		// Return login options
-		response := map[string]interface{}{
-			"success":      true,
-			"session_id":   sessionID,
-			"options":      assertion,
-			"usernameless": true,
-		}
-
-		w.Header().Set("Content-Type", "application/json")
-		api.respondJSON(w, response)
-		return
-	}
-
-	// Traditional user-specific passkey authentication
-	var userID string
-	switch {
-	case req.UserID != "":
-		userID = req.UserID
-	case req.Email != "":
-		user, err := api.gateway.authManager.GetAuthService().GetUserByEmail(r.Context(), req.Email)
-		if err != nil {
-			logger.Error("User not found for passkey login: %s", req.Email)
-			api.sendJSONError(w, "User not found", http.StatusNotFound)
-			return
-		}
-		userID = user.ID
-	default:
+	if !req.Usernameless && req.UserID == "" && req.Email == "" {
 		logger.Error("Missing user identification in passkey login request")
 		api.sendJSONError(w, "User ID or email required", http.StatusBadRequest)
 		return
 	}
 
-	// Begin login
-	assertion, sessionID, err := api.passkeyService.BeginLogin(r.Context(), userID)
+	// The named account is not looked up. Whether it exists and has a passkey
+	// would otherwise show in the answer or in the time it takes; the browser
+	// finds the passkey for this console by itself.
+	assertion, sessionID, err := api.passkeyService.BeginDiscoverableLogin()
 	if err != nil {
-		logger.Error("Failed to begin passkey login for user %s: %v", userID, err)
-		api.sendJSONError(w, "Failed to begin passkey login", http.StatusInternalServerError)
+		logger.Error("Failed to begin passkey login: %v", err)
+		api.sendJSONError(w, "Failed to generate challenge", http.StatusInternalServerError)
 		return
 	}
 
@@ -259,11 +229,12 @@ func (api *PasskeyAPI) BeginPasskeyLogin(w http.ResponseWriter, r *http.Request)
 		"session_id": sessionID,
 		"options":    assertion,
 	}
+	if req.Usernameless {
+		response["usernameless"] = true
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	api.respondJSON(w, response)
-
-	logger.Info("Passkey login started for user %s", userID)
 }
 
 // FinishPasskeyLogin completes the passkey authentication process
@@ -353,19 +324,7 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 	}
 
 	// Traditional user-specific passkey authentication
-	userID := req.UserID
-	email := req.Email
-
-	// Get user by email if user_id not provided
-	if userID == "" && email != "" {
-		user, err := api.gateway.authManager.GetAuthService().GetUserByEmail(r.Context(), email)
-		if err != nil {
-			logger.Error("User not found for passkey login: %s", email)
-			api.sendJSONError(w, "User not found", http.StatusNotFound)
-			return
-		}
-		userID = user.ID
-	} else if userID == "" {
+	if req.UserID == "" && req.Email == "" {
 		logger.Error("Missing user identification in passkey login request")
 		api.sendJSONError(w, "User ID or email required", http.StatusBadRequest)
 		return
@@ -378,26 +337,21 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// Reconstruct the request body for WebAuthn library
-	// The WebAuthn library needs to read the credential from the request body
-	reconstructedBody := req.Credential
-
-	// If credential is already a map, use it directly
-	if credMap, ok := req.Credential.(map[string]interface{}); ok {
-		reconstructedBody = credMap
-	}
-
-	bodyBytes, _ := json.Marshal(reconstructedBody)
-	r.Body = io.NopCloser(bytes.NewReader(bodyBytes))
-	r.ContentLength = int64(len(bodyBytes))
-
-	// Finish login (pass the HTTP request to the service)
-	err := api.passkeyService.FinishLogin(r.Context(), userID, sessionID, r)
+	// The account comes from the verified passkey, never from the request: an
+	// unknown email, an account without a passkey and a wrong passkey all end
+	// here in the same way.
+	owner, err := api.passkeyService.FinishDiscoverableLogin(r.Context(), sessionID, req.Credential)
 	if err != nil {
-		logger.Error("Failed to finish passkey login for user %s: %v", userID, err)
+		logger.Error("Passkey login failed for session %s: %v", sessionID, err)
 		api.sendJSONError(w, "Passkey authentication failed", http.StatusUnauthorized)
 		return
 	}
+	if (req.UserID != "" && req.UserID != owner.ID) || (req.UserID == "" && req.Email != owner.Email) {
+		logger.Warning("Passkey login refused: the passkey belongs to user %s, not to the named account", owner.ID)
+		api.sendJSONError(w, "Passkey authentication failed", http.StatusUnauthorized)
+		return
+	}
+	userID := owner.ID
 
 	// Get user for token generation
 	user, err := api.gateway.authManager.GetAuthService().GetUserByID(r.Context(), userID)
@@ -411,6 +365,11 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 		api.sendJSONError(w, "Passkey authentication failed", http.StatusUnauthorized)
 		return
 	}
+
+	api.gateway.authManager.GetAuthService().LogAuthEvent(r.Context(),
+		userID, user.Email, "passkey_login", "", "", true,
+		"Passkey authentication successful",
+	)
 
 	// Get client information
 	clientIPStr := getClientIP(r)

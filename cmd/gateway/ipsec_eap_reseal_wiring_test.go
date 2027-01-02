@@ -50,7 +50,7 @@ import (
 // Live evidence this guard exists for (md5 of password_encrypted; all four rows
 // hold the SAME plaintext, verified against the live DB):
 //
-//	ipsShield1  source, agent-privycs-dev         md5 b761e4e6  MASTER envelope  -> correct
+//	ipsShield1  source, agent-privycs-gw1         md5 b761e4e6  MASTER envelope  -> correct
 //	ipsShield2  clone,  agent-privycs-edge2  md5 b761e4e6  MASTER envelope  -> correct (byte-identical is fine: a master blob is agent-independent)
 //	ipsShield3  clone,  agent-privycs-edge-arm     md5 bb7acf1f  AGENT-key sealed -> THE DEFECT
 //	ipsShieldUS clone,  agent-privycs-us          md5 8ed1abbe  AGENT-key sealed -> THE DEFECT

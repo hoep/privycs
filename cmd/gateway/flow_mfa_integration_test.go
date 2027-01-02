@@ -52,7 +52,6 @@ func TestFlowMFA(t *testing.T) {
 		BcryptCost:         10, // real bcrypt, low cost keeps the seed fast
 		MaxFailedAttempts:  5,
 		LockoutDuration:    30 * time.Minute,
-		PasswordMinLength:  8,
 	}
 	as := NewAuthService(g.dbManager.GetDB, cfg)
 	ts := NewTOTPService(g.dbManager.GetDB)

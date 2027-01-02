@@ -211,8 +211,8 @@ func (w *WebSocketAgent) connect() error {
 	// DNS-RESPONSE-ROUTING -- runs now and then periodically. On the gateway host, dnsmasq
 	// replies are policy-routed through table 100 (rule `from <dns-ip> lookup 100`); that table
 	// must carry a return route to every agent's s2s transit subnet, or the reply falls to the
-	// LAN default and never arrives -- the symptom where an agent can ping 10.100.10.254 (LAN
-	// gateway) but NOT 10.100.10.150 (the DNS host), breaking DNS for the host AND its shielded
+	// LAN default and never arrives -- the symptom where an agent can ping 192.0.2.254 (LAN
+	// gateway) but NOT 192.0.2.10 (the DNS host), breaking DNS for the host AND its shielded
 	// clients. ensureVPNSubnetRoutesInTable100() installs the CONNECTED subnets of wg*/tun*
 	// tunnels (the s2s transit /31s) -- safe: connected subnets only, never peer/external-router
 	// LANs (so it does NOT reintroduce the Phase-1c regression). It was otherwise only event-

@@ -78,11 +78,11 @@ func TestS2SLANConflict_SiteBLANIsOpenVPNNetworkOnSiteA(t *testing.T) {
 func TestS2SLANConflict_HostNetworkOnOtherSite(t *testing.T) {
 	gw, mock := gwWithMockDB(t)
 	h := &SiteToSiteWizardHandler{gateway: gw}
-	expectFreeOnAgent(mock, "agent-b", 0, `["152.53.164.0/22","2a0a:4cc0:2000:991f::/64"]`)
+	expectFreeOnAgent(mock, "agent-b", 0, `["198.51.100.0/22","2001:db8:2000:991f::/64"]`)
 
-	a := quickLinkSide{LANNetworks: []string{"152.53.165.0/24"}}
+	a := quickLinkSide{LANNetworks: []string{"198.51.101.0/24"}}
 	err := h.checkS2SLANsFreeOnPeerSites(context.Background(), a, quickLinkSide{}, "agent-a", "agent-b", 0, 0)
-	if err == nil || !strings.Contains(err.Error(), "agent host network 152.53.164.0/22") {
+	if err == nil || !strings.Contains(err.Error(), "agent host network 198.51.100.0/22") {
 		t.Fatalf("expected host network conflict, got %v", err)
 	}
 }
@@ -93,7 +93,7 @@ func TestS2SLANConflict_HostNetworkOnOtherSite(t *testing.T) {
 func TestS2SLANConflict_FreeNetworksPassWithOwnInterfaceExcluded(t *testing.T) {
 	gw, mock := gwWithMockDB(t)
 	h := &SiteToSiteWizardHandler{gateway: gw}
-	expectFreeOnAgent(mock, "agent-b", 22, `["10.100.11.0/24"]`)
+	expectFreeOnAgent(mock, "agent-b", 22, `["10.20.11.0/24"]`)
 	expectFreeOnAgent(mock, "agent-a", 11, `null`)
 
 	a := quickLinkSide{LANNetworks: []string{"10.100.255.0/31", ""}}

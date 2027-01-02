@@ -444,7 +444,7 @@ func (w *WebSocketAgent) handleAgentBinaryUpdate(msg GatewayMessage) {
 
 // buildDownloadURL converts the relative download path into a full HTTP(S) URL
 // using the gateway WebSocket URL as the base.
-// Example: wss://10.100.10.150:8443/ws/agent -> https://10.100.10.150:8443/downloads/privycs-agent-amd64
+// Example: wss://192.0.2.10:8443/ws/agent -> https://192.0.2.10:8443/downloads/privycs-agent-amd64
 func (w *WebSocketAgent) buildDownloadURL(relativePath string) (string, error) {
 	u, err := url.Parse(w.config.GatewayURL)
 	if err != nil {

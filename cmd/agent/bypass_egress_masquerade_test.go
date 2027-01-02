@@ -10,8 +10,8 @@ func TestParseBypassEgressDevice(t *testing.T) {
 		line string
 		want string
 	}{
-		{"via gateway dev eth1", "10.10.10.0/24 via 10.100.11.254 dev eth1 ", "eth1"},
-		{"scope link dev eth1", "10.100.10.0/24 dev eth1 proto kernel scope link src 10.100.10.150", "eth1"},
+		{"via gateway dev eth1", "10.10.10.0/24 via 10.20.11.254 dev eth1 ", "eth1"},
+		{"scope link dev eth1", "10.20.10.0/24 dev eth1 proto kernel scope link src 10.20.10.150", "eth1"},
 		{"site2site wg dev", "10.10.10.0/24 dev wgRouter1 scope link ", "wgRouter1"},
 		{"ipv6 via gw dev eth0", "2001:db8:f601:6b00::/56 via 2001:db8:a:1c61::2 dev eth0 metric 1024 pref medium", "eth0"},
 		{"no dev token", "blackhole 10.0.0.0/8", ""},

@@ -31,7 +31,7 @@ func TestPh4ParseConntrackLine(t *testing.T) {
 	})
 
 	t.Run("tcp_full_line", func(t *testing.T) {
-		line := "ipv4 2 tcp 6 431995 ESTABLISHED src=10.100.10.5 dst=10.100.10.150 dport=443 bytes=1000 src=10.100.10.150 dst=10.100.10.5 bytes=2000"
+		line := "ipv4 2 tcp 6 431995 ESTABLISHED src=10.20.10.5 dst=10.20.10.150 dport=443 bytes=1000 src=10.20.10.150 dst=10.20.10.5 bytes=2000"
 		got := c.parseConntrackLine(line)
 		if got == nil {
 			t.Fatal("expected non-nil flow")
@@ -39,11 +39,11 @@ func TestPh4ParseConntrackLine(t *testing.T) {
 		if got.Protocol != "tcp" {
 			t.Errorf("Protocol = %q, want tcp", got.Protocol)
 		}
-		if got.SrcIP != "10.100.10.5" {
-			t.Errorf("SrcIP = %q, want 10.100.10.5", got.SrcIP)
+		if got.SrcIP != "10.20.10.5" {
+			t.Errorf("SrcIP = %q, want 10.20.10.5", got.SrcIP)
 		}
-		if got.DstIP != "10.100.10.150" {
-			t.Errorf("DstIP = %q, want 10.100.10.150", got.DstIP)
+		if got.DstIP != "10.20.10.150" {
+			t.Errorf("DstIP = %q, want 10.20.10.150", got.DstIP)
 		}
 		if got.DstPort != 443 {
 			t.Errorf("DstPort = %d, want 443", got.DstPort)
@@ -100,7 +100,7 @@ func TestPh4ParseSSLine(t *testing.T) {
 	})
 
 	t.Run("ipv4_with_process", func(t *testing.T) {
-		line := `ESTAB 0 0 10.100.10.150:443 10.100.10.5:51000 users:(("nginx",pid=123,fd=4))`
+		line := `ESTAB 0 0 10.20.10.150:443 10.20.10.5:51000 users:(("nginx",pid=123,fd=4))`
 		got := c.parseSSLine(line)
 		if got == nil {
 			t.Fatal("expected non-nil flow")
@@ -111,11 +111,11 @@ func TestPh4ParseSSLine(t *testing.T) {
 		if got.State != "ESTAB" {
 			t.Errorf("State = %q, want ESTAB", got.State)
 		}
-		if got.SrcIP != "10.100.10.150" {
-			t.Errorf("SrcIP = %q, want 10.100.10.150", got.SrcIP)
+		if got.SrcIP != "10.20.10.150" {
+			t.Errorf("SrcIP = %q, want 10.20.10.150", got.SrcIP)
 		}
-		if got.DstIP != "10.100.10.5" {
-			t.Errorf("DstIP = %q, want 10.100.10.5", got.DstIP)
+		if got.DstIP != "10.20.10.5" {
+			t.Errorf("DstIP = %q, want 10.20.10.5", got.DstIP)
 		}
 		if got.DstPort != 51000 {
 			t.Errorf("DstPort = %d, want 51000", got.DstPort)
@@ -175,8 +175,8 @@ func TestPh4NormalizeIP(t *testing.T) {
 	tests := []struct {
 		in, want string
 	}{
-		{"::ffff:10.100.10.5", "10.100.10.5"},
-		{"10.100.10.5", "10.100.10.5"},
+		{"::ffff:10.20.10.5", "10.20.10.5"},
+		{"10.20.10.5", "10.20.10.5"},
 		{"fe80::1", "fe80::1"},
 		{"", ""},
 	}
@@ -331,11 +331,11 @@ func TestPh4IPToSubnet(t *testing.T) {
 		prefixLen string
 		want      string
 	}{
-		{"slash32_widens_to_24", "10.100.10.5", "32", "10.100.10.0/24"},
-		{"slash24_network", "10.100.10.5", "24", "10.100.10.0/24"},
+		{"slash32_widens_to_24", "10.20.10.5", "32", "10.20.10.0/24"},
+		{"slash24_network", "10.20.10.5", "24", "10.20.10.0/24"},
 		{"slash31_transit_no_collapse", "10.100.255.4", "31", "10.100.255.4/31"},
-		{"slash16", "10.100.10.5", "16", "10.100.0.0/16"},
-		{"not_four_octets", "10.100.10", "24", ""},
+		{"slash16", "10.20.10.5", "16", "10.20.0.0/16"},
+		{"not_four_octets", "10.20.10", "24", ""},
 		{"bad_prefix_non_numeric", "10.0.0.1", "ab", ""},
 		{"prefix_out_of_range_low", "10.0.0.1", "7", ""},
 		{"prefix_out_of_range_high", "10.0.0.1", "33", ""},

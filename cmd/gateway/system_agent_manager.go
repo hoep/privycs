@@ -448,8 +448,8 @@ func (sam *SystemAgentManager) OnAgentConnected(agent *AgentConnection) {
 	// Check if this agent is running on the gateway server (local agent).
 	//
 	// Location and Hostname are unreliable here: the co-located agent connects with
-	// an empty Location and a Hostname that is the agent ID ("agent-privycs-dev"),
-	// not the machine hostname ("privycs-dev"), so both direct comparisons miss and
+	// an empty Location and a Hostname that is the agent ID ("agent-privycs-gw1"),
+	// not the machine hostname ("privycs-gw1"), so both direct comparisons miss and
 	// the local agent was mislabelled "Remote" in the UI. The enrollment convention --
 	// agent id = "agent-" + hostname -- is the deterministic anchor, so match on that
 	// too.

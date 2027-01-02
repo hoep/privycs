@@ -206,7 +206,7 @@ func TestOvpnGenCustomMTUNonOverlayRole(t *testing.T) {
 func TestOvpnGenPushRoutesAndDNS(t *testing.T) {
 	d := baseServerData()
 	d.PushRoutes = []string{"192.168.1.0 255.255.255.0", "fd00:abcd::/48"}
-	d.PushDNS = []string{"10.100.10.8", "fd00:abcd::53"}
+	d.PushDNS = []string{"10.20.10.8", "fd00:abcd::53"}
 
 	out, err := GenerateServerConfig(d)
 	if err != nil {
@@ -218,8 +218,8 @@ func TestOvpnGenPushRoutesAndDNS(t *testing.T) {
 	assertOvpnGenContains(t, out, `push "route-ipv6 fd00:abcd::/48"`)
 
 	// IPv4 DNS: dhcp-option DNS + /32 tunnel pin.
-	assertOvpnGenContains(t, out, `push "dhcp-option DNS 10.100.10.8"`)
-	assertOvpnGenContains(t, out, `push "route 10.100.10.8 255.255.255.255 vpn_gateway"`)
+	assertOvpnGenContains(t, out, `push "dhcp-option DNS 10.20.10.8"`)
+	assertOvpnGenContains(t, out, `push "route 10.20.10.8 255.255.255.255 vpn_gateway"`)
 
 	// IPv6 DNS: dhcp-option DNS6 + /128 tunnel pin.
 	assertOvpnGenContains(t, out, `push "dhcp-option DNS6 fd00:abcd::53"`)

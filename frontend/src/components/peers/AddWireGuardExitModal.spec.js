@@ -81,7 +81,7 @@ const SAMPLE_CONF = [
   '',
   '[Peer]',
   'PublicKey = aPublicKeyValue',
-  'Endpoint = 146.70.116.98:51820',
+  'Endpoint = 203.0.113.98:51820',
   'PresharedKey = aPresharedKeyValue',
   'AllowedIPs = 0.0.0.0/0',
 ].join('\n')
@@ -156,7 +156,7 @@ describe('AddWireGuardExitModal', () => {
       expect(pub.element.value).toBe('aPublicKeyValue')
     })
     const endpoint = wrapper.find('input[placeholder^="Imported from the .conf (e.g."]')
-    expect(endpoint.element.value).toBe('146.70.116.98:51820')
+    expect(endpoint.element.value).toBe('203.0.113.98:51820')
     // Country code derived from "at-..." filename prefix.
     const cc = wrapper.find('input[placeholder="US"]')
     expect(cc.element.value).toBe('AT')

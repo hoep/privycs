@@ -24,7 +24,7 @@ func TestExitSelectionUsesGeoCountry(t *testing.T) {
 	iface := shieldFlowSeedInterface(t, db, agentID, "wgProvGeo", "overlay_providers", 51990, "geoIfacePubKey0000000000000000000000000000000=")
 	mislabelled := shieldFlowSeedPeer(t, db, iface, "geoPeerRO000000000000000000000000000000000000=", "AT-VIE-MV-002", "10.66.0.2/32", "AT")
 	vienna := shieldFlowSeedPeer(t, db, iface, "geoPeerAT000000000000000000000000000000000000=", "AT-VIE-MV-101", "10.66.0.3/32", "AT")
-	for id, ep := range map[int]string{mislabelled: "135.136.51.2:51820", vienna: "185.24.11.130:51820"} {
+	for id, ep := range map[int]string{mislabelled: "203.0.113.51:51820", vienna: "203.0.113.130:51820"} {
 		lat := 50
 		if id == mislabelled {
 			lat = 10 // the mislabelled exit is the faster one
@@ -36,7 +36,7 @@ func TestExitSelectionUsesGeoCountry(t *testing.T) {
 
 	// The refresher stores the geolocated countries (lookup stubbed).
 	n, err := refreshExitGeoCountries(ctx, db, func(ip string) (string, error) {
-		if ip == "135.136.51.2" {
+		if ip == "203.0.113.51" {
 			return "RO", nil
 		}
 		return "AT", nil

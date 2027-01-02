@@ -64,13 +64,13 @@ func TestDNSAgentConfigSQL_GetActiveInterfaceAddressRow(t *testing.T) {
 
 	mock.ExpectQuery(`SELECT address FROM wireguard_interfaces\s+WHERE agent_id = \$1 AND status = 'active'`).
 		WithArgs("agent-1").
-		WillReturnRows(sqlmock.NewRows([]string{"address"}).AddRow("10.100.10.150/24"))
+		WillReturnRows(sqlmock.NewRows([]string{"address"}).AddRow("10.20.10.150/24"))
 
 	var addr string
 	if err := NewDNSAgentConfigSQL(db).GetActiveInterfaceAddressRow(context.Background(), "agent-1").Scan(&addr); err != nil {
 		t.Fatalf("scan: %v", err)
 	}
-	if addr != "10.100.10.150/24" {
+	if addr != "10.20.10.150/24" {
 		t.Errorf("got %q", addr)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {

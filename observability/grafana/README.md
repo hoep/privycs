@@ -10,22 +10,60 @@ Metrics come from the gateway's own `/metrics` endpoint (hand-instrumented,
 Prometheus exposition format — no `client_golang` dependency) and are scraped by
 Prometheus running on the gateway host.
 
-    Prometheus:  http://10.100.10.150:9090      (internal interface only)
+    Prometheus:  http://192.0.2.10:9090      (internal interface only)
     Scrape job:  privycs-gateway -> localhost:8090/metrics, every 15s
 
 **Prometheus is deliberately bound to the internal interface.** It previously
 listened on `*:9090` and was reachable from the public internet without
 authentication, which exposed the full metric set plus its history (fleet size,
 user/peer counts, exit health and latencies, system load). It is now pinned to
-`10.100.10.150:9090` via `--web.listen-address` in `/etc/default/prometheus`; the
+`192.0.2.10:9090` via `--web.listen-address` in `/etc/default/prometheus`; the
 self-scrape target in `/etc/prometheus/prometheus.yml` was moved with it. Keep it
 that way — a Grafana host reaches it over the internal network, the internet does
 not.
 
+### Who may read `/metrics`
+
+| Request | Answer |
+|---|---|
+| From the gateway host itself, directly on `http://127.0.0.1:8090/metrics` | 200, no sign-in |
+| Through nginx (`https://vpn.example.com/metrics`) or from another address | 401 without, 200 with an API key |
+
+**A Prometheus on another host** reads `/metrics` over HTTPS with an API key:
+
+1. Sign in as an administrator and create an API key with the scope `read`
+   (`POST /api/v1/auth/api-keys`, or in the console). Keys of the role `user` get 403.
+2. Store the key on the Prometheus host in a file only Prometheus can read:
+   `/etc/prometheus/privycs-api-key`, owner `prometheus`, mode `0600`.
+3. Add the job to `/etc/prometheus/prometheus.yml`:
+
+```yaml
+scrape_configs:
+  - job_name: privycs-gateway
+    scheme: https
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/privycs-api-key
+    static_configs:
+      - targets: ['vpn.example.com']
+```
+
+The gateway tells outside requests by the forwarding headers nginx sets. A
+self-written nginx configuration therefore needs these lines in its
+`location /metrics` block; `install.sh` and `update.sh` add them:
+
+```nginx
+proxy_set_header Host $host;
+proxy_set_header X-Real-IP $remote_addr;
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+proxy_set_header X-Forwarded-Proto $scheme;
+```
+
 ## Setting up Grafana on another host
 
-1. Install Grafana on a host that can reach `10.100.10.150:9090`.
-2. Add a Prometheus data source pointing at `http://10.100.10.150:9090`.
+1. Install Grafana on a host that can reach `192.0.2.10:9090`.
+2. Add a Prometheus data source pointing at `http://192.0.2.10:9090`.
 3. Import `privycs-overview.json` (Dashboards -> New -> Import -> Upload JSON) and
    pick that data source when prompted.
 

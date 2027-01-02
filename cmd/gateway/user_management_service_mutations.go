@@ -260,8 +260,8 @@ func (s *UserManagementService) CreateUser(ctx context.Context, req UserCreateRe
 	// password to anything under twelve characters with a symbol, yet could
 	// CREATE an account with one letter -- and a new account is exactly where a
 	// weak password is most likely and stays longest.
-	if res := NewPasswordValidator().ValidatePassword(req.Password); !res.Valid {
-		return nil, &passwordPolicyError{errs: res.Errors}
+	if err := validateAccountPassword(req.Password); err != nil {
+		return nil, err
 	}
 
 	// Set default role if not provided

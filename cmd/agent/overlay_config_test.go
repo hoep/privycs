@@ -356,7 +356,7 @@ func TestWGIsOverlayVethSubnet(t *testing.T) {
 		// Real veth subnet for peer 0 (third octet 100, %4==0) -> matches.
 		{name: "real veth peer0 matches", cidr: "10.200.100.0/30", want: true},
 		// /24 vpn pool is too large -> never veth infrastructure.
-		{name: "vpn pool /24 not veth", cidr: "10.100.10.0/24", want: false},
+		{name: "vpn pool /24 not veth", cidr: "10.20.10.0/24", want: false},
 		// First octet differs from base -> not veth.
 		{name: "wrong first octet", cidr: "192.168.1.0/30", want: false},
 		// A plain host IP (4th octet 1, not /30-aligned) is NOT a veth subnet after the
@@ -443,7 +443,7 @@ func TestWGIsOverlayVethSubnetMethod_OverlayStateExactMatch(t *testing.T) {
 		t.Error("allocated veth subnet must be recognized via OverlayState exact-match")
 	}
 	// A legitimate /24 in the veth IP range is NOT veth infrastructure.
-	if w.isOverlayVethSubnet("10.100.10.0/24") {
+	if w.isOverlayVethSubnet("10.20.10.0/24") {
 		t.Error("a legit /24 route must not be treated as veth")
 	}
 	// No overlayState -> falls back to the corrected heuristic, which still recognizes an

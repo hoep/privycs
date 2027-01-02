@@ -16,7 +16,7 @@
 #   --yes / -y        Non-interactive mode (accept all defaults, install all protocols)
 # ============================================================================
 
-INSTALL_SCRIPT_VERSION="1.2.6"
+INSTALL_SCRIPT_VERSION="1.2.7"
 
 set -e
 
@@ -135,7 +135,9 @@ fi
 DB_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=' | head -c 24)
 JWT_SECRET=$(openssl rand -base64 48 | tr -d '/+=' | head -c 64)
 # Master key is now auto-derived from /etc/machine-id (no manual config needed)
-ADMIN_PASSWORD=$(openssl rand -base64 12 | tr -d '/+=' | head -c 16)
+# The suffix gives every password the character classes the gateway asks for; the
+# random part alone has no special character, and the account would be refused.
+ADMIN_PASSWORD="$(openssl rand -base64 24 | tr -d '/+=' | head -c 16)-Pv7"
 # Agent enrollment token: provisioned into BOTH the agent config and the DB so the
 # local agent can authenticate on first start (and self-heal if its JWT is ever lost).
 ENROLL_TOKEN=$(openssl rand -hex 32)
@@ -1367,10 +1369,11 @@ setup_database() {
 
     # Create database and user (always set password to match config)
     if sudo -u postgres psql -tc "SELECT 1 FROM pg_roles WHERE rolname='$PRIVYCS_USER'" | grep -q 1; then
-        sudo -u postgres psql -c "ALTER USER $PRIVYCS_USER WITH PASSWORD '$DB_PASSWORD';" 2>/dev/null
+        # On stdin, not with -c: the process list is readable by every user.
+        sudo -u postgres psql -v ON_ERROR_STOP=1 2>/dev/null <<< "ALTER USER $PRIVYCS_USER WITH PASSWORD '$DB_PASSWORD';"
         log_info "User $PRIVYCS_USER exists - password synchronized"
     else
-        sudo -u postgres psql -c "CREATE USER $PRIVYCS_USER WITH PASSWORD '$DB_PASSWORD' CREATEDB;"
+        sudo -u postgres psql -v ON_ERROR_STOP=1 <<< "CREATE USER $PRIVYCS_USER WITH PASSWORD '$DB_PASSWORD' CREATEDB;"
         log_info "User $PRIVYCS_USER created"
     fi
     sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname='privycs'" | grep -q 1 || \
@@ -1623,8 +1626,6 @@ download_binaries() {
 create_config() {
     log_step "Creating Configuration Files"
 
-    DATABASE_URL="postgres://$PRIVYCS_USER:$DB_PASSWORD@localhost:5432/privycs?sslmode=require"
-
     # Main config
     cat > "$PRIVYCS_HOME/config/privycs.json" << CONF
 {
@@ -1859,9 +1860,16 @@ server {
         proxy_pass http://127.0.0.1:8090;
     }
 
-    # Metrics
+    # Metrics for a Prometheus on another host. The gateway asks for an API key
+    # when it sees the forwarding headers, so they have to stay; a Prometheus on
+    # this host reads http://127.0.0.1:8090/metrics without one.
     location /metrics {
         proxy_pass http://127.0.0.1:8090;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
     }
 
     # Agent binary downloads
@@ -2236,7 +2244,8 @@ create_services() {
         log_warn "  certificate - configure Let's Encrypt under Settings > SSL."
     fi
 
-    # Gateway service
+    # Gateway service. Every user of this server can read a unit file, so the
+    # database password comes from secrets.env (0600), never from here.
     cat > /etc/systemd/system/privycs-gateway.service << SERVICE
 [Unit]
 Description=Privycs VPN Management Gateway
@@ -2252,7 +2261,6 @@ ExecStart=$PRIVYCS_HOME/bin/gateway
 Restart=always
 RestartSec=5
 EnvironmentFile=$PRIVYCS_CONFIG/secrets.env
-Environment=DATABASE_URL=postgres://$PRIVYCS_USER:$DB_PASSWORD@localhost:5432/privycs?sslmode=require
 LimitNOFILE=$SYSTEM_FILE_MAX
 
 [Install]
@@ -2358,7 +2366,8 @@ SYSCTL
 apply_incremental_migrations() {
     local mig_url mig_dir out
     # Match the app's own DB connection (config uses ssl_mode: disable).
-    mig_url="postgres://$PRIVYCS_USER:$DB_PASSWORD@localhost:5432/privycs?sslmode=disable"
+    # Password in the environment: the command line is readable by every user.
+    mig_url="postgres://$PRIVYCS_USER@localhost:5432/privycs?sslmode=disable"
 
     if ! ensure_migrate_cli; then
         log_warn "migrate CLI unavailable - skipping incremental migrations"
@@ -2378,12 +2387,12 @@ apply_incremental_migrations() {
 
     # Record baseline (version 0) as applied. Fresh DB -> creates schema_migrations at 0.
     log_info "Recording migration baseline (force 0)..."
-    "$MIGRATE_BIN" -path "$mig_dir" -database "$mig_url" force 0 >/dev/null 2>&1 || true
+    PGPASSWORD="$DB_PASSWORD" "$MIGRATE_BIN" -path "$mig_dir" -database "$mig_url" force 0 >/dev/null 2>&1 || true
 
     # Apply incremental migrations (anything after the baseline).
     # `|| rc=$?`, not `; rc=$?`: under set -e the latter exits on failure.
     local rc=0
-    out="$("$MIGRATE_BIN" -path "$mig_dir" -database "$mig_url" up 2>&1)" || rc=$?
+    out="$(PGPASSWORD="$DB_PASSWORD" "$MIGRATE_BIN" -path "$mig_dir" -database "$mig_url" up 2>&1)" || rc=$?
     if echo "$out" | grep -qiE "no change"; then
         log_ok "No incremental migrations to apply"
     elif [ $rc -eq 0 ]; then
@@ -2742,7 +2751,7 @@ print_summary() {
     echo -e "    Host:      localhost:5432"
     echo -e "    Database:  privycs"
     echo -e "    User:      $PRIVYCS_USER"
-    echo -e "    Password:  $DB_PASSWORD"
+    echo -e "    Password:  PRIVYCS_DB_PASSWORD in $PRIVYCS_CONFIG/secrets.env (readable by root and $PRIVYCS_USER)"
     echo ""
     echo -e "  ${CYAN}Secrets File:${NC}  $PRIVYCS_CONFIG/secrets.env"
     echo -e "  ${CYAN}Config File:${NC}   $PRIVYCS_HOME/config/privycs.json"

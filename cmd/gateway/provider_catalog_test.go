@@ -64,8 +64,8 @@ func pcStubReapply(t *testing.T) *int32 {
 func pcRelays() []providercatalog.Relay {
 	return []providercatalog.Relay{
 		{Hostname: "at-vie-wg-101", PublicKey: "SRV-VIE", IPv4: "2.2.2.2", Country: "at", City: "vie", Active: true},
-		{Hostname: "fr-bod-wg-001", PublicKey: "SRV-BOD", IPv4: "134.49.82.3", Country: "fr", City: "bod", Active: true},
-		{Hostname: "fr-bod-wg-002", PublicKey: "SRV-BOD2", IPv4: "134.49.82.4", Country: "fr", City: "bod", Active: true},
+		{Hostname: "fr-bod-wg-001", PublicKey: "SRV-BOD", IPv4: "203.0.113.82", Country: "fr", City: "bod", Active: true},
+		{Hostname: "fr-bod-wg-002", PublicKey: "SRV-BOD2", IPv4: "203.0.113.84", Country: "fr", City: "bod", Active: true},
 	}
 }
 
@@ -73,7 +73,7 @@ func pcExitRows(g *Gateway, t *testing.T) *sqlmock.Rows {
 	enc := kdEncrypt(t, g, kdTestPriv)
 	return sqlmock.NewRows([]string{"id", "name", "pk", "ep", "active", "enc", "addr"}).
 		AddRow(1, "AT-VIE-MV-101", "SRV-VIE", "2.2.2.2:51820", true, enc, "").
-		AddRow(2, "FR-BOD-MV-001", "SRV-BOD", "45.134.79.67:51820", true, enc, "").
+		AddRow(2, "FR-BOD-MV-001", "SRV-BOD", "203.0.113.67:51820", true, enc, "").
 		AddRow(3, "FR-BOD-MV-009", "SRV-GONE", "9.9.9.9:51820", false, enc, "")
 }
 
@@ -83,7 +83,7 @@ func TestProviderCatalogCheckInterface_AutoUpdate(t *testing.T) {
 	g, mock := pcGateway(t)
 	mock.ExpectQuery(`FROM wireguard_peers p`).WithArgs(5).WillReturnRows(pcExitRows(g, t))
 	mock.ExpectExec(`UPDATE wireguard_peers\s+SET endpoint`).
-		WithArgs("134.49.82.3:51820", 2, "45.134.79.67:51820").WillReturnResult(sqlmock.NewResult(0, 1))
+		WithArgs("203.0.113.82:51820", 2, "203.0.113.67:51820").WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(`SET catalog_status`).WithArgs("ok", "", 1).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(`SET catalog_status`).WithArgs("endpoint_updated", sqlmock.AnyArg(), 2).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(`SET catalog_status`).WithArgs("server_gone", "suggested replacement: fr-bod-wg-002", 3).WillReturnResult(sqlmock.NewResult(0, 1))
@@ -114,7 +114,7 @@ func TestProviderCatalogCheckInterface_ReportOnly(t *testing.T) {
 	g, mock := pcGateway(t)
 	mock.ExpectQuery(`FROM wireguard_peers p`).WillReturnRows(pcExitRows(g, t))
 	mock.ExpectExec(`SET catalog_status`).WithArgs("ok", "", 1).WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectExec(`SET catalog_status`).WithArgs("endpoint_changed", "new address 134.49.82.3:51820 (was 45.134.79.67:51820)", 2).
+	mock.ExpectExec(`SET catalog_status`).WithArgs("endpoint_changed", "new address 203.0.113.82:51820 (was 203.0.113.67:51820)", 2).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(`SET catalog_status`).WithArgs("server_gone", sqlmock.AnyArg(), 3).WillReturnResult(sqlmock.NewResult(0, 1))
 
@@ -388,9 +388,9 @@ func TestProviderCatalogCheckInterface_Identity(t *testing.T) {
 	mock.ExpectQuery(`FROM wireguard_peers p`).WithArgs(5).WillReturnRows(
 		sqlmock.NewRows([]string{"id", "name", "pk", "ep", "active", "enc", "addr"}).
 			AddRow(1, "AT-VIE-MV-101", "SRV-VIE", "2.2.2.2:51820", true, enc, "").
-			AddRow(2, "FR-BOD-MV-002", "SRV-BOD2", "134.49.82.4:51820", true, enc, "").
-			AddRow(3, "FR-BOD-MV-001", "SRV-BOD", "134.49.82.3:51820", true, enc, "").
-			AddRow(4, "FR-BOD-MV-003", "SRV-BOD3", "134.49.82.5:51820", false, enc, ""))
+			AddRow(2, "FR-BOD-MV-002", "SRV-BOD2", "203.0.113.84:51820", true, enc, "").
+			AddRow(3, "FR-BOD-MV-001", "SRV-BOD", "203.0.113.82:51820", true, enc, "").
+			AddRow(4, "FR-BOD-MV-003", "SRV-BOD3", "203.0.113.85:51820", false, enc, ""))
 	asked := pcStubIdentity(t, map[string]interface{}{
 		// leaves via the configured server, but from a blocklisted address
 		"AT-VIE-MV-101": map[string]interface{}{"status": float64(200), "body": `{"ip":"2.2.2.2","mullvad_exit_ip":true,"mullvad_exit_ip_hostname":"at-vie-wg-101","blacklisted":{"blacklisted":true}}`},
@@ -412,7 +412,7 @@ func TestProviderCatalogCheckInterface_Identity(t *testing.T) {
 
 	w := NewProviderCatalogWorker(g)
 	ci := repository.CatalogInterface{ID: 5, AgentID: "agent-1", Catalog: "mullvad"}
-	relays := append(pcRelays(), providercatalog.Relay{Hostname: "fr-bod-wg-003", PublicKey: "SRV-BOD3-NEW", IPv4: "134.49.82.6", Country: "fr", City: "bod", Active: true})
+	relays := append(pcRelays(), providercatalog.Relay{Hostname: "fr-bod-wg-003", PublicKey: "SRV-BOD3-NEW", IPv4: "203.0.113.86", Country: "fr", City: "bod", Active: true})
 	sum := w.checkInterface(context.Background(), repository.NewProviderCatalogSQL(g.dbManager.GetDB()), ci, relays)
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("db: %v", err)

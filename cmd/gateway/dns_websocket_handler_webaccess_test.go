@@ -20,8 +20,8 @@ func TestGetWebAccessDNSRecordsForSync(t *testing.T) {
 
 	mock.ExpectQuery("web_access_resources").WillReturnRows(
 		sqlmock.NewRows([]string{"subdomain", "base_domain", "dns_ipv4_primary"}).
-			AddRow("energy", "vpn1.example.com", "10.100.10.150").
-			AddRow("n8n", "vpn1.example.com", "10.100.10.150"),
+			AddRow("energy", "vpn1.example.com", "10.20.10.150").
+			AddRow("n8n", "vpn1.example.com", "10.20.10.150"),
 	)
 
 	g := &Gateway{dbManager: &DatabaseManager{connectionPool: &ConnectionPoolManager{currentDB: db}}}
@@ -40,7 +40,7 @@ func TestGetWebAccessDNSRecordsForSync(t *testing.T) {
 	if got["type"] != "A" {
 		t.Errorf("type: want A, got %v", got["type"])
 	}
-	if got["value"] != "10.100.10.150" {
+	if got["value"] != "10.20.10.150" {
 		t.Errorf("value: want the proxy agent internal IP, got %v", got["value"])
 	}
 	if got["is_wildcard"] != false {

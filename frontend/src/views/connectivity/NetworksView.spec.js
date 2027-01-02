@@ -178,8 +178,8 @@ describe('NetworksView.vue', () => {
     // which cannot exercise the status/type filters.
     const FIXTURES = [
       { id: 'a', network_name: 'Homesite Main', network_cidr: '10.10.10.0/24', network_type: 'remote_office', location: 'AT', description: 'main lan', vlan_id: null, is_active: true },
-      { id: 'b', network_name: 'Homesite IPv6', network_cidr: '2001:db8:f604:8b00::/56', network_type: 'remote_office', location: 'AT', description: '', vlan_id: null, is_active: true },
-      { id: 'c', network_name: 'Hetzner Server1', network_cidr: '10.100.10.0/24', network_type: 'datacenter', location: 'DE', description: '', vlan_id: null, is_active: true },
+      { id: 'b', network_name: 'Homesite IPv6', network_cidr: '2001:db8:1200:3400::/56', network_type: 'remote_office', location: 'AT', description: '', vlan_id: null, is_active: true },
+      { id: 'c', network_name: 'Hetzner Server1', network_cidr: '10.20.10.0/24', network_type: 'datacenter', location: 'DE', description: '', vlan_id: null, is_active: true },
       { id: 'd', network_name: 'Retired Net', network_cidr: '10.9.9.0/24', network_type: 'datacenter', location: '', description: '', vlan_id: null, is_active: false }
     ]
 
@@ -224,7 +224,7 @@ describe('NetworksView.vue', () => {
       await flushPromises()
       expect(w.vm.filteredNetworks.map(n => n.id)).toEqual(['a', 'b'])
 
-      w.vm.searchQuery = '10.100.10'
+      w.vm.searchQuery = '10.20.10'
       await flushPromises()
       expect(w.vm.filteredNetworks.map(n => n.id)).toEqual(['c'])
 

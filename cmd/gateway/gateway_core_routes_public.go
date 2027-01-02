@@ -26,11 +26,13 @@ func (g *Gateway) registerPublicRoutes(router *mux.Router, authMiddleware *AuthM
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.OptionalAuthentication(g.latencyMonitor.HandleLatencyAPI))))
 
-	// Prometheus metrics endpoint (no auth — standard for Prometheus scraping)
+	// Prometheus metrics endpoint: open to a Prometheus on this host, with an API
+	// key from anywhere else. See LocalOrAPIAccess.
 	prometheusHandler := NewPrometheusMetricsHandler(g)
 	router.HandleFunc("/metrics",
 		authMiddleware.CORSMiddleware(
-			authMiddleware.SecurityHeadersMiddleware(prometheusHandler.HandleMetrics)))
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LocalOrAPIAccess(prometheusHandler.HandleMetrics))))
 
 	// Agent binary download (used by enrollment install script on fresh servers)
 	router.HandleFunc("/downloads/privycs-agent-{arch}", g.handleAgentBinaryDownload)

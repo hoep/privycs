@@ -6,7 +6,7 @@ package main
 // and rules.v6. Those rules match on ipsets (dr-<group>, crowdsec-blacklists,
 // PRIVYCS_PUBLIC_DOH_IPS, ...), and ipsets live only in kernel memory. At boot
 // the sets are gone, iptables-restore rejects the whole file ("Set dr-1
-// doesn't exist") and NO saved rule is loaded. Diagnosed on privycs-dev on
+// doesn't exist") and NO saved rule is loaded. Diagnosed on privycs-gw1 on
 // 2026-12-09: the restore unit had failed with exit 2 since the last boot.
 //
 // The fix saves the sets with `ipset save` to /etc/iptables/ipsets (the path

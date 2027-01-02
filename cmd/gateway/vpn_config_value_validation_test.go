@@ -7,9 +7,9 @@ func validOpenVPNValues() openvpnConfigValues {
 	return openvpnConfigValues{
 		ListenPort: 1194, Protocol: "udp6", Cipher: "AES-256-GCM", AuthDigest: "SHA256",
 		Compress: "", TLSMode: "tls-auth", KeepaliveInterval: 10, KeepaliveTimeout: 120,
-		PushDNS: []string{"10.100.10.150", "127.0.0.1"},
+		PushDNS: []string{"10.20.10.150", "127.0.0.1"},
 		// CIDR from the form, OpenVPN syntax as stored by the config sync.
-		PushRoutes: []string{"192.168.1.0/24", "fd00::/64", "10.100.10.150 255.255.255.255 vpn_gateway",
+		PushRoutes: []string{"192.168.1.0/24", "fd00::/64", "10.20.10.150 255.255.255.255 vpn_gateway",
 			"127.0.0.1 255.255.255.255 vpn_gateway", "10.0.0.0 255.0.0.0"},
 	}
 }
@@ -45,7 +45,7 @@ func TestValidateIPSecConfigValues(t *testing.T) {
 		InterfaceName: "ipsShield1", LocalID: "vpn.example.test", RemoteID: "%any",
 		IKEProposals: []string{"aes256gcm16-prfsha384-ecp384", "default"},
 		LocalTS:      []string{"0.0.0.0/0", "::/0", "dynamic", "10.0.0.0/24[udp/53]"},
-		PushDNS:      []string{"10.100.10.150"}, RemoteAddrs: []string{"%any"},
+		PushDNS:      []string{"10.20.10.150"}, RemoteAddrs: []string{"%any"},
 	}
 	if err := validateIPSecConfigValues(ok); err != nil {
 		t.Fatalf("valid values rejected: %v", err)
@@ -70,7 +70,7 @@ func TestValidateIPSecConfigValues(t *testing.T) {
 }
 
 func TestValidateWireGuardConfigValues(t *testing.T) {
-	if err := validateWireGuardConfigValues(51820, 1280, []string{"10.100.10.150", "fd00::1", "corp.example.test"}); err != nil {
+	if err := validateWireGuardConfigValues(51820, 1280, []string{"10.20.10.150", "fd00::1", "corp.example.test"}); err != nil {
 		t.Fatalf("valid values rejected: %v", err)
 	}
 	if err := validateWireGuardConfigValues(0, 0, nil); err != nil {
